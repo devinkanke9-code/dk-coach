@@ -299,10 +299,9 @@
       h('div', { class: 'af-versand' + (S.mailGeoeffnet ? ' af-wartet' : '') },
         skript ? h('p', { class: 'leise klein', text: 'Mit „Coaching anfragen“ geht deine Anfrage direkt an mich (über ein Skript in meinem Google-Konto). Das ist keine Buchung und kostet nichts.' })
           : h('p', { class: 'af-wichtig', text: 'Wichtig: „Coaching anfragen“ öffnet deine Mail-App mit allem drin. Die Mail ist erst bei mir, wenn du sie dort selbst abschickst. Das ist keine Buchung und kostet nichts.' }),
-        h('p', { class: 'leise klein', text: 'Empfänger: Devin Kanke' + (skript ? '.' : ', ' + O.empfaenger + '.') + ' Ich nutze deine Angaben nur, um dir zu antworten. Details stehen in der Datenschutzerklärung.' }),
+        h('p', { class: 'leise klein', text: 'Empfänger: Devin Kanke, ' + O.empfaenger + '.' + ' Ich nutze deine Angaben nur, um dir zu antworten. Details stehen in der Datenschutzerklärung.' }),
         skript && S.sendFehler ? h('div', { class: 'meldung an-fehler', role: 'alert' },
-          h('p', { text: 'Das Senden hat nicht geklappt. Deine Antworten sind noch da. Prüf dein Internet und tipp nochmal auf „Coaching anfragen“. Oder schick sie mit deiner Mail-App.' }),
-          h('div', { class: 'reihe' }, h('a', { class: 'knopf', href: mailLink(), onclick: function () { S.mailGeoeffnet = true; setTimeout(function () { zeichne(true); }, 600); }, text: 'Mit Mail-App senden' }))) : null,
+          h('p', { text: 'Das Senden hat nicht geklappt. Deine Antworten sind noch da. Prüf dein Internet und tipp nochmal auf „Coaching anfragen“. Klappt es gar nicht, schreib mir an ' + O.empfaenger + '.' })) : null,
         S.mailGeoeffnet ? h('div', { class: 'meldung af-frage-gesendet', role: 'status' },
           h('p', { text: 'Hast du die Mail in deiner Mail-App abgeschickt?' }),
           h('div', { class: 'reihe' },

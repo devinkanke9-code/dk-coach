@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-R5iDOSeH731keE2u5EsbIg+6mSrbE5sxHAMpt7QkzTU=' 'sha256-s/CDIf01kuSrhXyh+miQpJ6jcEXcPvayFDEbab5JFdU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-R5iDOSeH731keE2u5EsbIg+6mSrbE5sxHAMpt7QkzTU=' 'sha256-+WyDmEO3WgoowTjgTyVZupfMw44L+bm1z8ctVmJjc80='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kurze Analyse · Devin Kanke Coach</title>
 <!-- Nie in einer fremden Seite (13.11.2026, wie app.js): In einem Rahmen (iframe) bleibt die Seite unsichtbar, das Skript unten startet nicht. frame-ancestors geht per <meta> nicht. -->
@@ -199,7 +199,7 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
   var ANALYSE_SKRIPT = null;
   var A = ANALYSE || {}, BOGEN = A.bogen || { felder: [] }, FRAGEN = A.fragen || [], CHECK = A.gesundheit || { kurz: [] }, EW = A.einwilligung || {}, NW = A.naehrwerte || null, ERN = A.ernaehrung || null;
   var ESSEN = A.essen || null;   // Ernährungs-Check (23.11.2026): 5 Antippen-Fragen vor „Deine Nährwerte“
-  var ANFRAGE = {"runde":{"plaetze":10,"belegt":null},"mail":"devinkanke7@gmail.com","skript":null};   // build.js aus kontakt.json: { runde, mail, skript } für die kurze Coaching-Anfrage (anfrage.js)
+  var ANFRAGE = {"runde":{"plaetze":10,"belegt":null},"mail":"devinkanke7@gmail.com","skript":"https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec"};   // build.js aus kontakt.json: { runde, mail, skript } für die kurze Coaching-Anfrage (anfrage.js)
   // Neuer Einstieg (27.11.2026): /analyse/ ist die kurze Coaching-Anfrage. Die ausführliche Analyse mit Gesundheits-Check ist das Onboarding nach dem ersten Kontakt,
   // Devin schickt dafür den Link mit ?onboarding (Trainer-Seite: Analyse-Link kopieren).
   var ONBOARDING = /(^|&)onboarding(=|&|$)/.test(location.search.slice(1));

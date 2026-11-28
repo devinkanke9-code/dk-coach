@@ -622,7 +622,8 @@ function farbeNachLogin() {
 function codeVerlorenZeile() {
   if (!KONTAKT.mail) return null;
   return h('p', { class: 'leise klein code-verloren' }, 'Code oder Nachricht verloren? ',
-    h('a', { href: 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent('Code verloren'), text: 'Schreib Devin' }), ', dann schickt er dir einen neuen.');
+    KONTAKT.eingang ? h('button', { class: 'knopf text klein', type: 'button', onclick: () => nachrichtBlatt({ wort: 'Code verloren', titel: 'Code oder Nachricht verloren?', text: 'Devin schickt dir einen neuen per E-Mail.' }), text: 'Schreib Devin' })
+      : h('a', { href: 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent('Code verloren'), text: 'Schreib Devin' }), ', dann schickt er dir einen neuen.');
 }
 function codeLeiste(art) {   // art 'zugang': schon eingeloggt (Infos), dann heißt die Leiste „Neuer Code von Devin?“
   if (!KONTAKT.briefkasten) return null;
@@ -732,7 +733,8 @@ const anfrageAngefangen = () => { const a = speicher.lies(ANFRAGE_KEY, null); re
 const analyseAngefangen = () => { if (anfrageAngefangen()) return true; const a = speicher.lies('dk_analyse10', null); return !!(a && !a.gesendet && a.schritt > 0); };   // Kunden-Test 23.11.2026: angefangen heißt „fortsetzen“
 const analyseKnopf = (klasse, ziel) => h('a', { class: 'knopf haupt ' + (klasse || ''), href: 'analyse/' + (ziel ? '?schwerpunkt=' + ziel : ''), text: anfrageAngefangen() ? 'Kurze Analyse fortsetzen' : 'Starte die kurze Analyse' });
 const interesseLink = (wort) => KONTAKT.mail ? 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent(wort) + '&body=' + encodeURIComponent(wort) : null;
-const interesseKnopf = (klasse) => { const l = interesseLink('Interesse'); return l ? h('a', { class: 'knopf ' + (klasse || 'zweit'), href: l, text: 'Schreib mir „Interesse“' }) : null; };
+const interesseKnopf = (klasse) => { if (KONTAKT.eingang) return h('button', { class: 'knopf ' + (klasse || 'zweit'), type: 'button', text: 'Schreib mir „Interesse“',
+  onclick: () => nachrichtBlatt({ wort: 'Interesse', titel: 'Interesse am Coaching', text: 'Devin meldet sich bei dir per E-Mail.' }) }); const l = interesseLink('Interesse'); return l ? h('a', { class: 'knopf ' + (klasse || 'zweit'), href: l, text: 'Schreib mir „Interesse“' }) : null; };
 // Runde: { plaetze, belegt (null = keine verlässliche Zahl), frei, voll }
 function rundeStand() {
   const r = KONTAKT.runde; if (!r) return null;
@@ -748,7 +750,8 @@ function wartelisteBlock() {
   const r = rundeStand(), l = interesseLink('Warteliste');
   if (!r || !r.voll || !l) return null;
   return h('div', { class: 'rg-warteliste meldung' }, h('p', { text: 'Alle ' + r.plaetze + ' Plätze sind vergeben. Schreib mir „Warteliste“, dann melde ich mich, sobald ein Platz frei wird.' }),
-    h('a', { class: 'knopf haupt', href: l, text: 'Auf die Warteliste' }));
+    KONTAKT.eingang ? h('button', { class: 'knopf haupt', type: 'button', text: 'Auf die Warteliste', onclick: () => nachrichtBlatt({ wort: 'Warteliste', titel: 'Auf die Warteliste', text: 'Devin meldet sich, sobald ein Platz frei wird.' }) })
+      : h('a', { class: 'knopf haupt', href: l, text: 'Auf die Warteliste' }));
 }
 // Kursschwerpunkte (gleicher Preis). Die Wahl kommt als änderbare Vorauswahl in die kurze Analyse (?schwerpunkt=…).
 const SCHWERPUNKTE = [
@@ -963,7 +966,8 @@ function abgelaufenAnsicht() {
     a ? weiterAbo(a, ko) : null,
     link && ko.code && KONTAKT.briefkasten ? h('button', { class: 'knopf text', type: 'button', text: 'Schon bezahlt? Nochmal prüfen', onclick: nachZahlungPruefen }) : null,
     // QA 25.11.2026 (Rolle 09): Der Text sagte „Schreib Devin“, aber ohne Weg zu ihm (Infos und Impressum sind hier nicht erreichbar)
-    !link && KONTAKT.mail ? h('a', { class: 'knopf haupt', href: 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent('Weitermachen mit DK Coach') + '&body=' + encodeURIComponent('Hi Devin, mein Zugang ist abgelaufen (' + (ko.n || '') + '). Ich will weitermachen.'), text: 'Devin schreiben' }) : null,
+    !link && KONTAKT.mail && KONTAKT.eingang ? h('button', { class: 'knopf haupt', type: 'button', text: 'Devin schreiben', onclick: () => nachrichtBlatt({ wort: 'Weitermachen', titel: 'Weitermachen mit DK Coach', text: 'Devin meldet sich bei dir per E-Mail.' }) })
+    : !link && KONTAKT.mail ? h('a', { class: 'knopf haupt', href: 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent('Weitermachen mit DK Coach') + '&body=' + encodeURIComponent('Hi Devin, mein Zugang ist abgelaufen (' + (ko.n || '') + '). Ich will weitermachen.'), text: 'Devin schreiben' }) : null,
     !link && KONTAKT.mail ? h('p', { class: 'leise klein', text: 'Oder direkt an ' + KONTAKT.mail + '.' }) : null,
     einfuegenBlock('Neuen Link einfügen'))];
 }
@@ -1846,14 +1850,14 @@ function feedbackBlatt(f = {}) {
     const r = await eingangSenden({ art: 'feedback', betreff: feedbackBetreff(jetzt()), text: feedbackText(jetzt()) });
     if (r.ok) { FB_ZULETZT = Date.now(); schliesseBlatt(); toast('Danke! Devin hat dein Feedback.'); return; }
     senden.disabled = false; senden.textContent = 'An Devin senden';
-    location.href = feedbackMailLink(jetzt()); toast('Direkt ging gerade nicht. Deine Mail-App ist offen, tippe dort auf Senden.');
+    toast(nichtGesendet());
   });
   const tauschen = f.u && f.u.tausch && !(LAUF && LAUF.phase !== 'fertig') && tauschOptionen(f.u).length;
   oeffneBlatt('Feedback an Devin', f.u ? 'Zu: ' + anzeigeName(f.u) : 'Fehlt ein Gerät, ist etwas unklar oder hast du eine Idee?', [
     h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Worum geht es?' }), wahl),
     h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Was soll Devin wissen? (freiwillig)' }), feld),
     senden,
-    h('p', { class: 'leise klein', text: (direkt ? 'Geht direkt an Devin.' : 'Deine Mail-App öffnet sich fertig ausgefüllt. Tippe dort nur noch auf Senden.') + (feedbackWer() ? ' Dein Name aus dem Plan steht dabei.' : '') }),
+    h('p', { class: 'leise klein', text: (direkt ? 'Geht direkt an Devin (' + KONTAKT.mail + ').' : 'Deine Mail-App öffnet sich fertig ausgefüllt. Tippe dort nur noch auf Senden.') + (feedbackWer() ? ' Dein Name aus dem Plan steht dabei.' : '') }),
     tauschen ? h('button', { class: 'knopf', type: 'button', onclick: () => tauschBlatt(f.u), text: 'Lieber gleich eine andere Übung wählen' }) : null
   ]);
   neu();
@@ -1904,15 +1908,51 @@ function frageBlatt(start) {   // start: Anfang der Nachricht (Gesundheits-Scan,
     const r = await eingangSenden({ art: 'frage', betreff: frageBetreff(), text: frageText(frage(), mail), mail });
     if (r.ok) { FRAGE_ZULETZT = Date.now(); speicher.schreib(FRAGE_MAIL_KEY, mail); schliesseBlatt(); toast('Gesendet. Devin antwortet dir per E-Mail.'); return; }
     senden.disabled = false; senden.textContent = 'An Devin senden';
-    location.href = frageMailLink(frage()); toast('Direkt ging gerade nicht. Deine Mail-App ist offen, tippe dort auf Senden.');
+    zeige(nichtGesendet());
   });
   oeffneBlatt('Frage an Devin', 'Er antwortet dir per E-Mail.', [
     h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Deine Frage' }), feld),
     adresse ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Deine E-Mail für die Antwort' }), adresse) : null,
     meldung,
     senden,
-    h('p', { class: 'leise klein', text: direkt ? 'Geht direkt an Devin.' + (feedbackWer() ? ' Dein Name aus dem Plan steht dabei.' : '') + ' Deine Adresse merkt sich nur dieses Handy.'
+    h('p', { class: 'leise klein', text: direkt ? 'Geht direkt an Devin (' + KONTAKT.mail + ').' + (feedbackWer() ? ' Dein Name aus dem Plan steht dabei.' : '') + ' Deine Adresse merkt sich nur dieses Handy.'
       : 'Deine Mail-App öffnet sich fertig ausgefüllt. Tippe dort nur noch auf Senden.' })
+  ]);
+}
+/* Nachricht an Devin (28.11.2026, Devin: „überall, wo die an mich schreiben können … nur meine E-Mail … wenn die draufklicken … direkt die Nachricht geschickt“, „keine Fake-Knöpfe“):
+   „Interesse“, „Warteliste“, „Code verloren“ und „Weitermachen“ gehen mit einem Tipp über den Kunden-Eingang (Art „nachricht“) in Devins Gmail, ohne Mail-App.
+   Die eigene Adresse braucht es, damit Devin antworten kann; sie merkt sich nur dieses Handy (wie bei der Frage). Ohne Kunden-Eingang gibt es dieses Blatt nicht.
+   Geht es nicht, sagt die App das ehrlich: nochmal versuchen oder Devins Adresse. */
+const nichtGesendet = () => 'Das hat gerade nicht geklappt. Prüf dein Internet und tipp nochmal auf „An Devin senden“. Klappt es gar nicht, schreib an ' + KONTAKT.mail + '.';
+let NACHRICHT_ZULETZT = 0;
+function nachrichtBlatt(o) {   // o: { wort, titel, text }
+  const adresse = h('input', { class: 'eingabe', type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'off', spellcheck: 'false', maxlength: '120',
+    'aria-label': 'Deine E-Mail-Adresse für die Antwort', placeholder: 'deine E-Mail-Adresse', value: String(speicher.lies(FRAGE_MAIL_KEY, '') || '') });
+  const name = h('input', { class: 'eingabe', type: 'text', autocomplete: 'given-name', maxlength: '60', 'aria-label': 'Dein Vorname (freiwillig)', placeholder: 'Vorname', value: ohneSteuerzeichen(feedbackWer()).slice(0, 60) });
+  const feld = h('textarea', { class: 'eingabe', rows: '3', maxlength: '600', 'aria-label': 'Noch etwas dazu? (freiwillig)' });
+  const meldung = h('p', { class: 'meldung klein fr-meldung', role: 'alert', style: 'display:none' });
+  const zeige = (t, el) => { meldung.textContent = t; meldung.style.display = t ? '' : 'none'; if (t && el) el.focus(); };
+  const senden = h('button', { class: 'knopf haupt', type: 'button', text: 'An Devin senden' });
+  adresse.addEventListener('input', () => zeige(''));
+  senden.addEventListener('click', async () => {
+    const mail = adresse.value.trim().toLowerCase(), wer = ohneSteuerzeichen(name.value).slice(0, 60), dazu = feld.value.trim().slice(0, 600);
+    if (mail.length > 120 || !FRAGE_MAIL_RE.test(mail)) { zeige('Bitte trag deine E-Mail-Adresse ein, damit Devin dir antworten kann.', adresse); return; }
+    if (senden.disabled) return;
+    if (Date.now() - NACHRICHT_ZULETZT < 30000) { toast('Gerade gesendet. Bitte kurz warten.'); return; }
+    senden.disabled = true; senden.textContent = 'Sende …'; zeige('');
+    const text = [o.wort, '', 'Von: ' + (wer || 'ohne Namen'), 'Antwort bitte an: ' + mail, new Date().toLocaleString('de-DE')].concat(dazu ? ['', dazu] : []).join('\n');
+    const r = await eingangSenden({ art: 'nachricht', betreff: 'Nachricht für ' + KONTAKT.marke + ': ' + o.wort + (wer ? ' (' + wer + ')' : ''), text, mail });
+    senden.disabled = false; senden.textContent = 'An Devin senden';
+    if (r.ok) { NACHRICHT_ZULETZT = Date.now(); speicher.schreib(FRAGE_MAIL_KEY, mail); schliesseBlatt(); toast('Gesendet. Devin antwortet dir per E-Mail.'); return; }
+    zeige(nichtGesendet());
+  });
+  oeffneBlatt(o.titel, o.text, [
+    h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Deine E-Mail für die Antwort' }), adresse),
+    h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Dein Vorname (freiwillig)' }), name),
+    h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Noch etwas dazu? (freiwillig)' }), feld),
+    meldung,
+    senden,
+    h('p', { class: 'leise klein', text: 'Geht direkt an Devin (' + KONTAKT.mail + '). Deine Adresse merkt sich nur dieses Handy.' })
   ]);
 }
 function oeffneUebung(u, ti) {
@@ -2478,7 +2518,7 @@ function laufSendeKnopf(r, klasse) {
     delete knopf.dataset.sendet;
     if (ok) { speicher.schreib(LAUF_GESENDET_KEY, (speicher.lies(LAUF_GESENDET_KEY, []) || []).filter((s) => s !== r.s).concat([r.s]).slice(-60)); gesendet(); toast('Gesendet. Devin hat dein Training.'); return; }
     knopf.textContent = 'An Devin senden';
-    location.href = laufMailLink(r); toast('Direkt ging gerade nicht. Deine Mail-App ist offen, tippe dort auf Senden.');
+    toast(nichtGesendet());
   });
   if (laufGesendet(r)) gesendet();
   return knopf;
@@ -2487,7 +2527,7 @@ function laufBlatt(r) {
   const knopf = h('button', { class: 'knopf', type: 'button', onclick: () => kopieren(laufAlsText(r), knopf), text: 'Text für WhatsApp kopieren' });
   oeffneBlatt('Training ' + r.t + ' · ' + r.tn, datumZeit(r.s), [h('div', { class: 'blatt-werte' }, h('span', { class: 'chip', text: 'Dauer ' + mmss(laufDauer(r)) }),
     h('span', { class: 'chip', text: saetzeGesamt(r) + ' Sätze' }), r.st === 'abgebrochen' ? h('span', { class: 'chip', text: 'vorzeitig beendet' }) : null,
-    schmerzOk(r.sz) ? h('span', { class: 'chip', text: 'Schmerz ' + r.sz + '/' + SCHMERZ.max }) : null), laufTabelle(r), laufSendeKnopf(r, 'knopf haupt'), knopf]);
+    schmerzOk(r.sz) ? h('span', { class: 'chip', text: 'Schmerz ' + r.sz + '/' + SCHMERZ.max }) : null), laufTabelle(r), laufSendeKnopf(r, 'knopf haupt'), KONTAKT.eingang ? null : knopf]);
 }
 // Letztes Mal: aus den gespeicherten Trainings, sonst aus der alten Satz-Liste (App bis 28.10.)
 function letztesMal(u, satz) {
@@ -2687,8 +2727,8 @@ function timerFertig() {
       h('p', { class: 'leise klein', text: 'Im Beispiel landet nichts in deinem Verlauf und nichts geht an Devin. Mit deinem eigenen Plan schickst du dein Training mit einem Tipp.' }),
       h('a', { class: 'knopf haupt tm-gross', href: 'analyse/', text: analyseAngefangen() ? 'Eigene Analyse fortsetzen' : 'Eigenen Plan anfragen' })) :
     h('section', { class: 'block' }, h('h2', { text: 'An Devin schicken' }),
-      h('p', { class: 'leise klein', text: (KONTAKT.eingang ? 'Ein Tipp auf „An Devin senden“, und Devin hat dein Training.' : 'Per E-Mail geht es mit einem Tipp, deine Mail-App ist schon ausgefüllt.') + ' Oder kopier den Text für WhatsApp. Devin sieht dann deine Zeiten, Gewichte und Wiederholungen.' }),
-      laufSendeKnopf(r, 'knopf haupt tm-gross'), knopf, feld),
+      h('p', { class: 'leise klein', text: (KONTAKT.eingang ? 'Ein Tipp auf „An Devin senden“, und Devin hat dein Training.' : 'Per E-Mail geht es mit einem Tipp, deine Mail-App ist schon ausgefüllt.') + (KONTAKT.eingang ? '' : ' Oder kopier den Text für WhatsApp.') + ' Devin sieht dann deine Zeiten, Gewichte und Wiederholungen.' }),
+      laufSendeKnopf(r, 'knopf haupt tm-gross'), KONTAKT.eingang ? null : knopf, KONTAKT.eingang ? null : feld),
     h('button', { class: 'knopf tm-gross', type: 'button', onclick: laufSchliessen, text: 'Fertig' })
   ];
 }
