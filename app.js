@@ -972,9 +972,12 @@ function abgelaufenAnsicht() {
     einfuegenBlock('Neuen Link einfügen'))];
 }
 /* Devin schreiben (25.11.2026, App-Store-Prüfung Punkt 1): Wo die App „Schreib Devin“ sagt, steht jetzt auch ein Knopf dafür.
-   Vorher waren „Zugang pausiert“ und „Zugang abgelaufen“ (ohne Bezahl-Link) Sackgassen: nur ein Satz, kein Weg zu Devin. Öffnet die Mail-App, sendet nichts von selbst. */
+   Vorher waren „Zugang pausiert“ und „Zugang abgelaufen“ (ohne Bezahl-Link) Sackgassen: nur ein Satz, kein Weg zu Devin.
+   Seit 28.11.2026 wie überall: Mit Kunden-Eingang geht die Nachricht mit einem Tipp direkt an Devin (nachrichtBlatt), nur ohne Eingang öffnet sich die Mail-App. */
 function devinSchreibenKnopf(betreff, klasse) {
   if (!KONTAKT.mail) return null;
+  if (KONTAKT.eingang) return h('button', { class: 'knopf' + (klasse ? ' ' + klasse : ''), type: 'button', text: 'Devin schreiben',
+    onclick: () => nachrichtBlatt({ wort: betreff, titel: 'Devin schreiben', text: 'Devin meldet sich bei dir per E-Mail.' }) });
   const ko = aktivesKonto();
   const text = 'Hi Devin,\r\n\r\n\r\n' + (ko && ko.n ? 'Viele Grüße\r\n' + ko.n : 'Viele Grüße');
   return h('a', { class: 'knopf' + (klasse ? ' ' + klasse : ''), href: 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent(betreff) + '&body=' + encodeURIComponent(text), text: 'Devin schreiben' });
@@ -1731,7 +1734,10 @@ function datenBlock() {
     h('p', { class: 'leise klein', text: 'Bei Devin liegt nur, was du ihm selbst geschickt hast, und dein Plan. Das löscht er, wenn du ihn darum bittest.' }),
     h('div', { class: 'reihe' },
       h('button', { class: 'knopf klein', type: 'button', onclick: allesLoeschen, text: 'Alle Daten auf diesem Handy löschen' }),
-      KONTAKT.mail ? h('a', { class: 'knopf klein', href: loeschMail(ko), text: 'Löschung bei Devin anfragen' }) : null),
+      // 28.11.2026: mit Kunden-Eingang direkt an Devin (wie „Interesse“ oder „Code verloren“), sonst fertige Mail
+      KONTAKT.mail && KONTAKT.eingang ? h('button', { class: 'knopf klein', type: 'button', text: 'Löschung bei Devin anfragen',
+        onclick: () => nachrichtBlatt({ wort: 'Bitte meine Daten löschen', titel: 'Löschung bei Devin anfragen', text: 'Devin löscht alles, was er von dir hat (Analyse, Gesundheits-Check, Trainings, Nachrichten, Plan und Zugang), und bestätigt es dir per E-Mail.' }) })
+      : KONTAKT.mail ? h('a', { class: 'knopf klein', href: loeschMail(ko), text: 'Löschung bei Devin anfragen' }) : null),
     KONTAKT.rechtliches ? h('p', { class: 'klein' }, h('a', { href: 'datenschutz/', text: 'Mehr dazu in der Datenschutzerklärung' })) : null);
 }
 function allesLoeschen(e) {
@@ -2878,7 +2884,7 @@ function infoUeber() {
   const u = KONTAKT.ueber_mich;   // null, solange Devins eigener Text fehlt: dann nur der Kontakt
   return h('section', { class: 'block' }, h('h2', { text: u ? 'Über mich' : 'Kontakt' }),
     u ? h('p', { class: 'klein', text: u.zeile + ' ' + u.text }) : null,
-    h('p', { class: 'klein leise' }, 'Fragen? Schreib mir: ', h('a', { href: 'mailto:' + KONTAKT.mail, text: KONTAKT.mail })),   // 25.11.2026: antippbar statt nur Text
+    h('p', { class: 'klein leise' }, 'Fragen? Schreib mir: ', h('span', { text: KONTAKT.mail })),
     KONTAKT.rechtliches ? h('p', { class: 'klein' }, h('a', { href: 'impressum/', text: 'Impressum' }), ' · ', h('a', { href: 'datenschutz/', text: 'Datenschutz' }), aboLinks()) : null);
 }
 
