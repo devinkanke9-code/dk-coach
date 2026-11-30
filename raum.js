@@ -30,12 +30,20 @@ const frei = (rich, ab, von, bis) => (rich > 1e-9 ? (bis - ab) / rich : rich < -
 const WAND_STD = WAND, WAND_PR = 7.6;   // 29.11.2026 (Devin: „den Raum erhöhen“): Der PR-Raum ist höher als die Halle (nie niedriger, falls die Halle einmal höher wird)
 // Galerie (Stufe 2a, Devin: „du hast eine zweite Etage … ist nicht so eine ganze zweite Etage, ist so eine Hälfte … du kannst Treppen steigen“): an der linken Wand, GAL_T tief ab der Wandmitte,
 // Boden oben auf GAL_Y, Platte GAL_D dick, vorderes Ende bei GAL_VORN (davor bleiben Waage und Eingang hoch; Spiegel und Posing-Platz liegen darunter: Spiegel bis 3,7 m, Unterseite der Platte 4,3 m). Treppe aus Beton an der linken Wand vom Eingang hinauf bis zum vorderen Ende.
-const GAL_T = 4.5, GAL_Y = 4.6, GAL_D = 0.3, GAL_VORN = -1.3, TREPPE_B = 1.5, TREPPE_N = 26, TREPPE_AUF = 0.28;
+const GAL_T = 4.5, GAL_Y = 4.6, GAL_D = 0.3, GAL_VORN = -1.3, TREPPE_N = 24;   // Stufe 2c: Wendeltreppe mit 24 Stufen (je 19,2 cm hoch)
 export function hallenMass(n, wand = WAND, haus = false) {   // haus (Stufe 2a): mit Galerie und Treppe (nur die Halle, nicht der PR-Raum)
   const zStart = 3.6, zAnfang = zStart + 3.4, zStation = (i) => -2 - i * FACH, zEnde = zStation(Math.max(1, n) - 1) - ENDE_ABSTAND;
   const innen = { xMin: -BREITE / 2 + WAND_D / 2, xMax: BREITE / 2 - WAND_D / 2, zMin: zEnde + WAND_D / 2, zMax: zAnfang - WAND_D / 2 };
   const galerie = haus ? { xMin: innen.xMin, xMax: -BREITE / 2 + GAL_T, zMin: innen.zMin, zMax: GAL_VORN, unten: GAL_Y - GAL_D, oben: GAL_Y } : null;
-  const treppe = haus ? { xMin: innen.xMin, xMax: innen.xMin + TREPPE_B, zOben: GAL_VORN, zUnten: GAL_VORN + TREPPE_N * TREPPE_AUF, n: TREPPE_N, hoehe: GAL_Y } : null;
+  // Stufe 2c (30.11.2026, Devin: „Die Treppe soll so eine Spirale sein, nicht so eine normale Treppe“): Wendeltreppe vorn links, eineinviertel Umdrehungen im Uhrzeigersinn (von oben gesehen, sinn = −1).
+  // Mitte (mx, mz) 1,6 m vor dem vorderen Ende der Galerie, Säule rI, außen rA, Gehlinie rW. Stufe i liegt zwischen den Winkeln w0 + sinn·i·dW und w0 + sinn·(i+1)·dW (Punkt = Mitte + r·(sin w, cos w)),
+  // Oberkante (i+1)·hoehe/n; an der Gehlinie ist eine Stufe 34 cm tief (der Schuh ist rund 28 cm lang, mit 360° waren es innen nur 23 cm).
+  // Anfang vorn (w0 = 0): man kommt aus der Halle (von +x) und geht nach −x auf die erste Stufe. Ende an der Wandseite (Winkel −π/2), dort geht man geradeaus (−z) über den Absatz (bruecke, Höhe der
+  // Galerie, von der Wand bis zur Säule) auf die Galerie. gelaender: die Glasgeländer oben (Strecken x0, z0 → x1, z1). xMin … zUnten: der Kasten um die Treppe.
+  const tmx = -11.9, tmz = GAL_VORN + 1.6, tra = 1.55, gx1 = -BREITE / 2 + GAL_T, bx1 = tmx - 0.18, gkx = gx1 - 0.06, gkz = GAL_VORN - 0.06;
+  const treppe = haus ? { art: 'wendel', mx: tmx, mz: tmz, rI: 0.18, rA: tra, rW: 1.05, n: TREPPE_N, hoehe: GAL_Y, w0: 0, sinn: -1, dreh: 2.5 * Math.PI, saeule: GAL_Y + 1.1,
+    xMin: tmx - tra, xMax: tmx + tra, zOben: tmz - tra, zUnten: tmz + tra, bruecke: { xMin: innen.xMin, xMax: bx1, zMin: GAL_VORN - 0.05, zMax: tmz } } : null;
+  if (galerie) galerie.gelaender = [[gkx, innen.zMin, gkx, GAL_VORN], [bx1, gkz, gx1, gkz], [bx1 - 0.04, GAL_VORN, bx1 - 0.04, tmz - 0.18], [innen.xMin, tmz - 0.04, tmx - tra + 0.05, tmz - 0.04]];
   return { n, breite: BREITE, wand, fach: FACH, seiteX: SEITE_X, stationR: STATION_R, rand: RAND, orbitY: [ORBIT_Y_MIN, ORBIT_Y_MAX], tuerB: TUER_B, tuerH: TUER_H, figurRand: FIGUR_RAND, terrasse: TERRASSE, waage: { x: WAAGE_X, z: WAAGE_Z, r: WAAGE_R }, spiegel: { x: SPIEGEL_X, z: SPIEGEL_Z, r: SPIEGEL_R, laenge: SPIEGEL_LAENGE, w: SPIEGEL_W },
     zStart, zAnfang, zEnde, zStation, laenge: zAnfang - zEnde, zMitte: (zAnfang + zEnde) / 2,
     stationX: (i) => (i % 2 === 0 ? -SEITE_X : SEITE_X), stationWinkel: (i) => (i % 2 === 0 ? Math.PI / 2 - 0.38 : -Math.PI / 2 + 0.38),
@@ -49,18 +57,65 @@ export function kameraImRaum(h, von, zu) {
   const s = drin ? Math.max(0, Math.min(1, frei(ax, von.x, k.xMin, k.xMax), frei(az, von.z, k.zMin, k.zMax))) : 1;
   return { x: klemme(von.x + ax * s, k.xMin, k.xMax), y: klemme(zu.y, k.yMin, k.yMax), z: klemme(von.z + az * s, k.zMin, k.zMax), s };
 }
-// Galerie und Treppe (Stufe 2a) für die Kamera beim Gehen: Sie bleibt unter der Platte, die Sicht von der Figur (Augenhöhe 1,35 m) zur Kamera geht nie durch die Platte, und über der Treppe
-// bleibt sie über den Stufen. Geht beides nicht (Ecke oben an der Treppe), rückt sie neben die Treppe. p wird verändert und zurückgegeben. Reine Rechnung, geprüft mit werkzeug/pruefe-kamera-haus.mjs.
+// Stufe 2c: Wendeltreppe, Galerie-Platte und Brücke als feste Teile für die Kamera. Liegt der Punkt (x, y, z) näher als m an der Säule, an einer Stufe, an der Platte oder an der Brücke?
+// glas: auch die Glasgeländer (Treppe außen, Galerie, Brücke) zählen; das gilt nur für den Platz der Kamera, durch Glas darf sie sehen. platte = false: Platte und Brücke zählen nicht (unten regelt das hausKamera).
+export function treppeFest(h, x, y, z, m, glas, platte = true) {
+  const g = h.galerie, t = h.treppe; if (!g) return false;
+  const im = (r) => r && x > r.xMin - m && x < r.xMax + m && z > r.zMin - m && z < r.zMax + m;
+  if (platte && y > g.unten - m && y < g.oben + m && (im(g) || im(t && t.bruecke))) return true;
+  if (glas && g.gelaender && y > g.oben - m && y < g.oben + 1.1 + m) for (const [x0, z0, x1, z1] of g.gelaender) {
+    const ax = x1 - x0, az = z1 - z0, l2 = ax * ax + az * az || 1, s = klemme(((x - x0) * ax + (z - z0) * az) / l2, 0, 1);
+    if (Math.hypot(x - x0 - ax * s, z - z0 - az * s) < m) return true;
+  }
+  if (!t) return false;
+  const dx = x - t.mx, dz = z - t.mz, r = Math.hypot(dx, dz);
+  if (r < t.rI + m) return y < t.saeule + m;
+  if (r > t.rA + m) return false;
+  const auf = t.hoehe / t.n, dW = t.dreh / t.n, s = t.sinn || 1, rund = 2 * Math.PI / dW, du = (m + 0.04) / Math.max(0.3, r) / dW + 0.11;   // 0,11: Vorsprung der Stufe darüber
+  const u0 = ((((s * (Math.atan2(dx, dz) - t.w0)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / dW;   // u am Winkel des Punktes (erste Umdrehung), weitere alle rund Stufen
+  for (let u = u0 - rund; u < t.n + du; u += rund) for (let k = Math.floor(u - du); k <= Math.floor(u + du); k++) { if (k < 0 || k >= t.n) continue; const o = (k + 1) * auf; if (y > o - 0.06 - m && y < o + m) return true; }
+  if (glas && r > t.rA - 0.05 - m) for (let u = u0 - rund; u <= t.n + du; u += rund) { if (u < -du) continue; const b = klemme(u, 0, t.n) * auf; if (y > b - m && y < b + 1.1 + m) return true; }
+  return false;
+}
+// Stufe 2c: Die Kamera soll bei p stehen und auf z (Figur) schauen. Der Strahl von z zu p endet 0,25 m vor dem ersten festen Teil (treppeFest). Wird er dabei kürzer als 70 %, versucht sie es
+// 1 m tiefer (unter der Galerie), 1,2 m und 2,4 m höher und nimmt den ersten Platz, der weit genug frei ist (sonst den mit dem längsten Strahl). Steht sie dann in einem Glasgeländer, rückt sie
+// auf dem Strahl davor. platte wie bei treppeFest; varianten = false: nur kürzen (für die schon geglättete Kamera). p wird verändert und zurückgegeben. Reine Rechnung, geprüft mit werkzeug/pruefe-kamera-2c.mjs.
+export function kameraFrei(h, z, p, platte = true, varianten = true) {
+  if (!h.treppe) return p;
+  const yMax = h.kasten ? h.kasten.yMax : 99, strahl = (q) => {
+    const dx = q.x - z.x, dy = q.y - z.y, dz = q.z - z.z, L = Math.hypot(dx, dy, dz), n = Math.max(1, Math.ceil(L / 0.08));
+    let s = 1; for (let i = 1; i <= n; i++) { const u = i / n; if (treppeFest(h, z.x + dx * u, z.y + dy * u, z.z + dz * u, 0.25, false, platte)) { s = Math.max(0, (i - 1) / n - 0.25 / Math.max(0.25, L)); break; } }
+    return { s, L, dx, dy, dz };
+  };
+  let best = null;
+  for (const hoch of varianten ? [0, -1.0, 1.2, 2.4] : [0]) {
+    const q = { x: p.x, y: Math.min(yMax, p.y + hoch), z: p.z }, e = strahl(q);
+    if (!best || e.s * e.L > best.e.s * best.e.L + 0.3) best = { q, e };
+    if (e.s >= 0.7) { best = { q, e }; break; }
+  }
+  const { e } = best; let s = e.s;
+  while (s > 0 && treppeFest(h, z.x + e.dx * s, z.y + e.dy * s, z.z + e.dz * s, 0.2, true, platte)) s = Math.max(0, s - 0.05);
+  p.x = z.x + e.dx * s; p.y = z.y + e.dy * s; p.z = z.z + e.dz * s;
+  return p;
+}
+// Stufe 2c: Kamera auf der Treppe. kamW wie beim Gehen (Winkel um die Figur), der Arm ist kürzer und höher als in der Halle, der Blick geht auf die Figur; kameraFrei hält sie von Säule, Stufen,
+// Platte und Brücke fern und aus den Glasgeländern. Reine Rechnung, geprüft mit werkzeug/pruefe-kamera-2c.mjs.
+export function treppenKamera(h, F, kamW, kamZ, nick) {
+  const k = h.kasten, Fy = F.y || 0, L = 4.4 * kamZ, phi = klemme(0.4 - (nick || 0) * 0.9, 0.05, 1.2), dx = Math.sin(kamW), dz = Math.cos(kamW), z = { x: F.x, y: Fy + 1.3, z: F.z };
+  const p = { x: klemme(F.x + dx * L * Math.cos(phi), k.xMin, k.xMax), y: Math.min(k.yMax, z.y + L * Math.sin(phi)), z: klemme(F.z + dz * L * Math.cos(phi), k.zMin, k.zMax) };
+  kameraFrei(h, z, p, true);
+  return { pos: p, blick: { x: F.x - dx * 0.6, y: Fy + 1.0 + (nick || 0) * 2.5, z: F.z - dz * 0.6 }, s: 1 };
+}
+// Galerie (Stufe 2a) für die Kamera beim Gehen unten: Sie bleibt unter der Platte (und der Brücke), die Sicht von der Figur (Augenhöhe 1,35 m) zur Kamera geht nie durch die Platte.
+// Stufe 2c: Danach hält sie Abstand zur Wendeltreppe (Säule und Stufen, kameraFrei). p wird verändert und zurückgegeben. Reine Rechnung, geprüft mit werkzeug/pruefe-kamera-2c.mjs.
 export function hausKamera(h, F, p) {
   const g = h.galerie, t = h.treppe; if (!g) return p;
-  const m = 0.3, AUG = 1.35, OBEN = g.unten - 0.25, unterGal = (x, z) => x > g.xMin - m && x < g.xMax + m && z > g.zMin - m && z < g.zMax + m;
-  const ueberTreppe = () => t && p.x < t.xMax + 0.2 && p.z > t.zOben && p.z < t.zUnten + 0.3, stufe = (z) => t.hoehe * klemme((t.zUnten - z) / (t.zUnten - t.zOben), 0, 1);
-  if (ueberTreppe() && p.y < stufe(p.z) + 0.5) p.y = stufe(p.z) + 0.5;
-  for (let i = 1; i <= 16; i++) {   // die Strecke Figur → Kamera in 16 Schritten: wo sie unter der Galerie liegt, darf sie höchstens bis knapp unter die Platte steigen
+  const m = 0.3, AUG = 1.35, OBEN = g.unten - 0.25, b = t && t.bruecke, im = (r, x, z) => r && x > r.xMin - m && x < r.xMax + m && z > r.zMin - m && z < r.zMax + m, unterGal = (x, z) => im(g, x, z) || im(b, x, z);
+  for (let i = 1; i <= 16; i++) {   // die Strecke Figur → Kamera in 16 Schritten: liegt ein Stück unter der Platte, darf die Kamera nur so hoch, dass die Sicht dort unter der Platte bleibt
     const u = i / 16, x = F.x + (p.x - F.x) * u, z = F.z + (p.z - F.z) * u;
     if (unterGal(x, z)) { const yMax = AUG + (OBEN - AUG) / u; if (p.y > yMax) p.y = yMax; }
   }
-  if (ueberTreppe() && p.y < stufe(p.z) + 0.3) p.x = t.xMax + 0.25;
+  if (t) kameraFrei(h, { x: F.x, y: AUG, z: F.z }, p, false, false);   // unten nur kürzen (höher ginge sie in die Platte)
   return p;
 }
 // Kreis der Kamera um die Station (Mitte, Radius r, Winkel w, Höhe y, Sicht fov in Grad). Stößt der Kreis an eine Wand, rückt die Kamera näher an die Figur heran; die Sicht wird dann weiter,
@@ -79,19 +134,20 @@ export function folgeKamera(h, F, kamW, kamZ, spieler, nick) {
   // Live-Gym (10.11.2026): wie in einem Spiel in dritter Person, Kamera hinter und etwas über der Figur, der Blick geht weit in die Halle (Vorlage: Figur unten in der Mitte, Horizont im oberen Drittel).
   // nick hebt den Blick (positiv: nach oben sehen, die Kamera geht dabei tiefer), bleibt stehen, bis man ihn wieder ändert
   if (spieler === 'live') {
-    const L = 8.2 * kamZ, phi = klemme(0.17 - (nick || 0) * 0.9, -0.12, 1.15), y = 1.35 + L * Math.sin(phi), hz = L * Math.cos(phi);   // 16.11.: weiter hinten und etwas höher (Devin: „bessere POV von hinten“), die Figur ist kleiner, man sieht die Halle
+    const Fy = F.y || 0, L = 8.2 * kamZ, phi = klemme(0.17 - (nick || 0) * 0.9, -0.12, 1.15), y = Fy + 1.35 + L * Math.sin(phi), hz = L * Math.cos(phi);   // Stufe 2c: Fy = Höhe der Figur (oben auf der Galerie GAL_Y)   // 16.11.: weiter hinten und etwas höher (Devin: „bessere POV von hinten“), die Figur ist kleiner, man sieht die Halle
     // 27.11.2026 (Strand-Gym Stufe 1, Glas): Die Figur darf bis an die Scheibe, näher als der Rand, in dem die Kamera bleibt. Darum beginnt der Arm an der Figur, in den Kasten geholt
     // (ohne Sprung an dessen Rand). Bleibt hinter der Figur weniger als 0,95 m Platz (das gab es vorher nie), steigt die Kamera höher und schaut zur Figur hinunter: So sitzt sie nie in ihr.
     const k = h.kasten, vx = klemme(F.x, k.xMin, k.xMax), vz = klemme(F.z, k.zMin, k.zMax);
     const p = kameraImRaum(h, { x: vx, z: vz }, { x: vx + dx * hz, y, z: vz + dz * hz }), vor = 4 * Math.max(0.35, p.s);
-    const blick = { x: F.x - dx * vor, y: 1.35 - (y - 1.35) * 0.6 + (nick || 0) * 3, z: F.z - dz * vor };
+    const blick = { x: F.x - dx * vor, y: Fy + 1.35 - (y - Fy - 1.35) * 0.6 + (nick || 0) * 3, z: F.z - dz * vor };
     const l = Math.hypot(p.x - F.x, p.z - F.z), L0 = 0.95;
     if (l < L0) {
-      const u = 1 - l / L0, D = Math.hypot(L0, p.y - 1.35) + u * 1.7, g = u * u * (3 - 2 * u);
-      p.y = Math.min(k.yMax, Math.max(p.y, 1.35 + Math.sqrt(Math.max(0, D * D - l * l))));
-      blick.x += (F.x - dx * 0.35 - blick.x) * g; blick.y += (1.0 - blick.y) * g; blick.z += (F.z - dz * 0.35 - blick.z) * g;
+      const u = 1 - l / L0, D = Math.hypot(L0, p.y - Fy - 1.35) + u * 1.7, g = u * u * (3 - 2 * u);
+      p.y = Math.min(k.yMax, Math.max(p.y, Fy + 1.35 + Math.sqrt(Math.max(0, D * D - l * l))));
+      blick.x += (F.x - dx * 0.35 - blick.x) * g; blick.y += (Fy + 1.0 - blick.y) * g; blick.z += (F.z - dz * 0.35 - blick.z) * g;
     }
-    hausKamera(h, F, p);   // Stufe 2a: unter der Galerie bleiben, nie durch die Platte sehen, über der Treppe bleiben
+    if (Fy > 0.5) { kameraFrei(h, { x: F.x, y: Fy + 1.35, z: F.z }, p, true); p.x = klemme(p.x, k.xMin, k.xMax); p.z = klemme(p.z, k.zMin, k.zMax); }   // Stufe 2c: oben auf der Galerie nie in die Platte, nie durch sie hindurch, im Raum
+    else hausKamera(h, F, p);   // Stufe 2a: unter der Galerie bleiben, nie durch die Platte sehen; Stufe 2c: Abstand zur Wendeltreppe
     return { pos: p, blick, s: p.s };
   }
   const arm = spieler ? { h: 4.5 * kamZ, y: 0.9 + 3.5 * kamZ, voraus: 0.9, ziel: 0.95 } : { h: 6 * kamZ, y: 4.4 * kamZ, voraus: 0.5, ziel: 0.8 };   // eigener Charakter: groß im Bild
@@ -964,7 +1020,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
 
   /* ---------- Waage im Eingang (09.11.2026, Devin: „im Eingang eine Waage … wenn du da draufgehst, kommst du in den Statusbereich“): zeigt den Spielstand, nie das Körpergewicht ---------- */
   const waage = status ? { pos: V(halle.waage.x, 0, halle.waage.z), r: halle.waage.r, istWaage: true, schild: null } : null;
-  const boote = [], hindernisse = [];   // Live-Gym: Boote auf dem Meer; Hindernisse, durch die die Figur nicht läuft ({ x, z, r } Kreis oder { box: [x0, x1, z0, z1] })
+  const boote = [], hindernisse = [], hindernisseOben = [];   // Stufe 2c: hindernisseOben gelten auf der Galerie;   // Live-Gym: Boote auf dem Meer; Hindernisse, durch die die Figur nicht läuft ({ x, z, r } Kreis oder { box: [x0, x1, z0, z1] })
   let sprint = false;   // Live-Gym: rennen (Shift am PC, Knüppel ganz an den Rand ziehen am Handy)   // Live-Gym: Boote auf dem Meer, schaukeln leicht
   const LOUNGE_Z = halle.spiegel.z - halle.spiegel.laenge / 2 - 3.2 - FACH;   // Live-Gym: Lounge und Leuchtschrift an der linken Wand, zwischen den DK-Tafeln
   let waageSchirmMalen = () => {};
@@ -1060,7 +1116,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
      (die Treppe ist in 2a nicht begehbar). Wenige Zeichenaufrufe: Platte 1 Netz (Farben je Seite), Stufen, Geländer und Handläufe 1 Netz (Farben je Punkt), Glas 1 Netz, Stützen 1 Netz (einzeln
      ausblendbar), Lichtleiste unter der Kante 2. Stufen, Geländer, Glas und Stützen liegen auf Ebene 2: Der Marmorboden spiegelt sie nicht (spart dort einen Durchgang), Kamera und Wandspiegel sehen sie. ---------- */
   let saeulenNah = null, pflanzenTest = null; const saeulenOrte = [], GROSS_Z = [];   // GROSS_Z (Stufe 2b): Plätze der großen Poster über der Galerie
-  const treppeHoehe = (z) => (halle.treppe ? halle.treppe.hoehe * klemme((halle.treppe.zUnten - z) / (halle.treppe.zUnten - halle.treppe.zOben), 0, 1) : 0);
+  const treppeHoehe = (z) => (halle.treppe && z > halle.treppe.zOben - 0.2 && z < halle.treppe.zUnten + 0.2 ? halle.treppe.hoehe : 0);   // Stufe 2c: an der Wand neben der Wendeltreppe erst über ihr
   if (halle.galerie) {
     const G = halle.galerie, T = halle.treppe, gx0 = -BREITE / 2, gx1 = G.xMax, gz0 = zEnde, gz1 = G.zMax, gzM = (gz0 + gz1) / 2, gL = gz1 - gz0;
     const BETON = GOLD ? '#36373B' : '#C9C7C2', BETON_HELL = GOLD ? '#4B4C51' : '#DFDDD8', STAHL = GOLD ? '#141519' : '#3B3E45', LAUF = hexMisch(GOLD ? '#2A2B30' : '#4A4D55', WA, 0.25);
@@ -1077,28 +1133,43 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     // Platte: oben ein dunkler Boden, unten die Decke der Halle, Kanten aus Beton (eine Kiste, ein Stoff)
     { const s = sammel(), farben = [BETON, BETON, GOLD ? '#2B2723' : '#B7A68F', ST.decke, BETON, BETON];
       s.dazu(new THREE.BoxGeometry(gx1 - gx0, GAL_D, gL), lage((gx0 + gx1) / 2, GAL_Y - GAL_D / 2, gzM), (f) => farben[f]); raum.add(s.netz(wandM)); }
-    // Stufen (bis zum Boden gefüllt, Beton), Geländer, Handläufe, Pfosten, Glastor-Rahmen
-    const stahl = sammel(), glas = sammel(), lauf = TREPPE_AUF, auf = T.hoehe / T.n, tx = (T.xMin + T.xMax) / 2, tb = T.xMax - T.xMin;
-    for (let i = 0; i < T.n; i++) stahl.dazu(new THREE.BoxGeometry(tb, (i + 1) * auf, lauf), lage(tx, (i + 1) * auf / 2, T.zUnten - (i + 0.5) * lauf), (f) => (f === 2 ? BETON_HELL : BETON));
-    const tLang = Math.hypot(T.hoehe, T.zUnten - T.zOben), tWinkel = Math.atan2(T.hoehe, T.zUnten - T.zOben), qT = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), tWinkel), tzM = (T.zUnten + T.zOben) / 2;
-    const gx = T.xMax - 0.04;   // Geländer der Treppe auf der Seite zur Halle
-    stahl.dazu(new THREE.BoxGeometry(0.07, 0.06, tLang), lage(gx, T.hoehe / 2 + 1.05, tzM, qT), LAUF);
-    stahl.dazu(new THREE.BoxGeometry(0.05, 0.3, tLang), lage(T.xMax + 0.02, T.hoehe / 2 - 0.05, tzM, qT), STAHL);   // Wange aus Stahl an der Seite
-    for (let z = T.zUnten - 0.2; z > T.zOben + 0.2; z -= 1.45) stahl.dazu(new THREE.BoxGeometry(0.05, 1.05, 0.05), lage(gx, treppeHoehe(z) + 0.53, z), STAHL);
-    { const y0 = 0.02, y1 = 1.02, p = new Float32Array([gx, y0, T.zUnten, gx, y1, T.zUnten, gx, T.hoehe + y1, T.zOben, gx, T.hoehe + y0, T.zOben]), q = new THREE.BufferGeometry();
-      q.setAttribute('position', new THREE.BufferAttribute(p, 3)); q.setIndex([0, 1, 2, 0, 2, 3]); glas.dazu(q, new THREE.Matrix4(), '#ffffff'); }
-    // Glastor unten an der Treppe (geschlossen: oben geht es in 2a nicht weiter)
-    const torZ = T.zUnten + 0.12;
-    glas.dazu(new THREE.PlaneGeometry(tb - 0.1, 1.05), lage(tx, 0.6, torZ), '#ffffff');
-    for (const [b, h, x, y] of [[tb, 0.05, tx, 1.12], [tb, 0.05, tx, 0.07], [0.05, 1.1, T.xMin + 0.03, 0.6], [0.05, 1.1, T.xMax - 0.03, 0.6]]) stahl.dazu(new THREE.BoxGeometry(b, h, 0.05), lage(x, y, torZ), STAHL);
-    // Geländer der Galerie: an der Kante zur Halle und am vorderen Ende (dort, wo die Treppe nicht ankommt)
-    const kx = gx1 - 0.06, kz = gz1 - 0.06, GY = GAL_Y;
-    glas.dazu(new THREE.PlaneGeometry(gL - 0.15, 1.0), lage(kx, GY + 0.52, gzM + 0.07, new THREE.Quaternion().setFromAxisAngle(Y, Math.PI / 2)), '#ffffff');
-    glas.dazu(new THREE.PlaneGeometry(gx1 - T.xMax, 1.0), lage((T.xMax + gx1) / 2, GY + 0.52, kz), '#ffffff');
-    stahl.dazu(new THREE.BoxGeometry(0.07, 0.06, gL - 0.15), lage(kx, GY + 1.07, gzM + 0.07), LAUF);
-    stahl.dazu(new THREE.BoxGeometry(gx1 - T.xMax, 0.06, 0.07), lage((T.xMax + gx1) / 2, GY + 1.07, kz), LAUF);
-    for (let z = gz1 - 0.06; z > gz0 + 0.3; z -= 1.5) stahl.dazu(new THREE.BoxGeometry(0.05, 1.05, 0.05), lage(kx, GY + 0.53, z), STAHL);
-    for (let x = T.xMax + 0.05; x < gx1; x += 1.4) stahl.dazu(new THREE.BoxGeometry(0.05, 1.05, 0.05), lage(x, GY + 0.53, kz), STAHL);
+    // Stufe 2c: Wendeltreppe. Säule, 24 Stufen als Keile um die Säule (3,5 cm Vorsprung über die Stufe darunter), außen ein Glasband mit Handlauf und Pfosten; Absatz zur Galerie (Brücke).
+    const stahl = sammel(), glas = sammel(), auf = T.hoehe / T.n, dW = T.dreh / T.n, B = T.bruecke;
+    const wp = (w, r, y) => V(T.mx + Math.sin(w) * r, y, T.mz + Math.cos(w) * r), tang = (w) => V(Math.cos(w), 0, -Math.sin(w));
+    const stab = (p0, p1, d, farbe) => { const r = p1.clone().sub(p0), l = r.length(); stahl.dazu(new THREE.BoxGeometry(d, d, l), new THREE.Matrix4().compose(p0.clone().add(p1).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), r.normalize()), V(1, 1, 1)), farbe); };
+    const keil = (a0, a1, r0, r1, y0, y1, farben) => {   // Keil als Vierecke (je 4 Ecken, außen gegen den Uhrzeigersinn); farben(Seite): 0 oben, 1 unten, 2 außen, 3 innen, 4 Anfang, 5 Ende
+      const pos = [], idx = [], seiten = [], S = 3;
+      const viereck = (a, b, c, d, n, seite) => { const k = pos.length / 3, e1 = b.clone().sub(a), e2 = c.clone().sub(a), dreh = e1.cross(e2).dot(n) < 0; for (const v of dreh ? [a, d, c, b] : [a, b, c, d]) pos.push(v.x, v.y, v.z); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); seiten.push(seite); };
+      for (let j = 0; j < S; j++) {
+        const wa = a0 + (a1 - a0) * j / S, wb = a0 + (a1 - a0) * (j + 1) / S, wm = (wa + wb) / 2, rad = V(Math.sin(wm), 0, Math.cos(wm));
+        viereck(wp(wa, r0, y1), wp(wa, r1, y1), wp(wb, r1, y1), wp(wb, r0, y1), V(0, 1, 0), 0);
+        viereck(wp(wa, r0, y0), wp(wb, r0, y0), wp(wb, r1, y0), wp(wa, r1, y0), V(0, -1, 0), 1);
+        viereck(wp(wa, r1, y0), wp(wb, r1, y0), wp(wb, r1, y1), wp(wa, r1, y1), rad, 2);
+        viereck(wp(wa, r0, y0), wp(wa, r0, y1), wp(wb, r0, y1), wp(wb, r0, y0), rad.clone().negate(), 3);
+      }
+      viereck(wp(a0, r0, y0), wp(a0, r1, y0), wp(a0, r1, y1), wp(a0, r0, y1), tang(a0).negate(), 4);
+      viereck(wp(a1, r0, y0), wp(a1, r0, y1), wp(a1, r1, y1), wp(a1, r1, y0), tang(a1), 5);
+      const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setIndex(idx);
+      stahl.dazu(q, new THREE.Matrix4(), (f) => farben(seiten[f]));
+    };
+    stahl.dazu(new THREE.CylinderGeometry(T.rI, T.rI, T.saeule, 18), lage(T.mx, T.saeule / 2, T.mz), STAHL);   // Säule (oben Pfosten des Handlaufs)
+    const sn = T.sinn || 1, nase = sn > 0 ? 4 : 5;   // die Vorderkante (zur Stufe darunter, 3,5 cm vorstehend) dunkel
+    for (let i = 0; i < T.n; i++) keil(sn > 0 ? T.w0 + i * dW - 0.035 : T.w0 - (i + 1) * dW, sn > 0 ? T.w0 + (i + 1) * dW : T.w0 - i * dW + 0.035, T.rI - 0.01, T.rA, (i + 1) * auf - 0.06, (i + 1) * auf, (s) => (s === 0 ? BETON_HELL : s === nase ? LAUF : BETON));
+    const rG = T.rA - 0.05, band = [], hand = [];
+    for (let i = 0; i <= T.n; i++) { const w = T.w0 + sn * i * dW, y = i * auf; band.push(wp(w, rG, y + 0.06), wp(w, rG, y + 1.0)); hand.push(wp(w, rG, y + 1.05)); if (i % 2 === 0 && i < T.n) stab(wp(w, rG, y), wp(w, rG, y + 1.05), 0.045, STAHL); }
+    for (let i = 0; i < T.n; i++) stab(hand[i], hand[i + 1], 0.06, LAUF);
+    { const pos = [], idx = []; band.forEach((v) => pos.push(v.x, v.y, v.z)); for (let i = 0; i < T.n; i++) { const k = i * 2; idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
+      const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setIndex(idx); glas.dazu(q, new THREE.Matrix4(), '#ffffff'); }
+    { const farben = [BETON, BETON, GOLD ? '#2B2723' : '#B7A68F', ST.decke, BETON, BETON];   // Absatz wie die Platte
+      stahl.dazu(new THREE.BoxGeometry(B.xMax - B.xMin, GAL_D, B.zMax - B.zMin), lage((B.xMin + B.xMax) / 2, GAL_Y - GAL_D / 2, (B.zMin + B.zMax) / 2), (f) => farben[f]); }
+    // Glasgeländer oben (Galerie zur Halle, vorn neben dem Absatz, Absatz zur Säule hin und das Stück zwischen Treppe und Wand): Glas, Handlauf, Pfosten
+    const GY = GAL_Y;
+    for (const [x0, z0, x1, z1] of G.gelaender) {
+      const L = Math.hypot(x1 - x0, z1 - z0), q = new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(-(z1 - z0), x1 - x0)), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      glas.dazu(new THREE.PlaneGeometry(L, 1.0), lage(mx, GY + 0.52, mz, q), '#ffffff');
+      stahl.dazu(new THREE.BoxGeometry(L, 0.06, 0.07), lage(mx, GY + 1.07, mz, q), LAUF);
+      const k = Math.max(1, Math.round(L / 1.45)); for (let j = 0; j <= k; j++) stahl.dazu(new THREE.BoxGeometry(0.05, 1.05, 0.05), lage(x0 + (x1 - x0) * j / k, GY + 0.53, z0 + (z1 - z0) * j / k), STAHL);
+    }
     const stahlNetz = stahl.netz(wandM), glasNetzM = glas.netz(glasM);
     // Stützen: runde Stahlstützen unter der Kante, alle FACH Meter; eine Stütze nah an der Kamera wird ausgeblendet (sie stünde sonst als Balken im Bild)
     for (let z = gz1 - 0.2; z > gz0 + 0.8; z -= FACH) saeulenOrte.push([gx1 - 0.25, z]);
@@ -1108,26 +1179,27 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     saeulenNah = (k) => { let neu = false; saeulenOrte.forEach(([x, z], i) => { const w = Math.hypot(k.x - x, k.z - z) < 0.9 && k.y < G.unten; if (w !== weg[i]) { weg[i] = w; saeuleSetzen(i); neu = true; } }); if (neu) saeulen.instanceMatrix.needsUpdate = true; };
     for (const me of [stahlNetz, glasNetzM, saeulen]) { me.layers.set(2); raum.add(me); }
     leiste(true, gL - 0.4, gx1 - 0.12, G.unten - 0.05, gzM);   // warme Lichtlinie unter der Kante der Galerie
-    // Stufe 2b (30.11.2026): Die Galerie ist eingerichtet, man sieht von unten, dass hier trainiert wird: Bänke, Matten, eine Kurzhantel-Ablage (ein Netz, Ebene 2). Sie bleibt nicht begehbar.
+    // Stufe 2b (30.11.2026): Die Galerie ist eingerichtet, man sieht von unten, dass hier trainiert wird: Bänke, Matten, eine Kurzhantel-Ablage (ein Netz, Ebene 2).
+    // Stufe 2c: Die Galerie ist begehbar; Bänke und Ablagen sind Hindernisse oben (Matten liegen flach). Hinten bleiben 6 m frei für die Sauna (Stufe 2d), darum beginnt die Einrichtung erst 7,3 m vor der Rückwand.
     { const ein = sammel(), PAD = GOLD ? '#1E2026' : '#2E3138', MATTE = hexMisch(GOLD ? '#2B2D33' : '#8E9097', WA, 0.3), HG = GAL_Y;
-      const drin = (z) => z > gz0 + 1.2 && z < gz1 - 1;
+      const drin = (z) => z > gz0 + 7.3 && z < gz1 - 1;   // Stufe 2c: vorher gz0 + 1,2
       // Änderung 30.11. (Hauptsitzung): oben bleibt an der Kante ein freier Gang von mindestens 1,2 m (hier rund 2,4 m), Möbel und Pflanzen stehen an der Wand, zwischen den großen Postern
       for (let z = gz1 - 7.8; drin(z); z -= 9) {   // Hantelbank: Polster, zwei Füße
-        ein.dazu(new THREE.BoxGeometry(0.42, 0.1, 1.25), lage(-12.75, HG + 0.45, z), PAD);
+        ein.dazu(new THREE.BoxGeometry(0.42, 0.1, 1.25), lage(-12.75, HG + 0.45, z), PAD); hindernisseOben.push({ box: [-12.96, -12.54, z - 0.63, z + 0.63] });
         for (const dz of [-0.45, 0.45]) ein.dazu(new THREE.BoxGeometry(0.36, 0.4, 0.06), lage(-12.75, HG + 0.2, z + dz), LAUF);
       }
       for (let z = gz1 - 10; drin(z); z -= 18) ein.dazu(new THREE.BoxGeometry(0.95, 0.03, 1.9), lage(-12.75, HG + 0.015, z), MATTE);   // Matten
       for (let z0 = gz1 - 19; drin(z0 - 1.1); z0 -= 18) {   // Kurzhantel-Ablage an der Wand: Gestell und sechs Paar Hanteln
-        ein.dazu(new THREE.BoxGeometry(0.5, 0.05, 2.2), lage(-13.45, HG + 0.62, z0), STAHL);
+        ein.dazu(new THREE.BoxGeometry(0.5, 0.05, 2.2), lage(-13.45, HG + 0.62, z0), STAHL); hindernisseOben.push({ box: [-13.72, -13.18, z0 - 1.1, z0 + 1.1] });
         for (const dz of [-1.05, 1.05]) ein.dazu(new THREE.BoxGeometry(0.05, 0.62, 0.05), lage(-13.45, HG + 0.31, z0 + dz), STAHL);
         for (let i = 0; i < 6; i++) for (const dx of [-0.13, 0.13]) { const r = 0.05 + i * 0.008; ein.dazu(new THREE.CylinderGeometry(r, r, 0.07, 10), lage(-13.45 + dx, HG + 0.65 + r, z0 - 0.9 + i * 0.36, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)), GOLD ? '#1A1B1F' : '#2B2D32'); }
       }
       const einNetz = ein.netz(wandM); einNetz.layers.set(2); raum.add(einNetz); }
-    for (let z = gz1 - 3; z > gz0 + 3; z -= 9) GROSS_Z.push(z);   // große Poster über der Galerie (an der linken Wand)
-    // Hindernisse: Stützen, Treppe samt Raum darunter und Tor (die Figur läuft nicht hinein)
+    for (let z = gz1 - 3; z > gz0 + 7.2; z -= 9) GROSS_Z.push(z);   // Stufe 2c: nicht an der Wand der Sauna-Fläche (hinten 6 m)   // große Poster über der Galerie (an der linken Wand)
+    // Hindernisse: Stützen und die Wendeltreppe samt Raum darunter (die Figur läuft nicht hinein; Stufe 2c: hinauf geht es nur über den Treppen-Modus)
     // Abstand wie an der Glasfront: Der Körper reicht beim Gehen rund 0,5 m vor die Körpermitte (Hand, Fußspitze), darum halten Stützen und die Stirn der Treppe mehr Abstand als die Figur breit ist
     for (const [x, z] of saeulenOrte) hindernisse.push({ x, z, r: 0.5 });
-    hindernisse.push({ box: [-BREITE / 2, T.xMax + 0.4, T.zOben - 0.6, zAnfang] });
+    hindernisse.push({ x: T.mx, z: T.mz, r: T.rA + 0.2, treppe: true });
   }
   /* ---------- Poster an den Wänden (10.11.2026, Devin: „irgendwelche Bodybuilder an der Wand“): die eigene Figur in vier Posen, beim Laden einmal gerendert (in einen Teil des Bildschirms, ausgelesen,
      mit Rahmen, DK und Namen auf eine Leinwand gemalt). Keine Bilddateien, keine echten Personen. Plätze: Eingangs- und Zielwand außen neben den DK-Tafeln, links an freien Wandstücken. Nicht im PR-Raum. */
@@ -1284,7 +1356,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   let tuerEin = spieler ? 1 : 0, tuerEinZiel = tuerEin, tuerSicht = false, reach = 0, reachZiel = 0, einstiegLaeuft = !spieler;   // Eingangstür (0 zu, 1 auf), Blick von draußen auf die Tür, Hand zum Türgriff
   const legeHalle = (p, w) => {
     const delta = w - hallenWinkel; hallenWinkel = w;
-    raum.rotation.y = -w; raum.position.set(p.x, 0, p.z).applyAxisAngle(Y, -w).negate(); raum.updateMatrixWorld(true); himmel.rotation.y = -w;   // die Sonne bleibt am selben Platz der Halle
+    raum.rotation.y = -w; raum.position.set(p.x, p.y || 0, p.z).applyAxisAngle(Y, -w).negate();   /* Stufe 2c: die Halle sinkt, wenn die Figur höher steht (Treppe, Galerie) */ raum.updateMatrixWorld(true); himmel.rotation.y = -w;   // die Sonne bleibt am selben Platz der Halle
     if (delta) for (const l of lichter) l.position.applyAxisAngle(Y, -delta);
   };
   const legeKamera = () => {
@@ -1294,16 +1366,16 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   };
   const verfolgen = () => {
     if (LIVE || PRK) {   // PR-Raum (29.11.): dieselbe Kamera wie in der Halle, auch mit eigenem Charakter
-      const k = folgeKamera(halle, F, kamW, kamZ, 'live', kamNick), p = V(k.pos.x, k.pos.y, k.pos.z);
+      const k = trep ? treppenKamera(halle, F, kamW, kamZ, kamNick) : folgeKamera(halle, F, kamW, kamZ, 'live', kamNick), p = V(k.pos.x, k.pos.y, k.pos.z);   // Stufe 2c: auf der Treppe eigene Kamera
       // Live-Gym (Devin: „Kamera wie im Spiel … geht nie durch Wände oder Geräte“): Steht zwischen Figur und Kamera ein Gerät, Möbel oder eine Statue (unter 2,6 m Höhe), rückt die Kamera davor heran
       const dx = p.x - F.x, dz = p.z - F.z, L = Math.hypot(dx, dz); let frei = 1;
-      if (L > 0.5) for (let t = 1.0 / L; t <= 1; t += 0.15 / L) {
+      if (L > 0.5 && ebene === 'unten') for (let t = 1.0 / L; t <= 1; t += 0.15 / L) {
         const x = F.x + dx * t, z = F.z + dz * t, y = 1.35 + (p.y - 1.35) * t; if (y > 2.6) break;
         const drin = stationen.some((s) => s.i !== aktiv && Math.hypot(x - s.pos.x, z - s.pos.z) < 1.25) || hindernisse.some((h) => (h.box ? x > h.box[0] - 0.2 && x < h.box[1] + 0.2 && z > h.box[2] - 0.2 && z < h.box[3] + 0.2 : Math.hypot(x - h.x, z - h.z) < h.r + 0.2));
         if (drin) { frei = Math.max(1.3 / L, t - 0.2 / L); break; }
       }
       if (frei < 1) { p.x = F.x + dx * frei; p.z = F.z + dz * frei; p.y = 1.35 + (p.y - 1.35) * frei + (1 - frei) * 0.9; }   // näher heran und etwas höher, so bleibt die Figur im Bild
-      if (liveKegel) for (let i = 0; i < lampeKegel.count; i++) { const o = lampenOrte[i]; if (Math.hypot(p.x - o[0], p.z - o[1]) < 0.8 && p.y > LAMPE_Y - 0.55) p.y = LAMPE_Y - 0.55; }   // Stufe 2b: nicht durch Hängelampen und ihre Schnüre
+      if (liveKegel) for (let i = 0; i < lampeKegel.count; i++) { const o = lampenOrte[i]; if (Math.hypot(p.x - o[0], p.z - o[1]) < 0.8 && p.y > LAMPE_Y - 0.55 && LAMPE_Y - 0.55 > (F.y || 0) + 1.6) p.y = LAMPE_Y - 0.55; }   // Stufe 2b: nicht durch Hängelampen und ihre Schnüre
       return { pos: p, blick: V(k.blick.x, k.blick.y, k.blick.z), fov: hochkant() ? 68 : 54 };
     }
     const k = folgeKamera(halle, F, kamW, kamZ, !!spieler);   // geht nie durch eine Wand, nie über die Decke; dein Charakter ist groß im Bild
@@ -1332,7 +1404,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     for (const s of stationen) if (s.veraltet) { s.veraltet = false; geraetBauen(s); }   // PR-Raum: Das Gerät zeigt jetzt die neuen Scheiben
     a.figur.hutFest = null; a.figur.hutKorr = null;   // zwischen den Stationen sitzt der Hut wieder auf dem Kopf
     if (a.figur.hut) { a.figur.hut.visible = !a.figur.ohneHut; if (a.figur.haarAnzeige) a.figur.haarAnzeige(); }
-    F.set(p.x, 0, p.z); H = zielH = w; legeHalle(F, 0); spielerRing.visible = true; if (namensTafel) namensTafel.visible = true;
+    F.set(p.x, 0, p.z); ebene = 'unten'; trep = null; H = zielH = w; legeHalle(F, 0); spielerRing.visible = true; if (namensTafel) namensTafel.visible = true;
   }
   const offeneZahl = () => stationen.filter((s) => !s.fertig).length;
   const naechste = () => { if (pr) return null; const s = stationen.find((x) => !x.fertig); return s ? s.i : null; };   // im PR-Raum gibt es keine Reihenfolge, die Tür ist offen
@@ -1363,9 +1435,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   }
   wurzel.dkTest = () => {   // nur lesen, für den Rundgang am PC
     const n = naechste(), st = n != null ? stationen[n] : null; let sp = null;
-    const r = bild.getBoundingClientRect(), wo = (q) => { const v = raum.localToWorld(q.pos.clone().setY(0.7)).project(a.kamera); return v.z < 1 ? { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } : null; };
+    const r = bild.getBoundingClientRect(), wo = (q, hy) => { const v = raum.localToWorld(q.pos.clone().setY(hy == null ? 0.7 : hy)).project(a.kamera);   /* Stufe 2c: Höhe wählbar */ return v.z < 1 ? { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } : null; };
     if (st) sp = wo(st);
-    return { x: F.x, z: F.z, kamW, modus, n, sp, alle: stationen.map((q) => ({ i: q.i, fertig: !!q.fertig, sp: wo(q) })) };
+    return { x: F.x, z: F.z, kamW, modus, n, sp, alle: stationen.map((q) => ({ i: q.i, fertig: !!q.fertig, sp: wo(q) })), ebene, y: F.y, tipp: letzterTipp, gang: !!gang, aktiv, treppeSp: treppeZiel ? (ebene === 'unten' ? wo(treppeZiel) : wo({ pos: V(TR.mx, 0, TR.mz).setY(0) }, TR.hoehe - 1.2)) : null };   // Stufe 2c: Ebene, Höhe, Treppe im Bild (oben ein Punkt weiter oben in der Treppe)
   };
   function modusSetzen(m) {
     modus = m; if (m !== 'gehen') kamDreh = null;
@@ -1376,7 +1448,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   function pop(klein, gross) {
     popEl.textContent = ''; popEl.append(el('small', null, klein), gross); popEl.classList.remove('an'); void popEl.offsetWidth; popEl.classList.add('an');
   }
-  function lauf(punkte2, dann) { gang = { punkte: punkte2, i: 0, dann, v: (gang && gang.v) || gehV || 0 }; }   // v: das Tempo läuft weiter, wenn ein neues Ziel kommt
+  function lauf(punkte2, dann) { if (ebene !== 'unten' && TR) nachUnten(); gang = { punkte: punkte2, i: 0, dann, v: (gang && gang.v) || gehV || 0 }; }   // v: das Tempo läuft weiter, wenn ein neues Ziel kommt
   // 17.11. (gleiche Aktion, gleiche Wirkung): Eigene Eingabe (Knüppel, Tasten, Boden antippen) beendet einen Weg, den die Figur von selbst geht (zum Gerät, zur Waage, zum Spiegel, zur Tür).
   // Vorher blieb sie danach im Zustand „läuft“ hängen: Knüppel, großer Knopf und Kreis gingen nicht mehr. Kurz vor dem Ankommen (Kamera fährt schon ans Gerät) zählt die Eingabe nicht.
   function selbstGehen() {
@@ -1818,16 +1890,16 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     // Vorher zählte das erste, dessen unsichtbarer Kreis der Strahl traf: Stand die Kamera an der PR-Tür, ging jedes Antippen zur Tür, und ein Tipp vor ein Gerät zählte auch unter dem Boden.
     let beste = null, bw = 1e9;
     const A = d.x * d.x + d.z * d.z, tBoden = d.y < -1e-6 ? -o.y / d.y : 60, tDach = d.y < -1e-6 && o.y > 3.6 ? (3.6 - o.y) / d.y : 0;
-    if (A > 1e-9) for (const s of [...stationen, ...(waage ? [waage] : []), ...(prT ? [prT] : []), spiegel]) {
+    if (A > 1e-9) for (const s of [...stationen, ...(waage ? [waage] : []), ...(prT ? [prT] : []), spiegel, ...(treppeZiel ? [treppeZiel] : [])]) {   // Stufe 2c: auch die Treppe
       const fx = o.x - s.pos.x, fz = o.z - s.pos.z, t = Math.min(tBoden, Math.max(0.8, tDach, -(fx * d.x + fz * d.z) / A)), ab = Math.hypot(fx + d.x * t, fz + d.z * t);
       const r = s.r || STATION_R;   // der goldene Kreis am Boden und das Gerät darüber
       if (ab < r && ab / r < bw) { bw = ab / r; beste = s; }
     }
-    letzterTipp = beste ? (beste.istSpiegel ? 'spiegel' : beste.istWaage ? 'waage' : beste.istTuer ? 'tuer' : 'station ' + (beste.i + 1)) + ' ' + bw.toFixed(2) : 'nichts';
+    letzterTipp = beste ? (beste.istTreppe ? 'treppe' : beste.istSpiegel ? 'spiegel' : beste.istWaage ? 'waage' : beste.istTuer ? 'tuer' : 'station ' + (beste.i + 1)) + ' ' + bw.toFixed(2) : 'nichts';
     // 27.11. (Strand-Gym Stufe 1): Antippen zeigt nur noch den Weg (Kamera dreht hin, der Name erscheint). Steht die Figur schon dort (2,6 m), geht sie das letzte Stück selbst
-    const nahBei = (s) => Math.hypot(F.x - s.pos.x, F.z - s.pos.z) < 2.6, nameVon = (s) => (s.istSpiegel ? 'Spiegel' : s.istWaage ? 'Waage' : s.istTuer ? 'PR-Raum' : s.u.name);
+    const nahBei = (s) => s.istTreppe || Math.hypot(F.x - s.pos.x, F.z - s.pos.z) < 2.6, nameVon = (s) => (s.istTreppe ? 'Treppe' : s.istSpiegel ? 'Spiegel' : s.istWaage ? 'Waage' : s.istTuer ? 'PR-Raum' : s.u.name);
     if (beste && SELBST && !nahBei(beste)) return wegZeigen(beste.start || beste.pos, nameVon(beste));
-    if (beste) return beste.istSpiegel ? zumSpiegel() : beste.istWaage ? zurWaage() : beste.istTuer ? zurPrTuer() : zurStation(beste.i);
+    if (beste) return beste.istTreppe ? zurTreppe() : beste.istSpiegel ? zumSpiegel() : beste.istWaage ? zurWaage() : beste.istTuer ? zurPrTuer() : zurStation(beste.i);
     if (d.x < -1e-6) {   // die Spiegelwand selbst antippen
       const ts = (spiegelXWand - o.x) / d.x, ys = o.y + d.y * ts, zs = o.z + d.z * ts;
       if (ts > 0 && ys > 0.4 && ys < 3.6 && Math.abs(zs - SP.z) < SP.laenge / 2 + 0.2) return SELBST && !nahBei(spiegel) ? wegZeigen(spiegel.pos, 'Spiegel') : zumSpiegel();
@@ -1963,7 +2035,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   function strichLegen(dt) {
     strichU.zeit.value = STILL ? 0 : zeit;
     const n = naechste(), ziel = n == null ? V(0, 0, zEnde + 0.2) : stationen[n].start;
-    const an = !pr && aktiv == null && modus !== 'station' && Math.hypot(ziel.x - F.x, ziel.z - F.z) > 1.15 && F.z > zEnde + 1.2 ? 1 : 0;
+    const an = !pr && ebene === 'unten' && aktiv == null && modus !== 'station' && Math.hypot(ziel.x - F.x, ziel.z - F.z) > 1.15 && F.z > zEnde + 1.2 ? 1 : 0;
     strichU.sicht.value += (an - strichU.sicht.value) * Math.min(1, dt * (an ? 4 : 9));
     strich.visible = strichU.sicht.value > 0.01;
     if (!strich.visible || !an) return;   // beim Ausblenden bleibt die Linie, wie sie war
@@ -1987,6 +2059,159 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     strichU.laenge.value = L;
   }
 
+  /* ---------- Wendeltreppe und Galerie (Stufe 2c, 30.11.2026, Devin: „Du kannst die Treppe hochgehen … Die Treppe soll so eine Spirale sein“, „Spielvibe … Soll halt alles super funktionieren.“) ----------
+     Ebene der Figur: 'unten' (Hallenboden, F.y = 0), 'treppe' (F.y folgt den Stufen), 'oben' (Galerie und Brücke, F.y = GAL_Y). Unten und oben läuft alles wie bisher auf flachem Boden.
+     Auf der Treppe gilt ein eigener Gang: u = Stufen vom Anfang (−0,75 … n + 0,75; an den Enden stehen beide Füße auf dem Boden oder der Brücke). Knüppel die Treppe hinauf = hinauf, zur Kamera = hinunter
+     (die Kamera steht dabei immer unterhalb der Figur, außen; so bleibt die Richtung eindeutig). Jede Stufe ein Schritt, die Füße stehen flach auf ihrer Stufe, der Körper steigt im Einbeinstand.
+     Bei „Bewegung reduzieren“ gibt es keine Fahrt: Wer die Treppe betritt, steht sofort oben auf der Brücke (oder unten im Gang). */
+  let ebene = 'unten', trep = null, trFuesse = null;
+  const TR = halle.treppe, trAuf = TR ? TR.hoehe / TR.n : 0, trDW = TR ? TR.dreh / TR.n : 0, TR_HOCH = 2.6, TR_RUNTER = 3.0, TR_GANG = 0.3, TR_RAND = 1.25;   // Stufen pro Sekunde; halbe Breite des Gangs zur ersten Stufe
+  const trPunkt = (w, r) => ({ x: TR.mx + Math.sin(w) * r, z: TR.mz + Math.cos(w) * r }), SN = TR ? TR.sinn || 1 : 1, trW = (u) => TR.w0 + SN * u * trDW;   // Winkel der Gehlinie bei u
+  const trHin = (w) => ({ x: SN * Math.cos(w), z: -SN * Math.sin(w) });   // Richtung hinauf an der Stelle w
+  const P0 = TR ? trPunkt(TR.w0, TR.rW) : null, T0 = TR ? trHin(TR.w0) : null, P1 = TR ? trPunkt(trW(TR.n), TR.rW) : null, T1 = TR ? trHin(trW(TR.n)) : null;   // Anfang und Ende mit Richtung hinauf
+  const trUBei = (x, z, w) => SN * winkelDiff(w, Math.atan2(x - TR.mx, z - TR.mz)) / trDW;   // u gegenüber dem Winkel w (nahe daran)
+  const trOben = (k) => (k < 0 ? 0 : k >= TR.n ? TR.hoehe : (k + 1) * trAuf);   // Oberkante der Stufe k (unter 0 der Boden, ab n die Brücke)
+  // Höhe des Körpers: der untere Standfuß; schwingt er, steht die Figur auf dem oberen Fuß und steigt weich eine Stufe (hinunter derselbe Weg rückwärts)
+  const trHoehe = (u) => { const v = u + 0.3, j = Math.floor(v), f = v - j; return klemme((j + glatt(klemme((f - 0.6) / 0.4, 0, 1))) * trAuf, 0, TR.hoehe); };
+  // Ziel eines Fußes auf Stufe k (sg +1 links, dir +1 Blick hinauf): Gehlinie ± 10 cm, Fußmitte 0,045 rad vor der Mitte der Stufe (dort ragt die nächste Stufe nicht darüber, auch nicht über die Schuhspitze),
+  // Knöchel 6 cm hinter der Fußmitte. h = Richtung des Fußes
+  const trFuss = (k, sg, dir) => { const r = TR.rW - sg * dir * SN * 0.1, w = trW(k + 0.5 - (0.045 + dir * 0.06 / r) / trDW), p = trPunkt(w, r); return { x: p.x, y: trOben(k), z: p.z, w, r, h: w + dir * SN * Math.PI / 2 }; };
+  // Fuß der Parität par (0 links: gerade Stufen, 1 rechts: ungerade) bei u: steht auf k für u in [k − 0,3, k + 1,3], schwingt für u in [k + 1,3, k + 1,7] nach k + 2: erst senkrecht auf die Höhe der
+  // oberen Stufe, dann im Bogen (6 cm) hinüber und aufsetzen; hinunter derselbe Weg rückwärts (hinüber, dann hinab). So bleibt die Fußspitze immer vor der nächsten Stufe
+  const trFussBei = (u, par, sg, dir) => {
+    let k = Math.floor(u + 0.3); if ((((k % 2) + 2) % 2) !== par) k -= 1;
+    const a = trFuss(k, sg, dir); if (u <= k + 1.3) return Object.assign(a, { stand: true, k });
+    const s = klemme((u - k - 1.3) / 0.4, 0, 1), b = trFuss(k + 2, sg, dir), hf = glatt(klemme((s - 0.3) / 0.7, 0, 1)), vf = glatt(klemme(s / 0.35, 0, 1));
+    const r = a.r + (b.r - a.r) * hf, w = a.w + (b.w - a.w) * hf - SN * 0.025 / r * Math.sin(Math.PI * klemme(s / 0.45, 0, 1)), p = trPunkt(w, r);   // beim Anheben 2,5 cm zurück: die Spitze kommt frei
+    return { x: p.x, y: a.y + (b.y - a.y) * vf + 0.06 * Math.sin(Math.PI * hf), z: p.z, w, r, h: a.h + (b.h - a.h) * hf, stand: false, k, s };
+  };
+  function ebeneWechsel(neu) {   // die Füße vergessen ihre Merker am Boden (wie beim Versetzen); die letzten Plätze der Füße bleiben, so geht es ohne Sprung weiter
+    ebene = neu;
+    for (const sd of ['l', 'r']) { fussFest[sd].an = false; fussFest[sd].ab = 0; fussZuletzt[sd] = null; standAnker[sd].an = false; }
+    fussAusT = 0; standSchritt = null; standLetzt = null; haltSperre = 0;
+    if (spielerRing) spielerRing.visible = neu !== 'treppe' && aktiv == null;
+  }
+  const kameraSofort = () => { const z = verfolgen(); K.pos.copy(z.pos); K.blick.copy(z.blick); K.fov = z.fov; };
+  function nachOben() { ebeneWechsel('oben'); trep = null; F.set(P1.x + T1.x * 0.9, GAL_Y, P1.z + T1.z * 0.9); H = zielH = Math.atan2(T1.x, T1.z); gehV = gehVx = gehVz = 0; if (STRAFE) kamW = H + Math.PI; legeHalle(F, 0); kameraSofort(); }
+  function nachUnten() { ebeneWechsel('unten'); trep = null; F.set(P0.x - T0.x * 1.7, 0, P0.z - T0.z * 1.7); H = zielH = Math.atan2(-T0.x, -T0.z); gehV = gehVx = gehVz = 0; if (STRAFE) kamW = H + Math.PI - 0.8; legeHalle(F, 0); kameraSofort(); }
+  function treppeBetreten(u0, dir) {
+    if (STILL) return dir > 0 ? nachOben() : nachUnten();   // „Bewegung reduzieren“: direkt, ohne Fahrt der Kamera
+    const vMS = Math.hypot(gehVx, gehVz), wl = fussWeltZuletzt, y0 = F.y;
+    ebeneWechsel('treppe');
+    trep = { u: u0, v: dir * Math.min(dir > 0 ? TR_HOCH : TR_RUNTER, vMS / 0.33), dir, dirAlt: dir, wende: 1, auto: 0,
+      ein: { x: F.x, z: F.z, t: 0, fuss: { l: wl.l ? { x: wl.l.x, y: y0, z: wl.l.z, h: wl.l.h } : null, r: wl.r ? { x: wl.r.x, y: y0, z: wl.r.z, h: wl.r.h } : null } } };
+    gehV = gehVx = gehVz = 0;
+    treppeStellen(0);
+  }
+  function treppeVerlassen(neu) {   // am Ende: die Figur steht schon mit beiden Füßen auf dem Boden (oder der Brücke) und geht im selben Tempo weiter
+    const vMS = Math.abs(trep.v) * Math.hypot(trDW * TR.rW, trAuf);
+    ebeneWechsel(neu); trep = null; F.y = neu === 'oben' ? GAL_Y : 0;
+    gehVx = Math.sin(H) * vMS; gehVz = Math.cos(H) * vMS; gehV = vMS; if (vMS > 1e-4) { gehDx = gehVx / vMS; gehDz = gehVz / vMS; }
+  }
+  const trLage = (x, z) => ({ a: (x - P0.x) * T0.x + (z - P0.z) * T0.z, q: (x - P0.x) * T0.z - (z - P0.z) * T0.x });   // gegenüber dem Anfang: a längs (hinauf positiv), q quer
+  function treppeUnten() {   // unten: nicht in die Treppe und nicht darunter; nur aus der Halle im Gang vor der ersten Stufe auf die Treppe
+    const r = TR.rA + 0.2 + 0.35, ex = F.x - TR.mx, ez = F.z - TR.mz, l = Math.hypot(ex, ez);   // 20 cm vor der Treppe plus Körper: auch Hand und Fußspitze bleiben vor dem Glas
+    if (l >= r) return;
+    const imGang = (x, z) => { const o = trLage(x, z); return o.a < 0 && Math.abs(o.q) <= TR_GANG + 0.01; }, vorherDraussen = Math.hypot(FV.x - TR.mx, FV.z - TR.mz) >= r - 0.01;
+    if (vorherDraussen ? imGang(F.x, F.z) : imGang(FV.x, FV.z)) { const o = trLage(F.x, F.z), a = Math.min(o.a, -0.45), q = klemme(o.q, -TR_GANG, TR_GANG); F.x = P0.x + T0.x * a + T0.z * q; F.z = P0.z + T0.z * a - T0.x * q; return; }   // 45 cm vor der ersten Stufe: auch der vordere Fuß bleibt davor
+    if (l > 0.001) { F.x = TR.mx + ex / l * r; F.z = TR.mz + ez / l * r; }
+  }
+  function obenHalten() {   // oben: auf der Galerie oder der Brücke bleiben (die Glasgeländer halten den Körper schon vorher, das hier ist die Sicherung)
+    const G = halle.galerie, B = TR.bruecke, m = 0.32, gx = [G.xMin + m, G.xMax - 0.06 - m], gz = [G.zMin + m, G.zMax - 0.06 - m], bx = [B.xMin + m, B.xMax - 0.06 - m], bz = [gz[1] - 0.3, TR.mz - 0.15];
+    const pg = { x: klemme(F.x, gx[0], gx[1]), z: klemme(F.z, gz[0], gz[1]) }, pb = { x: klemme(F.x, bx[0], bx[1]), z: klemme(F.z, bz[0], bz[1]) };
+    const p = Math.hypot(pg.x - F.x, pg.z - F.z) <= Math.hypot(pb.x - F.x, pb.z - F.z) ? pg : pb; F.x = p.x; F.z = p.z;
+  }
+  function treppeEingang() {   // im Gang unten an der ersten Stufe (oder oben auf dem Absatz am Ende der Treppe), der Knüppel zeigt zur Treppe hin: hinauf (hinunter)
+    const st = Math.hypot(gehX, gehY); if (st < 0.2) return;
+    const sx = (gehX * Math.cos(kamW) + gehY * Math.sin(kamW)) / st, sz = (-gehX * Math.sin(kamW) + gehY * Math.cos(kamW)) / st, o = trLage(F.x, F.z), a1 = (F.x - P1.x) * T1.x + (F.z - P1.z) * T1.z, q1 = (F.x - P1.x) * T1.z - (F.z - P1.z) * T1.x;
+    if (ebene === 'unten' && sx * T0.x + sz * T0.z > 0.35 && o.a < 0 && o.a > -0.62 && Math.abs(o.q) <= TR_GANG + 0.02) treppeBetreten(klemme(trUBei(F.x, F.z, TR.w0), -TR_RAND, 0), 1);   // u passend zum Platz der Figur: kein Sprung, beide Füße noch am Boden
+    else if (ebene === 'oben' && sx * T1.x + sz * T1.z < -0.35 && a1 > 0 && a1 < 0.45 && Math.abs(q1) <= 0.45) treppeBetreten(TR.n + klemme(trUBei(F.x, F.z, trW(TR.n)), 0, TR_RAND), -1);
+  }
+  function treppeGehen(dt) {   // u aus dem Knüppel: zur Treppe hinauf (an der Figur) = hinauf, sonst hinunter. Ohne Knüppel geht sie bis in den Stand auf zwei Stufen (kein Fuß bleibt in der Luft); umdrehen nur dort (0,6 s, zur Halle hin)
+    const st = Math.hypot(gehX, gehY), w = trW(trep.u), tx = trHin(w).x, tz = trHin(w).z;
+    let ziel = 0;
+    if (st > 0.15) {
+      const dx = gehX * Math.cos(kamW) + gehY * Math.sin(kamW), dz = -gehX * Math.sin(kamW) + gehY * Math.cos(kamW), s = (dx * tx + dz * tz) / st;
+      if (Math.abs(s) > 0.25) ziel = (s > 0 ? TR_HOCH : -TR_RUNTER) * klemme((st - 0.15) / 0.55, 0.45, 1);
+    }
+    if (st > 0.15) trep.auto = 0;   // angetippt und dann selbst gesteuert: der Knüppel gilt
+    if (trep.auto) ziel = trep.auto > 0 ? TR_HOCH : -TR_RUNTER;
+    const jStand = Math.round(trep.u), zumStand = jStand - trep.u, imStand = Math.abs(zumStand) <= 0.28;   // beide Füße stehen für u in [j − 0,3, j + 0,3]
+    let zielV = ziel;
+    if (ziel && Math.sign(ziel) !== trep.dir && trep.wende >= 1) {
+      if (imStand && Math.abs(trep.v) < 0.6) { trep.dirAlt = trep.dir; trep.dir = Math.sign(ziel); trep.wende = 0; trep.hAlt = H; } else zielV = imStand ? 0 : Math.sign(zumStand) * 1.4;
+    }
+    if (trep.wende < 1) { trep.wende = Math.min(1, trep.wende + dt / 0.6); zielV = 0; trep.v = 0; }
+    else if (!ziel && !imStand) zielV = Math.sign(zumStand) * 1.4;
+    trep.v += (zielV - trep.v) * Math.min(1, dt * 8);
+    if (!zielV && Math.abs(trep.v) < 0.03) trep.v = 0;
+    trep.u += trep.v * dt;
+    if (trep.u >= TR.n + TR_RAND && trep.v > 0) { trep.u = TR.n + TR_RAND; treppeStellen(dt); return treppeVerlassen('oben'); }
+    if (trep.u <= -TR_RAND && trep.v < 0) { trep.u = -TR_RAND; treppeStellen(dt); return treppeVerlassen('unten'); }
+    trep.u = klemme(trep.u, -TR_RAND, TR.n + TR_RAND);
+    treppeStellen(dt);
+  }
+  function treppeStellen(dt) {   // Körper auf der Gehlinie bei u (beim Betreten 0,25 s weich hinein), Höhe aus trHoehe, Blick die Treppe hinauf oder hinunter
+    const w = trW(trep.u), p = trPunkt(w, TR.rW);
+    let x = p.x, z = p.z;
+    if (trep.ein) { trep.ein.t = Math.min(1, trep.ein.t + (dt || 0) / 0.25); const k = glatt(trep.ein.t); x = trep.ein.x + (x - trep.ein.x) * k; z = trep.ein.z + (z - trep.ein.z) * k; }
+    F.x = x; F.z = z; F.y = trHoehe(trep.u);
+    zielH = trep.wende < 1 ? trep.hAlt + trep.dir * SN * Math.PI * glatt(trep.wende) : w + trep.dir * SN * Math.PI / 2;   // beim Umdrehen zur Halle hin (außen herum), im Takt der Füße
+  }
+  // Treppe antippen (Stufe 2c): unten zum Gang vor der ersten Stufe (erst ein Punkt in der Halle davor, damit der Weg nicht durch die Treppe geht), dann von selbst hinauf; oben über die Galerie zum Absatz
+  // und hinunter; auf der Treppe umkehren. Bei „Bewegung reduzieren“ direkt (keine Fahrt der Kamera)
+  const treppeZiel = TR ? { pos: V(TR.mx, 0, TR.mz), r: TR.rA, istTreppe: true } : null;
+  function zurTreppe() {
+    if (!TR || aktiv != null) return;
+    if (trep) { trep.auto = trep.dir > 0 ? -1 : 1; return; }
+    if (STILL) return ebene === 'oben' ? nachUnten() : nachOben();
+    if (ebene === 'unten') {
+      const vor = V(P0.x - T0.x * 2.4, 0, P0.z - T0.z * 2.4), s0 = V(P0.x - T0.x * 0.5, 0, P0.z - T0.z * 0.5);
+      lauf([...route(F, vor), s0], () => { treppeBetreten(klemme(trUBei(F.x, F.z, TR.w0), -TR_RAND, 0), 1); if (trep) trep.auto = 1; });
+    } else {
+      // weiter hinten erst zum freien Gang an der Kante (an der Wand stehen Bänke, Ablagen und Palmen), dann vorn hinüber zum Absatz (vorn auf der Galerie steht nichts)
+      const G = halle.galerie, e = V(P1.x + T1.x * 0.4, 0, P1.z + T1.z * 0.4), m = V(P1.x, 0, G.zMax - 0.8), xg = G.xMax - 1.3;
+      const punkte = F.z < G.zMax - 4.5 ? [V(Math.max(F.x, xg), 0, F.z), V(xg, 0, G.zMax - 1.0), m, e] : F.z < G.zMax - 0.5 ? [m, e] : [e];
+      gang = { punkte, i: 0, v: gehV || 0, dann: () => { treppeBetreten(TR.n + klemme(trUBei(F.x, F.z, trW(TR.n)), 0, TR_RAND), -1); if (trep) trep.auto = -1; } };
+    }
+  }
+  function treppeTakt(dt) {   // statt Takt und Merker des Gehens: Drehung, Tempo (für den Armschwung), Takt aus u; die Kamera dreht weich mit (außer man hat sie eben selbst gedreht)
+    H += klemme(winkelDiff(H, zielH) * Math.min(1, dt * 12), -6 * dt, 6 * dt);
+    FV.set(F.x, 0, F.z);
+    const vMS = Math.abs(trep.v) * Math.hypot(trDW * TR.rW, trAuf);
+    vGlatt += (vMS - vGlatt) * Math.min(1, dt * 10); gangX = Math.sin(H); gangZ = Math.cos(H); gangVX = gangX * vGlatt; gangVZ = gangZ * vGlatt;
+    schrittL = Math.abs(trep.v) > 0.05 ? 0.2 : 0; ph = Math.PI * (trep.u + 0.3); drehT = 0; warLauf = false;
+    if (trep.ein && trep.ein.t >= 1) trep.ein = null;
+    if (performance.now() - kamHand > 1500) {   // Kamera unterhalb der Figur und außen: Richtung = −(hinauf)·cos 43° + (nach außen)·sin 43°
+      const w = trW(trep.u), hin = trHin(w), cb = Math.cos(0.75), sb = Math.sin(0.75), cx = -hin.x * cb + Math.sin(w) * sb, cz = -hin.z * cb + Math.cos(w) * sb;
+      kamW += winkelDiff(kamW, Math.atan2(cx, cz)) * (1 - Math.exp(-dt * 2.5));
+    }
+  }
+  function treppePose(posi) {   // Stehen mit den Füßen auf ihren Stufen (Sohle flach: fussFlaeche nach oben); beim Umkehren drehen die Füße nacheinander, beim Betreten gehen sie weich von ihrem Platz auf die Stufen
+    const dir = trep.dir, pose = stehen(posi, H, { neigung: dir > 0 ? 8 : 3, tief: dir > 0 ? 0.03 : 0.012 }), FY = pose.fuss.l.y;
+    pose.fussFlaeche = { l: V(0, 1, 0), r: V(0, 1, 0) };
+    trFuesse = {};
+    for (const [sd, par, sg] of [['l', 0, 1], ['r', 1, -1]]) {
+      let f = trFussBei(trep.u, par, sg, dir);
+      if (trep.wende < 1) {
+        const k = glatt(klemme((trep.wende - (sd === 'l' ? 0 : 0.4)) / 0.6, 0, 1)), alt = trFussBei(trep.u, par, sg, trep.dirAlt), dh = dir * SN * Math.PI + winkelDiff(alt.h + dir * SN * Math.PI, f.h);
+        f = { x: alt.x + (f.x - alt.x) * k, y: Math.max(alt.y, f.y) + 0.04 * Math.sin(Math.PI * k), z: alt.z + (f.z - alt.z) * k, h: alt.h + dh * k, stand: k <= 0 || k >= 1 };
+      }
+      const e = trep.ein && trep.ein.fuss[sd];
+      if (e && trep.ein.t < 1) { const k = glatt(klemme(trep.ein.t * 1.4 - (sd === 'l' ? 0 : 0.4), 0, 1)); f = { x: e.x + (f.x - e.x) * k, y: e.y + (f.y - e.y) * k + 0.05 * Math.sin(Math.PI * k), z: e.z + (f.z - e.z) * k, h: e.h + winkelDiff(e.h, f.h) * k, stand: k >= 1 && f.stand, k: f.k, s: f.s }; }
+      // Hinauf: am Ende der Stand-Phase (u − k über 0,95) hebt sich die Ferse bis 34°, der Ballen bleibt auf der Stufe (das hintere Bein reicht sonst nicht, der Körper ist schon 30–36 cm voraus);
+      // im Schwung legt sich der Fuß in der ersten Hälfte wieder flach. Knöchel dafür höher und etwas zum Ballen hin (Ballen 0,59 Fußlängen vor dem Knöchel)
+      let roll = 0;
+      if (dir > 0 && trep.wende >= 1 && !(trep.ein && trep.ein.t < 1) && f.k != null) roll = f.stand ? glatt(klemme((trep.u - f.k - 0.95) / 0.35, 0, 1)) : 1 - glatt(klemme(f.s / 0.5, 0, 1));
+      const rw = roll * 34 * Math.PI / 180, rb = 0.24 * 0.59, rh = rb * Math.sin(rw), rv = rb * (1 - Math.cos(rw));
+      if (roll > 0) { f = Object.assign({}, f, { x: f.x + Math.sin(f.h) * rv, z: f.z + Math.cos(f.h) * rv }); pose.zehen[sd] = roll * 34; }
+      pose.fuss[sd] = V(f.x - F.x, FY + f.y + rh - F.y, f.z - F.z);
+      const hr = f.h + sg * 0.06; pose.fussRicht[sd] = V(Math.sin(hr), 0, Math.cos(hr));
+      trFuesse[sd] = { x: f.x, y: f.y, z: f.z, h: f.h, stand: !!f.stand };
+    }
+    return pose;
+  }
+
   /* ---------- Glas hält dicht (27.11.2026, Strand-Gym Stufe 1, Devin: „Die Glasscheiben sollen auch realistisch wirken, du kannst da nicht durchlaufen. Du kannst aber nah an die Scheibe
      gehen, aber nicht durch die Scheibe, und kein Körperteil kann durch die Scheibe gehen.“) ----------
      Eine Scheibe ist eine Ebene in der Halle: nx·x + nz·z ≤ d gilt für alles vom Körper (die Normale zeigt aus der Halle hinaus), von und bis begrenzen sie längs. Stufe 2 und 3 hängen weitere an.
@@ -2006,7 +2231,15 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     }
     return w;
   };
-  const anScheibe = (s) => { const t = -s.nz * F.x + s.nx * F.z, a = Math.min(s.von, s.bis), b = Math.max(s.von, s.bis); return t > a - 1 && t < b + 1; };   // steht die Figur längs im Bereich dieser Scheibe?
+  // Stufe 2c: Eine Scheibe gilt nur auf ihrer Ebene (ohne Angabe unten) und längs mit dem Spielraum rand (ohne Angabe 1 m über die Enden; die Geländer oben enden genau, sonst schlössen sie die Brücke)
+  const anScheibe = (s) => { if ((s.ebene || 'unten') !== ebene) return false; const t = -s.nz * F.x + s.nx * F.z, a = Math.min(s.von, s.bis), b = Math.max(s.von, s.bis), r = s.rand == null ? 1 : s.rand; return t > a - r && t < b + r; };
+  if (halle.galerie && halle.treppe) {   // Stufe 2c: Glasgeländer oben (Kante zur Halle, vorn neben dem Absatz, Absatz zur Säule hin, Stück zwischen Treppe und Wand), Innenseite 2 cm vor dem Glas
+    const G = halle.galerie, B = halle.treppe.bruecke, gkx = G.xMax - 0.06, gkz = G.zMax - 0.06;
+    scheiben.push({ name: 'galerieKante', nx: 1, nz: 0, d: gkx - 0.02, von: G.zMin, bis: G.zMax, ober: 0.3, ebene: 'oben', rand: 0.6 },
+      { name: 'galerieVorn', nx: 0, nz: 1, d: gkz - 0.02, von: -G.xMax, bis: -B.xMax, ober: 0.3, ebene: 'oben', rand: 0.3 },
+      { name: 'absatzSaeule', nx: 1, nz: 0, d: B.xMax - 0.04 - 0.02, von: G.zMax, bis: halle.treppe.mz, ober: 0.3, ebene: 'oben', rand: 0 },
+      { name: 'absatzWand', nx: 0, nz: 1, d: halle.treppe.mz - 0.04 - 0.02, von: -(halle.treppe.mx - halle.treppe.rA + 0.05), bis: -G.xMin, ober: 0.3, ebene: 'oben', rand: 0 });
+  }   // steht die Figur längs im Bereich dieser Scheibe?
   let glasMass = { nah: 1e9, drin: -1e9 }, letzteG = null, bildInfo = null;   // nur für die Prüfseite: kleinster Abstand Körper zu Scheibe und größtes Eindringen (nach den Gelenkpunkten), Gelenkpunkte und Zeichenaufrufe des letzten Bildes
   function glasHalten(dt) {   // Regel 1, direkt nach dem Bewegen der Figur
     for (const s of scheiben) {
@@ -2209,13 +2442,13 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       void T;   // Änderung 30.11.: keine Pflanze an der jetzigen Treppe (sie wird in 2c ersetzt)
       for (const z of [G.zMax - 11.1, G.zMax - 21.1]) if (z > G.zMin + 2 && Math.abs(z - LOUNGE_Z) > 3) agaven.push([-13.15, 0, z, 1.05, z]);
       for (let z = zAnfang - 4.4 - 2 * FACH; z > zEnde + 3; z -= 2 * FACH) palmenI.push([13.0, 0, z, 1.0, z * 1.3]);
-      for (let z = G.zMax - 5.6; z > G.zMin + 1.5; z -= 9) palmenI.push([-13.1, GAL_Y, z, 0.9, z]);   // oben an der Wand zwischen den großen Postern, der Gang an der Kante bleibt frei
+      for (let z = G.zMax - 5.6; z > G.zMin + 6.8; z -= 9) palmenI.push([-13.1, GAL_Y, z, 0.9, z]);   // Stufe 2c: hinten 6 m frei (Sauna)   // oben an der Wand zwischen den großen Postern, der Gang an der Kante bleibt frei
       const n = agaven.length + palmenI.length, topfI = new THREE.InstancedMesh(topfGeo, schwarz, n), randI = new THREE.InstancedMesh(randGeo, goldM, n);
       const blattI = new THREE.InstancedMesh(blattGeo, blattM, agaven.length), palmI = new THREE.InstancedMesh(palmenGeo(), palmen.material, palmenI.length);
       const qp = new THREE.Quaternion(), qRand = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2); let k = 0;
       const topf = (x, y, z, s, w) => { qp.setFromAxisAngle(Y, w); m4.compose(V(x, y + 0.36 * s, z), qp, V(s, s, s)); topfI.setMatrixAt(k, m4); m4.compose(V(x, y + 0.72 * s, z), qRand, V(s, s, s)); randI.setMatrixAt(k, m4); k++; };
       agaven.forEach(([x, y, z, s, w], i) => { topf(x, y, z, s, w); qp.setFromAxisAngle(Y, w); m4.compose(V(x, y, z), qp, V(s, s, s)); blattI.setMatrixAt(i, m4); if (y === 0) hindernisse.push({ x, z, r: 1.2 }); });
-      palmenI.forEach(([x, y, z, s, w], i) => { const sp = 1.25 * s; topf(x, y, z, sp, w); qp.setFromAxisAngle(Y, w); m4.compose(V(x, y + 0.72 * sp, z), qp, V(0.3 * s, 0.3 * s, 0.3 * s)); palmI.setMatrixAt(i, m4); if (y === 0) hindernisse.push({ x, z, r: 1.3 }); });
+      palmenI.forEach(([x, y, z, s, w], i) => { const sp = 1.25 * s; topf(x, y, z, sp, w); qp.setFromAxisAngle(Y, w); m4.compose(V(x, y + 0.72 * sp, z), qp, V(0.3 * s, 0.3 * s, 0.3 * s)); palmI.setMatrixAt(i, m4); if (y === 0) hindernisse.push({ x, z, r: 1.3 }); else hindernisseOben.push({ x, z, r: 1.3 * s }); });
       for (const me of [topfI, randI, blattI, palmI]) { me.instanceMatrix.needsUpdate = true; me.frustumCulled = false; me.layers.set(2); raum.add(me); }
       pflanzenTest = { agaven, palmen: palmenI, blattI, palmI };
     }   // Ecken der Rückwand
@@ -2473,6 +2706,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           // Weg zum Gerät (antippen) geht die Figur selbst: dann dreht die Kamera weich hinter sie (hat man eben selbst gedreht, 1,5 s nicht)
           if (STRAFE && (LIVE || PRK) && modus === 'lauf' && performance.now() - kamHand > 1500) kamW += winkelDiff(kamW, H + Math.PI) * (1 - Math.exp(-dt * 1.8));
           bewegt = gang ? (gang.tempo || TEMPO) / TEMPO : 1;
+        } else if (trep && modus === 'gehen') {   // Stufe 2c: auf der Wendeltreppe
+          treppeGehen(dt);
         } else if (modus === 'gehen' && (gehX || gehY || (LOOKL && gehV > 0.02))) {
           const sin = Math.sin(kamW), cos = Math.cos(kamW), st = Math.hypot(gehX, gehY);
           let dx = gehX * cos + gehY * sin, dz = -gehX * sin + gehY * cos;
@@ -2503,13 +2738,14 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
             // Jetzt dreht die Kamera nur nach, wenn man ungefähr nach vorn läuft (bis 60° zur Seite, je seitlicher desto schwächer). Seitwärts oder rückwärts läuft die Figur geradeaus dorthin.
             const d = winkelDiff(kamW, zielH + Math.PI), sk = Math.max(0, 1 - Math.abs(d) / 1.05); if (sk > 0) kamW += d * (1 - Math.exp(-dt * 2.2 * Math.min(1, st) * sk));
           }
-          for (const h of hindernisse) {   // Live-Gym: nicht durch Möbel, Statuen, Pflanzen und Deko-Geräte laufen, sondern daran entlang
-            if (h.box) { const r = 0.35, x0 = h.box[0] - r, x1 = h.box[1] + r, z0 = h.box[2] - r, z1 = h.box[3] + r; if (F.x > x0 && F.x < x1 && F.z > z0 && F.z < z1) { const w = [F.x - x0, x1 - F.x, F.z - z0, z1 - F.z], m = Math.min(...w); if (m === w[0]) F.x = x0; else if (m === w[1]) F.x = x1; else if (m === w[2]) F.z = z0; else F.z = z1; } }
+          for (const h of (ebene === 'oben' ? hindernisseOben : hindernisse)) {   // Live-Gym: nicht durch Möbel, Statuen, Pflanzen und Deko-Geräte laufen, sondern daran entlang
+            if (h.treppe) treppeUnten(h); else if (h.box) { const r = 0.35, x0 = h.box[0] - r, x1 = h.box[1] + r, z0 = h.box[2] - r, z1 = h.box[3] + r; if (F.x > x0 && F.x < x1 && F.z > z0 && F.z < z1) { const w = [F.x - x0, x1 - F.x, F.z - z0, z1 - F.z], m = Math.min(...w); if (m === w[0]) F.x = x0; else if (m === w[1]) F.x = x1; else if (m === w[2]) F.z = z0; else F.z = z1; } }
             else { const ex = F.x - h.x, ez = F.z - h.z, l = Math.hypot(ex, ez), r = h.r + 0.35; if (l < r && l > 0.001) { F.x = h.x + ex / l * r; F.z = h.z + ez / l * r; } }
           }
-          for (const s of stationen) { const ex = F.x - s.pos.x, ez = F.z - s.pos.z, l = Math.hypot(ex, ez); if (l < 1.3 && l > 0.001) { F.x = s.pos.x + ex / l * 1.3; F.z = s.pos.z + ez / l * 1.3; } }
-          F.x = Math.max(F.x, -BREITE / 2 + FIGUR_RAND); F.z = klemme(F.z, zEnde + FIGUR_RAND, zAnfang - FIGUR_RAND);
-          glasHalten(dt);   // rechts ist die Glasfront: nah heran, aber nichts vom Körper geht hindurch (27.11.)
+          if (ebene === 'unten') for (const s of stationen) { const ex = F.x - s.pos.x, ez = F.z - s.pos.z, l = Math.hypot(ex, ez); if (l < 1.3 && l > 0.001) { F.x = s.pos.x + ex / l * 1.3; F.z = s.pos.z + ez / l * 1.3; } }
+          if (ebene === 'oben') obenHalten(); else { F.x = Math.max(F.x, -BREITE / 2 + FIGUR_RAND); F.z = klemme(F.z, zEnde + FIGUR_RAND, zAnfang - FIGUR_RAND); }
+          glasHalten(dt);
+          if (TR) treppeEingang();   // Stufe 2c: unten im Gang zur ersten Stufe oder oben auf der Brücke, Knüppel zur Treppe: hinauf oder hinunter   // rechts ist die Glasfront: nah heran, aber nichts vom Körper geht hindurch (27.11.)
         }
       }
       const ausStation = warAktiv; warAktiv = aktiv != null; const selbstBewegtJetzt = selbstBewegt; selbstBewegt = false;   // zurück von Station, Waage oder Spiegel: wie versetzt (die Merker vom Hinlaufen gelten nicht mehr)
@@ -2520,7 +2756,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         kamWVor = kamW;
       }
       if (aktiv == null) {
-        if (LOOKL) {
+        if (LOOKL && trep) treppeTakt(dt);   // Stufe 2c: auf der Treppe zählt der Takt der Stufen
+        else if (LOOKL) {
           const w = winkelDiff(H, zielH), hVor = H, wMax = selbstBewegtJetzt ? 5.8 : 4.0; H += klemme(w * Math.min(1, dt * (selbstBewegtJetzt ? 13 : 10)), -wMax * dt, wMax * dt);   // G19: höchstens 230 °/s, weich; Gang 3: beim Laufen bis 330 °/s
           drehT += ((dt > 0.001 ? Math.abs(winkelDiff(hVor, H)) / dt : 0) - drehT) * Math.min(1, dt * 10);   // 17.11. abends: wie schnell sich der Körper gerade dreht (rad/s, geglättet)
           const ddx = F.x - FV.x, ddz = F.z - FV.z, weg = Math.hypot(ddx, ddz); FV.set(F.x, 0, F.z);
@@ -2549,17 +2786,17 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           schrittL += ((bewegt ? SCHRITT * Math.max(0.55, bewegt) : 0) - schrittL) * Math.min(1, dt * 9);
         }
         const posi = V(0, 0, 0);
-        const lauft = schrittL > 0.012;
+        const lauft = trep ? Math.abs(trep.v) > 0.05 : schrittL > 0.012;
         if (lauft && !LOOKL) ph += (TEMPO * Math.max(0.6, bewegt || 0.6) / Math.max(0.2, schrittL)) * dt;
         const gangVor = STRAFE ? gangX * Math.sin(H) + gangZ * Math.cos(H) : 1;   // seitwärts und rückwärts lehnt sich der Oberkörper nicht nach vorn
-        const pose = lauft ? stehen(posi, H, { phase: ph, schritt: schrittL, neigung: (2 + 8 * (schrittL / SCHRITT)) * Math.max(0.15, gangVor) }) : stehen(posi, H);
+        const pose = trep ? treppePose(posi) : lauft ? stehen(posi, H, { phase: ph, schritt: schrittL, neigung: (2 + 8 * (schrittL / SCHRITT)) * Math.max(0.15, gangVor) }) : stehen(posi, H);
         // 17.11. abends (Devin: „die Füße bleiben fest am Boden, wenn du dich drehen willst … dann bleiben die Füße hintereinander. Können wir machen, dass die Füße wirklich immer mit dem Körper mitbleiben?“):
         // Neue Regel, einfach statt festgeklebt: Die Füße hängen am Körper. Sie zeigen in Körperrichtung, stehen hüftbreit nebeneinander und drehen mit, wenn sich der Körper dreht.
         // Beim Gehen kommen sie direkt aus dem Schritt (der Takt folgt dem Weg, darum steht der Fuß am Boden beim Geradeausgehen trotzdem still). Beim Drehen gleiten sie lieber eine Spur, als sich zu verdrehen.
         const vorX = Math.sin(H), vorZ = Math.cos(H), liX = Math.cos(H), liZ = -Math.sin(H);
         const zuKoerper = (v) => ({ s: v.x * liX + v.z * liZ, v: v.x * vorX + v.z * vorZ }), ausKoerper = (k, fp) => { fp.x = liX * k.s + vorX * k.v; fp.z = liZ * k.s + vorZ * k.v; };
         const ebenAngehalten = LOOKL && warLauf && !lauft, inLuft = ebenAngehalten ? (!fussFest.l.an ? 'l' : !fussFest.r.an ? 'r' : null) : null;
-        if (LOOKL) {
+        if (LOOKL && !trep) {
           if (lauft) {   // Losgehen: stand ein Fuß noch ein paar Zentimeter neben seinem Platz, geht er in 0,15 s weich in den Schritt (kein Sprung)
             // 17.11. nachts (Steuerung wie im Spiel): Die Schritte gehen in die Richtung, in die die Figur gerade geht (MX, MZ), auch wenn der Körper woanders hinschaut: rückwärts, seitwärts, schräg.
             // Der Platz unter der Hüfte bleibt quer zum Körper; seitwärts stehen die Füße dafür weiter auseinander (so viel wie ein Seitschritt), dann kreuzen sie nie. Geradeaus vor ist alles wie bisher.
@@ -2602,7 +2839,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         }
         // Im Stand (auch nach dem Anhalten und bei „weniger Bewegung“): Dreht sich der Körper oder rückt er ein Stück, tippeln die Füße mit kleinen Schritten mit (0,2 s, abwechselnd).
         // Ein Fuß am Boden bleibt nie mehr als 6 cm oder 15° hinter seinem Platz zurück: wird es mehr (schnelle Drehung), gleitet er einfach mit. So kleben sie nicht und stehen nie hintereinander.
-        if (LOOKL && !lauft && fussAusT === 0 && aktiv == null && !posAn) {
+        if (LOOKL && !trep && !lauft && fussAusT === 0 && aktiv == null && !posAn) {
           for (const sd of ['l', 'r']) {
             const fp = pose.fuss[sd], a = standAnker[sd], nx = F.x + fp.x, nz = F.z + fp.z;
             if (inLuft === sd && !a.an) { const z = fussWeltZuletzt[sd]; if (z) { standSchritt = { sd, t: 0.35, x0: z.x, z0: z.z }; } }   // war beim Anhalten in der Luft: setzt mit seinem Schritt auf, statt auf den Boden zu fallen
@@ -2674,7 +2911,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         posAnwenden(pose, dt);
         if (pr && !spieler) {   // ohne eigenen Charakter: Knopf „PR eintragen“, sobald die Figur am Gerät steht
           let b = null, bd = 2.5;
-          if (modus === 'gehen') for (const s of stationen) { const d = Math.hypot(F.x - s.pos.x, F.z - s.pos.z); if (d < bd) { bd = d; b = s.i; } }
+          if (modus === 'gehen' && ebene === 'unten') for (const s of stationen) { const d = Math.hypot(F.x - s.pos.x, F.z - s.pos.z); if (d < bd) { bd = d; b = s.i; } }
           if (b !== nahe) { nahe = b; stand(); }
         }
         if (spieler) {
@@ -2683,33 +2920,33 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           a.schaue(pose, lauft ? null : a.kamera.position, lauft ? 0 : 1, !lauft);
           if (modus === 'gehen') {
             let b = null, bd = 2.5;
-            for (const s of stationen) { const d = Math.hypot(F.x - s.pos.x, F.z - s.pos.z); if (d < bd) { bd = d; b = s.i; } }
+            if (ebene === 'unten') for (const s of stationen) { const d = Math.hypot(F.x - s.pos.x, F.z - s.pos.z); if (d < bd) { bd = d; b = s.i; } }
             if (b !== nahe) { nahe = b; stand(); }
           } else if (nahe != null) { nahe = null; stand(); }
         } else if (LIVE) {   // Live-Gym: steht die Figur an einem Gerät, bietet der große Knopf (und E) „Hier trainieren“ an
           let b = null, bd = 2.5;
-          if (modus === 'gehen') for (const s of stationen) { const d = Math.hypot(F.x - s.pos.x, F.z - s.pos.z); if (d < bd) { bd = d; b = s.i; } }
+          if (modus === 'gehen' && ebene === 'unten') for (const s of stationen) { const d = Math.hypot(F.x - s.pos.x, F.z - s.pos.z); if (d < bd) { bd = d; b = s.i; } }
           if (b !== nahe) { nahe = b; stand(); }
         }
         if (LIVE) {   // 27.11. (Strand-Gym Stufe 1): alles geschafft und vor der Zieltür: Der große Knopf heißt „Rausgehen“, und wer durch die Tür läuft, geht hinaus
-          const nz = modus === 'gehen' && naechste() == null && Math.abs(F.x) < TUER_B / 2 + 1.5 && F.z < zEnde + 4.2;
+          const nz = modus === 'gehen' && ebene === 'unten' && naechste() == null && Math.abs(F.x) < TUER_B / 2 + 1.5 && F.z < zEnde + 4.2;
           if (nz !== naheZiel) { naheZiel = nz; stand(); }
           if (naheZiel && SELBST && !gang && Math.abs(F.x) < TUER_B / 2 - 0.3 && F.z < zEnde + FIGUR_RAND + 0.25) rausgehen();
         }
-        if ((LIVE || pr) && modus === 'gehen' && !gang && !tuerUnterwegs) {   // 16.11. (Devin: „wenn wir in den Kreis von den Maschinen laufen, dass wir automatisch zu Maschinen gehen“): kurz im Kreis, dann geht die Figur ans Gerät
+        if ((LIVE || pr) && modus === 'gehen' && !gang && !tuerUnterwegs && ebene === 'unten') {   // 16.11. (Devin: „wenn wir in den Kreis von den Maschinen laufen, dass wir automatisch zu Maschinen gehen“): kurz im Kreis, dann geht die Figur ans Gerät
           let im = null; for (const s of stationen) if ((pr || !s.fertig) && Math.hypot(F.x - s.pos.x, F.z - s.pos.z) < STATION_R) { im = s.i; break; }
           if (im == null) { kreisZeit = 0; if (kreisSperre != null && Math.hypot(F.x - stationen[kreisSperre].pos.x, F.z - stationen[kreisSperre].pos.z) > STATION_R + 0.6) kreisSperre = null; }   // gelöst erst 0,6 m außerhalb (kleines Wackeln am Rand startet nicht neu)
           else if (im !== kreisSperre) { kreisZeit += dt; if (kreisZeit > 0.25) { kreisZeit = 0; kreisSperre = im; zurStation(im); } }
         }
-        if (waage && modus === 'gehen' && !waageAktiv) {   // draufgehen: kurz auf der Waage stehen bleiben, dann kommt der Status; erst nach dem Weggehen wieder
+        if (waage && modus === 'gehen' && !waageAktiv && ebene === 'unten') {   /* Stufe 2c: nur unten */   // draufgehen: kurz auf der Waage stehen bleiben, dann kommt der Status; erst nach dem Weggehen wieder
           const d = Math.hypot(F.x - waage.pos.x, F.z - waage.pos.z);
           if (d < 0.7 && !waageGesperrt) { waageZeit += dt; if (waageZeit > 0.45) { waageZeit = 0; zurWaage(); } } else { waageZeit = 0; if (d > 1.7) waageGesperrt = false; }
         }
-        if (modus === 'gehen' && !spiegelAktiv && !waageAktiv) {   // auf den Posing-Platz gehen: kurz stehen bleiben, dann zeigt die Figur Posen; erst nach dem Weggehen wieder
+        if (modus === 'gehen' && !spiegelAktiv && !waageAktiv && ebene === 'unten') {   /* Stufe 2c: nur unten (die Galerie liegt über dem Posing-Platz) */   // auf den Posing-Platz gehen: kurz stehen bleiben, dann zeigt die Figur Posen; erst nach dem Weggehen wieder
           const d = Math.hypot(F.x - spiegel.pos.x, F.z - spiegel.pos.z);
           if (d < 0.7 && !spiegelGesperrt) { spiegelZeit += dt; if (spiegelZeit > 0.45) { spiegelZeit = 0; zumSpiegel(); } } else { spiegelZeit = 0; if (d > 1.7) spiegelGesperrt = false; }
         }
-        if (prT && modus === 'gehen' && !tuerUnterwegs) {   // durch die Tür gehen; in der Nähe zeigt der große Knopf sie an
+        if (prT && modus === 'gehen' && !tuerUnterwegs && ebene === 'unten') {   /* Stufe 2c: nur unten */   // durch die Tür gehen; in der Nähe zeigt der große Knopf sie an
           const d = Math.hypot(F.x - prT.pos.x, F.z - prT.pos.z), na = d < 2.9;
           if (d < 1.15) zurPrTuer();
           if (na !== naheTuer) { naheTuer = na; stand(); }
@@ -2747,6 +2984,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     } else if (tuerSicht) {
       const z = vorTuer(), k = 1 - Math.exp(-dt * 4);   // draußen vor der Tür: die Kamera bleibt, bis die Figur hineingeht
       K.pos.lerp(z.pos, k); K.blick.lerp(z.blick, k); K.fov += (z.fov - K.fov) * k;
+      if (TR && (trep || ebene !== 'unten')) kameraFrei(halle, { x: F.x, y: (F.y || 0) + 1.3, z: F.z }, K.pos, true, false);   // Stufe 2c: auch die geglättete Kamera geht nie durch Stufen, Säule, Platte oder Absatz
     } else if (modus !== 'draussen' || gang) {
       if (modus === 'gehen' || modus === 'lauf') {   // Kamera-Joystick: rechts und links dreht die Kamera, oben und unten hebt und senkt den Blick (ohne Finger geht der Blick weich zurück)
         if (kamStickX || kamStickY) { kamW -= kamStickX * 1.9 * dt; kamNick = klemme(kamNick - kamStickY * 1.6 * dt, LIVE || PRK ? -0.6 : -0.3, 1); } else if (kamNick && !(LIVE || PRK)) kamNick -= kamNick * (1 - Math.exp(-dt * 1.6));   // Live-Gym: der Blick bleibt, wie man ihn gestellt hat
@@ -2757,6 +2995,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       }
       const z = verfolgen(), k = 1 - Math.exp(-dt * 5.5);
       K.pos.lerp(z.pos, k); K.blick.lerp(z.blick, k); K.fov += (z.fov - K.fov) * k;
+      if (TR && (trep || ebene !== 'unten')) kameraFrei(halle, { x: F.x, y: (F.y || 0) + 1.3, z: F.z }, K.pos, true, false);   // Stufe 2c: auch die geglättete Kamera geht nie durch Stufen, Säule, Platte oder Absatz
     }
     legeKamera();
     if (spieler) {
@@ -2889,9 +3128,45 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   }
   const jubel = (klein, gross) => { if (!offen) return; funken(); pop(klein, gross); if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} } };
   const zugang = test ? { test: {   // nur für Prüfseiten (test: true): Figur und Kamera setzen, Stufe und Bildzeiten lesen
-    setze(x, z, h, w, nick, zoom) { if (aktiv == null && modus === 'gehen') { F.set(x, 0, z); H = zielH = h; kamW = w; kamNick = nick || 0; if (zoom) kamZ = zoom; const k = verfolgen(); K.pos.copy(k.pos); K.blick.copy(k.blick); K.fov = k.fov; } },
+    kamW: () => kamW, treppeTippen: () => zurTreppe(), hindernisseOben: () => hindernisseOben,
+    // Stufe 2c (Prüfseite): das echte Netz der Figur (Halle) gegen die Wendeltreppe. fuss[s].spalt = tiefster Punkt des Schuhs über der Fläche darunter (Stufe, Boden, Brücke, Galerie), in m;
+    // tief = wie weit ein Punkt der Figur höchstens in einer Stufen-Platte steckt; saeule / band = kleinster Abstand der Haut zur Säule und zum Glasband außen (nur auf seiner Höhe); kopf = Abstand nach oben
+    treppeNetz() {
+      if (!TR || !letzteG) return null;
+      const v = new THREE.Vector3(), G = halle.galerie, B = TR.bruecke, rG = TR.rA - 0.05, inR = (q, x, z) => x > q.xMin && x < q.xMax && z > q.zMin && z < q.zMax;
+      const platten = (x, z) => { const dx = x - TR.mx, dz = z - TR.mz, r = Math.hypot(dx, dz), l = []; if (r <= TR.rI || r >= TR.rA) return l;
+        const u0 = ((((SN * (Math.atan2(dx, dz) - TR.w0)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / trDW, rund = 2 * Math.PI / trDW;
+        for (let u = u0; u < TR.n + 0.2; u += rund) for (const k of new Set([Math.floor(u), Math.floor(u + 0.035 / trDW)])) if (k >= 0 && k < TR.n) l.push((k + 1) * trAuf); return l; };
+      const aus = { fuss: { l: { spalt: 1e9 }, r: { spalt: 1e9 } }, tief: 0, saeule: 1e9, band: 1e9, bandAussen: 1e9, kopf: 1e9, F: { x: F.x, y: F.y, z: F.z }, u: trep ? trep.u : null, ebene };
+      a.figur.gruppe.updateMatrixWorld(true);
+      a.figur.gruppe.traverse((o) => {
+        if (!o.isMesh || !o.visible || !o.geometry) return;
+        const pp = o.geometry.attributes.position;
+        for (let i = 0; i < pp.count; i++) {
+          v.fromBufferAttribute(pp, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld);
+          const x = v.x + F.x, y = v.y + F.y, z = v.z + F.z, dx = x - TR.mx, dz = z - TR.mz, r = Math.hypot(dx, dz);
+          if (y < TR.saeule) aus.saeule = Math.min(aus.saeule, r - TR.rI);
+          const pl = platten(x, z);
+          for (const top of pl) { if (y > top - 0.06 && y < top) { const d = Math.min(top - y, y - top + 0.06); if (d > aus.tief) { aus.tief = d; const kl = letzteG.knoechel || {}; aus.tiefWo = { ky: +(v.y).toFixed(3), top: +top.toFixed(3), dl: kl.l ? +Math.hypot(v.x - kl.l.x, v.y - kl.l.y, v.z - kl.l.z).toFixed(3) : null, dr: kl.r ? +Math.hypot(v.x - kl.r.x, v.y - kl.r.y, v.z - kl.r.z).toFixed(3) : null }; } } if (top - 0.06 > y) aus.kopf = Math.min(aus.kopf, top - 0.06 - y); }
+          if (ebene === 'treppe' || r < TR.rA + 0.3) { const u0 = ((((SN * (Math.atan2(dx, dz) - TR.w0)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / trDW; for (let u = u0; u <= TR.n; u += 2 * Math.PI / trDW) { const b = u * trAuf; if (y > b + 0.06 && y < b + 1.05) { if (r >= rG) aus.bandAussen = Math.min(aus.bandAussen, r - rG); else aus.band = Math.min(aus.band, rG - r); } } }
+          for (const sd of ['l', 'r']) {
+            const kn = letzteG.knoechel && letzteG.knoechel[sd]; if (!kn) continue;
+            if (Math.hypot(v.x - kn.x, v.z - kn.z) > 0.24 || v.y > kn.y + 0.03) continue;
+            let unter = 0; for (const top of pl) if (top <= y + 0.03 && top > unter) unter = top;
+            if ((inR(G, x, z) || inR(B, x, z)) && y > G.oben - 0.1) unter = Math.max(unter, G.oben);
+            aus.fuss[sd].spalt = Math.min(aus.fuss[sd].spalt, y - unter);
+          }
+        }
+      });
+      if (trFuesse && trep) for (const sd of ['l', 'r']) aus.fuss[sd].stand = trFuesse[sd].stand;
+      return aus;
+    },
+    ebene: () => ({ ebene, y: F.y, trep: trep ? { u: trep.u, v: trep.v, dir: trep.dir, wende: trep.wende } : null, fuesse: trFuesse }),   // Stufe 2c
+    setzeOben(x, z, h, w, nick, zoom) { if (aktiv == null && modus === 'gehen' && TR) { ebeneWechsel('oben'); trep = null; F.set(x, GAL_Y, z); H = zielH = h; kamW = w; kamNick = nick || 0; if (zoom) kamZ = zoom; legeHalle(F, 0); const k = verfolgen(); K.pos.copy(k.pos); K.blick.copy(k.blick); K.fov = k.fov; } },
+    setzeTreppe(u, dir, w, nick, zoom) { if (aktiv == null && modus === 'gehen' && TR) { ebeneWechsel('treppe'); trep = { u, v: 0, dir: dir || 1, dirAlt: dir || 1, wende: 1, auto: 0, ein: null }; treppeStellen(0); H = zielH; if (w != null) { kamW = w; kamHand = performance.now(); } kamNick = nick || 0; if (zoom) kamZ = zoom; legeHalle(F, 0); const k = verfolgen(); K.pos.copy(k.pos); K.blick.copy(k.blick); K.fov = k.fov; } },
+    setze(x, z, h, w, nick, zoom) { if (aktiv == null && modus === 'gehen') { F.set(x, 0, z); ebene = 'unten'; trep = null; if (spielerRing) spielerRing.visible = true; H = zielH = h; kamW = w; kamNick = nick || 0; if (zoom) kamZ = zoom; const k = verfolgen(); K.pos.copy(k.pos); K.blick.copy(k.blick); K.fov = k.fov; } },
     zeit(n) { znZiel = n; zn = n; zeitSetzen(n); zeitZeichen(); }, stufe: (n) => { if (n != null) { qStufe = n; qFest = true; qAnwenden(); } return { stufe: qStufe, pr: a.renderer.getPixelRatio(), start: { an: qStart.an, runden: qStart.runden, ms: qStart.letzt } }; },
-    modus: () => modus, nahe: () => nahe, stationen: () => stationen.map((x) => ({ x: x.pos.x, z: x.pos.z, sx: x.start.x, sz: x.start.z, fertig: !!x.fertig })), szene, renderer: a.renderer, F: () => ({ x: F.x, z: F.z, h: H }),
+    modus: () => modus, nahe: () => nahe, stationen: () => stationen.map((x) => ({ x: x.pos.x, z: x.pos.z, sx: x.start.x, sz: x.start.z, fertig: !!x.fertig })), szene, renderer: a.renderer, F: () => ({ x: F.x, z: F.z, h: H, y: F.y, ebene }),
     // 27.11. (Strand-Gym Stufe 1): Grafik-Stufe mit Budget und Messwerten je Bild, Glas (kleinster Abstand, größtes Eindringen), Körper nach Gelenkpunkten und nach dem echten Netz, Maße der Halle
     grafik: () => ({ stufe: GRAFIK, budget: BUDGET, qs: qStufe, pr: a.renderer.getPixelRatio(), urteil: qUrteil, ms: qStart.letzt, bild: bildInfo, speicher: { geometrien: a.renderer.info.memory.geometries, texturen: a.renderer.info.memory.textures } }),
     glas(neu) { const m = glasMass; if (neu) glasMass = { nah: 1e9, drin: -1e9 }; return { nah: m.nah, drin: m.drin, scheiben: scheiben.map((s) => ({ name: s.name, nx: s.nx, nz: s.nz, d: s.d })) }; },
