@@ -841,7 +841,9 @@
     var f = (W.regeln.volumen_faktor_ziel || {})[k.ziel] || 1;
     // wenig Schlaf: Ziel am unteren Rand der Spanne, Stufe „Viel zu wenig“: Haltedosis. Nicht im ersten Durchgang von erstellePlan (ohneVolumen), dort wird wie ohne Schlaf-Angabe gebaut.
     var srV = grenzen.schlaf && !grenzen.schlaf.ohneVolumen && grenzen.schlaf.regel;
-    var ziel = (srV && srV.volumen === 'unten' ? v.min : mitte([v.min, v.max])) * f * grenzen.volumenFaktor;
+    // Trainer-Freigabe mit mehr Krafttagen (Devin 30.11.2026: „Mehr Sätze, bis zur Grenze“): Ziel am oberen Rand der Spanne. Wenig Schlaf geht vor.
+    var frei = freigabeKrafttage(W, k) > 0;
+    var ziel = (srV && srV.volumen === 'unten' ? v.min : frei ? v.max : mitte([v.min, v.max])) * f * grenzen.volumenFaktor;
     if (srV && srV.volumen_max != null) ziel = Math.min(ziel, srV.volumen_max);
     return { ziel: Math.round(ziel), bereich: [v.min, v.max], faktorZiel: f, faktorGruppe: grenzen.volumenFaktor };
   }
@@ -851,6 +853,13 @@
     var s = arr(W.regeln.splits).filter(function (x) { return x.tage === k.tage && imLevel(x.level, k.level); });
     if (!s.length) s = arr(W.regeln.splits).filter(function (x) { return x.tage === k.tage; });
     if (!s.length) throw new Error('Wissensbasis: kein Split für ' + k.tage + ' Tage');
+    // Trainer-Freigabe (30.11.2026): zuerst die Splits mit genau so vielen Krafttagen, bevorzugt das nächste Level darüber
+    var zielK = freigabeKrafttage(W, k);
+    if (zielK) {
+      var abst = function (x) { return Math.min.apply(null, arr(x.level).map(function (l) { return l >= k.level ? l - k.level : 10 + k.level - l; }).concat([99])); };
+      var mehr = arr(W.regeln.splits).filter(function (x) { return x.tage === k.tage && krafttage(x.tage_aufbau).length === zielK; }).sort(function (a, b) { return abst(a) - abst(b); });
+      if (mehr.length) s = mehr.concat(s.filter(function (x) { return mehr.indexOf(x) < 0; }));
+    }
     if (k.split_wunsch === EIGEN) { var e = eigenerSplit(W, k, warnungen || []); if (e) return e; return s[0]; }
     if (k.split_wunsch) {
       var w = s.filter(function (x) { return x.id === k.split_wunsch; })[0];
@@ -943,11 +952,14 @@
   function krafttage(aufbau) { return arr(aufbau).filter(function (t) { return t[0] !== LEICHTER_TAG; }); }
   function krafttageBegrenzen(W, k, split, warnungen, ag) {
     var R = W.regeln;
-    var max = R.split_regeln && R.split_regeln.max_krafttage_pro_level && R.split_regeln.max_krafttage_pro_level[String(k.level)];
+    // 30.11.2026: dieselbe Grenze wie überall (krafttageGrenze), damit die Trainer-Freigabe hier, im Baukasten und im Plan-Check gleich wirkt
+    var lvlMax = R.split_regeln && R.split_regeln.max_krafttage_pro_level && R.split_regeln.max_krafttage_pro_level[String(k.level)];
+    var max = krafttageGrenze(W, { kunde: k, level: k.level, ag: ag });
     var grund = 'Level ' + k.level;
     // Altersgrenze (z. B. unter 18) gilt, wenn sie strenger ist
-    if (ag && ag.max_krafttage != null && (max == null || ag.max_krafttage < max)) { max = ag.max_krafttage; grund = ag.name; }
+    if (ag && ag.max_krafttage != null && max === ag.max_krafttage && (lvlMax == null || ag.max_krafttage < lvlMax)) grund = ag.name;
     var kraft = krafttage(split.tage_aufbau);
+    if (lvlMax != null && max > lvlMax && kraft.length > lvlMax) warnungen.push('Trainer-Freigabe: ' + Math.min(kraft.length, max) + ' Krafttage statt höchstens ' + lvlMax + ' (Level ' + k.level + '). Mehr Belastung: Sätze pro Woche bis zur Obergrenze des Levels, auf Erholung und Schlaf achten.');
     if (!(max >= 1) || kraft.length <= max) return split;
     if (!R.tagestypen[LEICHTER_TAG]) throw new Error('Wissensbasis: Tagestyp ' + LEICHTER_TAG + ' fehlt');
     // Gerüst: reiner Kraft-Split mit genau max Tagen für dieses Level, sonst die ersten max Krafttage
@@ -1824,9 +1836,10 @@
       else punkt('einsteiger', 'gruen', 'Die ersten ' + n + ' Wochen sind Gewöhnung: Technik lernen, leichtes Gewicht, viel Reserve.');
     }
 
-    // 8. Krafttage
-    var maxK = krafttageGrenze(W, ctx);
+    // 8. Krafttage (30.11.2026: über der Level-Grenze, aber von Devin freigegeben = gelb)
+    var maxK = krafttageGrenze(W, ctx), maxL = krafttageGrenze(W, ctx, true);
     if (maxK != null && kraft.length > maxK) punkt('krafttage', 'rot', kraft.length + ' Krafttage, erlaubt sind ' + maxK + ' (Level ' + lvl + (ag.max_krafttage != null ? ', ' + ag.name : '') + '). Übrige Tage leicht machen.');
+    else if (maxL != null && kraft.length > maxL) punkt('krafttage', 'gelb', kraft.length + ' Krafttage, das Level sieht höchstens ' + maxL + ' vor. Von dir freigegeben: auf Erholung und Schlaf achten.');
     else punkt('krafttage', 'gruen', kraft.length + ' Krafttage' + (maxK != null ? ', erlaubt bis ' + maxK : '') + (arr(plan.tage).length > kraft.length ? ', dazu ' + (arr(plan.tage).length - kraft.length) + ' leichte(r) Tag(e)' : '') + '.');
 
     // 9. Sätze pro Übung
@@ -2429,15 +2442,25 @@
     return plan;
   }
   // Höchstzahl Sätze pro Übung (Daten-Maximum, Einstieg 3, Altersgrenze) und Krafttage pro Woche (Level, Alter)
+  // Trainer-Freigabe aktiv? Dann die Zahl der Krafttage, die der Plan haben soll, sonst 0 (30.11.2026)
+  function freigabeKrafttage(W, k) {
+    if (!k || !k.krafttage_freigabe) return 0;
+    var c = { kunde: k, level: +k.level || 1, ag: alterGrenzen(W, k.alter) };
+    var mit = krafttageGrenze(W, c), ohne = krafttageGrenze(W, c, true), t = +k.tage || +k.tage_pro_woche || 0;
+    return mit != null && ohne != null && mit > ohne ? Math.min(mit, t) : 0;
+  }
   function satzGrenze(W, ctx) {
     var R = W.regeln || {}, max = (R.saetze_pro_uebung && R.saetze_pro_uebung.max) || 4;
     if (ctx.level <= 1) max = Math.min(max, 3);
     if (ctx.ag && ctx.ag.saetze_max != null) max = Math.min(max, ctx.ag.saetze_max);
     return max;
   }
-  function krafttageGrenze(W, ctx) {
+  // Trainer-Freigabe (30.11.2026, Devin: „dann kriege ich auch 'ne Warnung …, aber dass ich das auf jeden Fall machen kann“): Feld krafttage_freigabe am Kunden, nur die Trainer-Seite
+  // setzt es (nie Autopilot oder Analyse). Dann gilt statt der Level-Grenze die Tageszahl des Kunden (höchstens 6). Die Altersgrenze (unter 18) gilt danach trotzdem. ohneFreigabe = Grenze wie vorher.
+  function krafttageGrenze(W, ctx, ohneFreigabe) {
     var sr = (W.regeln && W.regeln.split_regeln) || {};
     var max = sr.max_krafttage_pro_level ? sr.max_krafttage_pro_level[String(ctx.level)] : null;
+    if (!ohneFreigabe && max != null && ctx.kunde && ctx.kunde.krafttage_freigabe) { var tF = Math.min(6, +ctx.kunde.tage || +ctx.kunde.tage_pro_woche || 0); if (tF > max) max = tF; }
     if (ctx.ag && ctx.ag.max_krafttage != null && (max == null || ctx.ag.max_krafttage < max)) max = ctx.ag.max_krafttage;
     return max;
   }
@@ -2675,7 +2698,7 @@
     ernaehrungFuer: ernaehrungFuer,
     // eigene Pläne und Vorlagen
     satzGrenze: function (W, kunde) { return satzGrenze(W, kontext(W, kunde)); },
-    krafttageGrenze: function (W, kunde) { return krafttageGrenze(W, kontext(W, kunde)); },
+    krafttageGrenze: function (W, kunde, ohneFreigabe) { return krafttageGrenze(W, kontext(W, kunde), ohneFreigabe); },
     planUebung: function (W, kunde, u) { return planUebung(W, kontext(W, kunde), u); },
     erlaubteUebungen: function (W, kunde) { var c = kontext(W, kunde); return W.uebungen.filter(function (e) { return uebungErlaubt(e, c).length === 0; }); },
     planNachrechnen: planNachrechnen,
