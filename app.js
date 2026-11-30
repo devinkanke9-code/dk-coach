@@ -2432,27 +2432,124 @@ function laufEintrag(p, roh) {
   if (z && z.art === 'tausch') e.tg = (UEBUNGEN[z.orig.i] || {}).n || z.orig.i;
   return e;
 }
-// Tausch mitten im Training: nur solange die Übung noch keinen Satz hat. Im 3D-Gym nicht, dort steht die Station schon
-function laufSlot() {
-  if (TM.gym || aktUe().log.length) return null;
-  const p = aktiverPlan(), roh = p && p.id === LAUF.plan && (p.t[LAUF.tagNr - 1] || { u: [] }).u[LAUF.ue];
+// Tausch mitten im Training: nur solange die Übung noch keinen Satz hat. Im 3D-Gym nicht, dort steht die Station schon.
+// i: welche Übung des Trainings (Standard: die aktuelle; in der Pause auch die nächste)
+function laufSlot(i) {
+  if (i == null) i = LAUF.ue;
+  const e = LAUF.uebungen[i];
+  if (TM.gym || !e || e.log.length) return null;
+  const p = aktiverPlan(), roh = p && p.id === LAUF.plan && (p.t[LAUF.tagNr - 1] || { u: [] }).u[i];
   return roh && roh.z ? uebung(roh) : null;
 }
-function laufTauschen(u, neuId) {
-  tauschen(u.tausch, neuId);
-  const p = aktiverPlan();
-  LAUF.uebungen[LAUF.ue] = laufEintrag(p, p.t[LAUF.tagNr - 1].u[LAUF.ue]);
-  LAUF.seit = Date.now(); TM.tausch = false; laufSichern(); toast('Getauscht: ' + UEBUNGEN[neuId].n); timerZeigen();
+// Was er an dieser Stelle nehmen darf: die sicheren Ersatzübungen aus dem Plan ohne das, was im Training schon dran ist. Ist gerade getauscht, steht oben die Übung aus dem Plan
+function laufWahl(i) {
+  const slot = laufSlot(i);
+  if (!slot) return { slot: null, wahl: [] };
+  const jetzt = LAUF.uebungen[i].id, imLauf = new Set(LAUF.uebungen.map((x) => x.id));
+  let wahl = tauschOptionen(slot).filter((a) => !imLauf.has(a.i));
+  if (jetzt !== slot.id && UEBUNGEN[slot.id]) wahl = [{ i: slot.id, orig: true }].concat(wahl.filter((a) => a.i !== slot.id));
+  return { slot, wahl };
+}
+/* Kundenfeedback 30.11.2026 (Anruf bei Devin): Gerät besetzt, er hat getauscht, und die Übung „war einfach weg“. Der Tausch galt für immer (an jedem Tag mit der Übung),
+   und nichts hat gezeigt, was passiert ist (der Hinweis lag unter dem Training). Seitdem gilt der Tausch im Training nur für dieses Training: Der Plan bleibt,
+   beim nächsten Training ist die Übung wieder da. Für immer tauschen geht weiter auf der Plan-Seite („Lieber gleich eine andere Übung wählen“). */
+function laufTauschen(i, slot, neuId) {
+  const p = aktiverPlan(), z = slot && slot.tausch, alt = LAUF.uebungen[i];
+  if (!p || !z || !alt || alt.log.length || !UEBUNGEN[neuId]) return;
+  let roh;
+  if (neuId === slot.id) roh = p.t[LAUF.tagNr - 1].u[i];   // zurück zur Übung aus dem Plan
+  else if (neuId === z.orig.i) roh = Object.assign({}, z.orig, { z: { ti: z.ti, orig: z.orig, art: '' } });
+  else {
+    const a = (z.orig.a || []).find((x) => x.i === neuId);
+    if (!a) return;
+    roh = Object.assign({}, z.orig, { e: undefined, j: undefined, b: undefined, y: undefined, nm: undefined, rt: undefined }, a, { x: 'Nur heute getauscht', z: { ti: z.ti, orig: z.orig, art: 'tausch' } });
+  }
+  const neu = laufEintrag(p, roh);
+  LAUF.uebungen[i] = neu;
+  LAUF.getauscht = neu.id === slot.id ? null : { i, von: alt.name, zu: neu.name, vonId: alt.id };
+  if (i === LAUF.ue && LAUF.phase === 'satz') { LAUF.seit = Date.now(); LAUF.entwurf = null; }
+  TM.tausch = false; TM.tauschNaechste = false; laufSichern();
+  toast(neu.id === slot.id ? 'Wieder wie im Plan: ' + neu.name : 'Nur heute: ' + neu.name);
+  timerZeigen();
+  if (TM.el) TM.el.scrollTop = 0;   // die Bestätigung steht oben
+}
+// „Rückgängig“: zurück zu der Übung, die vor dem Tausch dran war
+function laufTauschZurueck() {
+  const g = LAUF && LAUF.getauscht, w = g && laufWahl(g.i);
+  if (!w || !w.slot) { if (LAUF) LAUF.getauscht = null; timerZeigen(); return; }
+  laufTauschen(g.i, w.slot, g.vonId);
+}
+// Karte nach dem Tausch: was jetzt dran ist, dass der Plan bleibt, und „Rückgängig“
+function tauschHinweis(i) {
+  const g = LAUF.getauscht;
+  if (!g || g.i !== i || !LAUF.uebungen[i] || LAUF.uebungen[i].log.length) return null;
+  return h('div', { class: 'tm-karte tm-getauscht', role: 'status' },
+    h('small', { class: 'tm-label', text: 'Nur heute getauscht' }),
+    h('p', null, 'Statt ', h('b', { text: g.von }), ' jetzt ', h('b', { text: g.zu }), '. Gleicher Muskel, gleiche Sätze. Dein Plan bleibt, wie er ist.'),
+    h('button', { class: 'knopf text klein', type: 'button', onclick: laufTauschZurueck, text: 'Rückgängig' }));
+}
+// Auswahl beim Tauschen (aktuelle oder nächste Übung)
+function tauschAuswahl(i, w, zu) {
+  const u = LAUF.uebungen[i];
+  return h('div', { class: 'tm-tausch' }, h('p', { text: 'Statt ' + u.name + ' heute. Das hier passt sicher zu deinem Plan, dein Plan bleibt, wie er ist.' }),
+    h('div', { class: 'stapel' }, w.wahl.map((a) => h('button', { class: 'knopf', type: 'button', onclick: () => laufTauschen(i, w.slot, a.i), text: UEBUNGEN[a.i].n + (a.orig ? ' (wie im Plan)' : '') }))),
+    h('button', { class: 'knopf text', type: 'button', onclick: zu, text: 'Doch nicht' }));
+}
+// Pause vor einer neuen Übung (Kundenfeedback 30.11.2026): ganz oben groß, was als Nächstes kommt, damit er gleich zum richtigen Gerät geht
+function alsNaechstes(i) {
+  const n = LAUF.uebungen[i];
+  if (!n) return null;
+  const d = UEBUNGEN[n.id] || {}, w = laufWahl(i);
+  return h('section', { class: 'tm-als', 'aria-label': 'Als Nächstes: ' + n.name },
+    h('span', { class: 'mini3d tm-als-bild' + (d.a ? '' : ' ohne'), 'aria-hidden': 'true', 'data-vorschau': d.a ? n.id : '' }, d.a ? '' : String(i + 1)),
+    h('div', { class: 'tm-als-text' },
+      h('small', { class: 'tm-label', text: 'Als Nächstes · Übung ' + (i + 1) + ' von ' + LAUF.uebungen.length }),
+      h('b', { class: 'tm-als-name', text: n.name }),
+      h('span', { class: 'tm-als-dosis', text: n.saetze + ' Sätze · ' + n.dosis })),
+    w.wahl.length && !TM.tauschNaechste ? h('button', { class: 'knopf klein tm-als-knopf', type: 'button', onclick: () => { TM.tauschNaechste = true; TM.el && TM.el.classList.add('still'); timerZeigen(); }, text: 'Gerät besetzt? Übung tauschen' }) : null,
+    w.wahl.length && TM.tauschNaechste ? tauschAuswahl(i, w, () => { TM.tauschNaechste = false; timerZeigen(); }) : null);
 }
 function laufStarten(p, ti, gym) {
   const jetzt = Date.now(), t = p.t[ti];
   LAUF = { v: 1, plan: p.id, kunde: p.n || '', tagNr: ti + 1, tagName: t.n, start: jetzt, ue: 0, satz: 0, phase: 'satz', seit: jetzt, pauseZiel: 0,
     uebungen: t.u.map((roh) => laufEintrag(p, roh)), bs: (p.bs || []).filter(Boolean).slice(0, 8) };   // bs: Plan mit Beschwerden → nach dem Training nach den Schmerzen fragen
-  TM.frage = false; TM.klein = false;
+  TM.frage = false; TM.klein = false; TM.tausch = false; TM.tauschNaechste = false;
   if (gym) { LAUF.gym = true; LAUF.phase = 'frei'; }
   laufSichern(); piep(1); wach(true); if (!gym) timerZeigen();
 }
 const aktUe = () => LAUF.uebungen[LAUF.ue];
+/* Zurück und Vor im Training (Kundenfeedback 30.11.2026): Vor jedem Schritt nach vorne (Satz speichern, weiter, auch wenn die Pause von selbst weitergeht)
+   merkt sich das Training den Stand. „‹ Zurück“ holt ihn wieder: Sätze danach sind aus dem Bericht weg, die Uhr beginnt neu.
+   „Vor ›“ holt den Schritt genau so zurück (mit Zeit), solange an der früheren Stelle nichts Neues passiert ist. Höchstens 20 Schritte, nur auf diesem Handy. */
+const SCHRITT_FELDER = ['ue', 'satz', 'phase', 'seit', 'pauseZiel', 'uebungFertig', 'spruch', 'bonus', 'gespeichert', 'getauscht', 'uebungen'];
+function schnappschuss() { const o = {}; SCHRITT_FELDER.forEach((k) => { o[k] = LAUF[k]; }); return JSON.stringify(o); }
+function schrittRein(s) { LAUF.zurueck = (LAUF.zurueck || []).concat(s).slice(-20); LAUF.vor = []; }
+function schrittLaden(s) { const o = JSON.parse(s); SCHRITT_FELDER.forEach((k) => { LAUF[k] = o[k]; }); }
+function schrittGeht(liste) {
+  if (!LAUF || !Array.isArray(liste) || !liste.length || LAUF.phase === 'fertig') return false;
+  if (!TM.gym) return true;
+  try { return JSON.parse(liste[liste.length - 1]).ue === LAUF.ue; } catch (e) { return false; }   // im Gym nur innerhalb der Station
+}
+const kannZurueck = () => schrittGeht(LAUF && LAUF.zurueck), kannVor = () => schrittGeht(LAUF && LAUF.vor);
+function schrittWechsel(zurueck) {
+  if (!(zurueck ? kannZurueck() : kannVor()) || gesperrt() || TM.speichert) return;
+  const jetzt = schnappschuss(), von = zurueck ? LAUF.zurueck : LAUF.vor, nach = zurueck ? 'vor' : 'zurueck';
+  try { schrittLaden(von.pop()); } catch (e) { return; }
+  LAUF[nach] = (LAUF[nach] || []).concat(jetzt).slice(-20);
+  if (zurueck) LAUF.seit = Date.now();   // die Zeit ab hier ist gelöscht, die Uhr beginnt neu
+  LAUF.entwurf = null; TM.tausch = false; TM.tauschNaechste = false; TM.fehler = null; TM.rir = false;
+  laufSichern(); sperre(350);
+  const u = aktUe();
+  toast(zurueck ? 'Zurück: ' + u.name + ', Satz ' + (LAUF.satz + 1) : 'Wieder vor: ' + u.name);
+  timerZeigen();
+}
+function schrittLeiste() {
+  const zk = kannZurueck(), vk = kannVor();
+  if (!zk && !vk && !(LAUF.zurueck || []).length && LAUF.phase === 'satz' && LAUF.ue === 0 && LAUF.satz === 0) return null;   // ganz am Anfang gibt es nichts zurück
+  return h('div', { class: 'tm-schritte' },
+    h('button', { class: 'knopf klein tm-pfeil', type: 'button', disabled: !zk, 'aria-label': 'Einen Schritt zurück', onclick: () => schrittWechsel(true) }, h('span', { 'aria-hidden': 'true', text: '‹' }), ' Zurück'),
+    vk ? h('button', { class: 'knopf klein tm-pfeil', type: 'button', 'aria-label': 'Wieder einen Schritt vor', onclick: () => schrittWechsel(false) }, 'Vor ', h('span', { 'aria-hidden': 'true', text: '›' })) : null);
+}
 const letzterSatz = () => LAUF.ue === LAUF.uebungen.length - 1 && LAUF.satz === aktUe().saetze - 1;
 /* Satz speichern (Redesign 24.11.2026): Gewicht und Wiederholungen stehen schon während des Satzes im Feld (vorbelegt mit dem letzten Gewicht).
    Ein Tipp speichert genau einen Eintrag auf diesem Handy: Doppeltipp und ein zweiter Tipp auf den neuen Knopf an derselben Stelle zählen nicht.
@@ -2462,11 +2559,13 @@ const sperre = (ms) => { TM.sperreBis = Date.now() + ms; };
 const gesperrt = () => Date.now() < (TM.sperreBis || 0);
 function satzFertig() {
   if (!LAUF || LAUF.phase !== 'satz' || TM.speichert || gesperrt()) return;
-  TM.speichert = true; TM.tausch = false;
+  TM.speichert = true; TM.tausch = false; TM.tauschNaechste = false;
+  const schritt = schnappschuss(), vorListen = { zurueck: LAUF.zurueck, vor: LAUF.vor };
   const u = aktUe(), jetzt = Date.now(), vor = u.log[u.log.length - 1], ew = LAUF.entwurf || {};
   const eintrag = { s: LAUF.seit, e: jetzt, kg: ew.kg != null && ew.kg !== '' ? ew.kg : (vor ? vor.kg : ''), wdh: ew.wdh != null ? ew.wdh : '' };
   const vorher = { phase: LAUF.phase, seit: LAUF.seit, bonus: LAUF.bonus, uebungFertig: LAUF.uebungFertig, spruch: LAUF.spruch, pauseZiel: LAUF.pauseZiel };
   u.log.push(eintrag);
+  if (LAUF.getauscht && LAUF.getauscht.i === LAUF.ue) LAUF.getauscht = null;
   if (letzterSatz() && !LAUF.gym) LAUF.phase = 'letzter';
   else {
     LAUF.phase = 'pause'; LAUF.pauseZiel = u.pauseMax;
@@ -2475,7 +2574,9 @@ function satzFertig() {
   }
   LAUF.seit = jetzt; LAUF.entwurf = null;
   LAUF.gespeichert = { ue: LAUF.ue, nr: u.log.length, name: u.name };
-  if (!laufSichern()) {   // nichts verloren: zurück auf den Stand vor dem Tipp, Werte bleiben im Entwurf
+  schrittRein(schritt);
+  if (!laufSichern()) {
+    Object.assign(LAUF, vorListen);   // nichts verloren: zurück auf den Stand vor dem Tipp, Werte bleiben im Entwurf
     u.log.pop(); Object.assign(LAUF, vorher); LAUF.entwurf = ew; LAUF.gespeichert = null;
     TM.speichert = false; TM.fehler = 'Nicht gespeichert. Der Speicher auf diesem Handy ist voll oder gesperrt. Deine Werte sind noch da, tipp nochmal auf „Satz speichern“.';
     timerZeigen(); return;
@@ -2492,9 +2593,11 @@ function satzFertig() {
 }
 function naechsterSatz() {
   if (!LAUF || gesperrt()) return;
+  schrittRein(schnappschuss());
   const u = aktUe();
   if (LAUF.satz < u.saetze - 1) LAUF.satz++; else { LAUF.ue++; LAUF.satz = 0; }
-  LAUF.phase = 'satz'; LAUF.seit = Date.now(); LAUF.uebungFertig = false; LAUF.gespeichert = null;
+  LAUF.phase = 'satz'; LAUF.seit = Date.now(); LAUF.uebungFertig = false; LAUF.gespeichert = null; TM.tauschNaechste = false;
+  if (LAUF.getauscht && LAUF.getauscht.i !== LAUF.ue) LAUF.getauscht = null;
   laufSichern(); piep(2); timerZeigen();
 }
 // Nachträglich korrigieren (Pause): speichert bei jeder Eingabe, sagt ehrlich, ob es geklappt hat
@@ -2886,6 +2989,8 @@ function timerZeigen() {
   el.append(h('div', { class: 'tm-in' }, LAUF.phase === 'fertig' ? timerFertig() : timerLaeuft()));
   const stelle = LAUF.phase + ':' + LAUF.ue + ':' + LAUF.satz;
   if (TM.stelle !== stelle) { TM.stelle = stelle; TM.frage = false; el.scrollTop = 0; el.classList.remove('still'); }   // Kunden-Test 22.11.2026: „Training jetzt beenden?“ blieb beim nächsten Satz offen
+  const bilder = [...el.querySelectorAll('.tm-als [data-vorschau]')].filter((x) => x.dataset.vorschau && !x.querySelector('img'));
+  if (bilder.length) standbilder(lade3d, bilder, (id) => UEBUNGEN[id]).catch(() => {});
   timerTick();
   if (fokusRein && !el.contains(document.activeElement) && !TM.klein) el.focus({ preventScroll: true });   // QA 25.11.2026 (Rolle 14)
 }
@@ -2906,7 +3011,11 @@ function timerLaeuft() {
       TM.gym ? null : h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': 'Training ausblenden. Es läuft weiter, Fortsetzen steht auf Heute.', onclick: trainingAusblenden, text: 'Ausblenden' })),
     h('div', { class: 'tm-fort', 'aria-label': erledigt + ' von ' + gesamt + ' Sätzen' }, fort)
   ];
+  teile.push(schrittLeiste());
   const feier = pause && LAUF.uebungFertig, gymFeier = !!TM.gym && feier;
+  const neueUebung = pause && !TM.gym && LAUF.satz >= u.saetze - 1 && LAUF.uebungen[LAUF.ue + 1];
+  if (neueUebung) teile.push(alsNaechstes(LAUF.ue + 1), tauschHinweis(LAUF.ue + 1));
+  else if (!pause && !letzter) teile.push(tauschHinweis(LAUF.ue));
   if (feier) {
     const b = besterSatz(u), haken = h('div', { class: 'tm-haken', html: HAKEN });
     teile.push(h('div', { class: 'tm-feier' }, haken,
@@ -2952,7 +3061,7 @@ function timerLaeuft() {
       teile.push(h('div', { class: 'tm-zwei' },
           h('button', { class: 'knopf', type: 'button', onclick: () => { LAUF.pauseZiel = Math.max(0, LAUF.pauseZiel - 30); laufSichern(); timerTick(); }, text: '− 30 s' }),
           h('button', { class: 'knopf', type: 'button', onclick: () => { LAUF.pauseZiel += 30; laufSichern(); timerTick(); }, text: '+ 30 s' })),
-        h('div', { class: 'tm-karte tm-naechste' + (nu.s === 1 ? ' neu' : '') },
+        neueUebung ? null : h('div', { class: 'tm-karte tm-naechste' + (nu.s === 1 ? ' neu' : '') },   // neue Übung: steht seit 30.11.2026 groß ganz oben (alsNaechstes)
           h('small', { class: 'tm-label', text: nu.s === 1 ? 'Als Nächstes' : 'Gleich' }),
           h('b', { text: nu.u.name }),
           h('span', { class: 'leise klein', text: nu.s === 1 ? nu.u.saetze + ' Sätze · ' + nu.u.dosis : 'Satz ' + nu.s + ' von ' + nu.u.saetze + ' · ' + nu.u.dosis })),
@@ -2984,11 +3093,9 @@ function timerLaeuft() {
       h('div', { class: 'tm-eingabe' }, h('label', null, kgFeld, h('span', { text: 'kg' })), h('label', null, wdhFeld, h('span', { text: u.sek ? 'Sekunden' : 'Wdh' }))),
       TM.fehler ? h('p', { class: 'tm-fehler', role: 'alert', text: TM.fehler }) : h('p', { class: 'leise klein tm-speichert', text: 'Was du nicht weißt, lässt du leer.' }),
       speichernKnopf));
-    const slot = laufSlot(), wahl = slot ? tauschOptionen(slot) : [];
-    if (wahl.length && !TM.tausch) teile.push(h('button', { class: 'knopf', type: 'button', onclick: () => { TM.tausch = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-tausch'); if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Gerät nicht da? Tauschen' }));
-    if (wahl.length && TM.tausch) teile.push(h('div', { class: 'tm-karte tm-tausch' }, h('p', { text: 'Sollen wir ' + u.name + ' ändern? Das hier passt sicher zu deinem Plan.' }),
-      h('div', { class: 'stapel' }, wahl.map((a) => h('button', { class: 'knopf', type: 'button', onclick: () => laufTauschen(slot, a.i), text: UEBUNGEN[a.i].n + (a.orig ? ' (wie im Plan)' : '') }))),
-      h('button', { class: 'knopf text', type: 'button', onclick: () => { TM.tausch = false; timerZeigen(); }, text: 'Doch nicht' })));
+    const w = laufWahl(LAUF.ue);
+    if (w.wahl.length && !TM.tausch) teile.push(h('button', { class: 'knopf', type: 'button', onclick: () => { TM.tausch = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-tausch'); if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Gerät besetzt? Übung tauschen' }));
+    if (w.wahl.length && TM.tausch) teile.push(h('div', { class: 'tm-karte' }, tauschAuswahl(LAUF.ue, w, () => { TM.tausch = false; timerZeigen(); })));
     if (info.length) teile.push(h('div', { class: 'tm-karte' }, info));
   }
   if (TM.frage) teile.push(h('div', { class: 'tm-frage' }, h('p', { text: 'Training jetzt beenden? Die fertigen Sätze bleiben gespeichert.' }),

@@ -1040,3 +1040,36 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
 /* Farbwelt-Knopf: 32 px groß, mit dem unsichtbaren Rand aus index.html 44 × 44 Trefferfläche (vorher 28 px und 40 × 40) */
 :root:root .look-wahl { width: 32px; height: 32px; }
 /* LOOK5-TEIL4-ENDE */
+
+/* ---------- Training: „Als Nächstes“ und „Nur heute getauscht“ (Kundenfeedback 30.11.2026) ----------
+   Ecken (Devin): Innen und außen haben denselben Mittelpunkt. Die innere Ecke ist die äußere minus den Innenabstand,
+   so ist der Abstand zum Rand überall gleich (Karte 22 px, Abstand 12 px + 1 px Rand → Bild und Knopf 9 px; mit Apple-Ecke 35,2 → 22,2 px). */
+:root:root .tm-als { --als-pad: 12px; --als-r: var(--e-karte); --als-innen: max(6px, calc(var(--als-r) - var(--als-pad) - 1px));
+  display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px 14px; align-items: center; padding: var(--als-pad);
+  border-radius: var(--als-r); background: var(--flaeche-verlauf); box-shadow: var(--schatten);
+  border: 1px solid color-mix(in srgb, var(--akzent) 55%, transparent); }
+:root:root .tm-als.tm-als .tm-als-bild.tm-als-bild { align-self: start; width: 76px; height: 76px; border-radius: var(--als-innen); font-family: var(--f-display); font-weight: 800; font-size: 26px; color: var(--text2); cursor: default; }
+:root:root .tm-als-text { display: grid; gap: 3px; min-width: 0; }
+:root:root .tm-als .tm-label { color: var(--akzent-hell, var(--akzent)); }
+:root:root .tm-als-name { font-family: var(--f-display); font-stretch: 115%; font-weight: 800; font-size: clamp(19px, 5.4vw, 24px); line-height: 1.12; overflow-wrap: anywhere; }
+:root:root .tm-als-dosis { font-size: 14px; color: var(--text2); font-variant-numeric: tabular-nums; }
+:root:root .tm-als .tm-als-knopf, :root:root .tm-als .tm-tausch { grid-column: 1 / -1; }
+:root:root .tm-als.tm-als .tm-als-knopf.tm-als-knopf, :root:root .tm-als.tm-als .tm-tausch .knopf.knopf { border-radius: var(--als-innen); min-height: 44px; }
+:root:root .tm-tausch { display: grid; gap: 10px; }
+:root:root .tm-tausch p { font-size: 14px; color: var(--text2); }
+:root:root .tm-getauscht { border-color: color-mix(in srgb, var(--akzent) 55%, transparent); }
+:root:root .tm-getauscht p { font-size: 15px; }
+:root:root .tm-getauscht .knopf { justify-self: start; min-height: 44px; }
+@supports (corner-shape: squircle) {
+  :root:root .tm-als { --als-r: calc(var(--e-karte) * var(--e-mal)); corner-shape: squircle; }
+  :root:root .tm-als.tm-als .tm-als-bild.tm-als-bild, :root:root .tm-als.tm-als .tm-als-knopf.tm-als-knopf, :root:root .tm-als.tm-als .tm-tausch .knopf.knopf { border-radius: var(--als-innen); corner-shape: squircle; }
+}
+/* Hinweise („Nur heute: …“) liegen über dem Training (das Training liegt auf Ebene 30, der Hinweis sonst auf 9) */
+body:has(.tm) .toast { z-index: 60; }
+
+/* ---------- Training: „‹ Zurück“ und „Vor ›“ (Kundenfeedback 30.11.2026) ---------- */
+:root:root .tm-schritte { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: -4px; }
+:root:root .tm-schritte .tm-pfeil { min-height: 44px; padding-inline: 16px; font-weight: 600; }
+:root:root .tm-schritte .tm-pfeil span { font-size: 20px; line-height: 1; }
+:root:root .tm-schritte .tm-pfeil:disabled { opacity: .38; }
+:root:root .tm-schritte .tm-pfeil:only-child { margin-right: auto; }
