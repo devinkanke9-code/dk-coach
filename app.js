@@ -675,7 +675,7 @@ function willkommen() {
       ? (KONTAKT.briefkasten ? 'Gib oben deinen Code von Devin ein. Oder kopier seine Nachricht und füg sie hier ein. Danach bleibst du eingeloggt, auch ohne Internet.' : 'Kopier die Nachricht von Devin (Link und Code) und füg sie hier ein. Danach bleibst du eingeloggt, auch ohne Internet.')
       : 'Öffne den Link, den dir Devin geschickt hat, und gib deinen Code ein. Danach ist dein Plan hier gespeichert und funktioniert auch ohne Internet.' }),
     einfuegenBlock(),
-    h('button', { class: 'knopf text', type: 'button', onclick: beispiel, text: 'Beispielplan ansehen' })),
+    h('button', { class: 'knopf text', type: 'button', onclick: beispiel, text: 'Beispieltraining ansehen' })),
     installKarte(true)];
 }
 
@@ -731,7 +731,23 @@ function beispielEnde() {
 const ANFRAGE_KEY = 'dk_anfrage1';
 const anfrageAngefangen = () => { const a = speicher.lies(ANFRAGE_KEY, null); return !!(a && !a.gesendet && a.schritt > 0); };
 const analyseAngefangen = () => { if (anfrageAngefangen()) return true; const a = speicher.lies('dk_analyse10', null); return !!(a && !a.gesendet && a.schritt > 0); };   // Kunden-Test 23.11.2026: angefangen heißt „fortsetzen“
-const analyseKnopf = (klasse, ziel) => h('a', { class: 'knopf haupt ' + (klasse || ''), href: 'analyse/' + (ziel ? '?schwerpunkt=' + ziel : ''), text: anfrageAngefangen() ? 'Kurze Analyse fortsetzen' : 'Starte die kurze Analyse' });
+// Geführter Einstieg (30.11.2026, Devin: Hauptaktion „Meinen Trainingsplan erstellen“; „Eigene Analyse fortsetzen“ nur, wenn ein begonnener Stand existiert, und dann genau dieser Stand):
+// kurze Anfrage begonnen → analyse/, ausführliche Analyse begonnen → analyse/?onboarding, sonst die erste Frage der kurzen Anfrage.
+const langeAnalyseAngefangen = () => { const a = speicher.lies('dk_analyse10', null); return !!(a && !a.gesendet && a.schritt > 0); };
+const analyseZiel = () => (!anfrageAngefangen() && langeAnalyseAngefangen() ? 'analyse/?onboarding' : 'analyse/');
+const analyseText = () => (analyseAngefangen() ? 'Eigene Analyse fortsetzen' : 'Meinen Trainingsplan erstellen');
+const analyseKnopf = (klasse, ziel) => h('a', { class: 'knopf haupt ' + (klasse || ''), href: ziel && !analyseAngefangen() ? 'analyse/?schwerpunkt=' + ziel : analyseZiel(), text: analyseText() });
+// Gibt es schon einen eigenen Plan auf diesem Handy, führt „Mein Plan“ dorthin (das Beispiel wird dabei beendet)
+const echterPlanId = () => Object.keys(speicher.lies('dk_plaene', {})).find((id) => id !== 'beispiel') || null;
+function meinPlan() {
+  const id = echterPlanId(); if (!id) return;
+  const plaene = speicher.lies('dk_plaene', {}); delete plaene.beispiel; speicher.schreib('dk_plaene', plaene); speicher.schreib('dk_aktiv', id);
+  if (document.querySelector('.tm')) laufSchliessen();   // aus dem Abschluss des Probetrainings: erst das Trainingsfenster zu
+  if (LAUF && LAUF.plan === 'beispiel') { LAUF = null; laufSichern(); }
+  S.tagWahl = null; S.ansicht = 'plan'; zeichne(); window.scrollTo(0, 0);
+}
+const eigenerPlanKnopf = (klasse) => (echterPlanId() ? h('button', { class: klasse, type: 'button', onclick: meinPlan, text: 'Mein Plan' }) : h('a', { class: klasse, href: analyseZiel(), text: analyseText() }));
+const START_SATZ = "Hast du Bock? Dann beantworte ein paar kurze Fragen, und ich erstelle deinen Trainingsplan. Oder schau dir erst ein Beispieltraining an.";   // ersetzt „Hast du Bock? Dann starte die kurze Analyse oder schreib mir ‚Interesse‘.“ (Devins Wahl)
 const interesseLink = (wort) => KONTAKT.mail ? 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent(wort) + '&body=' + encodeURIComponent(wort) : null;
 const interesseKnopf = (klasse) => { if (KONTAKT.eingang) return h('button', { class: 'knopf ' + (klasse || 'zweit'), type: 'button', text: 'Schreib mir „Interesse“',
   onclick: () => nachrichtBlatt({ wort: 'Interesse', titel: 'Interesse am Coaching', text: 'Devin meldet sich bei dir per E-Mail.' }) }); const l = interesseLink('Interesse'); return l ? h('a', { class: 'knopf ' + (klasse || 'zweit'), href: l, text: 'Schreib mir „Interesse“' }) : null; };
@@ -854,17 +870,18 @@ function startseite() {
         h('div', { class: 'rg-absaetze' },
           h('p', { text: 'Ich erstelle dir deinen Trainingsplan, der zu deinem Alltag passt, und begleite dich sechs Monate lang. Der erste Monat ist gratis, danach fünf Monate je fünf Euro.' }),
           h('p', { text: 'Für die erste Runde nehme ich zehn Leute auf. So kann ich mir neben der Dachdecker-Ausbildung nach Feierabend Zeit für jeden Einzelnen nehmen.' }),
-          h('p', { class: 'rg-bock', text: 'Hast du Bock? Dann starte die kurze Analyse oder schreib mir ‚Interesse‘.' })),
+          h('p', { class: 'rg-bock', text: START_SATZ })),
         wartelisteBlock(),
-        h('div', { class: 'rg-aktionen' }, analyseKnopf(voll ? 'zweit rg-gross' : 'rg-gross'), interesseKnopf('zweit rg-gross')),
+        h('div', { class: 'rg-aktionen' }, analyseKnopf(voll ? 'zweit rg-gross' : 'rg-gross'), beispielKnopf('zweit rg-gross', 'Beispieltraining ansehen')),
         h('p', { class: 'rg-preis' }, 'Unverbindlich: Die kurze Analyse ist keine Buchung und kostet nichts. ', rundeZeile('rg-inline')),
-        codeZugang()),
+        S.codeLink || S.codeFehler || S.codeOffen ? codeZugang() : null),   // Code-Leiste oben nur noch für den, der über einen kurzen Link kommt; sonst unten bei „Du hast schon einen Plan?“
       h('figure', { class: 'rg-held-figur' }, standBild('held', 'Die 3D-Figur aus DK Coach beim Split Squat, dem Ausfallschritt im Stand', 960, 1200, true))),
+    mehrErfahren([
     // So sieht dein Training aus: zwei echte Ansichten derselben Übung, Antippen öffnet die Übung. Darunter die Demo (frische Einheit).
     h('section', { class: 'rg-teil rg-training rg-erscheint', 'aria-labelledby': 'rg-so' },
       h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Trainingsdemo' }), h('h2', { id: 'rg-so', text: 'So sieht dein Training aus' }),
         h('p', { class: 'leise', text: 'Jede Übung zeigt dir eine 3D-Figur: wie du startest und wohin die Bewegung geht. Tipp ein Bild an, dann bewegt sie sich.' }),
-        h('div', { class: 'rg-aktionen' }, beispielKnopf('zweit', 'Training ausprobieren'), h('button', { class: 'knopf text', type: 'button', onclick: () => uebungZeigen(START_WEG), text: 'Übung in 3D ansehen' })),
+        h('div', { class: 'rg-aktionen' }, beispielKnopf('zweit', 'Beispieltraining ansehen'), h('button', { class: 'knopf text', type: 'button', onclick: () => uebungZeigen(START_WEG), text: 'Übung in 3D ansehen' })),
         h('p', { class: 'leise klein', text: 'Die Demo startet jedes Mal mit einer frischen Einheit und erfundenen Daten. Nichts davon geht an mich.' })),
       h('div', { class: 'rg-weg' }, wegBild('start', 'Start'), wegBild('ende', 'Tiefster Punkt'))),
     h('section', { class: 'rg-teil rg-erscheint', 'aria-labelledby': 'rg-vorschau' },
@@ -903,6 +920,8 @@ function startseite() {
         h('p', { class: 'leise', text: 'Geh von Gerät zu Gerät. Jede geschaffte Station bringt Punkte, die Punkte ergeben deinen Rang. Dein Plan funktioniert genauso ohne das Gym. Das 3D lädt erst, wenn du es öffnest.' }),
         h('div', { class: 'rg-aktionen' }, h('button', { class: 'knopf zweit', type: 'button', onclick: gymZeigen, text: 'Ins Gym' }))),
       h('figure', { class: 'rg-gym-bild' }, startBild('gym', 'Das DK-Gym in 3D: Weg mit Stationen, die Figur und die Tür zum PR-Raum', 1000, 845))),
+    ]),
+    h('p', { class: 'rg-interesse' }, interesseKnopf('text klein')),
     h('section', { class: 'rg-teil rg-eigen', 'aria-labelledby': 'rg-eigen' },
       h('div', { class: 'rg-teil-text' }, h('h2', { id: 'rg-eigen', text: 'Du hast schon einen Plan?' }),
         h('p', { class: 'leise', text: 'Öffne den Link aus Devins Nachricht oder gib deinen Code ein. Du kannst auch die ganze Nachricht kopieren und hier einfügen.' })),   // Kunden-Test 23.11.2026
@@ -1254,6 +1273,165 @@ function beispiel() {
   S.tagWahl = null; zeichne();
 }
 
+/* ---------- Geführter Einstieg (30.11.2026, Devin: „… vor dem Training wissen, was heute dran ist, während des Trainings verstehen, wie die Übungen gehen,
+   und danach sehen, ob sie ihrem Ziel näherkommen“) ----------
+   Verbindet, was es schon gab (Start-Wahl, Übungsblatt mit 3D, Verlauf, Statistik, Frage an Devin), und ergänzt drei Dinge:
+   1. Letzter Satz direkt an der Übung („Letztes Mal: 40 kg × 10“), ohne Verlauf „Erster Eintrag“. Quelle ist der Verlauf auf diesem Handy, im Beispiel die erfundenen Trainings der Statistik.
+   2. „Übung ansehen“ im laufenden Training: 3D-Figur, ein kurzer Hinweis, ein typischer Fehler, „Zurück zum Satz“. Das Training darunter bleibt, wie es ist (Satz, Übung, getippte Werte).
+   3. „Dein Ziel“: die Frage „Woran erkennst du, dass du dein Ziel erreicht hast?“, bei einem messbaren Ziel Startwert, letzter Wert und erstes Etappenziel.
+      Gespeichert nur auf diesem Handy (dk_ziel_<Plan>). Der Trainingsplan rechnet damit nicht: Den macht weiter Devin mit seinen Regeln.
+      Nur Leistung (Wiederholungen, Sekunden, Minuten, kg, Trainings pro Woche). Körpergewicht und Körperziele gehören ins Gespräch mit Devin, Maximalversuche gibt es nicht.
+      Beispielmodus: feste, erfundene Werte (10 Liegestütze am Stück, erstes Etappenziel 15), nichts wird gespeichert. */
+let BSP_VERLAUF = null;
+function verlaufFuer(planId) {
+  if (planId !== 'beispiel') return verlaufListe();
+  const tag = isoHeute();
+  if (!BSP_VERLAUF || BSP_VERLAUF.tag !== tag) BSP_VERLAUF = { tag, liste: beispielTrainings().sort((a, b) => b.s - a.s).map((t) => ({ s: t.s, u: t.u.map((x) => ({ n: x[0], z: x[2] })) })) };
+  return BSP_VERLAUF.liste;
+}
+function letzterSatzVon(name, planId) {
+  for (const r of verlaufFuer(planId)) { const alt = (r.u || []).find((x) => x.n === name); if (alt && alt.z && alt.z.length) return alt.z[alt.z.length - 1]; }
+  return null;
+}
+function letztZeile(u, p) {
+  if (!u.saetze) return null;
+  const s = letzterSatzVon(anzeigeName(u), p.id);
+  if (!s) return h('div', { class: 'ueb-letzt neu', text: 'Erster Eintrag' });
+  return h('div', { class: 'ueb-letzt' }, 'Letztes Mal: ', h('b', { text: (s[0] != null ? String(s[0]).replace('.', ',') + ' kg' : '–') + ' × ' + (s[1] != null ? s[1] + (istSek(u) ? ' s' : '') : '–') }));
+}
+function uebungAnsehen() {
+  if (!LAUF || LAUF.phase === 'fertig') return;
+  const lu = aktUe(), d = UEBUNGEN[lu.id];
+  if (!d) return;
+  const b = buehne({ lade3d, fotoGross });
+  const kurz = (titel, text) => (text ? h('p', { class: 'ua-kurz' }, h('b', { text: titel + ' ' }), text) : null);
+  const abschnitt = (titel, liste) => (liste && liste.length > 1 ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: titel }), h('ul', null, liste.map((x) => h('li', { text: x })))) : null);
+  oeffneBlatt(lu.name, 'Übung ' + (LAUF.ue + 1) + ' von ' + LAUF.uebungen.length + ' · Satz ' + Math.min(LAUF.satz + 1, lu.saetze) + ' von ' + lu.saetze, [
+    b.el,
+    h('div', { class: 'ua-hinweise' }, kurz('So geht’s:', (d.t || [])[0]), kurz('Typischer Fehler:', (d.f || [])[0])),
+    abschnitt('So geht’s', d.t), abschnitt('Typische Fehler', d.f),
+    d.v && d.v.length ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Vorsicht' }), h('p', { text: d.v.join(' ') })) : null,
+    // steht als Letztes und klebt unten im Blatt: immer sichtbar, auch auf kleinen Handys (320 × 568), ohne im Blatt zu scrollen
+    h('button', { class: 'knopf haupt ua-zurueck', type: 'button', onclick: () => schliesseBlatt(), text: 'Zurück zum Satz' })
+  ], () => b.weg());
+  b.zeige(d);
+}
+
+const ZIEL_FRAGE = 'Woran erkennst du, dass du dein Ziel erreicht hast?';
+const ZIEL_EINHEITEN = [['wdh', 'Wiederholungen', 'Wdh'], ['sek', 'Sekunden', 's'], ['min', 'Minuten', 'min'], ['kg', 'Kilogramm', 'kg'], ['mal', 'Trainings pro Woche', '× pro Woche']];
+const zielKey = (p) => 'dk_ziel_' + p.id;
+const zielTag = (vorTagen) => { const t = new Date(); t.setDate(t.getDate() - vorTagen); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+const zielZahlOk = (v) => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 100000;
+function zielSauber(z) {
+  if (!z || typeof z !== 'object' || Array.isArray(z) || typeof z.t !== 'string' || !z.t.trim()) return null;
+  const e = ZIEL_EINHEITEN.some((x) => x[0] === z.e) ? z.e : '';
+  return { t: ohneSteuerzeichen(z.t).trim().slice(0, 120), e, s: e && zielZahlOk(z.s) ? z.s : null, z: e && zielZahlOk(z.z) ? z.z : null,
+    w: e && Array.isArray(z.w) ? z.w.filter((x) => Array.isArray(x) && /^\d{4}-\d{2}-\d{2}$/.test(x[0]) && zielZahlOk(x[1])).slice(-60) : [] };
+}
+function zielLies(p) {
+  if (!p) return null;
+  if (p.id === 'beispiel') return { t: 'Liegestütze am Stück', e: 'wdh', s: 10, z: 15, w: [[zielTag(28), 10], [zielTag(7), 12]] };
+  return zielSauber(speicher.lies(zielKey(p), null));
+}
+const zielWert = (z, v) => String(Math.round(v * 10) / 10).replace('.', ',') + ' ' + (ZIEL_EINHEITEN.find((x) => x[0] === z.e) || ['', '', ''])[2];
+const zielLetzter = (z) => (z.w.length ? z.w[z.w.length - 1][1] : z.s);
+const zielGeschafft = (z) => z.s != null && z.z != null && z.z !== z.s && (z.z > z.s ? zielLetzter(z) >= z.z : zielLetzter(z) <= z.z);
+function zielKarte(p) {
+  if (!p) return null;
+  const z = zielLies(p), bsp = p.id === 'beispiel';
+  const auf = (modus) => () => zielBlatt(p, modus);
+  const kopfZeile = (knopf) => h('div', { class: 'woche-kopf' }, h('h2', { text: 'Dein Ziel' }), knopf || null);
+  if (!z) return h('section', { class: 'block ziel-karte' }, kopfZeile(),
+    h('p', { class: 'ziel-frage', text: ZIEL_FRAGE }),
+    h('p', { class: 'leise klein', text: 'Schreib es in einem Satz auf. Kannst du es messen, siehst du hier deinen Startwert und dein erstes Etappenziel.' }),
+    h('div', { class: 'aktionen' }, h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: auf('ziel'), text: 'Ziel eintragen' })));
+  const teile = [kopfZeile(bsp ? null : h('button', { class: 'knopf text klein', type: 'button', 'aria-haspopup': 'dialog', onclick: auf('ziel'), text: 'Ändern' })), h('p', { class: 'ziel-text', text: z.t })];
+  if (!z.e) teile.push(h('p', { class: 'leise klein', text: 'Dieses Ziel hat keine Zahl. Sprich mit Devin darüber, woran ihr den Fortschritt festmacht.' }));
+  else if (z.s == null) teile.push(h('p', { class: 'leise klein', text: 'Noch kein Startwert. Trag ein, wo du heute stehst.' }),
+    h('div', { class: 'aktionen' }, h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: auf('start'), text: 'Startwert eintragen' })));
+  else {
+    const letzter = zielLetzter(z), fertig = zielGeschafft(z);
+    const anteil = z.z != null && z.z !== z.s ? Math.max(0, Math.min(1, (letzter - z.s) / (z.z - z.s))) : 0;
+    teile.push(h('div', { class: 'fs-mini ziel-werte' },
+      h('div', { class: 'fs-kachel' }, h('small', { text: 'Startwert' }), h('b', { text: zielWert(z, z.s) })),
+      h('div', { class: 'fs-kachel' }, h('small', { text: 'Zuletzt' }), h('b', { text: zielWert(z, letzter) })),
+      h('div', { class: 'fs-kachel' }, h('small', { text: 'Etappenziel' }), h('b', { text: z.z != null ? zielWert(z, z.z) : 'offen' }))));
+    if (z.z != null) teile.push(h('div', { class: 'fortschritt' + (fertig ? ' voll' : ''), role: 'img', 'aria-label': 'Vom Startwert zum Etappenziel: ' + Math.round(anteil * 100) + ' Prozent' },
+      h('div', { class: 'fortschritt-balken' }, h('i', { style: 'width:' + Math.round(anteil * 100) + '%' }))));
+    if (fertig) teile.push(h('p', { class: 'ziel-geschafft', text: 'Etappenziel geschafft. Leg das nächste fest.' }));
+    if (bsp) teile.push(h('p', { class: 'leise klein', text: 'Beispielwerte. Mit deinem eigenen Plan trägst du hier dein Ziel ein.' }));
+    else teile.push(h('div', { class: 'aktionen' },
+      h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: auf('wert'), text: 'Neuen Wert eintragen' }),
+      z.z == null || fertig ? h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: auf('etappe'), text: fertig ? 'Nächstes Etappenziel' : 'Etappenziel eintragen' }) : null),
+      h('p', { class: 'leise klein', text: 'Zähl nur saubere Wiederholungen, kein Maximalversuch. Gewicht und Körperziele besprichst du mit Devin.' }));
+  }
+  return h('section', { class: 'block ziel-karte' }, teile);
+}
+// Blatt zum Eintragen. modus: 'ziel' (Satz, Einheit, Startwert, Etappenziel), 'start', 'etappe', 'wert' (je eine Zahl)
+function zielBlatt(p, modus) {
+  if (!p || p.id === 'beispiel') return;
+  const alt = zielLies(p) || { t: '', e: 'wdh', s: null, z: null, w: [] };
+  const zahlFeld = (id, label, wert, hilfe) => {
+    const f = h('input', { class: 'eingabe', id, inputmode: 'decimal', autocomplete: 'off', maxlength: '7', placeholder: '–', value: wert != null ? String(wert).replace('.', ',') : '' });
+    return { f, el: h('div', { class: 'feld' }, h('label', { for: id, text: label }), f, hilfe ? h('span', { class: 'hilfe', text: hilfe }) : null) };
+  };
+  const lies = (f) => { const t = f.value.trim().replace(',', '.'); if (!t) return null; const v = +t; return zielZahlOk(v) ? v : NaN; };
+  const meldung = h('p', { class: 'meldung klein stopp', role: 'alert', style: 'display:none' });
+  const fehler = (text) => { meldung.textContent = text; meldung.style.display = ''; return false; };
+  const sichern = (neu) => { speicher.schreib(zielKey(p), zielSauber(neu)); schliesseBlatt(); zeichne(); toast('Gespeichert, nur auf diesem Handy.'); };
+  const knopf = (tun) => h('button', { class: 'knopf haupt', type: 'button', onclick: tun, text: 'Speichern' });
+  if (modus !== 'ziel') {
+    const titel = { start: 'Startwert', etappe: 'Etappenziel', wert: 'Neuer Wert' }[modus], einheit = (ZIEL_EINHEITEN.find((x) => x[0] === alt.e) || ['', 'Zahl'])[1];
+    const feld = zahlFeld('ziel-zahl', { start: 'Wo stehst du heute?', etappe: 'Was willst du als Nächstes schaffen?', wert: 'Was hast du geschafft?' }[modus] + ' (' + einheit + ')',
+      modus === 'etappe' ? alt.z : null, modus === 'etappe' ? 'Ein kleiner Schritt. Devin hilft dir, ihn passend zu wählen.' : null);
+    oeffneBlatt(titel, alt.t, [feld.el, meldung, knopf(() => {
+      const v = lies(feld.f);
+      if (v == null || isNaN(v)) return fehler('Trag eine Zahl ein, zum Beispiel 12.');
+      if (modus === 'start') sichern(Object.assign({}, alt, { s: v }));
+      else if (modus === 'etappe') sichern(Object.assign({}, alt, { z: v }));
+      else sichern(Object.assign({}, alt, { w: alt.w.filter((x) => x[0] !== isoHeute()).concat([[isoHeute(), v]]) }));
+    })]);
+    setTimeout(() => { try { feld.f.focus(); } catch (x) { /* nichts */ } }, 350);
+    return;
+  }
+  const text = h('input', { class: 'eingabe', id: 'ziel-text', type: 'text', maxlength: '120', autocomplete: 'off', placeholder: 'Zum Beispiel: 15 saubere Liegestütze am Stück', value: alt.t });
+  const wahl = h('div', { class: 'optionen', role: 'radiogroup', 'aria-label': 'Wie misst du es?' },
+    ZIEL_EINHEITEN.map(([k, n]) => h('label', null, h('input', { type: 'radio', name: 'ziel-e', value: k, checked: k === alt.e }), h('span', { text: n }))),
+    h('label', null, h('input', { type: 'radio', name: 'ziel-e', value: '', checked: !alt.e }), h('span', { text: 'Keine Zahl' })));
+  const start = zahlFeld('ziel-start', 'Startwert: Wo stehst du heute?', alt.s, 'Darf leer bleiben. Du kannst ihn später eintragen.');
+  const etappe = zahlFeld('ziel-etappe', 'Erstes Etappenziel', alt.z, 'Ein kleiner Schritt auf dem Weg. Darf leer bleiben.');
+  oeffneBlatt('Dein Ziel', 'Nur auf diesem Handy gespeichert', [
+    h('div', { class: 'feld' }, h('label', { for: 'ziel-text', text: ZIEL_FRAGE }), text),
+    h('div', { class: 'feld' }, h('span', { class: 'lbl', text: 'Wie misst du es?' }), wahl),
+    start.el, etappe.el,
+    h('p', { class: 'leise klein', text: 'Zähl nur saubere Wiederholungen, kein Maximalversuch. Gewicht und Körperziele besprichst du mit Devin.' }),
+    meldung,
+    knopf(() => {
+      const t = text.value.trim(), gew = wahl.querySelector('input:checked'), e = gew ? gew.value : '', s = lies(start.f), z = lies(etappe.f);
+      if (!t) return fehler('Schreib dein Ziel in einem Satz auf.');
+      if (e && (isNaN(s) || isNaN(z))) return fehler('Startwert und Etappenziel sind Zahlen, zum Beispiel 10 und 15.');
+      sichern({ t, e, s: e ? s : null, z: e ? z : null, w: e === alt.e ? alt.w : [] });
+    })
+  ]);
+}
+// Kurzer Check-in über den vorhandenen Weg „Frage an Devin“ (kein neuer Versand, nichts wird in der App mitgezählt)
+function checkinKarte(p) {
+  if (!p || !(KONTAKT.mail || KONTAKT.eingang)) return null;
+  return h('section', { class: 'block checkin-karte' }, h('h2', { text: 'Kurzer Check-in' }),
+    h('p', { class: 'klein', text: 'War im Training etwas unklar? Schreib es Devin in einem Satz. Er schreibt dir zurück, ob und warum ihr den Plan anpasst.' }),
+    p.id === 'beispiel' ? h('p', { class: 'leise klein', text: 'Im Beispiel wird nichts gesendet.' })
+      : h('div', { class: 'aktionen' }, h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: () => frageBlatt('Check-in nach dem Training. Unklar war: '), text: 'Check-in schreiben' })));
+}
+// Startseite vereinfacht (30.11.2026, Kundenfeedback: „zu viele Sachen … gar nicht gecheckt, wo ich drauf drücken soll“): Im ersten Bildschirm stehen nur Devins Text
+// und zwei Knöpfe. Alles Weitere (Trainingsdemo, Planvorschau, Schwerpunkte, Ablauf, Preis, 3D-Gym) steht zugeklappt hinter „Mehr erfahren“. Texte und Reihenfolge darin sind unverändert.
+// Aufgeklappt bleibt es beim Neuzeichnen (Farbwelt, Code); ein Sprung auf #kurse, #preis oder #mehr öffnet es.
+function mehrErfahren(teile) {
+  const d = h('details', { class: 'rg-mehr', id: 'mehr' }, h('summary', null, h('span', { text: 'Mehr erfahren' }), h('small', { text: 'Training, Plan, Ablauf, Preis und das 3D-Gym' })), teile);
+  if (S.mehrOffen || /^#(kurse|preis|mehr)$/.test(location.hash)) d.open = true;
+  d.addEventListener('toggle', () => { S.mehrOffen = d.open; if (d.open) setTimeout(rundgangBeobachten, 0); });
+  return d;
+}
+
 /* ---------- Kopf jeder Ansicht ---------- */
 // Feinschliff (10.11.2026): Gruß nach Tageszeit; die kleine Zeile (Datum oder Plan) steht über der Überschrift; Plan und Rang haben einen eigenen Titel
 function gruss(n) {
@@ -1313,7 +1491,7 @@ function ansichtHeute() {
   // Beispiel offen zeigen (Redesign 24.11.2026): was es ist, was nicht gespeichert wird, und der Weg zum eigenen Plan
   if (istBeispiel) teile.push(h('section', { class: 'rg-beispiel', 'aria-label': 'Beispielstatus' },
     h('p', null, h('b', { text: 'Beispiel mit erfundenen Daten. ' }), 'Probier alles aus. Was du hier trainierst, landet nicht in deinem Verlauf.'),
-    h('div', { class: 'rg-aktionen' }, h('a', { class: 'knopf haupt klein', href: 'analyse/', text: analyseAngefangen() ? 'Eigene Analyse fortsetzen' : 'Eigenen Plan anfragen' }),
+    h('div', { class: 'rg-aktionen' }, eigenerPlanKnopf('knopf haupt klein'),
       h('button', { class: 'knopf text klein', type: 'button', onclick: beispielEnde, text: 'Beispiel beenden' }))));
   // Kunden-Test 23.11.2026: Die Code-Karte mitten im Beispiel verwirrte Neue („ich hab doch gar keinen Code“). Wer später Devins Code bekommt, findet sie unter Infos und auf der Startseite.
   const ko = aktivesKonto();
@@ -1336,6 +1514,7 @@ function ansichtHeute() {
   if (offen) teile.push(offen);
   teile.push(ti >= 0 ? trainingsKarte(p, ti, S.tagWahl === heute) : ruhetagKarte(p, S.tagWahl, heute));
   teile.push(wochenKarte(p, heute));
+  teile.push(zielKarte(p));   // Geführter Einstieg (30.11.2026): Ziel mit Startwert, letztem Wert und Etappenziel
   if (ko && ko.id === p.id && ko.c) teile.push(charakterLink());
   if (!istBeispiel) teile.push(Rang.kurzKarte({ h, oeffnen: () => geh('rang') }));
   teile.push(fortschrittKarte(p));
@@ -1446,8 +1625,9 @@ function trainingsKarte(p, ti, istHeute) {
   const t = p.t[ti], erledigt = istHeute ? erledigtLaden(p, ti) : [];
   const alle = istHeute && t.u.length && erledigt.length >= t.u.length;
   return h('section', { class: 'block heute' },
-    h('div', { class: 'tag-kopf' }, h('span', { class: 'nr', text: 'Training ' + (ti + 1) }), h('h3', { text: t.n }), t.m ? h('span', { class: 'leise klein zahl', text: '~' + t.m + ' min' }) : null),
+    h('div', { class: 'tag-kopf' }, h('span', { class: 'nr', text: 'Training ' + (ti + 1) }), h('h3', { text: t.n })),
     !istHeute ? h('p', { class: 'leise klein', text: WOCHENTAGE[S.tagWahl] + ' · Vorschau' }) : null,
+    h('p', { class: 'heute-dauer klein', text: (istHeute ? 'Heute dran: ' : 'An diesem Tag: ') + t.u.length + (t.u.length === 1 ? ' Übung' : ' Übungen') + (t.m ? ', etwa ' + t.m + ' Minuten' : '') }),
     offenesTraining(p) ? null : startWahl(p, ti),   // läuft schon ein Training, steht „Fortsetzen“ in der Karte darüber
     aufwaermen(t),
     istHeute ? fortschritt(p, t, erledigt.length, alle) : null,
@@ -1459,6 +1639,7 @@ function trainingsKarte(p, ti, istHeute) {
           onchange: (e) => erledigtSetzen(p, ti, ui, e.target.checked) }), h('span', { 'aria-hidden': 'true' })) : null,
         h('button', { class: 'ueb-name', type: 'button', 'aria-haspopup': 'dialog', onclick: () => oeffneUebung(u, ti), text: anzeigeName(u) }),
         h('div', { class: 'ueb-dosis' }, h('b', { text: satzZahl(p, u) + ' × ' + dosis(u) }), u.pause.length ? h('small', { text: 'Pause ' + pauseText(u) }) : null),
+        letztZeile(u, p),
         u.notiz ? h('div', { class: 'notiz', text: u.notiz }) : null,
         angepasstBlock(angepasst(p, u), true), fuerDichBlock(u, true),
         mini3d(u));
@@ -1477,7 +1658,7 @@ function ruhetagKarte(p, wt, heute) {
       h('span', null, h('small', { text: 'Nächstes Training · ' + WOCHENTAGE[naechster.wt] }), h('b', { text: p.t[naechster.ti].n })),
       h('button', { class: 'knopf klein', type: 'button', 'aria-label': 'Nächstes Training ansehen', onclick: () => { S.tagWahl = naechster.wt; zeichne(); }, text: 'Ansehen' })) : null,
     // Kunden-Test 23.11.2026: Am Ruhetag fand niemand das Gym. Es geht jetzt auch hier hinein, mit den Geräten des nächsten Trainings.
-    naechster && !gymGeraet() ? h('div', { class: 'aktionen' }, h('button', { class: 'knopf gym-knopf', type: 'button', onclick: () => raumStarten(p, naechster.ti), text: 'Ins Gym gehen' })) : null);   // 27.11.: auf einem zu schwachen Gerät gibt es das Gym nicht
+    naechster && !gymGeraet() ? h('div', { class: 'aktionen' }, h('button', { class: 'knopf gym-knopf', type: 'button', onclick: () => raumStarten(p, naechster.ti), text: 'Ins 3D-Gym' })) : null);   // 27.11.: auf einem zu schwachen Gerät gibt es das Gym nicht
 }
 /* ---------- Wahl vor dem Training (27.11.2026, Strand-Gym Stufe 1, Devin: „… Knopfen, ob du wirklich in den Fitnessstudio reingehen willst oder ob du einfach deinen Plan wie einen normalen
    Plan sehen willst, also mit Timer, und dann siehst du einfach nur die Übung“) ----------
@@ -1491,13 +1672,15 @@ function startWahl(p, ti) {
   const art = trainingsArt(), schwach = gymGeraet();
   const plan = (haupt) => h('button', { class: 'knopf ' + (haupt ? 'haupt' : 'gym-knopf'), type: 'button', 'data-art': 'plan', onclick: () => { speicher.schreib(ART_KEY, 'plan'); laufStarten(p, ti); }, text: 'Nur mein Plan' });
   if (schwach) return h('div', { class: 'start-wahl' },
+    h('b', { class: 'start-wahl-titel', text: 'Training starten' }),
     h('div', { class: 'aktionen' }, plan(true)),
     h('p', { class: 'leise klein', text: 'Das Gym in 3D braucht ein stärkeres Gerät. Dein Training läuft hier mit Übung, Sätzen und Timer.' }),
     h('button', { class: 'knopf text klein', type: 'button', onclick: () => { speicher.schreib(GERAET_KEY, null); speicher.schreib(ART_KEY, 'gym'); raumStarten(p, ti); }, text: 'Gym trotzdem testen' }));
-  const gym = (haupt) => h('button', { class: 'knopf ' + (haupt ? 'haupt' : 'gym-knopf'), type: 'button', 'data-art': 'gym', onclick: () => { speicher.schreib(ART_KEY, 'gym'); raumStarten(p, ti); }, text: 'Ins Gym gehen' });
+  const gym = (haupt) => h('button', { class: 'knopf ' + (haupt ? 'haupt' : 'gym-knopf'), type: 'button', 'data-art': 'gym', onclick: () => { speicher.schreib(ART_KEY, 'gym'); raumStarten(p, ti); }, text: 'Ins 3D-Gym' });
   return h('div', { class: 'start-wahl' },
+    h('b', { class: 'start-wahl-titel', text: 'Training starten' }),
     h('div', { class: 'aktionen' }, ...(art === 'plan' ? [plan(true), gym(false)] : [gym(true), plan(false)])),
-    h('p', { class: 'leise klein', text: 'Ins Gym gehen: Du läufst zu deinen Geräten. Nur mein Plan: Übung, Sätze und Timer, ohne Laufen.' }));
+    h('p', { class: 'leise klein', text: 'Ins 3D-Gym: Du läufst zu deinen Geräten. Nur mein Plan: Übung, Sätze und Timer, ohne Laufen. Beides ist dasselbe Training, du kannst mittendrin wechseln.' }));
 }
 // Mitten im Training wechseln: aus dem Gym in „Nur mein Plan“ (weiter bei der ersten Übung, die noch Sätze offen hat) oder zurück ins Gym
 function laufAlsPlan() {
@@ -1702,7 +1885,7 @@ function abmelden(e) {
   const ko = aktivesKonto(), alle = konten(), plaene = speicher.lies('dk_plaene', {});
   delete alle[ko.id]; delete plaene[ko.id];
   speicher.schreib('dk_konten', alle); speicher.schreib('dk_plaene', plaene); speicher.schreib(entwurfKey(ko), null);
-  speicher.schreib(VERLAUF_KEY, null); speicher.schreib('dk_tage_' + ko.id, null); if (LAUF) laufSchliessen();   // der nächste auf diesem Handy soll nichts davon sehen
+  speicher.schreib(VERLAUF_KEY, null); speicher.schreib('dk_tage_' + ko.id, null); speicher.schreib('dk_ziel_' + ko.id, null); if (LAUF) laufSchliessen();   // der nächste auf diesem Handy soll nichts davon sehen
   speicher.schreib(Statistik.SCHLUESSEL, null);   // Dein Fortschritt geht mit (wie der Verlauf)
   speicher.schreib(FRAGE_MAIL_KEY, null); speicher.schreib(LAUF_GESENDET_KEY, null);   // Adresse für Antworten und „schon gesendet“ gehen mit (23.11.2026)
   // 25.11.2026 (App-Store-Prüfung Punkt 8): Bestwerte und Gym-Punkte gehen mit wie Verlauf und Statistik, ebenso alles, was an diesem Konto hängt
@@ -1752,7 +1935,7 @@ function allesLoeschen(e) {
 function planLoeschen(e) {
   const b = e.currentTarget;
   if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich löschen? Nochmal tippen'; return; }
-  const plaene = speicher.lies('dk_plaene', {}); delete plaene[S.plan.id]; speicher.schreib('dk_plaene', plaene);
+  const plaene = speicher.lies('dk_plaene', {}); delete plaene[S.plan.id]; speicher.schreib('dk_plaene', plaene); speicher.schreib('dk_ziel_' + S.plan.id, null);
   speicher.schreib('dk_aktiv', Object.keys(plaene)[0] || null); S.tagWahl = null; zeichne();
 }
 
@@ -2559,6 +2742,7 @@ function ansichtStatistik() {
     fsBeispiel() ? h('section', { class: 'rg-beispiel', 'aria-label': 'Beispielstatus' }, h('p', null, h('b', { text: 'Beispiel mit erfundenen Trainings. ' }),
       'So sieht deine Statistik nach ein paar Wochen aus. Was du im Beispiel trainierst, zählt hier nicht. Mit deinem eigenen Plan zählt jedes Training.')) : null,
     fsSeit(liste),
+    zielKarte(S.plan), checkinKarte(S.plan),
     h('div', { class: 'fs-wahl st-wahl', role: 'group', 'aria-label': 'Zeitraum wählen' }, Statistik.ANSICHTEN.map((id) => h('button', { type: 'button', class: 'fs-wahl-knopf',
       'aria-pressed': id === ansicht ? 'true' : 'false', onclick: () => neu({ fsAnsicht: id, fsVersatz: 0, fsAlle: false }), text: FS_NAMEN[id] })))];
   if (r.leer) {
@@ -2637,10 +2821,12 @@ function laufBlatt(r) {
 }
 // Letztes Mal: aus den gespeicherten Trainings, sonst aus der alten Satz-Liste (App bis 28.10.)
 function letztesMal(u, satz) {
-  for (const r of verlaufListe()) {
+  const bsp = !!LAUF && LAUF.plan === 'beispiel';   // Beispiel: erfundene Trainings der Statistik statt des echten Verlaufs
+  for (const r of verlaufFuer(bsp ? 'beispiel' : '')) {
     const alt = r.u.find((x) => x.n === u.name);
     if (alt && alt.z.length) return alt.z[Math.min(satz, alt.z.length - 1)];
   }
+  if (bsp) return null;
   const log = speicher.lies('dk_log', {});
   for (const d of Object.keys(log).sort().reverse()) { const v = log[d].kg && log[d].kg[u.id]; if (v) return [+v, null]; }
   return null;
@@ -2733,6 +2919,8 @@ function timerLaeuft() {
   } else {
     teile.push(h('div', { class: 'tm-titel' }, h('p', { class: 'leise klein', text: 'Übung ' + (LAUF.ue + 1) + ' von ' + LAUF.uebungen.length }),
       h('h1', { class: 'tm-name', text: u.name }), satzPunkte(u, pause || letzter ? -1 : LAUF.satz)));
+    // Geführter Einstieg (30.11.2026): die 3D-Erklärung der aktuellen Übung, „Zurück zum Satz“ führt an dieselbe Stelle. Im Gym zeigt die Station die Übung (raum.js, Sitzung WELT)
+    if (!TM.gym && (UEBUNGEN[u.id] || {}).a) teile.push(h('button', { class: 'knopf klein tm-ansehen', type: 'button', 'aria-haspopup': 'dialog', onclick: uebungAnsehen, text: 'Übung ansehen' }));
     teile.push(h('div', { class: 'tm-werte' },
       h('div', null, h('small', { text: 'Satz' }), h('b', { text: Math.min(LAUF.satz + 1, u.saetze) + ' / ' + u.saetze })),
       h('div', null, h('small', { text: u.sek ? 'Halten' : 'Ziel' }), h('b', { text: u.dosis })),
@@ -2831,10 +3019,11 @@ function timerFertig() {
     h('section', { class: 'block' }, h('h2', { text: 'Training ' + r.t + ' · ' + r.tn }), laufTabelle(r)),
     r.p === 'beispiel' ? h('section', { class: 'block' }, h('h2', { text: 'Das war ein Probetraining' }),   // Beispiel (24.11.2026): nichts im Verlauf, nichts an Devin
       h('p', { class: 'leise klein', text: 'Im Beispiel landet nichts in deinem Verlauf und nichts geht an Devin. Mit deinem eigenen Plan schickst du dein Training mit einem Tipp.' }),
-      h('a', { class: 'knopf haupt tm-gross', href: 'analyse/', text: analyseAngefangen() ? 'Eigene Analyse fortsetzen' : 'Eigenen Plan anfragen' })) :
+      eigenerPlanKnopf('knopf haupt tm-gross')) :
     h('section', { class: 'block' }, h('h2', { text: 'An Devin schicken' }),
       h('p', { class: 'leise klein', text: (KONTAKT.eingang ? 'Ein Tipp auf „An Devin senden“, und Devin hat dein Training.' : 'Per E-Mail geht es mit einem Tipp, deine Mail-App ist schon ausgefüllt.') + (KONTAKT.eingang ? '' : ' Oder kopier den Text für WhatsApp.') + ' Devin sieht dann deine Zeiten, Gewichte und Wiederholungen.' }),
       laufSendeKnopf(r, 'knopf haupt tm-gross'), KONTAKT.eingang ? null : knopf, KONTAKT.eingang ? null : feld),
+    r.p === 'beispiel' ? null : checkinKarte(S.plan),
     h('button', { class: 'knopf tm-gross', type: 'button', onclick: laufSchliessen, text: 'Fertig' })
   ];
 }

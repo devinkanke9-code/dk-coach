@@ -329,6 +329,31 @@ html { scroll-padding-top: 76px; scroll-padding-bottom: 112px; }
 .tm:focus { outline: none; }
 /* QA 25.11.2026 (Rolle 15): Bei 200 % Zoom (640×400) lag die feste Speichern-Leiste über Satz/Ziel/Reserve. Bei sehr wenig Höhe läuft sie mit. */
 @media (max-height: 480px) { .tm-aktion { position: static; } }
+/* Geführter Einstieg (30.11.2026): Titel über der Start-Wahl, „Letztes Mal“ an der Übung, „Übung ansehen“ im Training, Karte „Dein Ziel“. Farben nur aus den Farbwelten. */
+.start-wahl-titel { display: block; margin-bottom: 8px; font-size: 15px; font-weight: 600; color: var(--text2); }
+.heute-dauer { margin: 0; font-weight: 600; color: var(--text); }
+.ueb-letzt { font-size: 14px; line-height: 1.3; color: var(--text2); }
+.ueb-letzt b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ueb-letzt.neu { color: var(--akzent-hell); font-weight: 600; }
+.tm-ansehen { justify-self: start; }
+body:has(.tm) .blatt-hg { z-index: 40; }   /* ein Blatt liegt über dem laufenden Training (vorher lag es darunter) */
+body:has(.tm) .blatt { z-index: 41; }
+.ua-hinweise { display: grid; gap: 8px; }
+.ua-kurz { margin: 0; font-size: 16px; line-height: 1.45; }
+.ua-kurz b { color: var(--akzent-hell); }
+.ua-zurueck { position: sticky; bottom: 4px; z-index: 3; width: 100%; min-height: 52px; box-shadow: 0 0 0 10px var(--blatt), 0 -14px 18px 6px var(--blatt); }   /* klebt unten im Blatt, mit einem Rand in der Farbe des Blatts gegen durchscheinenden Text */
+.ziel-frage, .ziel-text { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.ziel-geschafft { margin: 0; font-weight: 600; color: var(--gut); }
+.rg-interesse { margin: 0 16px 8px; }
+/* Startseite vereinfacht (30.11.2026, Kundenfeedback): alles nach dem ersten Bildschirm steht zugeklappt hinter „Mehr erfahren“ */
+.rg-mehr { width: 100%; max-width: 1280px; margin: 0 auto; box-sizing: border-box; }
+.rg-mehr > summary { list-style: none; cursor: pointer; position: relative; display: grid; gap: 2px; margin: 4px 16px 24px; padding: 14px 48px 14px 18px; min-height: 56px; box-sizing: border-box; background: var(--knopf-grund); color: var(--text); border-radius: var(--e-knopf, 15px); font-size: 17px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.rg-mehr > summary::-webkit-details-marker { display: none; }
+.rg-mehr > summary small { font-size: 14px; font-weight: 400; color: var(--text2); }
+.rg-mehr > summary::after { content: "+"; position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 24px; font-weight: 400; line-height: 1; color: var(--akzent-hell); }
+.rg-mehr[open] > summary::after { content: "–"; }
+@supports (corner-shape: squircle) { .rg-mehr > summary { border-radius: calc(var(--e-knopf, 15px) * 1.6); corner-shape: squircle; } }
+@media (min-width: 900px) { .rg-mehr > summary { max-width: 520px; margin-inline: max(48px, calc((100vw - 1280px) / 2 + 24px)); } }
 </style>
 </head>
 <body>
