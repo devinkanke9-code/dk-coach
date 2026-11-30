@@ -43,6 +43,15 @@ export function hallenMass(n, wand = WAND, haus = false) {   // haus (Stufe 2a):
   const tmx = -11.9, tmz = GAL_VORN + 1.6, tra = 1.55, gx1 = -BREITE / 2 + GAL_T, bx1 = tmx - 0.18, gkx = gx1 - 0.06, gkz = GAL_VORN - 0.06;
   const treppe = haus ? { art: 'wendel', mx: tmx, mz: tmz, rI: 0.18, rA: tra, rW: 1.05, n: TREPPE_N, hoehe: GAL_Y, w0: 0, sinn: -1, dreh: 2.5 * Math.PI, saeule: GAL_Y + 1.1,
     xMin: tmx - tra, xMax: tmx + tra, zOben: tmz - tra, zUnten: tmz + tra, bruecke: { xMin: innen.xMin, xMax: bx1, zMin: GAL_VORN - 0.05, zMax: tmz } } : null;
+  // Stufe 2d (30.11.2026): Sauna hinten auf der Galerie. Kabine an der Wand (Glasfront zur Galerie, Tür rechts), davor die Relax-Ecke mit Liege (Füße zur Halle).
+  // sitz/liege: Platz der Figur (x, z, Blick h, Sitz- bzw. Liegehöhe y über dem Boden der Galerie) und der Kreis am Boden, in dem sie sich setzt bzw. hinlegt
+  if (galerie) { const a0 = innen.xMin, c0 = innen.zMin, zl = c0 + 5.1;   // Liege 1,35 m vor dem Glas: dazwischen ein bequemer Gang (mit 1,05 m blieb nur ein Spalt, in dem man an beiden Seiten streifte)
+    galerie.sauna = { xMin: a0, xMax: a0 + 3.6, zMin: c0, zMax: c0 + 3.4, h: 2.3, d: 0.08, tuer: [a0 + 2.2, a0 + 3.45],
+      bank: { x0: a0 + 0.08, x1: a0 + 2.65, oben: [c0 + 0.08, c0 + 0.6, 0.9], unten: [c0 + 0.6, c0 + 1.15, 0.45] }, ofen: { x0: a0 + 2.85, x1: a0 + 3.4, z0: c0 + 0.3, z1: c0 + 0.85, h: 0.85 },
+      sitz: { x: a0 + 1.35, z: c0 + 0.95, h: 0, y: 0.45, kreis: { x: a0 + 1.35, z: c0 + 1.75 } },
+      liege: { gelenk: a0 + 1.0, x: a0 + 1.08, z: zl, y: 0.35, lehne: 35, h: Math.PI / 2, x0: a0 + 0.3, x1: a0 + 2.3, b: 0.7, kreis: { x: a0 + 1.55, z: c0 + 6.0 } },
+      pflanze: { x: a0 + 0.45, z: c0 + 6.1 } };
+  }
   if (galerie) galerie.gelaender = [[gkx, innen.zMin, gkx, GAL_VORN], [bx1, gkz, gx1, gkz], [bx1 - 0.04, GAL_VORN, bx1 - 0.04, tmz - 0.18], [innen.xMin, tmz - 0.04, tmx - tra + 0.05, tmz - 0.04]];
   return { n, breite: BREITE, wand, fach: FACH, seiteX: SEITE_X, stationR: STATION_R, rand: RAND, orbitY: [ORBIT_Y_MIN, ORBIT_Y_MAX], tuerB: TUER_B, tuerH: TUER_H, figurRand: FIGUR_RAND, terrasse: TERRASSE, waage: { x: WAAGE_X, z: WAAGE_Z, r: WAAGE_R }, spiegel: { x: SPIEGEL_X, z: SPIEGEL_Z, r: SPIEGEL_R, laenge: SPIEGEL_LAENGE, w: SPIEGEL_W },
     zStart, zAnfang, zEnde, zStation, laenge: zAnfang - zEnde, zMitte: (zAnfang + zEnde) / 2,
@@ -59,6 +68,39 @@ export function kameraImRaum(h, von, zu) {
 }
 // Stufe 2c: Wendeltreppe, Galerie-Platte und Brücke als feste Teile für die Kamera. Liegt der Punkt (x, y, z) näher als m an der Säule, an einer Stufe, an der Platte oder an der Brücke?
 // glas: auch die Glasgeländer (Treppe außen, Galerie, Brücke) zählen; das gilt nur für den Platz der Kamera, durch Glas darf sie sehen. platte = false: Platte und Brücke zählen nicht (unten regelt das hausKamera).
+// Stufe 2d: Die Saunakabine als feste Teile für die Kamera: Seitenwände, Dach, Holzstück rechts der Tür und Sturz darüber, Ofen. Die Glasfront zählt nur als Glas (glas = true):
+// Durch sie darf die Kamera sehen, in ihr stehen nicht. y0 = Boden der Galerie.
+// Stufe 2d: Darf die Sauna-Uhr erscheinen? Nur wenn auf dem Handy irgendwo ein Alter ab 18 steht und nirgends unter 18 (Alter unbekannt: nein). lies(Schlüssel) → gespeicherter Wert oder null.
+// Quellen: Charakter von Devin (dk_konten[konto].c.al), eigener Charakter (dk_meine_figur_<konto>.c.al), Analyse-Entwurf (dk_analyse_<konto>.a.alter), Plan (dk_plaene[aktiv].e.ju = unter 18).
+export function saunaErwachsen(lies) {
+  const zahl = (v) => (v == null || v === '' || !isFinite(+v) ? null : +v), alter = [];
+  const id = lies('dk_konto'), ko = id && (lies('dk_konten') || {})[id];
+  if (ko && ko.c) alter.push(zahl(ko.c.al));
+  if (id) { const m = lies('dk_meine_figur_' + id); if (m && m.c) alter.push(zahl(m.c.al)); const an = lies('dk_analyse_' + id); if (an && an.a) alter.push(zahl(an.a.alter)); }
+  const pid = lies('dk_aktiv'), pl = pid && (lies('dk_plaene') || {})[pid];
+  if (pl && pl.e && pl.e.ju === 1) return false;
+  const da = alter.filter((x) => x != null);
+  return da.length > 0 && da.every((x) => x >= 18);
+}
+export function saunaFest(sa, y0, x, y, z, m, glas) {
+  const box = (x0, x1, y1a, y1b, z0, z1) => x > x0 - m && x < x1 + m && y > y0 + y1a - m && y < y0 + y1b + m && z > z0 - m && z < z1 + m;
+  const { xMin: a0, xMax: a1, zMin: c0, zMax: c1, h: H, d } = sa, [t0, t1] = sa.tuer, o = sa.ofen;
+  if (box(a0, a0 + d, 0, H, c0, c1) || box(a1 - d, a1, 0, H, c0, c1) || box(a0, a1, H - 0.06, H, c0, c1) || box(t1, a1, 0, H, c1 - d, c1) || box(t0, t1, 2.05, H, c1 - d, c1) || box(o.x0, o.x1, 0, o.h, o.z0, o.z1)) return true;
+  return !!glas && box(a0, t0, 0, H, c1 - 0.05, c1);
+}
+export const imSauna = (sa, p) => !!sa && p.x > sa.xMin && p.x < sa.xMax && p.z > sa.zMin && p.z < sa.zMax;
+// Stufe 2d: Ist die Figur draußen, steht die Kamera nie in der Kabine (sonst sähe sie von innen durch die Glasfront hinaus): dann rückt sie vor die Glasfront. p wird verändert.
+export function saunaHalten(h, F, p) {
+  const sa = h.galerie && h.galerie.sauna, Fy = F.y || 0;
+  if (sa && Fy > 0.5 && !imSauna(sa, F) && imSauna(sa, p) && p.y < Fy + sa.h + 0.3) p.z = sa.zMax + 0.35;
+  return p;
+}
+// Stufe 2d: Kamera, solange die Figur in der Kabine ist: draußen vor der Glasfront (nicht vor der Tür), 2 m über dem Boden, Blick auf die Figur. Reine Rechnung.
+export function saunaKamera(h, F) {
+  const sa = h.galerie.sauna, Fy = F.y || 0, p = { x: klemme(F.x + 0.5, sa.xMin + 0.45, sa.tuer[0] - 0.2), y: Fy + 1.95, z: sa.zMax + 1.6 };
+  kameraFrei(h, { x: F.x, y: Fy + 1.2, z: F.z }, p, true, false);
+  return { pos: p, blick: { x: F.x, y: Fy + 0.9, z: F.z }, s: 1 };
+}
 export function treppeFest(h, x, y, z, m, glas, platte = true) {
   const g = h.galerie, t = h.treppe; if (!g) return false;
   const im = (r) => r && x > r.xMin - m && x < r.xMax + m && z > r.zMin - m && z < r.zMax + m;
@@ -67,6 +109,7 @@ export function treppeFest(h, x, y, z, m, glas, platte = true) {
     const ax = x1 - x0, az = z1 - z0, l2 = ax * ax + az * az || 1, s = klemme(((x - x0) * ax + (z - z0) * az) / l2, 0, 1);
     if (Math.hypot(x - x0 - ax * s, z - z0 - az * s) < m) return true;
   }
+  if (platte && g.sauna && saunaFest(g.sauna, g.oben, x, y, z, m, glas)) return true;   // Stufe 2d: Saunakabine
   if (!t) return false;
   const dx = x - t.mx, dz = z - t.mz, r = Math.hypot(dx, dz);
   if (r < t.rI + m) return y < t.saeule + m;
@@ -146,7 +189,8 @@ export function folgeKamera(h, F, kamW, kamZ, spieler, nick) {
       p.y = Math.min(k.yMax, Math.max(p.y, Fy + 1.35 + Math.sqrt(Math.max(0, D * D - l * l))));
       blick.x += (F.x - dx * 0.35 - blick.x) * g; blick.y += (Fy + 1.0 - blick.y) * g; blick.z += (F.z - dz * 0.35 - blick.z) * g;
     }
-    if (Fy > 0.5) { kameraFrei(h, { x: F.x, y: Fy + 1.35, z: F.z }, p, true); p.x = klemme(p.x, k.xMin, k.xMax); p.z = klemme(p.z, k.zMin, k.zMax); }   // Stufe 2c: oben auf der Galerie nie in die Platte, nie durch sie hindurch, im Raum
+    if (Fy > 0.5 && h.galerie && imSauna(h.galerie.sauna, F)) return saunaKamera(h, F);   // Stufe 2d: in der Saunakabine von vorn durch die Glasfront
+    if (Fy > 0.5) { kameraFrei(h, { x: F.x, y: Fy + 1.35, z: F.z }, p, true); saunaHalten(h, F, p); p.x = klemme(p.x, k.xMin, k.xMax); p.z = klemme(p.z, k.zMin, k.zMax); }   // Stufe 2c: oben auf der Galerie nie in die Platte, nie durch sie hindurch, im Raum
     else hausKamera(h, F, p);   // Stufe 2a: unter der Galerie bleiben, nie durch die Platte sehen; Stufe 2c: Abstand zur Wendeltreppe
     return { pos: p, blick, s: p.s };
   }
@@ -463,10 +507,11 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   function schliessen(geschafft, still) {
     if (!offen) return; offen = false;
     merkerWeg(); window.removeEventListener('pagehide', merkerWeg);
-    if (erkLauf) erkLauf.ende();
+    try { if (erkLauf) erkLauf.ende(); } catch (e) { /* lädt noch: erkLauf ist noch nicht angelegt (Fund von LOOK, 30.11.2026) */ }
     if (beobachter) beobachter.disconnect();
     if (sichtBeob) sichtBeob.disconnect();
     if (aufraeumen) aufraeumen();
+    try { if (saunaEnde) saunaEnde(); } catch (e) { /* lädt noch: noch nicht angelegt */ }   // Stufe 2d: Sauna-Zeit beim Schließen speichern
     if (spiegelEnde) spiegelEnde();
     if (a) { a.entsorgen(); if (a.renderer.forceContextLoss) a.renderer.forceContextLoss(); }
     wurzel.remove();
@@ -1115,7 +1160,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   /* ---------- Haus (Strand-Gym Stufe 2a, 30.11.2026): Galerie an der linken Wand auf Stahlstützen mit Glasgeländer, gerade Treppe aus Beton vom Eingang hinauf, unten ein geschlossenes Glastor
      (die Treppe ist in 2a nicht begehbar). Wenige Zeichenaufrufe: Platte 1 Netz (Farben je Seite), Stufen, Geländer und Handläufe 1 Netz (Farben je Punkt), Glas 1 Netz, Stützen 1 Netz (einzeln
      ausblendbar), Lichtleiste unter der Kante 2. Stufen, Geländer, Glas und Stützen liegen auf Ebene 2: Der Marmorboden spiegelt sie nicht (spart dort einen Durchgang), Kamera und Wandspiegel sehen sie. ---------- */
-  let saeulenNah = null, pflanzenTest = null; const saeulenOrte = [], GROSS_Z = [];   // GROSS_Z (Stufe 2b): Plätze der großen Poster über der Galerie
+  let saeulenNah = null, pflanzenTest = null, saunaSchein = null; const saeulenOrte = [], GROSS_Z = [];   // GROSS_Z (Stufe 2b): Plätze der großen Poster über der Galerie
   const treppeHoehe = (z) => (halle.treppe && z > halle.treppe.zOben - 0.2 && z < halle.treppe.zUnten + 0.2 ? halle.treppe.hoehe : 0);   // Stufe 2c: an der Wand neben der Wendeltreppe erst über ihr
   if (halle.galerie) {
     const G = halle.galerie, T = halle.treppe, gx0 = -BREITE / 2, gx1 = G.xMax, gz0 = zEnde, gz1 = G.zMax, gzM = (gz0 + gz1) / 2, gL = gz1 - gz0;
@@ -1195,7 +1240,65 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         for (let i = 0; i < 6; i++) for (const dx of [-0.13, 0.13]) { const r = 0.05 + i * 0.008; ein.dazu(new THREE.CylinderGeometry(r, r, 0.07, 10), lage(-13.45 + dx, HG + 0.65 + r, z0 - 0.9 + i * 0.36, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)), GOLD ? '#1A1B1F' : '#2B2D32'); }
       }
       const einNetz = ein.netz(wandM); einNetz.layers.set(2); raum.add(einNetz); }
-    for (let z = gz1 - 3; z > gz0 + 7.2; z -= 9) GROSS_Z.push(z);   // Stufe 2c: nicht an der Wand der Sauna-Fläche (hinten 6 m)   // große Poster über der Galerie (an der linken Wand)
+    for (let z = gz1 - 3; z > gz0 + 7.2; z -= 9) GROSS_Z.push(z);   // Stufe 2c: nicht an der Wand der Sauna-Fläche (hinten 6 m)
+    // Stufe 2d (30.11.2026, Devin: „einen Saunaraum rein … so einen chilligen Vibe, hast dann so ein Feuer … so ein Relax-Area … kannst dich hinlegen oder hinsetzen“):
+    // Kabine aus Holz (innen hell und warm), Glasfront mit offener Schiebetür, zwei Bänke, Ofen mit glühenden Steinen und einem ruhigen Schein (ein Bild, atmet langsam, bei „Bewegung reduzieren“ fest),
+    // warme Lichtleiste unter der oberen Bank; davor eine Liege mit Kissen und eine Pflanze. Alles in einem Holz-Netz, Glas im Glas-Netz, der Schein extra: 3 Zeichenaufrufe.
+    if (G.sauna) {
+      const SA = G.sauna, Y0 = GAL_Y, hz = sammel(), gs = sammel(), { xMin: a0, xMax: a1, zMin: c0, zMax: c1, h: H2, d } = SA, [t0, t1] = SA.tuer, B = SA.bank, O = SA.ofen, L = SA.liege;
+      const HOLZ = GOLD ? '#5E4029' : '#A97B50', HOLZ_I = GOLD ? '#9A6B42' : '#D9AE7C', HOLZ_D = GOLD ? '#3A2819' : '#7C5636', KISSEN = GOLD ? '#2E2A26' : '#E8DCC8', GRUEN = GOLD ? '#2F5A3A' : '#4E8A5A';
+      const kiste = (x0, x1, y0, y1, z0, z1, farbe, q) => hz.dazu(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), lage((x0 + x1) / 2, Y0 + (y0 + y1) / 2, (z0 + z1) / 2, q), farbe);
+      kiste(a0, a0 + d, 0, H2, c0, c1, (f) => (f === 0 ? HOLZ_I : HOLZ));            // linke Wand (innen +x hell)
+      kiste(a1 - d, a1, 0, H2, c0, c1, (f) => (f === 1 ? HOLZ_I : HOLZ));            // rechte Wand
+      kiste(a0 + d, a1 - d, 0, H2, c0, c0 + d, (f) => (f === 4 ? HOLZ_I : HOLZ));    // Rückwand
+      kiste(a0, a1, H2 - 0.06, H2, c0, c1, (f) => (f === 3 ? HOLZ_I : HOLZ_D));     // Dach (unten hell)
+      kiste(t1, a1 - d, 0, H2, c1 - d, c1, HOLZ_D);                                   // Holz rechts der Tür
+      kiste(t0, t1, 2.05, H2, c1 - d, c1, HOLZ_D);                                    // Sturz über der Tür
+      for (const x of [a0 + d, (a0 + t0) / 2, t0]) kiste(x - 0.03, x + 0.03, 0, H2, c1 - d, c1, HOLZ_D);   // Rahmen der Glasfront und Türpfosten
+      kiste(a0, t0, 0, 0.08, c1 - d, c1, HOLZ_D);                                     // Sockel unter dem Glas
+      gs.dazu(new THREE.PlaneGeometry(t0 - a0 - d, H2 - 0.14), lage((a0 + d + t0) / 2, Y0 + 0.08 + (H2 - 0.14) / 2, c1 - 0.04), '#ffffff');   // Glasfront
+      gs.dazu(new THREE.PlaneGeometry(1.08, 1.98), lage(t0 - 0.56, Y0 + 1.04, c1 - 0.11), '#ffffff');      // Schiebetür, offen hinter der festen Scheibe
+      kiste(t0 - 0.16, t0 - 0.12, 0.85, 1.25, c1 - 0.15, c1 - 0.12, HOLZ_D);                               // Griff der Tür
+      // Bänke (Oberseite hell), Rückenbrett, Lichtleiste
+      kiste(B.x0, B.x1, 0, B.oben[2], B.oben[0], B.oben[1], (f) => (f === 2 ? HOLZ_I : HOLZ));
+      kiste(B.x0, B.x1, 0, B.unten[2], B.unten[0], B.unten[1], (f) => (f === 2 ? HOLZ_I : HOLZ));
+      for (let i = 0; i < 3; i++) kiste(B.x0, B.x1, 1.12 + i * 0.16, 1.22 + i * 0.16, c0 + d, c0 + d + 0.03, HOLZ_I);
+      kiste(B.x0 + 0.05, B.x1 - 0.05, B.oben[2] - 0.08, B.oben[2] - 0.05, B.oben[1] - 0.01, B.oben[1] + 0.01, '#FFB36B');
+      // Ofen: Stahlkorpus, Korb mit Steinen (die mittleren glühen), Holzgitter davor; Schein über den Steinen
+      kiste(O.x0, O.x1, 0, 0.7, O.z0, O.z1, '#26221F');
+      kiste(O.x0 - 0.02, O.x1 + 0.02, 0.7, 0.74, O.z0 - 0.02, O.z1 + 0.02, '#1A1715');
+      const om = [(O.x0 + O.x1) / 2, (O.z0 + O.z1) / 2];
+      for (let i = 0; i < 14; i++) { const w = i * 2.4, r = 0.05 + (i % 3) * 0.07, glut = i % 3 === 0 || i < 3; hz.dazu(new THREE.IcosahedronGeometry(0.055 + (i % 2) * 0.015, 0), lage(om[0] + Math.cos(w) * r, Y0 + 0.78 + (i % 4) * 0.02, om[1] + Math.sin(w) * r), glut ? (i < 3 ? '#FF8A3A' : '#E0561E') : '#3D3834'); }
+      kiste(O.x0 - 0.12, O.x0 - 0.08, 0, 0.8, O.z0 - 0.1, O.z1 + 0.15, HOLZ); kiste(O.x0 - 0.12, O.x1 + 0.06, 0, 0.8, O.z1 + 0.11, O.z1 + 0.15, HOLZ);
+      { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, 'rgba(255,170,90,0.9)'); g.addColorStop(0.35, 'rgba(255,120,50,0.35)'); g.addColorStop(1, 'rgba(255,90,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+        const tx = new THREE.CanvasTexture(c); if ('colorSpace' in tx) tx.colorSpace = THREE.SRGBColorSpace;
+        saunaSchein = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5, toneMapped: false }));
+        saunaSchein.position.set(om[0], Y0 + 0.95, om[1]); saunaSchein.scale.set(1.3, 1.1, 1); saunaSchein.layers.set(2); raum.add(saunaSchein); }
+      // Kreise am Boden: hier setzt bzw. legt sich die Figur (warmer Ring)
+      for (const k of [SA.sitz.kreis, L.kreis]) { const ring = new THREE.RingGeometry(0.34, 0.4, 40); ring.rotateX(-Math.PI / 2); hz.dazu(ring, lage(k.x, Y0 + 0.006, k.z), GOLD ? '#C9874A' : '#C27A3E'); }
+      // Liege: Rahmen, Sitzteil mit Kissen, Rückenlehne 35° zur Wand hin, vier Füße
+      const lz = L.z, lb = L.b / 2, lg = L.gelenk, la = L.lehne * Math.PI / 180, qL = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI - la), lang = 0.85;
+      kiste(lg, L.x1, L.y - 0.1, L.y - 0.04, lz - lb, lz + lb, HOLZ);
+      kiste(lg + 0.02, L.x1 - 0.02, L.y - 0.04, L.y, lz - lb + 0.02, lz + lb - 0.02, KISSEN);
+      for (const [x, z] of [[lg + 0.05, lz - lb + 0.05], [lg + 0.05, lz + lb - 0.05], [L.x1 - 0.05, lz - lb + 0.05], [L.x1 - 0.05, lz + lb - 0.05]]) kiste(x - 0.03, x + 0.03, 0, L.y - 0.1, z - 0.03, z + 0.03, HOLZ_D);
+      { const cx = lg - Math.cos(la) * lang / 2, cy = L.y + Math.sin(la) * lang / 2, n = V(Math.sin(la), Math.cos(la), 0);   // Lehne: Mitte und Richtung nach oben-vorn (Normale)
+        hz.dazu(new THREE.BoxGeometry(lang, 0.06, L.b), lage(cx - n.x * 0.07, Y0 + cy - n.y * 0.07, lz, qL), HOLZ);
+        hz.dazu(new THREE.BoxGeometry(lang - 0.04, 0.04, L.b - 0.04), lage(cx - n.x * 0.02, Y0 + cy - n.y * 0.02, lz, qL), KISSEN);   // Oberseite des Kissens = Fläche der Lehne durch das Gelenk
+        kiste(lg - Math.cos(la) * lang - 0.03, lg - Math.cos(la) * lang + 0.03, 0, L.y + Math.sin(la) * lang - 0.12, lz - lb + 0.05, lz - lb + 0.11, HOLZ_D);
+        kiste(lg - Math.cos(la) * lang - 0.03, lg - Math.cos(la) * lang + 0.03, 0, L.y + Math.sin(la) * lang - 0.12, lz + lb - 0.11, lz + lb - 0.05, HOLZ_D); }
+      // Pflanze: Topf und Blätter
+      { const p = SA.pflanze; hz.dazu(new THREE.CylinderGeometry(0.22, 0.17, 0.42, 12), lage(p.x, Y0 + 0.21, p.z), GOLD ? '#1C1C1E' : '#E9E4DC');
+        for (let i = 0; i < 16; i++) { const w = i * 2.4, kipp = 0.3 + (i % 4) * 0.14, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.cos(w) * kipp, w, Math.sin(w) * kipp));
+          hz.dazu(new THREE.BoxGeometry(0.045, 0.6 + (i % 3) * 0.16, 0.012), lage(p.x + Math.sin(w) * 0.08, Y0 + 0.7, p.z + Math.cos(w) * 0.08, q), i % 2 ? GRUEN : (GOLD ? '#3B6B47' : '#5E9B68')); } }
+      for (const me of [hz.netz(wandM), gs.netz(glasM)]) { me.layers.set(2); raum.add(me); }
+      // Hindernisse oben: Wände der Kabine (Tür frei), Bänke, Ofen mit Gitter, Liege, Pflanze
+      // 20 cm Rand an Wänden, Glas und Bank (gemessen: läuft die Figur mit dem Knüppel dagegen, tritt der vordere Fuß sonst bis 4 cm hinein; mit 12 cm Rand); die Tür bleibt 55 cm breit für die Körpermitte
+      const RD = 0.2;
+      // kurz: davor werden die Schritte kürzer (wie vor der Glasfront), damit die Fußspitze nicht hineintritt, wenn man mit dem Knüppel dagegen drückt
+      hindernisseOben.push({ box: [a0, a0 + d + RD, c0, c1], kurz: true }, { box: [a1 - d - RD, a1, c0, c1], kurz: true }, { box: [a0, t0, c1 - d - RD, c1 + RD], kurz: true }, { box: [t1, a1, c1 - d - RD, c1 + RD], kurz: true },
+        { box: [B.x0, B.x1 + RD, c0, B.unten[1] + RD], kurz: true }, { box: [O.x0 - 0.12, a1 - d, O.z0 - 0.1, O.z1 + 0.15], kurz: true }, { box: [L.x0 - 0.1, L.x1 + 0.1, lz - lb - 0.1, lz + lb + 0.1], kurz: true }, { x: SA.pflanze.x, z: SA.pflanze.z, r: 0.35 });
+    }   // große Poster über der Galerie (an der linken Wand)
     // Hindernisse: Stützen und die Wendeltreppe samt Raum darunter (die Figur läuft nicht hinein; Stufe 2c: hinauf geht es nur über den Treppen-Modus)
     // Abstand wie an der Glasfront: Der Körper reicht beim Gehen rund 0,5 m vor die Körpermitte (Hand, Fußspitze), darum halten Stützen und die Stirn der Treppe mehr Abstand als die Figur breit ist
     for (const [x, z] of saeulenOrte) hindernisse.push({ x, z, r: 0.5 });
@@ -1404,7 +1507,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     for (const s of stationen) if (s.veraltet) { s.veraltet = false; geraetBauen(s); }   // PR-Raum: Das Gerät zeigt jetzt die neuen Scheiben
     a.figur.hutFest = null; a.figur.hutKorr = null;   // zwischen den Stationen sitzt der Hut wieder auf dem Kopf
     if (a.figur.hut) { a.figur.hut.visible = !a.figur.ohneHut; if (a.figur.haarAnzeige) a.figur.haarAnzeige(); }
-    F.set(p.x, 0, p.z); ebene = 'unten'; trep = null; H = zielH = w; legeHalle(F, 0); spielerRing.visible = true; if (namensTafel) namensTafel.visible = true;
+    F.set(p.x, 0, p.z); ebene = 'unten'; trep = null; sitzt = null; H = zielH = w; legeHalle(F, 0); spielerRing.visible = true; if (namensTafel) namensTafel.visible = true;
   }
   const offeneZahl = () => stationen.filter((s) => !s.fertig).length;
   const naechste = () => { if (pr) return null; const s = stationen.find((x) => !x.fertig); return s ? s.i : null; };   // im PR-Raum gibt es keine Reihenfolge, die Tür ist offen
@@ -1437,7 +1540,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const n = naechste(), st = n != null ? stationen[n] : null; let sp = null;
     const r = bild.getBoundingClientRect(), wo = (q, hy) => { const v = raum.localToWorld(q.pos.clone().setY(hy == null ? 0.7 : hy)).project(a.kamera);   /* Stufe 2c: Höhe wählbar */ return v.z < 1 ? { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } : null; };
     if (st) sp = wo(st);
-    return { x: F.x, z: F.z, kamW, modus, n, sp, alle: stationen.map((q) => ({ i: q.i, fertig: !!q.fertig, sp: wo(q) })), ebene, y: F.y, tipp: letzterTipp, gang: !!gang, aktiv, treppeSp: treppeZiel ? (ebene === 'unten' ? wo(treppeZiel) : wo({ pos: V(TR.mx, 0, TR.mz).setY(0) }, TR.hoehe - 1.2)) : null };   // Stufe 2c: Ebene, Höhe, Treppe im Bild (oben ein Punkt weiter oben in der Treppe)
+    return { x: F.x, z: F.z, kamW, modus, n, sp, alle: stationen.map((q) => ({ i: q.i, fertig: !!q.fertig, sp: wo(q) })), ebene, y: F.y, tipp: letzterTipp, gang: !!gang, aktiv, saunaSp: saunaZiele ? saunaZiele.map((s) => ({ art: s.istSauna, sp: wo(s, s.y) })) : null, sitzt: sitzt ? sitzt.art : null, treppeSp: treppeZiel ? (ebene === 'unten' ? wo(treppeZiel) : wo({ pos: V(TR.mx, 0, TR.mz).setY(0) }, TR.hoehe - 1.2)) : null };   // Stufe 2c: Ebene, Höhe, Treppe im Bild (oben ein Punkt weiter oben in der Treppe)
   };
   function modusSetzen(m) {
     modus = m; if (m !== 'gehen') kamDreh = null;
@@ -1895,11 +1998,16 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       const r = s.r || STATION_R;   // der goldene Kreis am Boden und das Gerät darüber
       if (ab < r && ab / r < bw) { bw = ab / r; beste = s; }
     }
-    letzterTipp = beste ? (beste.istTreppe ? 'treppe' : beste.istSpiegel ? 'spiegel' : beste.istWaage ? 'waage' : beste.istTuer ? 'tuer' : 'station ' + (beste.i + 1)) + ' ' + bw.toFixed(2) : 'nichts';
+    if (A > 1e-9 && Math.abs(d.y) > 1e-6 && saunaZiele) for (const s of saunaZiele) {   // Stufe 2d: Bank und Liege auf der Galerie (Strahl in ihrer Höhe, auch von unten hinauf)
+      const tS = (o.y - s.y) / -d.y, ab = Math.hypot(o.x + d.x * tS - s.pos.x, o.z + d.z * tS - s.pos.z);
+      const rS = Math.max(s.r, 0.06 * tS);   // aus der Ferne größer (sonst ist die Bank von unten nur ein paar Bildpunkte groß)
+      if (tS > 0.5 && ab < rS && (!beste || !beste.istSauna || ab / rS < bw)) { bw = ab / rS; beste = s; }   // Vorrang vor allen anderen Zielen: nur Bank und Liege werden in ihrer echten Höhe geprüft (die anderen grob entlang des Strahls)
+    }
+    letzterTipp = beste ? (beste.istSauna ? 'sauna ' + beste.istSauna : beste.istTreppe ? 'treppe' : beste.istSpiegel ? 'spiegel' : beste.istWaage ? 'waage' : beste.istTuer ? 'tuer' : 'station ' + (beste.i + 1)) + ' ' + bw.toFixed(2) : 'nichts';
     // 27.11. (Strand-Gym Stufe 1): Antippen zeigt nur noch den Weg (Kamera dreht hin, der Name erscheint). Steht die Figur schon dort (2,6 m), geht sie das letzte Stück selbst
-    const nahBei = (s) => s.istTreppe || Math.hypot(F.x - s.pos.x, F.z - s.pos.z) < 2.6, nameVon = (s) => (s.istTreppe ? 'Treppe' : s.istSpiegel ? 'Spiegel' : s.istWaage ? 'Waage' : s.istTuer ? 'PR-Raum' : s.u.name);
+    const nahBei = (s) => s.istTreppe || s.istSauna || Math.hypot(F.x - s.pos.x, F.z - s.pos.z) < 2.6, nameVon = (s) => (s.istSauna ? (s.istSauna === 'sitzen' ? 'Sauna' : 'Liege') : s.istTreppe ? 'Treppe' : s.istSpiegel ? 'Spiegel' : s.istWaage ? 'Waage' : s.istTuer ? 'PR-Raum' : s.u.name);
     if (beste && SELBST && !nahBei(beste)) return wegZeigen(beste.start || beste.pos, nameVon(beste));
-    if (beste) return beste.istTreppe ? zurTreppe() : beste.istSpiegel ? zumSpiegel() : beste.istWaage ? zurWaage() : beste.istTuer ? zurPrTuer() : zurStation(beste.i);
+    if (beste) return beste.istSauna ? zurSauna(beste.istSauna) : beste.istTreppe ? zurTreppe() : beste.istSpiegel ? zumSpiegel() : beste.istWaage ? zurWaage() : beste.istTuer ? zurPrTuer() : zurStation(beste.i);
     if (d.x < -1e-6) {   // die Spiegelwand selbst antippen
       const ts = (spiegelXWand - o.x) / d.x, ys = o.y + d.y * ts, zs = o.z + d.z * ts;
       if (ts > 0 && ys > 0.4 && ys < 3.6 && Math.abs(zs - SP.z) < SP.laenge / 2 + 0.2) return SELBST && !nahBei(spiegel) ? wegZeigen(spiegel.pos, 'Spiegel') : zumSpiegel();
@@ -2064,7 +2172,47 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
      Auf der Treppe gilt ein eigener Gang: u = Stufen vom Anfang (−0,75 … n + 0,75; an den Enden stehen beide Füße auf dem Boden oder der Brücke). Knüppel die Treppe hinauf = hinauf, zur Kamera = hinunter
      (die Kamera steht dabei immer unterhalb der Figur, außen; so bleibt die Richtung eindeutig). Jede Stufe ein Schritt, die Füße stehen flach auf ihrer Stufe, der Körper steigt im Einbeinstand.
      Bei „Bewegung reduzieren“ gibt es keine Fahrt: Wer die Treppe betritt, steht sofort oben auf der Brücke (oder unten im Gang). */
-  let ebene = 'unten', trep = null, trFuesse = null;
+  let ebene = 'unten', trep = null, trFuesse = null, saunaKamWar = false;
+  const SAUNA = halle.galerie && halle.galerie.sauna, saunaDrin = () => ebene === 'oben' && imSauna(SAUNA, F);   // Stufe 2d: steht die Figur in der Saunakabine?
+  // Stufe 2d: Sauna-Uhr (nur ab 18). uhr.sek zählt die Zeit in der Kabine (nur gerechnete Bilder), Anzeige oben in der Mitte, ruhig (keine Bewegung, keine Farbe, die drängt)
+  const saunaLies = (k) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+  let saunaUhrAn = (() => { try { return !!SAUNA && saunaErwachsen(saunaLies); } catch (e) { return false; } })(), saunaEnde = null;
+  const uhr = { drin: false, sek: 0, hinweis15: false, el: null, zeile: null, zeileBis: 0 };
+  const saunaTag = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const uhrEl = () => {
+    if (uhr.el) return uhr.el;
+    const box = document.createElement('div'); box.className = 'raum-sauna'; box.setAttribute('aria-live', 'polite');
+    box.style.cssText = 'position:absolute;left:max(12px,calc(50% - 400px));right:max(116px,calc(50% - 400px));top:74px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:6;font:600 15px/1.3 system-ui,sans-serif;color:#fff;text-align:center';
+    const zeit = document.createElement('div'); zeit.style.cssText = 'background:rgba(20,14,10,0.55);border:1px solid rgba(255,190,120,0.35);border-radius:14px;padding:6px 14px;letter-spacing:0.02em';
+    const zeile = document.createElement('div'); zeile.style.cssText = 'background:rgba(20,14,10,0.55);border-radius:12px;padding:6px 12px;font-weight:500;font-size:13px;display:none';
+    box.append(zeit, zeile); wurzel.append(box); uhr.el = box; uhr.zeit = zeit; uhr.zeile = zeile; return box;
+  };
+  const uhrZeile = (text, sek) => { uhrEl(); uhr.zeile.textContent = text; uhr.zeile.style.display = text ? '' : 'none'; uhr.zeileBis = sek || 0; };
+  function saunaSpeichern() {   // nur auf dem Handy: Minuten des Tages addieren
+    if (!saunaUhrAn || uhr.sek < 1) return 0;
+    const alle = saunaLies('dk_sauna') || {}, tag = saunaTag();
+    alle[tag] = Math.round(((+alle[tag] || 0) + uhr.sek / 60) * 10) / 10;
+    try { localStorage.setItem('dk_sauna', JSON.stringify(alle)); } catch (e) { /* voll: dann eben nicht */ }
+    uhr.sek = 0; return alle[tag];
+  }
+  function saunaUhrTakt(dt) {
+    if (!saunaUhrAn) { if (uhr.el && uhr.el.style.display !== 'none') uhr.el.style.display = 'none'; uhr.drin = false; return; }   // unter 18 oder Alter unbekannt: nichts anzeigen
+    const drin = saunaDrin();
+    if (drin && !uhr.drin) {   // hinein: Uhr startet; einmal am Tag der Hinweis
+      uhr.drin = true; uhr.sek = 0; uhr.hinweis15 = false; uhrEl().style.display = 'flex';
+      const tag = saunaTag(); if (saunaLies('dk_sauna_hinweis') !== tag) { uhrZeile('Bei Herz-, Kreislauf- oder Blutdruckproblemen nur mit ärztlicher Freigabe.', 9); try { localStorage.setItem('dk_sauna_hinweis', JSON.stringify(tag)); } catch (e) {} } else uhrZeile('', 0);
+    } else if (!drin && uhr.drin) {   // hinaus: speichern und den Tag zeigen
+      uhr.drin = false; const min = saunaSpeichern();
+      uhr.zeit.textContent = 'Sauna heute: ' + (min >= 1 ? Math.round(min) + ' Min' : 'unter 1 Min'); uhrZeile('', 0); uhr.zeileBis = -5;
+    }
+    if (uhr.drin) {
+      uhr.sek += Math.min(dt, 1);
+      const s = Math.floor(uhr.sek); uhr.zeit.textContent = 'Sauna ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      if (!uhr.hinweis15 && uhr.sek >= 900) { uhr.hinweis15 = true; uhrZeile('Du bist seit 15 Minuten in der Sauna.', 9); }
+      if (uhr.zeileBis > 0) { uhr.zeileBis -= Math.min(dt, 1); if (uhr.zeileBis <= 0) uhrZeile('', 0); }
+    } else if (uhr.el && uhr.zeileBis < 0) { uhr.zeileBis += Math.min(dt, 1); if (uhr.zeileBis >= 0) uhr.el.style.display = 'none'; }
+  }
+  if (SAUNA) { const weg = () => { if (uhr.drin) saunaSpeichern(); }; window.addEventListener('pagehide', weg); saunaEnde = () => { weg(); window.removeEventListener('pagehide', weg); }; }
   const TR = halle.treppe, trAuf = TR ? TR.hoehe / TR.n : 0, trDW = TR ? TR.dreh / TR.n : 0, TR_HOCH = 2.6, TR_RUNTER = 3.0, TR_GANG = 0.3, TR_RAND = 1.25;   // Stufen pro Sekunde; halbe Breite des Gangs zur ersten Stufe
   const trPunkt = (w, r) => ({ x: TR.mx + Math.sin(w) * r, z: TR.mz + Math.cos(w) * r }), SN = TR ? TR.sinn || 1 : 1, trW = (u) => TR.w0 + SN * u * trDW;   // Winkel der Gehlinie bei u
   const trHin = (w) => ({ x: SN * Math.cos(w), z: -SN * Math.sin(w) });   // Richtung hinauf an der Stelle w
@@ -2085,7 +2233,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const r = a.r + (b.r - a.r) * hf, w = a.w + (b.w - a.w) * hf - SN * 0.025 / r * Math.sin(Math.PI * klemme(s / 0.45, 0, 1)), p = trPunkt(w, r);   // beim Anheben 2,5 cm zurück: die Spitze kommt frei
     return { x: p.x, y: a.y + (b.y - a.y) * vf + 0.06 * Math.sin(Math.PI * hf), z: p.z, w, r, h: a.h + (b.h - a.h) * hf, stand: false, k, s };
   };
-  function ebeneWechsel(neu) {   // die Füße vergessen ihre Merker am Boden (wie beim Versetzen); die letzten Plätze der Füße bleiben, so geht es ohne Sprung weiter
+  function ebeneWechsel(neu) {
+    sitzt = null;   // Stufe 2d: wer die Ebene wechselt, sitzt nicht mehr   // die Füße vergessen ihre Merker am Boden (wie beim Versetzen); die letzten Plätze der Füße bleiben, so geht es ohne Sprung weiter
     ebene = neu;
     for (const sd of ['l', 'r']) { fussFest[sd].an = false; fussFest[sd].ab = 0; fussZuletzt[sd] = null; standAnker[sd].an = false; }
     fussAusT = 0; standSchritt = null; standLetzt = null; haltSperre = 0;
@@ -2103,10 +2252,32 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     gehV = gehVx = gehVz = 0;
     treppeStellen(0);
   }
+  // Stufe 2d: Bank oder Liege angetippt. Oben: Weg über den freien Gang an der Kante (an der Wand stehen Bänke, Ablagen, Palmen), zur Bank durch die Tür; dann setzen bzw. hinlegen.
+  // Unten: erst die Treppe hinauf (saunaNach), dann weiter. „Bewegung reduzieren“: direkt in den Kreis, Kamera ohne Fahrt.
+  const saunaZiele = SAUNA ? [{ istSauna: 'sitzen', pos: V(SAUNA.sitz.x, 0, SAUNA.sitz.z + 0.3), y: GAL_Y + 0.6, r: 1.0 }, { istSauna: 'liegen', pos: V(SAUNA.liege.x + 0.4, 0, SAUNA.liege.z), y: GAL_Y + 0.5, r: 1.1 }] : null;
+  let saunaNach = null;
+  function zurSauna(art) {
+    if (!SAUNA || aktiv != null) return;
+    if (sitzt) { if (sitzt.art === art) return; sitzt.auf = false; return; }   // sitzt schon woanders: erst aufstehen
+    const k = (art === 'sitzen' ? SAUNA.sitz : SAUNA.liege).kreis;
+    if (STILL) { if (ebene !== 'oben') { ebeneWechsel('oben'); trep = null; } F.set(k.x, GAL_Y, k.z); H = zielH = art === 'sitzen' ? 0 : Math.PI / 2; legeHalle(F, 0); ruheBeginnen(art); kameraSofort(); return; }
+    if (ebene !== 'oben') { saunaNach = art; return zurTreppe(); }
+    const G = halle.galerie, xg = G.xMax - 1.3, tm = (SAUNA.tuer[0] + SAUNA.tuer[1]) / 2, c1 = SAUNA.zMax, drin = imSauna(SAUNA, F), pkt = [];
+    if (drin && art === 'sitzen') pkt.push(V(k.x, 0, k.z));
+    else {
+      if (F.z > G.zMax - 0.6) pkt.push(V(F.x, 0, G.zMax - 1.0));   // vom Absatz (nach der Treppe) erst geradeaus auf die Galerie
+      if (drin) pkt.push(V(tm, 0, c1 - 0.7), V(tm, 0, c1 + 0.9));   // erst durch die Tür hinaus
+      else if (F.z > c1 + 3.5 || F.x < xg - 0.3) pkt.push(V(Math.max(F.x, xg), 0, Math.min(F.z, G.zMax - 1.0)));   // zum freien Gang
+      if (art === 'sitzen') pkt.push(V(xg, 0, c1 + 1.0), V(tm, 0, c1 + 0.9), V(tm, 0, c1 - 0.7), V(k.x, 0, k.z));
+      else pkt.push(V(xg, 0, k.z), V(k.x, 0, k.z));
+    }
+    gang = { punkte: pkt, i: 0, v: gehV || 0, dann: () => ruheBeginnen(art) };
+  }
   function treppeVerlassen(neu) {   // am Ende: die Figur steht schon mit beiden Füßen auf dem Boden (oder der Brücke) und geht im selben Tempo weiter
     const vMS = Math.abs(trep.v) * Math.hypot(trDW * TR.rW, trAuf);
     ebeneWechsel(neu); trep = null; F.y = neu === 'oben' ? GAL_Y : 0;
     gehVx = Math.sin(H) * vMS; gehVz = Math.cos(H) * vMS; gehV = vMS; if (vMS > 1e-4) { gehDx = gehVx / vMS; gehDz = gehVz / vMS; }
+    if (neu === 'oben' && saunaNach) { const art = saunaNach; saunaNach = null; zurSauna(art); }   // Stufe 2d: unten Bank oder Liege angetippt: oben gleich weiter
   }
   const trLage = (x, z) => ({ a: (x - P0.x) * T0.x + (z - P0.z) * T0.z, q: (x - P0.x) * T0.z - (z - P0.z) * T0.x });   // gegenüber dem Anfang: a längs (hinauf positiv), q quer
   function treppeUnten() {   // unten: nicht in die Treppe und nicht darunter; nur aus der Halle im Gang vor der ersten Stufe auf die Treppe
@@ -2210,6 +2381,67 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       trFuesse[sd] = { x: f.x, y: f.y, z: f.z, h: f.h, stand: !!f.stand };
     }
     return pose;
+  }
+
+  /* ---------- Sauna: hinsetzen und hinlegen (Stufe 2d, 30.11.2026, Devin: „da ist die Sauna, da hast du dann so eine schöne Kulisse, kannst dich hinlegen oder hinsetzen“) ----------
+     sitzt = { art 'sitzen' | 'liegen', t 0 … 1, auf (true: hinsetzen, false: aufstehen), von (Kreis), vor (davor stehen), zu (Platz) }. Bis t = 0,45 dreht sich die Figur und tritt vor den Platz,
+     ab 0,35 setzt bzw. legt sie sich (Pose aus stehen() abgewandelt, weich überblendet). Beim Setzen bleiben die Füße stehen: die Figur steht schon dort, wo die Füße im Sitzen stehen. */
+  let sitzt = null, ruheZeit = 0, ruheSperre = null;
+  function ruheBeginnen(art) {
+    if (!SAUNA || trep || aktiv != null) return;
+    const pl = art === 'sitzen' ? SAUNA.sitz : SAUNA.liege, h = pl.h, vorn = V(Math.sin(h), 0, Math.cos(h));
+    const zu = { x: pl.x, z: pl.z, h }, vor = art === 'sitzen' ? { x: pl.x + vorn.x * 0.45, z: pl.z + vorn.z * 0.45 } : { x: pl.x + 0.35, z: pl.z + 0.62 };
+    sitzt = { art, t: 0, auf: true, von: { x: F.x, z: F.z, h: H }, vor, zu };
+    for (const sd of ['l', 'r']) { fussFest[sd].an = false; fussFest[sd].ab = 0; fussZuletzt[sd] = null; standAnker[sd].an = false; }
+    gehV = gehVx = gehVz = 0; standSchritt = null;
+    if (art === 'liegen' && performance.now() - kamHand > 1500) kamDreh = h - 0.85;   // liegt: Kamera von vorn seitlich zur offenen Galerie hin (sonst stünde sie hinter dem Kopf an der Wand)
+  }
+  function ruheGehen(dt) {
+    if ((gehX || gehY) && sitzt.auf && sitzt.t > 0.6) sitzt.auf = false;   // Knüppel: aufstehen
+    sitzt.t = klemme(sitzt.t + (sitzt.auf ? 1 : -1) * dt / (sitzt.auf ? 1.3 : 0.9), 0, 1);
+    const k1 = glatt(klemme(sitzt.t / 0.45, 0, 1)), k2 = glatt(klemme((sitzt.t - 0.35) / 0.65, 0, 1)), a = sitzt.von, b = sitzt.vor, c = sitzt.zu;
+    const x1 = a.x + (b.x - a.x) * k1, z1 = a.z + (b.z - a.z) * k1;
+    const kF = glatt(klemme(k2 / 0.7, 0, 1));   // erst über den Platz, dann ganz hinab (beim Aufstehen umgekehrt: erst hoch, dann vor): das Becken bleibt über der Bank
+    F.x = x1 + (c.x - b.x) * kF; F.z = z1 + (c.z - b.z) * kF;
+    zielH = a.h + winkelDiff(a.h, c.h) * k1;
+    if (!sitzt.auf && sitzt.t <= 0) { ruheSperre = sitzt.art; sitzt = null; }
+  }
+  function ruheTakt(dt) {   // statt Takt und Merker des Gehens
+    H += klemme(winkelDiff(H, zielH) * Math.min(1, dt * 10), -5 * dt, 5 * dt);
+    FV.set(F.x, 0, F.z); vGlatt = 0; schrittL = 0; gangVX = gangVZ = 0; drehT = 0; warLauf = false; gehV = gehVx = gehVz = 0;
+  }
+  function ruheZiel(posi, art) {   // Zielpose um die Figur (Ursprung = Platz, Blick H)
+    const q = new THREE.Quaternion().setFromAxisAngle(Y, H), r = (x, y, z) => V(x, y, z).applyQuaternion(q), beide = (f) => ({ l: f('l', 1), r: f('r', -1) });
+    if (art === 'sitzen') {
+      const p = stehen(posi, H, { neigung: 4 }), FY = p.fuss.l.y, sy = SAUNA.sitz.y;
+      p.becken = V(0, sy + 0.18, 0);   // gemessen: mit + 0,11 sank das Gesäß 3,8 cm in die Bank, mit + 0,155 noch 1,9 cm, mit + 0,17 noch 1,1 cm
+      p.fuss = beide((s, sg) => r(sg * 0.13, FY, 0.45)); p.fussFlaeche = { l: V(0, 1, 0), r: V(0, 1, 0) };
+      p.kniePol = beide((s, sg) => r(sg * 0.15, 1, 0.6)); p.fussRicht = beide((s, sg) => r(sg * 0.12, 0, 1));
+      p.hand = beide((s, sg) => r(sg * 0.12, sy + 0.16, 0.25)); p.handflaeche = beide(() => V(0, -1, 0)); p.ellbogenPol = beide((s, sg) => r(sg, -0.5, 0)); p.flach = { l: null, r: null };
+      p.kopf = Object.assign({}, p.kopf, { neigung: 6 });
+      return p;
+    }
+    const L = SAUNA.liege, p = stehen(posi, H, { neigung: -(90 - L.lehne) }), ly = L.y;
+    p.becken = V(0, ly + 0.13, 0);   // gemessen: mit + 0,11 und Füßen auf + 0,07 lagen Gesäß und Waden 2,9 cm im Kissen
+    p.fuss = beide((s, sg) => r(sg * 0.12, ly + 0.1, 0.86)); p.fussRicht = beide((s, sg) => r(sg * 0.1, 1, 0.3)); delete p.fussFlaeche;
+    p.kniePol = beide((s, sg) => r(sg * 0.15, 1, 0.25));
+    p.hand = beide((s, sg) => r(sg * 0.16, ly + 0.2, 0.2)); p.handflaeche = beide(() => V(0, -1, 0)); p.ellbogenPol = beide((s, sg) => r(sg, -0.3, -0.3)); p.flach = { l: null, r: null };
+    p.kopf = Object.assign({}, p.kopf, { neigung: 25 });
+    return p;
+  }
+  function ruhePose(posi) {   // Stehen, weich in die Zielpose überblendet (Lagen linear, Rumpf als Drehung)
+    const k = glatt(klemme((sitzt.t - 0.35) / 0.65, 0, 1)), st = stehen(posi, H);
+    if (k <= 0) return st;
+    const z = ruheZiel(posi, sitzt.art), m = (a, b) => (a && b ? a.clone().lerp(b, k) : b || a), n = (a, b) => (a && b ? a.clone().lerp(b, k).normalize() : b || a), paar = (A, B, f) => ({ l: f(A && A.l, B && B.l), r: f(A && A.r, B && B.r) });
+    const p = Object.assign({}, st);
+    p.becken = m(st.becken, z.becken);
+    p.rumpf = Object.assign({}, st.rumpf, { basis: st.rumpf.basis.clone().slerp(z.rumpf.basis, k) });
+    p.fuss = paar(st.fuss, z.fuss, m); p.hand = paar(st.hand, z.hand, m);
+    p.kniePol = paar(st.kniePol, z.kniePol, n); p.fussRicht = paar(st.fussRicht, z.fussRicht, n); p.ellbogenPol = paar(st.ellbogenPol, z.ellbogenPol, n); p.handflaeche = paar(st.handflaeche, z.handflaeche, n);
+    if (sitzt.art === 'sitzen') p.fussFlaeche = { l: V(0, 1, 0), r: V(0, 1, 0) };
+    p.flach = { l: null, r: null };
+    p.kopf = Object.assign({}, st.kopf, { neigung: ((st.kopf && st.kopf.neigung) || 0) * (1 - k) + ((z.kopf && z.kopf.neigung) || 0) * k });
+    return p;
   }
 
   /* ---------- Glas hält dicht (27.11.2026, Strand-Gym Stufe 1, Devin: „Die Glasscheiben sollen auch realistisch wirken, du kannst da nicht durchlaufen. Du kannst aber nah an die Scheibe
@@ -2673,7 +2905,13 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   { const malen = a.renderer.render.bind(a.renderer); a.renderer.render = (s, k) => { if (!sparBild) malen(s, k); }; }
   if (LOOKL) { qAnwenden(); a.beiBild = () => { if (!sparBild) leuchten.zeichne(a.renderer); if (modus === 'station' && erkAn) erkHoehe(); if (erkBild) erkBild(); if (!sparBild && qStart.an) qStartBild(); if (bildMess.an && !sparBild) { try { const gl = a.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, qStart.px); bildMess.werte.push(performance.now() - bildMess.t0); } catch (e) { bildMess.an = false; } } }; }
 
+  // Stufe 2d (Bitte von LOOK, 30.11.2026): Ist ein Blatt der App offen, laufen keine zwei 3D-Bilder gleichzeitig: das Gym rechnet und zeichnet nichts (sparBild), die Zeit steht.
+  // Nach dem Schließen geht es mit dem nächsten Bild weiter, ohne die Pause nachzuholen; die Grafik-Messung lässt die ersten 5 Bilder aus.
+  let blattWar = false, blattNach = 0;
+  const blattOffen = () => !!document.querySelector('.blatt.offen');
   a.kameraFolgt = (dtRoh) => {
+    if (blattOffen()) { sparBild = true; spar = 0; blattWar = true; zaehler.blatt = (zaehler.blatt || 0) + 1; return; }
+    if (blattWar) { blattWar = false; sparBild = false; spar = 0; ruhigT = 0; blattNach = 5; }
     zaehler.bilder++; if (sparen(dtRoh)) return; zaehler.gerechnet++;
     if (test) { const i = a.renderer.info; i.autoReset = false; bildInfo = { aufrufe: i.render.calls, dreiecke: i.render.triangles }; i.reset(); }   // Prüfseite: Zeichenaufrufe und Dreiecke des ganzen letzten Bildes (mit Spiegeln und Schein)
     if (qStart.an) qStart.t0 = performance.now();   // Grafik (20.11.): Start-Messung
@@ -2682,7 +2920,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     zeit += dt;
     if (liveKarte) liveKarte(dt);
     if (!STILL) boote.forEach((g, i) => { g.position.y = -0.45 + Math.sin(zeit * 0.7 + i * 1.7) * 0.07; g.rotation.z = Math.sin(zeit * 0.55 + i) * 0.025; g.rotation.x = Math.sin(zeit * 0.43 + i * 2.1) * 0.02; });
-    if (LOOKL) { qMessen(dtRoh); leuchten.stark = 0.45 + 0.27 * zn; leuchten.schwelle = 0.93 - 0.21 * zn; }   // nachts mehr Schein, am Abend weniger (der helle Himmel soll nicht verschwimmen)
+    if (LOOKL) { if (blattNach > 0) blattNach--; else qMessen(dtRoh); leuchten.stark = 0.45 + 0.27 * zn; leuchten.schwelle = 0.93 - 0.21 * zn; }   // nachts mehr Schein, am Abend weniger (der helle Himmel soll nicht verschwimmen)
     // Figur: läuft oder steht (an der Station übernimmt die Ansicht)
     if (aktiv == null) {
       let bewegt = 0;
@@ -2706,6 +2944,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           // Weg zum Gerät (antippen) geht die Figur selbst: dann dreht die Kamera weich hinter sie (hat man eben selbst gedreht, 1,5 s nicht)
           if (STRAFE && (LIVE || PRK) && modus === 'lauf' && performance.now() - kamHand > 1500) kamW += winkelDiff(kamW, H + Math.PI) * (1 - Math.exp(-dt * 1.8));
           bewegt = gang ? (gang.tempo || TEMPO) / TEMPO : 1;
+        } else if (sitzt && modus === 'gehen') {   // Stufe 2d: auf der Bank oder der Liege
+          ruheGehen(dt);
         } else if (trep && modus === 'gehen') {   // Stufe 2c: auf der Wendeltreppe
           treppeGehen(dt);
         } else if (modus === 'gehen' && (gehX || gehY || (LOOKL && gehV > 0.02))) {
@@ -2757,6 +2997,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       }
       if (aktiv == null) {
         if (LOOKL && trep) treppeTakt(dt);   // Stufe 2c: auf der Treppe zählt der Takt der Stufen
+        else if (LOOKL && sitzt) ruheTakt(dt);   // Stufe 2d: sitzt oder liegt
         else if (LOOKL) {
           const w = winkelDiff(H, zielH), hVor = H, wMax = selbstBewegtJetzt ? 5.8 : 4.0; H += klemme(w * Math.min(1, dt * (selbstBewegtJetzt ? 13 : 10)), -wMax * dt, wMax * dt);   // G19: höchstens 230 °/s, weich; Gang 3: beim Laufen bis 330 °/s
           drehT += ((dt > 0.001 ? Math.abs(winkelDiff(hVor, H)) / dt : 0) - drehT) * Math.min(1, dt * 10);   // 17.11. abends: wie schnell sich der Körper gerade dreht (rad/s, geglättet)
@@ -2780,23 +3021,29 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           else schrittL += ((vGlatt > 0.08 && !(haltSperre > 0) && !(!STRAFE && !warLauf && Math.abs(winkelDiff(H, zielH)) > 0.6) && !(zugJetzt < 0.5 && vGlatt < 0.3) ? (STRAFE ? gangV * gangV * SCHRITT * klemme(vGlatt / GEH, 0.55, 2.0) * (gangV < 0 ? 0.8 : 1) + gangS2 * 0.13 * klemme(vGlatt / 0.75, 0.6, 1.25) : SCHRITT * klemme(vGlatt / GEH, 0.55, 2.0)) * Math.min(klemme(1 - drehT / 5, 0.45, 1), klemme(1 - Math.abs(winkelDiff(H, zielH)) / 1.6, 0.4, 1)) : 0) - schrittL) * Math.min(1, dt * 9);   // Schritt wächst mit dem Tempo (Takt aus dem Weg, die Füße rutschen nicht): seit 19.11.2026 (Devin: „schneller, sauber, flüssig“) Gehen 2,2 m/s mit rund 125, Rennen 4 m/s mit rund 165 Schritten pro Minute
           // Glas (27.11.): geht es auf eine Scheibe zu, werden die Schritte so kurz, dass die Fußspitze davor bleibt (mit Fleisch und Reserve wie in der Sicherung rund 42 cm vor dem Fußpunkt, ein Fuß steht bis 20 cm neben der Mitte; so greift die Sicherung kaum ein und nichts ruckt)
           for (const s of scheiben) { const gn = gangX * s.nx + gangZ * s.nz; if (gn > 0.05 && anScheibe(s)) schrittL = Math.min(schrittL, Math.max(0, (s.d - (s.nx * F.x + s.nz * F.z) - 0.2 * Math.sqrt(Math.max(0, 1 - gn * gn))) / gn - 0.42)); }
+          if (ebene === 'oben') for (const hb of hindernisseOben) {   // Stufe 2d: vor Wand, Glas, Bank, Ofen und Liege der Sauna ebenso kürzere Schritte (Abstand zur Kiste in Gangrichtung)
+            if (!hb.kurz) continue;
+            const qx = klemme(F.x, hb.box[0], hb.box[1]) - F.x, qz = klemme(F.z, hb.box[2], hb.box[3]) - F.z, dq = Math.hypot(qx, qz);
+            if (dq < 1e-6 || dq > 1.2) continue;
+            const gn = (gangX * qx + gangZ * qz) / dq; if (gn > 0.05) schrittL = Math.min(schrittL, Math.max(0, (dq - 0.2 * Math.sqrt(Math.max(0, 1 - gn * gn))) / gn - 0.45));
+          }
           if (schrittL > 0.012 && weg < 1 && !versetzt) ph += Math.PI * weg / Math.max(0.25, 2 * schrittL);   // Takt aus dem Weg: die Füße schaffen genau den Weg
         } else {
           H += winkelDiff(H, zielH) * Math.min(1, dt * 11);
           schrittL += ((bewegt ? SCHRITT * Math.max(0.55, bewegt) : 0) - schrittL) * Math.min(1, dt * 9);
         }
         const posi = V(0, 0, 0);
-        const lauft = trep ? Math.abs(trep.v) > 0.05 : schrittL > 0.012;
+        const lauft = trep ? Math.abs(trep.v) > 0.05 : sitzt ? false : schrittL > 0.012;
         if (lauft && !LOOKL) ph += (TEMPO * Math.max(0.6, bewegt || 0.6) / Math.max(0.2, schrittL)) * dt;
         const gangVor = STRAFE ? gangX * Math.sin(H) + gangZ * Math.cos(H) : 1;   // seitwärts und rückwärts lehnt sich der Oberkörper nicht nach vorn
-        const pose = trep ? treppePose(posi) : lauft ? stehen(posi, H, { phase: ph, schritt: schrittL, neigung: (2 + 8 * (schrittL / SCHRITT)) * Math.max(0.15, gangVor) }) : stehen(posi, H);
+        const pose = trep ? treppePose(posi) : sitzt ? ruhePose(posi) : lauft ? stehen(posi, H, { phase: ph, schritt: schrittL, neigung: (2 + 8 * (schrittL / SCHRITT)) * Math.max(0.15, gangVor) }) : stehen(posi, H);
         // 17.11. abends (Devin: „die Füße bleiben fest am Boden, wenn du dich drehen willst … dann bleiben die Füße hintereinander. Können wir machen, dass die Füße wirklich immer mit dem Körper mitbleiben?“):
         // Neue Regel, einfach statt festgeklebt: Die Füße hängen am Körper. Sie zeigen in Körperrichtung, stehen hüftbreit nebeneinander und drehen mit, wenn sich der Körper dreht.
         // Beim Gehen kommen sie direkt aus dem Schritt (der Takt folgt dem Weg, darum steht der Fuß am Boden beim Geradeausgehen trotzdem still). Beim Drehen gleiten sie lieber eine Spur, als sich zu verdrehen.
         const vorX = Math.sin(H), vorZ = Math.cos(H), liX = Math.cos(H), liZ = -Math.sin(H);
         const zuKoerper = (v) => ({ s: v.x * liX + v.z * liZ, v: v.x * vorX + v.z * vorZ }), ausKoerper = (k, fp) => { fp.x = liX * k.s + vorX * k.v; fp.z = liZ * k.s + vorZ * k.v; };
         const ebenAngehalten = LOOKL && warLauf && !lauft, inLuft = ebenAngehalten ? (!fussFest.l.an ? 'l' : !fussFest.r.an ? 'r' : null) : null;
-        if (LOOKL && !trep) {
+        if (LOOKL && !trep && !sitzt) {
           if (lauft) {   // Losgehen: stand ein Fuß noch ein paar Zentimeter neben seinem Platz, geht er in 0,15 s weich in den Schritt (kein Sprung)
             // 17.11. nachts (Steuerung wie im Spiel): Die Schritte gehen in die Richtung, in die die Figur gerade geht (MX, MZ), auch wenn der Körper woanders hinschaut: rückwärts, seitwärts, schräg.
             // Der Platz unter der Hüfte bleibt quer zum Körper; seitwärts stehen die Füße dafür weiter auseinander (so viel wie ein Seitschritt), dann kreuzen sie nie. Geradeaus vor ist alles wie bisher.
@@ -2839,7 +3086,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         }
         // Im Stand (auch nach dem Anhalten und bei „weniger Bewegung“): Dreht sich der Körper oder rückt er ein Stück, tippeln die Füße mit kleinen Schritten mit (0,2 s, abwechselnd).
         // Ein Fuß am Boden bleibt nie mehr als 6 cm oder 15° hinter seinem Platz zurück: wird es mehr (schnelle Drehung), gleitet er einfach mit. So kleben sie nicht und stehen nie hintereinander.
-        if (LOOKL && !trep && !lauft && fussAusT === 0 && aktiv == null && !posAn) {
+        if (LOOKL && !trep && !sitzt && !lauft && fussAusT === 0 && aktiv == null && !posAn) {
           for (const sd of ['l', 'r']) {
             const fp = pose.fuss[sd], a = standAnker[sd], nx = F.x + fp.x, nz = F.z + fp.z;
             if (inLuft === sd && !a.an) { const z = fussWeltZuletzt[sd]; if (z) { standSchritt = { sd, t: 0.35, x0: z.x, z0: z.z }; } }   // war beim Anhalten in der Luft: setzt mit seinem Schritt auf, statt auf den Boden zu fallen
@@ -2869,7 +3116,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         if (!lauft && !LOOKL) pose.becken.y += Math.sin(zeit * 1.9) * 0.004;
         // Fehlersuche 16.11. (offen aus dem Kombitest: „im Stand fehlen Gewichtsverlagerung und Kopf“): im Stand verlagert sich das Gewicht langsam von Fuß zu Fuß (Becken bis 1,6 cm seitlich,
         // die Hüfte der belasteten Seite etwas höher), der Kopf schaut ab und zu wenige Grad zur Seite. Die Füße bleiben stehen (sie hängen nicht am Becken). Blendet nach dem Anhalten in rund 1 s ein, nie bei „weniger Bewegung“.
-        standT = !lauft && LOOKL && !STILL && aktiv == null && !posAn ? Math.min(1, standT + dt) : 0;
+        standT = !lauft && !sitzt && LOOKL && !STILL && aktiv == null && !posAn ? Math.min(1, standT + dt) : 0;
         if (standT > 0) {
           const k = glatt(standT), wv = Math.sin(zeit * 0.9) * 0.7 + Math.sin(zeit * 0.37 + 2.1) * 0.3, rx = -Math.cos(H), rz = Math.sin(H);
           void wv; void rx; void rz;   // Stufe 2a: die Gewichtsverlagerung (Becken) kommt jetzt aus standLeben; hier bleibt nur der Blick zur Seite
@@ -2933,6 +3180,11 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           if (nz !== naheZiel) { naheZiel = nz; stand(); }
           if (naheZiel && SELBST && !gang && Math.abs(F.x) < TUER_B / 2 - 0.3 && F.z < zEnde + FIGUR_RAND + 0.25) rausgehen();
         }
+        if (SAUNA && modus === 'gehen' && ebene === 'oben' && !gang && !sitzt) {   // Stufe 2d: im Kreis vor der Bank oder neben der Liege kurz stehen bleiben (0,45 s): hinsetzen bzw. hinlegen
+          let im = null; for (const art of ['sitzen', 'liegen']) { const k = (art === 'sitzen' ? SAUNA.sitz : SAUNA.liege).kreis; if (Math.hypot(F.x - k.x, F.z - k.z) < 0.4) im = art; }
+          if (im && im !== ruheSperre && !(gehX || gehY) && gehV < 0.05) { ruheZeit += dt; if (ruheZeit > 0.45) { ruheZeit = 0; ruheBeginnen(im); } } else ruheZeit = 0;
+          if (!im) ruheSperre = null;   // erst nach dem Verlassen des Kreises wieder
+        }
         if ((LIVE || pr) && modus === 'gehen' && !gang && !tuerUnterwegs && ebene === 'unten') {   // 16.11. (Devin: „wenn wir in den Kreis von den Maschinen laufen, dass wir automatisch zu Maschinen gehen“): kurz im Kreis, dann geht die Figur ans Gerät
           let im = null; for (const s of stationen) if ((pr || !s.fertig) && Math.hypot(F.x - s.pos.x, F.z - s.pos.z) < STATION_R) { im = s.i; break; }
           if (im == null) { kreisZeit = 0; if (kreisSperre != null && Math.hypot(F.x - stationen[kreisSperre].pos.x, F.z - stationen[kreisSperre].pos.z) > STATION_R + 0.6) kreisSperre = null; }   // gelöst erst 0,6 m außerhalb (kleines Wackeln am Rand startet nicht neu)
@@ -2951,7 +3203,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           if (d < 1.15) zurPrTuer();
           if (na !== naheTuer) { naheTuer = na; stand(); }
         }
-        const poseL = lebenStand(pose, dt, lauft), gK = mitFaust(gelenke(poseL), poseL); glasNetz(gK);   // Glas (27.11.): letzte Sicherung, bevor gezeichnet wird
+        const poseL = lebenStand(pose, dt, lauft || !!sitzt), gK = mitFaust(gelenke(poseL), poseL); glasNetz(gK);   // Glas (27.11.): letzte Sicherung, bevor gezeichnet wird
         a.figur.stelle(gK); if (a.figur.glut) a.figur.glut(0);
         if (hupf > 0) { hupf = Math.max(0, hupf - dt / 0.62); const u = 1 - hupf; a.figur.gruppe.position.y = Math.sin(u * Math.PI) * 0.62; } else a.figur.gruppe.position.y = 0;
         if (namensTafel) namensTafel.position.y = 2.2 + a.figur.gruppe.position.y;
@@ -2984,7 +3236,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     } else if (tuerSicht) {
       const z = vorTuer(), k = 1 - Math.exp(-dt * 4);   // draußen vor der Tür: die Kamera bleibt, bis die Figur hineingeht
       K.pos.lerp(z.pos, k); K.blick.lerp(z.blick, k); K.fov += (z.fov - K.fov) * k;
-      if (TR && (trep || ebene !== 'unten')) kameraFrei(halle, { x: F.x, y: (F.y || 0) + 1.3, z: F.z }, K.pos, true, false);   // Stufe 2c: auch die geglättete Kamera geht nie durch Stufen, Säule, Platte oder Absatz
+      if (TR && (trep || ebene !== 'unten')) kameraFrei(halle, { x: F.x, y: (F.y || 0) + 1.3, z: F.z }, K.pos, true, false); saunaHalten(halle, F, K.pos);   // Stufe 2c: auch die geglättete Kamera geht nie durch Stufen, Säule, Platte oder Absatz
     } else if (modus !== 'draussen' || gang) {
       if (modus === 'gehen' || modus === 'lauf') {   // Kamera-Joystick: rechts und links dreht die Kamera, oben und unten hebt und senkt den Blick (ohne Finger geht der Blick weich zurück)
         if (kamStickX || kamStickY) { kamW -= kamStickX * 1.9 * dt; kamNick = klemme(kamNick - kamStickY * 1.6 * dt, LIVE || PRK ? -0.6 : -0.3, 1); } else if (kamNick && !(LIVE || PRK)) kamNick -= kamNick * (1 - Math.exp(-dt * 1.6));   // Live-Gym: der Blick bleibt, wie man ihn gestellt hat
@@ -2993,9 +3245,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           if (Math.abs(d) < 0.01) { kamDreh = null; kamNickZiel = null; }
         }
       }
-      const z = verfolgen(), k = 1 - Math.exp(-dt * 5.5);
+      const inS = saunaDrin(), z = verfolgen(), k = inS !== saunaKamWar && STILL ? 1 : 1 - Math.exp(-dt * 5.5); saunaKamWar = inS;   // Stufe 2d: in die Kabine und hinaus bei „Bewegung reduzieren“ ohne Fahrt
       K.pos.lerp(z.pos, k); K.blick.lerp(z.blick, k); K.fov += (z.fov - K.fov) * k;
-      if (TR && (trep || ebene !== 'unten')) kameraFrei(halle, { x: F.x, y: (F.y || 0) + 1.3, z: F.z }, K.pos, true, false);   // Stufe 2c: auch die geglättete Kamera geht nie durch Stufen, Säule, Platte oder Absatz
+      if (TR && (trep || ebene !== 'unten')) kameraFrei(halle, { x: F.x, y: (F.y || 0) + 1.3, z: F.z }, K.pos, true, false); saunaHalten(halle, F, K.pos);   // Stufe 2c: auch die geglättete Kamera geht nie durch Stufen, Säule, Platte oder Absatz
     }
     legeKamera();
     if (spieler) {
@@ -3006,6 +3258,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     }
     // Licht und Bewegung im Raum
     wegU.zeit.value = zeit;
+    if (saunaSchein) saunaSchein.material.opacity = STILL ? 0.5 : 0.5 + 0.06 * Math.sin(zeit * 0.9);
+    saunaUhrTakt(dt);   // Stufe 2d: Sauna-Uhr (nur ab 18)   // Stufe 2d: Schein des Ofens atmet langsam (rund 7 s), bei „Bewegung reduzieren“ fest
     strichLegen(dt);
     wegU.bis.value += (bisZiel - wegU.bis.value) * Math.min(1, dt * 1.5);   // der Weg zur nächsten Station leuchtet nach und nach auf
     meerU.zeit.value = STILL ? 0 : zeit;   // das Meer steht still bei „Bewegung reduzieren“
@@ -3128,7 +3382,36 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   }
   const jubel = (klein, gross) => { if (!offen) return; funken(); pop(klein, gross); if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} } };
   const zugang = test ? { test: {   // nur für Prüfseiten (test: true): Figur und Kamera setzen, Stufe und Bildzeiten lesen
-    kamW: () => kamW, treppeTippen: () => zurTreppe(), hindernisseOben: () => hindernisseOben,
+    saunaUhr: () => ({ an: saunaUhrAn, drin: uhr.drin, sek: uhr.sek, zeit: uhr.zeit ? uhr.zeit.textContent : null, zeile: uhr.zeile && uhr.zeile.style.display !== 'none' ? uhr.zeile.textContent : null, sichtbar: !!uhr.el && uhr.el.style.display !== 'none' }),
+    saunaUhrNeu: () => { saunaUhrAn = !!SAUNA && saunaErwachsen(saunaLies); return saunaUhrAn; }, saunaUhrSek: (s) => { uhr.sek = s; },
+    // Stufe 2d (Prüfseite): echtes Netz gegen die Sauna. tief[Teil] = wie weit ein Hautpunkt höchstens im Teil steckt (m); spalt.bank / spalt.liege / spalt.lehne = kleinster Abstand der Haut
+    // über der Sitzfläche der unteren Bank, dem Kissen der Liege und der Lehne (nur Punkte über der Fläche); boden = wie weit ein Punkt unter dem Boden der Galerie liegt
+    saunaNetz() {
+      if (!SAUNA) return null;
+      const S = SAUNA, Y0 = GAL_Y, { xMin: a0, xMax: a1, zMin: c0, zMax: c1, h: H2, d } = S, [t0, t1] = S.tuer, B = S.bank, O = S.ofen, L = S.liege, la = L.lehne * Math.PI / 180, lb = L.b / 2;
+      const kisten = { bankOben: [B.x0, B.x1, 0, B.oben[2], B.oben[0], B.oben[1]], bankUnten: [B.x0, B.x1, 0, B.unten[2], B.unten[0], B.unten[1]], ofen: [O.x0 - 0.12, a1 - d, 0, 0.85, O.z0 - 0.1, O.z1 + 0.15],
+        wandLinks: [a0, a0 + d, 0, H2, c0, c1], wandRechts: [a1 - d, a1, 0, H2, c0, c1], rueckwand: [a0, a1, 0, H2, c0, c0 + d], glasFront: [a0, t0, 0, H2, c1 - 0.06, c1 - 0.02], holzFront: [t1, a1, 0, H2, c1 - d, c1],
+        tuerpfosten: [t0 - 0.03, t0 + 0.03, 0, H2, c1 - d, c1], sturz: [t0, t1, 2.05, H2, c1 - d, c1], schiebetuer: [t0 - 1.1, t0, 0, 2.03, c1 - 0.13, c1 - 0.09], liegeSitz: [L.gelenk, L.x1, 0, L.y, L.z - lb, L.z + lb] };
+      const aus = { tief: {}, spalt: { bank: 1e9, liege: 1e9, lehne: 1e9 }, boden: 0, F: { x: F.x, y: F.y, z: F.z }, sitzt: sitzt ? sitzt.art : null };
+      for (const k of Object.keys(kisten)) aus.tief[k] = 0; aus.tief.liegeLehne = 0;
+      const v = new THREE.Vector3(); a.figur.gruppe.updateMatrixWorld(true);
+      a.figur.gruppe.traverse((o) => {
+        if (!o.isMesh || !o.visible || !o.geometry) return;
+        const pp = o.geometry.attributes.position;
+        for (let i = 0; i < pp.count; i++) {
+          v.fromBufferAttribute(pp, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld);
+          const x = v.x + F.x, y = v.y + F.y - Y0, z = v.z + F.z;
+          if (y < -0.005) aus.boden = Math.max(aus.boden, -y);
+          for (const k in kisten) { const [x0, x1, y0, y1, z0, z1] = kisten[k]; if (x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1) aus.tief[k] = Math.max(aus.tief[k], Math.min(x - x0, x1 - x, y - y0, y1 - y, z - z0, z1 - z)); }
+          const ub = kisten.bankUnten; if (x > ub[0] && x < ub[1] && z > ub[4] && z < ub[5] && y >= ub[3]) aus.spalt.bank = Math.min(aus.spalt.bank, y - ub[3]);
+          if (x > L.gelenk && x < L.x1 && Math.abs(z - L.z) < lb && y >= L.y) aus.spalt.liege = Math.min(aus.spalt.liege, y - L.y);
+          const rx = x - L.gelenk, ry = y - L.y, entlang = -rx * Math.cos(la) + ry * Math.sin(la), ueber = rx * Math.sin(la) + ry * Math.cos(la);
+          if (entlang > 0 && entlang < 0.85 && Math.abs(z - L.z) < lb) { if (ueber < 0 && ueber > -0.1) aus.tief.liegeLehne = Math.max(aus.tief.liegeLehne, -ueber); if (ueber >= 0) aus.spalt.lehne = Math.min(aus.spalt.lehne, ueber); }
+        }
+      });
+      return aus;
+    },
+    kamW: () => kamW, treppeTippen: () => zurTreppe(), saunaTippen: (art) => zurSauna(art), gangPunkte: () => (gang ? gang.punkte.map((p) => [+p.x.toFixed(2), +p.z.toFixed(2)]) : null), ruhe: (art) => { if (SAUNA) ruheBeginnen(art); }, ruheZustand: () => (sitzt ? { art: sitzt.art, t: sitzt.t, auf: sitzt.auf } : null), hindernisseOben: () => hindernisseOben,
     // Stufe 2c (Prüfseite): das echte Netz der Figur (Halle) gegen die Wendeltreppe. fuss[s].spalt = tiefster Punkt des Schuhs über der Fläche darunter (Stufe, Boden, Brücke, Galerie), in m;
     // tief = wie weit ein Punkt der Figur höchstens in einer Stufen-Platte steckt; saeule / band = kleinster Abstand der Haut zur Säule und zum Glasband außen (nur auf seiner Höhe); kopf = Abstand nach oben
     treppeNetz() {
@@ -3162,9 +3445,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       return aus;
     },
     ebene: () => ({ ebene, y: F.y, trep: trep ? { u: trep.u, v: trep.v, dir: trep.dir, wende: trep.wende } : null, fuesse: trFuesse }),   // Stufe 2c
-    setzeOben(x, z, h, w, nick, zoom) { if (aktiv == null && modus === 'gehen' && TR) { ebeneWechsel('oben'); trep = null; F.set(x, GAL_Y, z); H = zielH = h; kamW = w; kamNick = nick || 0; if (zoom) kamZ = zoom; legeHalle(F, 0); const k = verfolgen(); K.pos.copy(k.pos); K.blick.copy(k.blick); K.fov = k.fov; } },
+    setzeOben(x, z, h, w, nick, zoom) { if (aktiv == null && modus === 'gehen' && TR) { ebeneWechsel('oben'); trep = null; F.set(x, GAL_Y, z); H = zielH = h; kamW = w; kamWVor = w; gehV = gehVx = gehVz = 0; kamNick = nick || 0; if (zoom) kamZ = zoom; legeHalle(F, 0); const k = verfolgen(); K.pos.copy(k.pos); K.blick.copy(k.blick); K.fov = k.fov; } },
     setzeTreppe(u, dir, w, nick, zoom) { if (aktiv == null && modus === 'gehen' && TR) { ebeneWechsel('treppe'); trep = { u, v: 0, dir: dir || 1, dirAlt: dir || 1, wende: 1, auto: 0, ein: null }; treppeStellen(0); H = zielH; if (w != null) { kamW = w; kamHand = performance.now(); } kamNick = nick || 0; if (zoom) kamZ = zoom; legeHalle(F, 0); const k = verfolgen(); K.pos.copy(k.pos); K.blick.copy(k.blick); K.fov = k.fov; } },
-    setze(x, z, h, w, nick, zoom) { if (aktiv == null && modus === 'gehen') { F.set(x, 0, z); ebene = 'unten'; trep = null; if (spielerRing) spielerRing.visible = true; H = zielH = h; kamW = w; kamNick = nick || 0; if (zoom) kamZ = zoom; const k = verfolgen(); K.pos.copy(k.pos); K.blick.copy(k.blick); K.fov = k.fov; } },
+    setze(x, z, h, w, nick, zoom) { if (aktiv == null && modus === 'gehen') { F.set(x, 0, z); ebene = 'unten'; trep = null; sitzt = null; if (spielerRing) spielerRing.visible = true; H = zielH = h; kamW = w; kamWVor = w; gehV = gehVx = gehVz = 0; kamNick = nick || 0; if (zoom) kamZ = zoom; const k = verfolgen(); K.pos.copy(k.pos); K.blick.copy(k.blick); K.fov = k.fov; } },
     zeit(n) { znZiel = n; zn = n; zeitSetzen(n); zeitZeichen(); }, stufe: (n) => { if (n != null) { qStufe = n; qFest = true; qAnwenden(); } return { stufe: qStufe, pr: a.renderer.getPixelRatio(), start: { an: qStart.an, runden: qStart.runden, ms: qStart.letzt } }; },
     modus: () => modus, nahe: () => nahe, stationen: () => stationen.map((x) => ({ x: x.pos.x, z: x.pos.z, sx: x.start.x, sz: x.start.z, fertig: !!x.fertig })), szene, renderer: a.renderer, F: () => ({ x: F.x, z: F.z, h: H, y: F.y, ebene }),
     // 27.11. (Strand-Gym Stufe 1): Grafik-Stufe mit Budget und Messwerten je Bild, Glas (kleinster Abstand, größtes Eindringen), Körper nach Gelenkpunkten und nach dem echten Netz, Maße der Halle
