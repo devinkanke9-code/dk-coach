@@ -3029,7 +3029,7 @@ function timerLaeuft() {
     teile.push(h('div', { class: 'tm-titel' }, h('p', { class: 'leise klein', text: 'Übung ' + (LAUF.ue + 1) + ' von ' + LAUF.uebungen.length }),
       h('h1', { class: 'tm-name', text: u.name }), satzPunkte(u, pause || letzter ? -1 : LAUF.satz)));
     // Geführter Einstieg (30.11.2026): die 3D-Erklärung der aktuellen Übung, „Zurück zum Satz“ führt an dieselbe Stelle. Im Gym zeigt die Station die Übung (raum.js, Sitzung WELT)
-    if (!TM.gym && (UEBUNGEN[u.id] || {}).a) teile.push(h('button', { class: 'knopf klein tm-ansehen', type: 'button', 'aria-haspopup': 'dialog', onclick: uebungAnsehen, text: 'Übung ansehen' }));
+    if ((UEBUNGEN[u.id] || {}).a) teile.push(h('button', { class: 'knopf klein tm-ansehen', type: 'button', 'aria-haspopup': 'dialog', onclick: uebungAnsehen, text: 'Übung ansehen' }));
     teile.push(h('div', { class: 'tm-werte' },
       h('div', null, h('small', { text: 'Satz' }), h('b', { text: Math.min(LAUF.satz + 1, u.saetze) + ' / ' + u.saetze })),
       h('div', null, h('small', { text: u.sek ? 'Halten' : 'Ziel' }), h('b', { text: u.dosis })),

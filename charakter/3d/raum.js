@@ -1062,6 +1062,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const saeuleT = tex(zeichne(16, 128, (x, b, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.75)'); x.fillStyle = g; x.fillRect(0, 0, b, h); }));
   const lichtSaeule = new THREE.Mesh(new THREE.CylinderGeometry(STATION_R * 0.98, STATION_R * 0.98, 3.2, 48, 1, true), grund(P.ring, { map: saeuleT, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: GOLD ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false, opacity: 0.55 }));
   lichtSaeule.renderOrder = 4; raum.add(lichtSaeule);
+  // Stufe 2e (Alex, „Nächste Station klar erkennbar“): ruhiger Pfeil über dem Gerät der nächsten Station, in der Farbe des Lichtkegels; er steht still und blinkt nicht
+  const ZEICHEN_Y = 3.62, zeichen = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.52, 12, 1), grund(P.ring, { transparent: true, opacity: 1, fog: false }));
+  zeichen.rotation.x = Math.PI; zeichen.renderOrder = 4; zeichen.visible = false; raum.add(zeichen);
 
   /* ---------- Waage im Eingang (09.11.2026, Devin: „im Eingang eine Waage … wenn du da draufgehst, kommst du in den Statusbereich“): zeigt den Spielstand, nie das Körpergewicht ---------- */
   const waage = status ? { pos: V(halle.waage.x, 0, halle.waage.z), r: halle.waage.r, istWaage: true, schild: null } : null;
@@ -1512,6 +1515,19 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const offeneZahl = () => stationen.filter((s) => !s.fertig).length;
   const naechste = () => { if (pr) return null; const s = stationen.find((x) => !x.fertig); return s ? s.i : null; };   // im PR-Raum gibt es keine Reihenfolge, die Tür ist offen
 
+  // Stufe 2e (Alex, Punkt 3a): Zeile „Nächste Station: <Übung>“, solange man läuft (nicht an der Station, nicht im Einstieg, nicht in der Sauna, wo die Uhr an derselben Stelle steht)
+  const naechstZeile = el('div', 'raum-naechste'); naechstZeile.setAttribute('aria-live', 'polite');
+  naechstZeile.style.cssText = 'position:absolute;left:max(12px,calc(50% - 400px));right:max(116px,calc(50% - 400px));top:74px;display:none;justify-content:center;pointer-events:none;z-index:5';
+  const nzIn = el('div'), nzName = el('b');
+  nzIn.style.cssText = 'max-width:100%;box-sizing:border-box;padding:7px 14px;border-radius:14px;background:var(--glas-dicht,rgba(14,14,18,.8));color:var(--text,#F5F1E7);border:1px solid var(--glas-rand,rgba(255,255,255,.16));font-size:15px;font-weight:500;line-height:1.3;text-align:center';
+  nzName.style.cssText = 'font-size:17px;font-weight:700';
+  nzIn.append('Nächste Station: ', nzName); naechstZeile.append(nzIn); wurzel.append(naechstZeile);
+  let nzWar = '';
+  function naechstTakt() {
+    const n = naechste(), zeigen = LIVE && n != null && (modus === 'gehen' || modus === 'lauf') && !einstiegLaeuft && !saunaDrin(), k = zeigen ? 'n' + n : '';
+    if (k === nzWar) return;
+    nzWar = k; naechstZeile.style.display = zeigen ? 'flex' : 'none'; if (zeigen) nzName.textContent = stationen[n].u.name;
+  }
   function stand() {
     if (pr) {
       kopfS.textContent = pr.rang || ''; weiter.textContent = ''; vonZiel = 0; bisZiel = 1; wegU.von.value = 0;
@@ -1532,7 +1548,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     if (naheTuer) weiter.append(el('small', null, 'Tür öffnen'), el('b', null, 'PR-Raum'));
     else if (nahe != null && !stationen[nahe].fertig) weiter.append(el('small', null, 'Hier trainieren'), el('b', null, stationen[nahe].u.name));
     else if (n == null) weiter.append(el('small', null, !SELBST || naheZiel ? 'Alles geschafft' : 'Alles geschafft · lauf zur Tür'), el('b', null, !SELBST ? 'Zur Tür' : naheZiel ? 'Rausgehen' : 'Weg zeigen'));
-    else weiter.append(el('small', null, (SELBST ? 'Nächste Übung · ' : 'Direkt zur nächsten Übung · ') + (n + 1) + ' von ' + N), el('b', null, stationen[n].u.name));
+    else weiter.append(el('small', null, 'Zur nächsten Station'), el('b', null, stationen[n].u.name));   // Stufe 2e: „Zur nächsten Station“; zeigt wie bisher den Weg, bei „Bewegung reduzieren“ geht es direkt hin
     if (n == null) { schildMalen(true); lichtSaeule.visible = false; rahmenM.opacity = 1; }
     else { lichtSaeule.visible = true; lichtSaeule.position.set(stationen[n].pos.x, 1.6, stationen[n].pos.z); }
   }
@@ -1540,7 +1556,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const n = naechste(), st = n != null ? stationen[n] : null; let sp = null;
     const r = bild.getBoundingClientRect(), wo = (q, hy) => { const v = raum.localToWorld(q.pos.clone().setY(hy == null ? 0.7 : hy)).project(a.kamera);   /* Stufe 2c: Höhe wählbar */ return v.z < 1 ? { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } : null; };
     if (st) sp = wo(st);
-    return { x: F.x, z: F.z, kamW, modus, n, sp, alle: stationen.map((q) => ({ i: q.i, fertig: !!q.fertig, sp: wo(q) })), ebene, y: F.y, tipp: letzterTipp, gang: !!gang, aktiv, saunaSp: saunaZiele ? saunaZiele.map((s) => ({ art: s.istSauna, sp: wo(s, s.y) })) : null, sitzt: sitzt ? sitzt.art : null, treppeSp: treppeZiel ? (ebene === 'unten' ? wo(treppeZiel) : wo({ pos: V(TR.mx, 0, TR.mz).setY(0) }, TR.hoehe - 1.2)) : null };   // Stufe 2c: Ebene, Höhe, Treppe im Bild (oben ein Punkt weiter oben in der Treppe)
+    return { x: F.x, z: F.z, kamW, modus, n, sp, alle: stationen.map((q) => ({ i: q.i, fertig: !!q.fertig, sp: wo(q) })), ebene, y: F.y, tipp: letzterTipp, gang: !!gang, aktiv, saunaSp: saunaZiele ? saunaZiele.map((s) => ({ art: s.istSauna, sp: wo(s, s.y) })) : null, sitzt: sitzt ? sitzt.art : null, ziele: stationen.map((q) => [+q.start.x.toFixed(2), +q.start.z.toFixed(2)]), gerechnet: zaehler.gerechnet, zeichen: zeichen.visible ? { x: +zeichen.position.x.toFixed(2), z: +zeichen.position.z.toFixed(2), sp: wo({ pos: zeichen.position }, ZEICHEN_Y) } : null, nst: naechstZeile.style.display !== 'none' ? nzName.textContent : null, zs: zsWar, satzBei, kamAbw: orbit && orbit.heim ? +Math.abs(winkelDiff(orbit.w, orbit.heim.w)).toFixed(2) : null, treppeSp: treppeZiel ? (ebene === 'unten' ? wo(treppeZiel) : wo({ pos: V(TR.mx, 0, TR.mz).setY(0) }, TR.hoehe - 1.2)) : null };   // Stufe 2c: Ebene, Höhe, Treppe im Bild (oben ein Punkt weiter oben in der Treppe)
   };
   function modusSetzen(m) {
     modus = m; if (m !== 'gehen') kamDreh = null;
@@ -1597,10 +1613,11 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       bahn.rNah = Math.max(0.6, Math.min(bahn.r * 0.6, (a.bewegGroesse || 0.6) * 0.75 / Math.tan(sichtStation() * Math.PI / 360)));
     }
     kameraZu({ pos: V(start.x, start.y, start.z), blick, fov: start.fov || sichtStation() }, 1.5, () => {
-      orbit = bahn; ankommt = false;
+      orbit = bahn; bahn.heim = { w: bahn.w, r: bahn.r, y: bahn.y }; ankommt = false;   // Stufe 2e: Blick der Station für „Zurück zum Satz“
       kNr.textContent = pr ? s.u.name : 'Station ' + (i + 1) + ' von ' + N; kNr.dataset.station = i; kInhalt.textContent = ''; kName.textContent = pr ? (s.u.wert || 'Noch offen') : s.u.name; karteUnten(false, true);
       if (s.fertig || !beiStation) kInhalt.append(el('h2', null, s.u.name), el('p', 'raum-dosis', s.u.dosis || ''), el('p', 'raum-klein', s.fertig ? 'Diese Station hast du schon geschafft.' : (s.u.pause || '')));
       else if (pr) beiStation(i, kInhalt);
+      else if (satzBei === i) beiStation(i, kInhalt);   // Stufe 2e: hier lief schon ein Satz, die Karte kommt ohne „Übung starten“ wieder
       else startSchirm(i);
       karte.classList.add('offen'); modusSetzen('station');
       stationHilfe(i);
@@ -1614,8 +1631,46 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const erkKnopf = el('button', 'erklaer-knopf'), erkWelle = el('span', 'ek-welle'); erkWelle.setAttribute('aria-hidden', 'true'); erkKnopf.type = 'button'; erkKnopf.hidden = true; erkKnopf.style.pointerEvents = 'auto'; erkKnopf.style.bottom = '14px'; erkKnopf.append(erkWelle, 'Coach DK erklärt');
   const drehHinweis = el('div', null, ''); drehHinweis.setAttribute('aria-hidden', 'true'); drehHinweis.style.cssText = 'position:absolute;left:50%;bottom:76px;transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;padding:8px 14px;border-radius:999px;font-size:13px;text-align:center;background:var(--live-glas,rgba(14,14,18,.72));color:var(--live-text,#F5F1E7);border:1px solid var(--live-rand,rgba(232,196,104,.28));opacity:0;transition:opacity .3s;pointer-events:none';
   // 29.11.2026: buehne.css gibt .erklaer-knopf „display: inline-flex“, das schlug das hidden-Attribut: Nach „Zurück“ vom Gerät blieb „Coach DK erklärt“ stehen (PR-Raum und Halle). Jetzt versteckt hidden ihn wirklich
-  Object.defineProperty(erkKnopf, 'hidden', { configurable: true, get() { return this.style.display === 'none'; }, set(v) { this.style.display = v ? 'none' : ''; } }); erkKnopf.hidden = true;
+  Object.defineProperty(erkKnopf, 'hidden', { configurable: true, get() { return this.style.display === 'none'; }, set(v) { this.style.display = v ? 'none' : ''; } }); erkKnopf.removeAttribute('hidden'); erkKnopf.hidden = true;   // Stufe 2e: das Attribut vom ersten Setzen weg (die App-Seite hat [hidden] { display: none !important })
   erkFlaeche.append(drehHinweis, erkKnopf); wurzel.append(erkFlaeche); erkAn = true;
+  // Stufe 2e (Alex, Punkt 2): „Zurück zum Satz“. satzBei = Station, deren Satz-Karte zuletzt offen war und die noch nicht geschafft ist
+  let satzBei = null, zsWar = '', zsMass = '';
+  const zsKnopf = (ort) => {
+    const b = el('button', 'raum-zursatz', 'Zurück zum Satz'); b.type = 'button'; b.dataset.ort = ort;
+    b.style.cssText = 'position:absolute;display:none;min-height:44px;padding:0 18px;border-radius:22px;font:inherit;font-size:15px;font-weight:600;line-height:1;color:var(--text,#F5F1E7);background:var(--glas-dicht,rgba(14,14,18,.82));border:1px solid var(--glas-rand,rgba(255,255,255,.22));box-shadow:0 8px 22px -10px rgba(0,0,0,.5);pointer-events:auto;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;z-index:6';
+    return b;
+  };
+  const zsStation = zsKnopf('station'), zsWeg = zsKnopf('weg');
+  zsStation.style.left = '50%'; zsStation.style.transform = 'translateX(-50%)'; zsStation.style.bottom = '14px';
+  erkFlaeche.append(zsStation); wurzel.append(zsWeg);
+  const satzKarteOffen = () => modus === 'station' && satzBei != null && +kNr.dataset.station === satzBei && karte.classList.contains('offen') && !!kInhalt.querySelector('.tm');
+  const kameraWeg = () => !!(orbit && orbit.heim && !orbit.heimZiel && (Math.abs(winkelDiff(orbit.w, orbit.heim.w)) > 0.6 || Math.abs(orbit.r / orbit.heim.r - 1) > 0.25 || Math.abs(orbit.y - orbit.heim.y) > 0.5));
+  function zsTakt() {
+    const an = satzKarteOffen() && (!!erkLauf || karte.classList.contains('unten') || kameraWeg()) ? 's'
+      : LIVE && satzBei != null && stationen[satzBei] && !stationen[satzBei].fertig && (modus === 'gehen' || modus === 'lauf') && !einstiegLaeuft && !ankommt ? 'w' : '';
+    if (an !== zsWar) { zsWar = an; zsStation.style.display = an === 's' ? '' : 'none'; zsWeg.style.display = an === 'w' ? '' : 'none'; zsMass = ''; }
+    if (an === 's') {   // über der Erklärung bzw. über „Coach DK erklärt“, sonst unten über der Karte
+      if (drehHinweis.style.opacity !== '0') drehHinweis.style.opacity = '0';   // der Dreh-Hinweis stünde an derselben Stelle
+      const bl = erkFlaeche.querySelector('.erklaer-blase'), unten = bl && !bl.classList.contains('oben') ? 10 + bl.offsetHeight + 10 : !erkKnopf.hidden ? 14 + erkKnopf.offsetHeight + 10 : 14;
+      const u = unten + 'px'; if (zsStation.style.bottom !== u) zsStation.style.bottom = u;
+    } else if (an === 'w') {   // über dem großen Knopf, rechts bündig mit ihm
+      const rw = wurzel.getBoundingClientRect(), rk = weiter.getBoundingClientRect(), m = Math.round(rw.right - rk.right) + ',' + Math.round(rw.bottom - rk.top + 10);
+      if (m !== zsMass) { zsMass = m; const [r, b] = m.split(','); zsWeg.style.right = Math.max(8, +r) + 'px'; zsWeg.style.bottom = b + 'px'; }
+    }
+  }
+  zsStation.addEventListener('click', () => {
+    if (!satzKarteOffen()) return;
+    if (erkLauf) { try { erkLauf.ende(); } catch (e) { /* schon zu Ende */ } }
+    karteUnten(false); drehHinweis.style.opacity = '0';
+    if (orbit && orbit.heim) { orbitZiel = orbit.heim.w; orbit.heimZiel = true; }
+    zsTakt();
+  });
+  zsWeg.addEventListener('click', () => {
+    const i = satzBei;
+    if (i == null || !stationen[i] || stationen[i].fertig || (modus !== 'gehen' && modus !== 'lauf')) return;
+    if (ebene !== 'unten' || trep) { ebeneWechsel('unten'); trep = null; }   // auch von der Galerie, der Treppe oder aus der Sauna
+    saunaNach = null; direktZur(i);
+  });
   const erkHoehe = () => {   // Fläche über der Karte, aus dem Layout (nicht aus der laufenden Bewegung der Karte): Karte unten = nur ihr Kopf zählt
     const offenK = karte.classList.contains('offen'), unten = karte.classList.contains('unten'), blick = parseFloat(karte.style.getPropertyValue('--raum-blick')) || 64;
     const oben = offenK ? karte.offsetTop + (unten ? karte.offsetHeight - blick : 0) : wurzel.clientHeight, h = Math.max(160, Math.round(oben - 6)) + 'px';
@@ -1660,7 +1715,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   function startSchirm(i) {   // 16.11.2026: eindeutiger Start, die Zeit der Übung läuft erst ab hier
     const s = stationen[i], b = el('button', 'raum-start'); b.type = 'button'; b.append(el('i', 'raum-start-zeichen', '▶'), el('span', null, 'Übung starten'));
     kInhalt.append(el('h2', null, s.u.name), el('p', 'raum-dosis', s.u.dosis || ''), b, el('p', 'raum-klein', 'Die Figur zeigt dir die Bewegung. Danach tippst du nach jedem Satz auf „Satz fertig“.'));
-    b.addEventListener('click', () => { if (+kNr.dataset.station !== i || !karte.classList.contains('offen') || !b.isConnected) return; kInhalt.textContent = ''; beiStation(i, kInhalt); });
+    b.addEventListener('click', () => { if (+kNr.dataset.station !== i || !karte.classList.contains('offen') || !b.isConnected) return; kInhalt.textContent = ''; satzBei = i; beiStation(i, kInhalt); });   // Stufe 2e: satzBei für „Zurück zum Satz“
     setTimeout(() => { try { if (FEIN_ZEIGER) b.focus({ preventScroll: true }); } catch (e) {} }, 60);
   }
   /* Direkt zur nächsten Übung (16.11.2026): kein Laufen nötig, kurzer Blitz, die Figur steht an der Station */
@@ -1702,7 +1757,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   }
   function stationFertig(i, bonus) {   // bonus (optional, aus dem Spielstand): { plus: Punkte, levelAuf: { level, titel } | null }, nur zum Anzeigen
     const s = stationen[i]; if (!s || !offen) return;
-    s.fertig = true; s.schildMalen(); funken();
+    s.fertig = true; s.schildMalen(); funken(); if (satzBei === i) satzBei = null;   // Stufe 2e
     if (navigator.vibrate) { try { navigator.vibrate(14); } catch (e) {} }
     stand();
     pop((bonus && bonus.plus > 0 ? '+' + bonus.plus + ' Punkte · ' : '') + (N - offeneZahl()) + ' von ' + N, offeneZahl() ? 'Station geschafft' : 'Alles geschafft');
@@ -2068,6 +2123,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     if (!finger.weit && performance.now() - finger.zeit < 450 && e.type === 'pointerup') angetippt(e.clientX, e.clientY);
   };
   bild.addEventListener('pointerup', loslassen); bild.addEventListener('pointercancel', loslassen);
+  // Stufe 2e (30.11.2026): Das Bild gilt als antippbar, sonst lenkt der Browser einen Tipp bis rund 9 px neben einem Knopf (z. B. „PR-Raum“) auf den Knopf um. Es gibt kein Aufblitzen.
+  bild.addEventListener('click', () => {}); bild.style.setProperty('-webkit-tap-highlight-color', 'transparent');
   bild.addEventListener('wheel', (e) => {
     e.preventDefault();
     if (OHNE_HAND) return;
@@ -3225,7 +3282,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       if (kamFlug.u >= 1) { const dann = kamFlug.dann; kamFlug = null; if (dann) dann(); }
     } else if (modus === 'station' && orbit) {
       if (orbitZiel != null) { const d = winkelDiff(orbit.w, orbitZiel); orbit.w += d * (STILL ? 1 : Math.min(1, dt * 3)); if (Math.abs(d) < 0.01) orbitZiel = null; }   // Coach DK erklärt: die Kamera dreht zur besten Seite
-      orbit.heben += (orbit.hebenZiel - orbit.heben) * (STILL ? 1 : 1 - Math.exp(-dt * 7));   // Karte unten: der Blick hebt sich zur Figur, die Kamera geht ein Stück mit
+      orbit.heben += (orbit.hebenZiel - orbit.heben) * (STILL ? 1 : 1 - Math.exp(-dt * 7));
+      if (orbit.heimZiel && orbit.heim) { const kh = STILL ? 1 : 1 - Math.exp(-dt * 5); orbit.r += (orbit.heim.r - orbit.r) * kh; orbit.y += (orbit.heim.y - orbit.y) * kh; if (Math.abs(orbit.r - orbit.heim.r) < 0.01 && Math.abs(orbit.y - orbit.heim.y) < 0.01 && orbitZiel == null) orbit.heimZiel = false; }   // Stufe 2e: „Zurück zum Satz“   // Karte unten: der Blick hebt sich zur Figur, die Kamera geht ein Stück mit
       // Zoom zur Bewegung (19.11.2026): je näher, desto mehr geht das Ziel von der Mitte (für die Karte etwas tiefer) zur Bewegung; die Höhe der Kamera über dem Ziel schrumpft mit, der Blickwinkel bleibt
       let mitteJetzt = orbit.mitte, yJetzt = orbit.y;
       if (orbit.beweg) {
@@ -3260,7 +3318,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     wegU.zeit.value = zeit;
     if (saunaSchein) saunaSchein.material.opacity = STILL ? 0.5 : 0.5 + 0.06 * Math.sin(zeit * 0.9);
     saunaUhrTakt(dt);   // Stufe 2d: Sauna-Uhr (nur ab 18)   // Stufe 2d: Schein des Ofens atmet langsam (rund 7 s), bei „Bewegung reduzieren“ fest
-    strichLegen(dt);
+    strichLegen(dt); naechstTakt(); zsTakt();   // Stufe 2e: Zeile zur nächsten Station
     wegU.bis.value += (bisZiel - wegU.bis.value) * Math.min(1, dt * 1.5);   // der Weg zur nächsten Station leuchtet nach und nach auf
     meerU.zeit.value = STILL ? 0 : zeit;   // das Meer steht still bei „Bewegung reduzieren“
     zeitTick(dt);
@@ -3287,7 +3345,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       prT.glutMat.color.setScalar(0.3 + 0.7 * glatt(prT.auf));
     }
     if (waage && !waageAktiv) waage.schild.material.opacity = klemme((Math.hypot(K.pos.x - waage.pos.x, K.pos.z - waage.pos.z) - 4.2) / 2.6, 0, 1);   // das Schild verblasst, wenn die Kamera nah ist (sonst verdeckt es die Figur)
-    lichtSaeule.material.opacity = (LOOKL ? 0.3 : 1) * (0.4 + 0.25 * puls) * klemme((Math.hypot(K.pos.x - lichtSaeule.position.x, K.pos.z - lichtSaeule.position.z) - (STATION_R - 0.4)) / 1.2, 0, 1);   // steht die Kamera in der Lichtsäule, blendet sie aus (sonst liegt ein Schleier über dem Bild)
+    zeichen.visible = lichtSaeule.visible;   // Stufe 2e: der Pfeil steht über demselben Gerät wie der Lichtkegel
+    if (zeichen.visible) { zeichen.position.set(lichtSaeule.position.x, ZEICHEN_Y, lichtSaeule.position.z); zeichen.material.opacity = klemme((Math.hypot(K.pos.x - zeichen.position.x, K.pos.y - ZEICHEN_Y, K.pos.z - zeichen.position.z) - 0.7) / 1.0, 0, 1); }
+    lichtSaeule.material.opacity = (LOOKL ? 0.3 : 1) * 0.52 * klemme((Math.hypot(K.pos.x - lichtSaeule.position.x, K.pos.z - lichtSaeule.position.z) - (STATION_R - 0.4)) / 1.2, 0, 1);   // steht die Kamera in der Lichtsäule, blendet sie aus (sonst liegt ein Schleier über dem Bild)
     spielerRing.material.opacity = 0.5 + 0.4 * puls;
     if (n == null) { tuerOffen = Math.min(1, tuerOffen + dt / 1.6); rahmenM.opacity = 0.6 + 0.4 * puls; }
     const k = glatt(tuerOffen); fluegelL.position.x = -TUER_B / 4 - k * (TUER_B / 2 + 0.05); fluegelR.position.x = TUER_B / 4 + k * (TUER_B / 2 + 0.05);
