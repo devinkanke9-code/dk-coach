@@ -1589,7 +1589,8 @@ export class Ansicht {
   // opt: standbild (Vorschaubild, ohne Steuerung), hintergrund (Farbe), effekte (Leuchtboden, Partikel, Farblichter; Hintergrund kommt dann aus dem CSS)
   constructor(canvas, opt = {}) {
     this.canvas = canvas;
-    this.lebendig = !opt.standbild; this.lebenZeit = 0; this.lebenArt = null;   // Atem und kleine Bewegungen nur in der Live-Ansicht, Vorschaubilder stehen still
+    // 30.11.2026 (Strand-Gym Stufe 2a, Vorschlag der Sitzung FIGUR): bei „Bewegung reduzieren“ kein Atem, kein Wiegen, kein Blick zur Kamera, kein Nachschwingen der Kleidung; die Übung selbst läuft weiter
+    this.lebendig = !opt.standbild && !(opt.ruhig != null ? opt.ruhig : (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)); this.lebenZeit = 0; this.lebenArt = null;   // Atem und kleine Bewegungen nur in der Live-Ansicht, Vorschaubilder stehen still
     this.effekte = !!opt.effekte && !opt.standbild;
     this.einleitung = opt.einleitung != null ? !!opt.einleitung : !opt.standbild;   // Ablauf vor der Übung (hinlaufen, greifen)
     // Farben der Bühne (Kantenlicht, Bodenring, Pulse, Funken): aus der Farbwelt der Seite (buehne.js gibt sie mit), sonst Orange/Türkis

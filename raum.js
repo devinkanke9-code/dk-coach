@@ -16,7 +16,8 @@ const STILL = typeof window !== 'undefined' && window.matchMedia && matchMedia('
 // 16.11.2026 (Devin: „das Gym komplett größer … mehr Platz, dass du dich nicht so eng fühlst … dass du direkt die Maschinen siehst“): Breite 28 statt 20 m, Decke 5,6 statt 4,6 m, Fach 8 statt 6,2 m, Geräte 5 statt 3,6 m neben dem Gang
 // 27.11.2026 (Strand-Gym Stufe 1, Devin: „nicht so schnell rumläufst … soll schon ein bisschen laufen, aber nicht zu viel laufen“): Fach 6 statt 8 m. So liegt die nächste Station bei ruhigem Tempo
 // (2 m/s) höchstens rund 5 Sekunden entfernt (gemessen: Weg vom Platz nach der Übung bis in den Kreis der nächsten Station rund 8,6 m), und die Halle wird kürzer.
-const BREITE = 28, WAND = 5.6, FACH = 6, SEITE_X = 5, STATION_R = 2.1, TUER_B = 4, TUER_H = 3.6;
+// 30.11.2026 (Strand-Gym Stufe 2a, Devin: „die Decken sind hoch“): Halle 9 statt 5,6 m hoch. Der PR-Raum nimmt Math.max(WAND_PR, WAND_STD) und ist damit ebenfalls 9 m hoch.
+const BREITE = 28, WAND = 9.0, FACH = 6, SEITE_X = 5, STATION_R = 2.1, TUER_B = 4, TUER_H = 3.6;
 const WAND_D = 0.3, RAND = 0.4, ENDE_ABSTAND = 9, ORBIT_Y_MIN = 0.6, ORBIT_Y_MAX = Math.min(3.4, WAND - 0.2), FOV_MAX = 80;   // Wanddicke, Abstand der Kamera zu jeder Wand, Höhen beim Wischen, weiteste Sicht beim Heranrücken
 const FIGUR_RAND = 1.5;   // so nah an die Wand (Mitte der Wand) darf die Figur beim Laufen: Zwischen Figur und Kamera hinter ihr bleibt noch mindestens 0,95 m, die Kamera sitzt nie in der Figur
 const SCHIENEN_X = [SEITE_X - 0.6, BREITE / 2 - 3];
@@ -27,13 +28,18 @@ const frei = (rich, ab, von, bis) => (rich > 1e-9 ? (bis - ab) / rich : rich < -
 
 // Maße der Halle für n Stationen. innen = Innenseiten der Wände, kasten = wo die Kamera sein darf (RAND Abstand zu jeder Wand, 0,2 m unter der Decke)
 const WAND_STD = WAND, WAND_PR = 7.6;   // 29.11.2026 (Devin: „den Raum erhöhen“): Der PR-Raum ist höher als die Halle (nie niedriger, falls die Halle einmal höher wird)
-export function hallenMass(n, wand = WAND) {
+// Galerie (Stufe 2a, Devin: „du hast eine zweite Etage … ist nicht so eine ganze zweite Etage, ist so eine Hälfte … du kannst Treppen steigen“): an der linken Wand, GAL_T tief ab der Wandmitte,
+// Boden oben auf GAL_Y, Platte GAL_D dick, vorderes Ende bei GAL_VORN (davor bleiben Waage und Eingang hoch; Spiegel und Posing-Platz liegen darunter: Spiegel bis 3,7 m, Unterseite der Platte 4,3 m). Treppe aus Beton an der linken Wand vom Eingang hinauf bis zum vorderen Ende.
+const GAL_T = 4.5, GAL_Y = 4.6, GAL_D = 0.3, GAL_VORN = -1.3, TREPPE_B = 1.5, TREPPE_N = 26, TREPPE_AUF = 0.28;
+export function hallenMass(n, wand = WAND, haus = false) {   // haus (Stufe 2a): mit Galerie und Treppe (nur die Halle, nicht der PR-Raum)
   const zStart = 3.6, zAnfang = zStart + 3.4, zStation = (i) => -2 - i * FACH, zEnde = zStation(Math.max(1, n) - 1) - ENDE_ABSTAND;
   const innen = { xMin: -BREITE / 2 + WAND_D / 2, xMax: BREITE / 2 - WAND_D / 2, zMin: zEnde + WAND_D / 2, zMax: zAnfang - WAND_D / 2 };
+  const galerie = haus ? { xMin: innen.xMin, xMax: -BREITE / 2 + GAL_T, zMin: innen.zMin, zMax: GAL_VORN, unten: GAL_Y - GAL_D, oben: GAL_Y } : null;
+  const treppe = haus ? { xMin: innen.xMin, xMax: innen.xMin + TREPPE_B, zOben: GAL_VORN, zUnten: GAL_VORN + TREPPE_N * TREPPE_AUF, n: TREPPE_N, hoehe: GAL_Y } : null;
   return { n, breite: BREITE, wand, fach: FACH, seiteX: SEITE_X, stationR: STATION_R, rand: RAND, orbitY: [ORBIT_Y_MIN, ORBIT_Y_MAX], tuerB: TUER_B, tuerH: TUER_H, figurRand: FIGUR_RAND, terrasse: TERRASSE, waage: { x: WAAGE_X, z: WAAGE_Z, r: WAAGE_R }, spiegel: { x: SPIEGEL_X, z: SPIEGEL_Z, r: SPIEGEL_R, laenge: SPIEGEL_LAENGE, w: SPIEGEL_W },
     zStart, zAnfang, zEnde, zStation, laenge: zAnfang - zEnde, zMitte: (zAnfang + zEnde) / 2,
     stationX: (i) => (i % 2 === 0 ? -SEITE_X : SEITE_X), stationWinkel: (i) => (i % 2 === 0 ? Math.PI / 2 - 0.38 : -Math.PI / 2 + 0.38),
-    innen, kasten: { xMin: innen.xMin + RAND, xMax: innen.xMax - RAND, zMin: innen.zMin + RAND, zMax: innen.zMax - RAND, yMin: 0.3, yMax: wand - 0.2 } };
+    innen, kasten: { xMin: innen.xMin + RAND, xMax: innen.xMax - RAND, zMin: innen.zMin + RAND, zMax: innen.zMax - RAND, yMin: 0.3, yMax: wand - 0.2 }, galerie, treppe };
 }
 // Kamera in der Halle halten: Der Arm von von (Figur oder Mitte der Station) zur gewünschten Kamera zu wird kürzer, wo er an eine Wand stößt (gleiche Richtung), und die Höhe bleibt unter der Decke.
 // Steht von selbst draußen (Figur vor der Tür), wird die Kamera in den Kasten geschoben. So geht sie nie durch eine Wand und nie nach draußen.
@@ -42,6 +48,20 @@ export function kameraImRaum(h, von, zu) {
   const drin = von.x >= k.xMin && von.x <= k.xMax && von.z >= k.zMin && von.z <= k.zMax;
   const s = drin ? Math.max(0, Math.min(1, frei(ax, von.x, k.xMin, k.xMax), frei(az, von.z, k.zMin, k.zMax))) : 1;
   return { x: klemme(von.x + ax * s, k.xMin, k.xMax), y: klemme(zu.y, k.yMin, k.yMax), z: klemme(von.z + az * s, k.zMin, k.zMax), s };
+}
+// Galerie und Treppe (Stufe 2a) für die Kamera beim Gehen: Sie bleibt unter der Platte, die Sicht von der Figur (Augenhöhe 1,35 m) zur Kamera geht nie durch die Platte, und über der Treppe
+// bleibt sie über den Stufen. Geht beides nicht (Ecke oben an der Treppe), rückt sie neben die Treppe. p wird verändert und zurückgegeben. Reine Rechnung, geprüft mit werkzeug/pruefe-kamera-haus.mjs.
+export function hausKamera(h, F, p) {
+  const g = h.galerie, t = h.treppe; if (!g) return p;
+  const m = 0.3, AUG = 1.35, OBEN = g.unten - 0.25, unterGal = (x, z) => x > g.xMin - m && x < g.xMax + m && z > g.zMin - m && z < g.zMax + m;
+  const ueberTreppe = () => t && p.x < t.xMax + 0.2 && p.z > t.zOben && p.z < t.zUnten + 0.3, stufe = (z) => t.hoehe * klemme((t.zUnten - z) / (t.zUnten - t.zOben), 0, 1);
+  if (ueberTreppe() && p.y < stufe(p.z) + 0.5) p.y = stufe(p.z) + 0.5;
+  for (let i = 1; i <= 16; i++) {   // die Strecke Figur → Kamera in 16 Schritten: wo sie unter der Galerie liegt, darf sie höchstens bis knapp unter die Platte steigen
+    const u = i / 16, x = F.x + (p.x - F.x) * u, z = F.z + (p.z - F.z) * u;
+    if (unterGal(x, z)) { const yMax = AUG + (OBEN - AUG) / u; if (p.y > yMax) p.y = yMax; }
+  }
+  if (ueberTreppe() && p.y < stufe(p.z) + 0.3) p.x = t.xMax + 0.25;
+  return p;
 }
 // Kreis der Kamera um die Station (Mitte, Radius r, Winkel w, Höhe y, Sicht fov in Grad). Stößt der Kreis an eine Wand, rückt die Kamera näher an die Figur heran; die Sicht wird dann weiter,
 // damit die Figur gleich groß im Bild bleibt (höchstens FOV_MAX). Der gemerkte Radius r bleibt, sobald man von der Wand wegdreht, ist der Abstand wieder da.
@@ -71,6 +91,7 @@ export function folgeKamera(h, F, kamW, kamZ, spieler, nick) {
       p.y = Math.min(k.yMax, Math.max(p.y, 1.35 + Math.sqrt(Math.max(0, D * D - l * l))));
       blick.x += (F.x - dx * 0.35 - blick.x) * g; blick.y += (1.0 - blick.y) * g; blick.z += (F.z - dz * 0.35 - blick.z) * g;
     }
+    hausKamera(h, F, p);   // Stufe 2a: unter der Galerie bleiben, nie durch die Platte sehen, über der Treppe bleiben
     return { pos: p, blick, s: p.s };
   }
   const arm = spieler ? { h: 4.5 * kamZ, y: 0.9 + 3.5 * kamZ, voraus: 0.9, ziel: 0.95 } : { h: 6 * kamZ, y: 4.4 * kamZ, voraus: 0.5, ziel: 0.8 };   // eigener Charakter: groß im Bild
@@ -397,7 +418,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   let M, stehen;
   try { M = await lade3d(); stehen = (await import('./einleitung.js')).stehen; } catch (e) { ladenT.textContent = 'Das Gym lädt gerade nicht. Später nochmal öffnen.'; return; }
   if (!offen) return;
-  const { THREE, V, Ansicht, gelenke } = M;
+  const { THREE, V, Ansicht, gelenke, standLeben } = M;   // standLeben (Sitzung FIGUR, 28.11.): Atem und Gewichtsverlagerung im Stand
   const Y = V(0, 1, 0), css = (n) => getComputedStyle(wurzel).getPropertyValue(n).trim();
 
   a = new Ansicht(bild, { hell: !GOLD, hintergrund: P.himmel, farbeA: css('--verlauf-a'), farbeB: css('--verlauf-b') });
@@ -414,7 +435,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const lichter = szene.children.filter((o) => o.isDirectionalLight);
   let kameraLicht = null;   // eigener Charakter: warmes Licht aus Richtung der Kamera, so stimmt der Hautton von jeder Seite
   if (spieler) { kameraLicht = new THREE.DirectionalLight(0xfff0e4, GOLD ? 1.1 : 0.6); szene.add(kameraLicht); }
-  const halle = hallenMass(uebungen.length, WAND);
+  const halle = hallenMass(uebungen.length, WAND, LIVE);   // Stufe 2a: Galerie und Treppe nur in der Halle
   szene.fog = new THREE.Fog(P.himmelHorizont,Math.max(70, halle.laenge + 30), 520 + halle.laenge);
   // Geräte passend zum Raum
   const gm = a.geraete;
@@ -587,20 +608,22 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   }), true);
   // Eine Glasfront von (x0, z0) nach (x1, z1) in Hallen-Koordinaten, von der Höhe y0 bis y0 + h. Gibt die Gruppe zurück (zum Ausblenden)
   function glasFront(x0, z0, x1, z1, y0, h, opt) {
-    const o = Object.assign({ raster: 2.45, dick: 0.1, sockel: 0, balken: false }, opt), dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), n = Math.max(1, Math.round(L / o.raster));
+    const o = Object.assign({ raster: 2.45, dick: 0.1, sockel: 0, balken: false, riegel: [] }, opt), dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), n = Math.max(1, Math.round(L / o.raster));
     const g = new THREE.Group(); g.position.set((x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2); g.rotation.y = Math.atan2(-dz, dx); raum.add(g);
     g.add(new THREE.Mesh(new THREE.PlaneGeometry(L, h), glasM));
     const t = glanzT.clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, L / 9), 1);
     const glanz = new THREE.Mesh(new THREE.PlaneGeometry(L, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: P.glanzStark, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
     glanz.position.z = 0.012; g.add(glanz);
-    const sp = new THREE.InstancedMesh(sprosseGeo, sprosseM, n + 1);
+    const sp = new THREE.InstancedMesh(sprosseGeo, sprosseM, n + 1 + o.riegel.length);
     for (let i = 0; i <= n; i++) { m4.compose(V(-L / 2 + i * L / n, 0, 0), qNull, V(o.dick, h, o.dick * 1.6)); sp.setMatrixAt(i, m4); }
+    o.riegel.forEach((ry, j) => { m4.compose(V(0, ry - y0 - h / 2, 0), qNull, V(L, o.dick * 0.8, o.dick * 1.6)); sp.setMatrixAt(n + 1 + j, m4); });   // waagerechte Riegel (Stufe 2a, hohe Glasfront)
     sp.instanceMatrix.needsUpdate = true; sp.frustumCulled = false; g.add(sp);
     if (o.sockel) { const s = new THREE.Mesh(kiste(L, o.sockel, 0.3), wandM); s.position.y = -h / 2 - o.sockel / 2; g.add(s); }
     if (o.balken) { const b = new THREE.Mesh(kiste(L, 0.3, 0.34), wandM); b.position.y = h / 2 + 0.15; g.add(b); }
     return g;
   }
-  const SOCKEL = 0.5, hGlas = WAND - SOCKEL, wandVorn = [], wandHinten = [];
+  const SOCKEL = LIVE ? 0.12 : 0.5, hGlas = WAND - SOCKEL,   // Stufe 2a: in der Halle Glas vom Boden bis unter die Decke (unten nur eine schmale Kante)
+  wandVorn = [], wandHinten = [];
   /* Studio-Gebäude (09.11.2026, Devin: „… wie ein richtiges, modernes Fitnessstudio, modern, schwarz, nicht hell … von außen Wände und ein Flachdach, von oben nicht hineinsehen“):
      Wände zu, Dach zu, das Meer nur durch die Glasfront rechts. Dach und Decke sind ein Quader: Die Oberseite sieht man nur von oben, die Unterseite nur von unten, dazwischen gibt es keinen Durchblick. */
   const ST = P.studio;
@@ -644,7 +667,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   };
   const wandL = new THREE.Group(); raum.add(wandL);   // linke Längswand: zu (Spiegel und DK-Tafeln kommen dazu)
   wandL.add(wandKasten(-BREITE / 2 - WAND_D / 2, -BREITE / 2 + WAND_D / 2, zEnde + WAND_D / 2, zAnfang - WAND_D / 2, 0, WAND, '+x'));
-  const wandR = glasFront(BREITE / 2, zAnfang, BREITE / 2, zEnde, SOCKEL, hGlas, { sockel: SOCKEL, balken: true });   // rechte Längswand: die Glasfront zum Meer
+  const wandR = glasFront(BREITE / 2, zAnfang, BREITE / 2, zEnde, SOCKEL, hGlas, { sockel: SOCKEL, balken: true, riegel: LIVE && WAND > 7 ? [3.1, 6.2] : [] });   // rechte Längswand: die Glasfront zum Meer
   for (const z of [zAnfang, zEnde]) {   // Stirnwände mit Türöffnung (Eingang und Ziel)
     const liste = z === zAnfang ? wandVorn : wandHinten, innen = z === zAnfang ? '-z' : '+z', z0 = z - WAND_D / 2, z1 = z + WAND_D / 2;
     for (const m of [wandKasten(-BREITE / 2 - WAND_D / 2, -TUER_B / 2, z0, z1, 0, WAND, innen), wandKasten(TUER_B / 2, BREITE / 2 + WAND_D / 2, z0, z1, 0, WAND, innen), wandKasten(-TUER_B / 2, TUER_B / 2, z0, z1, TUER_H, WAND, innen)]) { raum.add(m); liste.push(m); }
@@ -695,8 +718,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3)); g.setIndex(idx); return g;
   }
   const palmenOrte = [];
-  for (let z = zAnfang - 2, i = 0; z > zEnde + 4; z -= 11, i++) for (const s of [-1, 1]) palmenOrte.push([s * (BREITE / 2 + 1.8 + ((i * 7 + (s > 0 ? 3 : 0)) % 3) * 0.9), z - (s > 0 ? 4 : 0), 0.9 + ((i * 13 + (s > 0 ? 2 : 0)) % 5) * 0.08]);
-  palmenOrte.push([-(BREITE / 2 + 3.5), zAnfang + 4, 1.1], [BREITE / 2 + 3.5, zAnfang + 3, 1.0], [-(BREITE / 2 + 2.5), zEnde - 3, 1.0], [BREITE / 2 + 2.5, zEnde - 4, 1.15]);
+  for (let z = zAnfang - 2, i = 0; z > zEnde + 4; z -= 11, i++) for (const s of [-1, 1]) palmenOrte.push([s * (BREITE / 2 + 4.6 + ((i * 7 + (s > 0 ? 3 : 0)) % 3) * 0.45), z - (s > 0 ? 4 : 0), 0.9 + ((i * 13 + (s > 0 ? 2 : 0)) % 5) * 0.08]);   // Stufe 2a: 4,6 m vor der Wand, die Wedel (bis rund 3,9 m weit) reichten sonst durch Wand und Glas in die Halle
+  palmenOrte.push([-(BREITE / 2 + 3.5), zAnfang + 5.5, 1.1], [BREITE / 2 + 3.5, zAnfang + 5, 1.0], [-(BREITE / 2 + 2.5), zEnde - 5, 1.0], [BREITE / 2 + 2.5, zEnde - 5.5, 1.15]);
   const palmen = new THREE.InstancedMesh(palmenGeo(), grund(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), palmenOrte.length);
   palmenOrte.forEach(([x, z, sk], i) => { m4.compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(Y, i * 2.4), V(sk, sk, sk)); palmen.setMatrixAt(i, m4); });
   palmen.instanceMatrix.needsUpdate = true; palmen.frustumCulled = false; raum.add(palmen);
@@ -788,7 +811,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     tafel(quadratT, 3.2, 3.2, s * 6.2, 2.1, zAnfang + WAND_D / 2 + 0.02, 0, wandVorn);   // Fassade außen
   }
   tafel(bandT, 6.4, 0.8, 0, TUER_H + 0.5, zAnfang + WAND_D / 2 + 0.02, 0, wandVorn);   // Schildband über der Eingangstür
-  for (const z of [WAAGE_Z, ...Array.from({ length: 6 }, (_, i) => halle.spiegel.z - halle.spiegel.laenge / 2 - 3.2 - i * 2 * FACH)].filter((zz) => zz > zEnde + 4)) tafel(quadratT, 2.6, 2.6, -BREITE / 2 + WAND_D / 2 + 0.02, 2.5, z, Math.PI / 2, wandL);   // DK-Tafeln an der linken Wand: hinter der Waage und hinter dem Spiegel (der Spiegel bleibt frei)
+  for (const z of [...(halle.treppe ? [] : [WAAGE_Z]), ...Array.from({ length: 6 }, (_, i) => halle.spiegel.z - halle.spiegel.laenge / 2 - 3.2 - i * 2 * FACH)].filter((zz) => zz > zEnde + 4)) tafel(quadratT, 2.6, 2.6, -BREITE / 2 + WAND_D / 2 + 0.02, 2.5, z, Math.PI / 2, wandL);   // DK-Tafeln an der linken Wand: hinter der Waage und hinter dem Spiegel (der Spiegel bleibt frei)
   tafel(quadratT, 6, 6, -BREITE / 2 - WAND_D / 2 - 0.02, 2.4, zMitte, -Math.PI / 2, wandL);   // außen an der linken Wand
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), grund(0xffffff, { map: dachLogoT, transparent: true, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.position.set(0, WAND + 0.35 + 0.012, zMitte); m.renderOrder = 2; raum.add(m); }   // Logo auf dem Dach
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), grund(0xffffff, { map: bodenLogoT, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.011, zAnfang - 1.9); m.renderOrder = 1; raum.add(m); }   // Zeichen im Boden hinter der Tür
@@ -1018,7 +1041,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         if (waage && Math.hypot(x - waage.pos.x, z - waage.pos.z) < 3.2) return false;   // Waage
         if (x > 0 && z > zAnfang - 7.5) return false;   // rechts vorn: Eingang und PR-Tür
         if (LIVE && x > 0 && z > zAnfang - 13) return false;   // Live-Gym: rechts vorn steht die Kurzhantel-Ablage
-        if (LIVE && x < 0 && z < LOUNGE_Z + 5 && z > LOUNGE_Z - 5) return false;   // Live-Gym: links die Lounge unter der Leuchtschrift
+        if (LIVE && x < 0 && z < LOUNGE_Z + 5 && z > LOUNGE_Z - 5) return false;
+        if (halle.treppe && x < 0 && z > halle.treppe.zOben - 1.8) return false;   // Stufe 2a: links vorn steht die Treppe   // Live-Gym: links die Lounge unter der Leuchtschrift
         return true;
       };
       let k = 0;
@@ -1028,6 +1052,63 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         g.add(flach(new THREE.PlaneGeometry(3.4, 3.4), matteM, 0, 0.004, 0), vorlagen[k++ % vorlagen.length].clone()); raum.add(g); deko.push(g); if (LIVE) hindernisse.push({ x, z, r: 1.7 });
       }
     }
+  }
+  /* ---------- Haus (Strand-Gym Stufe 2a, 30.11.2026): Galerie an der linken Wand auf Stahlstützen mit Glasgeländer, gerade Treppe aus Beton vom Eingang hinauf, unten ein geschlossenes Glastor
+     (die Treppe ist in 2a nicht begehbar). Wenige Zeichenaufrufe: Platte 1 Netz (Farben je Seite), Stufen, Geländer und Handläufe 1 Netz (Farben je Punkt), Glas 1 Netz, Stützen 1 Netz (einzeln
+     ausblendbar), Lichtleiste unter der Kante 2. Stufen, Geländer, Glas und Stützen liegen auf Ebene 2: Der Marmorboden spiegelt sie nicht (spart dort einen Durchgang), Kamera und Wandspiegel sehen sie. ---------- */
+  let saeulenNah = null; const saeulenOrte = [];
+  const treppeHoehe = (z) => (halle.treppe ? halle.treppe.hoehe * klemme((halle.treppe.zUnten - z) / (halle.treppe.zUnten - halle.treppe.zOben), 0, 1) : 0);
+  if (halle.galerie) {
+    const G = halle.galerie, T = halle.treppe, gx0 = -BREITE / 2, gx1 = G.xMax, gz0 = zEnde, gz1 = G.zMax, gzM = (gz0 + gz1) / 2, gL = gz1 - gz0;
+    const BETON = GOLD ? '#36373B' : '#C9C7C2', BETON_HELL = GOLD ? '#4B4C51' : '#DFDDD8', STAHL = GOLD ? '#141519' : '#3B3E45', LAUF = hexMisch(GOLD ? '#2A2B30' : '#4A4D55', WA, 0.25);
+    const v3 = new THREE.Vector3(), c3 = new THREE.Color();
+    const sammel = () => { const pos = [], col = [], idx = [];
+      return { dazu(geo, m, farbe) {   // farbe: Farbe, oder (Seite 0–5 einer Kiste) => Farbe
+        const p = geo.attributes.position, n0 = pos.length / 3, gi = geo.index;
+        for (let i = 0; i < p.count; i++) { v3.fromBufferAttribute(p, i).applyMatrix4(m); pos.push(v3.x, v3.y, v3.z); c3.set(typeof farbe === 'function' ? farbe(Math.floor(i / 4)) : farbe); col.push(c3.r, c3.g, c3.b); }
+        if (gi) for (let i = 0; i < gi.count; i++) idx.push(gi.getX(i) + n0); else for (let i = 0; i < p.count; i++) idx.push(n0 + i);
+        geo.dispose(); },
+        netz(mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+          g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); g.computeBoundingSphere(); const me = new THREE.Mesh(g, mat); me.matrixAutoUpdate = false; return me; } }; };
+    const lage = (x, y, z, q) => new THREE.Matrix4().compose(V(x, y, z), q || qNull, V(1, 1, 1));
+    // Platte: oben ein dunkler Boden, unten die Decke der Halle, Kanten aus Beton (eine Kiste, ein Stoff)
+    { const s = sammel(), farben = [BETON, BETON, GOLD ? '#2B2723' : '#B7A68F', ST.decke, BETON, BETON];
+      s.dazu(new THREE.BoxGeometry(gx1 - gx0, GAL_D, gL), lage((gx0 + gx1) / 2, GAL_Y - GAL_D / 2, gzM), (f) => farben[f]); raum.add(s.netz(wandM)); }
+    // Stufen (bis zum Boden gefüllt, Beton), Geländer, Handläufe, Pfosten, Glastor-Rahmen
+    const stahl = sammel(), glas = sammel(), lauf = TREPPE_AUF, auf = T.hoehe / T.n, tx = (T.xMin + T.xMax) / 2, tb = T.xMax - T.xMin;
+    for (let i = 0; i < T.n; i++) stahl.dazu(new THREE.BoxGeometry(tb, (i + 1) * auf, lauf), lage(tx, (i + 1) * auf / 2, T.zUnten - (i + 0.5) * lauf), (f) => (f === 2 ? BETON_HELL : BETON));
+    const tLang = Math.hypot(T.hoehe, T.zUnten - T.zOben), tWinkel = Math.atan2(T.hoehe, T.zUnten - T.zOben), qT = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), tWinkel), tzM = (T.zUnten + T.zOben) / 2;
+    const gx = T.xMax - 0.04;   // Geländer der Treppe auf der Seite zur Halle
+    stahl.dazu(new THREE.BoxGeometry(0.07, 0.06, tLang), lage(gx, T.hoehe / 2 + 1.05, tzM, qT), LAUF);
+    stahl.dazu(new THREE.BoxGeometry(0.05, 0.3, tLang), lage(T.xMax + 0.02, T.hoehe / 2 - 0.05, tzM, qT), STAHL);   // Wange aus Stahl an der Seite
+    for (let z = T.zUnten - 0.2; z > T.zOben + 0.2; z -= 1.45) stahl.dazu(new THREE.BoxGeometry(0.05, 1.05, 0.05), lage(gx, treppeHoehe(z) + 0.53, z), STAHL);
+    { const y0 = 0.02, y1 = 1.02, p = new Float32Array([gx, y0, T.zUnten, gx, y1, T.zUnten, gx, T.hoehe + y1, T.zOben, gx, T.hoehe + y0, T.zOben]), q = new THREE.BufferGeometry();
+      q.setAttribute('position', new THREE.BufferAttribute(p, 3)); q.setIndex([0, 1, 2, 0, 2, 3]); glas.dazu(q, new THREE.Matrix4(), '#ffffff'); }
+    // Glastor unten an der Treppe (geschlossen: oben geht es in 2a nicht weiter)
+    const torZ = T.zUnten + 0.12;
+    glas.dazu(new THREE.PlaneGeometry(tb - 0.1, 1.05), lage(tx, 0.6, torZ), '#ffffff');
+    for (const [b, h, x, y] of [[tb, 0.05, tx, 1.12], [tb, 0.05, tx, 0.07], [0.05, 1.1, T.xMin + 0.03, 0.6], [0.05, 1.1, T.xMax - 0.03, 0.6]]) stahl.dazu(new THREE.BoxGeometry(b, h, 0.05), lage(x, y, torZ), STAHL);
+    // Geländer der Galerie: an der Kante zur Halle und am vorderen Ende (dort, wo die Treppe nicht ankommt)
+    const kx = gx1 - 0.06, kz = gz1 - 0.06, GY = GAL_Y;
+    glas.dazu(new THREE.PlaneGeometry(gL - 0.15, 1.0), lage(kx, GY + 0.52, gzM + 0.07, new THREE.Quaternion().setFromAxisAngle(Y, Math.PI / 2)), '#ffffff');
+    glas.dazu(new THREE.PlaneGeometry(gx1 - T.xMax, 1.0), lage((T.xMax + gx1) / 2, GY + 0.52, kz), '#ffffff');
+    stahl.dazu(new THREE.BoxGeometry(0.07, 0.06, gL - 0.15), lage(kx, GY + 1.07, gzM + 0.07), LAUF);
+    stahl.dazu(new THREE.BoxGeometry(gx1 - T.xMax, 0.06, 0.07), lage((T.xMax + gx1) / 2, GY + 1.07, kz), LAUF);
+    for (let z = gz1 - 0.06; z > gz0 + 0.3; z -= 1.5) stahl.dazu(new THREE.BoxGeometry(0.05, 1.05, 0.05), lage(kx, GY + 0.53, z), STAHL);
+    for (let x = T.xMax + 0.05; x < gx1; x += 1.4) stahl.dazu(new THREE.BoxGeometry(0.05, 1.05, 0.05), lage(x, GY + 0.53, kz), STAHL);
+    const stahlNetz = stahl.netz(wandM), glasNetzM = glas.netz(glasM);
+    // Stützen: runde Stahlstützen unter der Kante, alle FACH Meter; eine Stütze nah an der Kamera wird ausgeblendet (sie stünde sonst als Balken im Bild)
+    for (let z = gz1 - 0.2; z > gz0 + 0.8; z -= FACH) saeulenOrte.push([gx1 - 0.25, z]);
+    const saeulen = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.12, G.unten, 14), grund(STAHL), saeulenOrte.length), aus0 = new THREE.Matrix4().makeScale(0, 0, 0), weg = saeulenOrte.map(() => false);
+    const saeuleSetzen = (i) => saeulen.setMatrixAt(i, weg[i] ? aus0 : lage(saeulenOrte[i][0], G.unten / 2, saeulenOrte[i][1]));
+    saeulenOrte.forEach((_, i) => saeuleSetzen(i)); saeulen.instanceMatrix.needsUpdate = true; saeulen.frustumCulled = false;
+    saeulenNah = (k) => { let neu = false; saeulenOrte.forEach(([x, z], i) => { const w = Math.hypot(k.x - x, k.z - z) < 0.9 && k.y < G.unten; if (w !== weg[i]) { weg[i] = w; saeuleSetzen(i); neu = true; } }); if (neu) saeulen.instanceMatrix.needsUpdate = true; };
+    for (const me of [stahlNetz, glasNetzM, saeulen]) { me.layers.set(2); raum.add(me); }
+    leiste(true, gL - 0.4, gx1 - 0.12, G.unten - 0.05, gzM);   // warme Lichtlinie unter der Kante der Galerie
+    // Hindernisse: Stützen, Treppe samt Raum darunter und Tor (die Figur läuft nicht hinein)
+    // Abstand wie an der Glasfront: Der Körper reicht beim Gehen rund 0,5 m vor die Körpermitte (Hand, Fußspitze), darum halten Stützen und die Stirn der Treppe mehr Abstand als die Figur breit ist
+    for (const [x, z] of saeulenOrte) hindernisse.push({ x, z, r: 0.5 });
+    hindernisse.push({ box: [-BREITE / 2, T.xMax + 0.4, T.zOben - 0.6, zAnfang] });
   }
   /* ---------- Poster an den Wänden (10.11.2026, Devin: „irgendwelche Bodybuilder an der Wand“): die eigene Figur in vier Posen, beim Laden einmal gerendert (in einen Teil des Bildschirms, ausgelesen,
      mit Rahmen, DK und Namen auf eine Leinwand gemalt). Keine Bilddateien, keine echten Personen. Plätze: Eingangs- und Zielwand außen neben den DK-Tafeln, links an freien Wandstücken. Nicht im PR-Raum. */
@@ -1907,6 +1988,23 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     if (test) letzteG = g;
   }
 
+  /* ---------- Atem im Stand (Stufe 2a, Schnittstelle der Sitzung FIGUR: standLeben): Steht die Figur und wartet, atmet sie und verlagert das Gewicht ganz leicht (Schultern 1,1 cm, Becken
+     höchstens 8,8 mm). Eine Quelle für Atem und Schulterhub: Was Ansicht.atme schon gesetzt hat, wird im Stand durch standLeben ersetzt (Lidschlag und Blick bleiben aus atme).
+     Die Zeit ist die der Ansicht (lebenZeit), so passt der Atem beim Wechsel an die Übung. Weich ein- und ausgeblendet (kein Ruck beim Losgehen), bei „Bewegung reduzieren“ aus. ---------- */
+  let lebenK = 0, letzteL = null;
+  function lebenStand(pose, dt, lauft) {
+    const steht = LOOKL && !spieler && !lauft && aktiv == null && !posAn && modus === 'gehen' && !gang;
+    lebenK += ((steht ? 1 : 0) - lebenK) * Math.min(1, dt * 4); if (!steht && lebenK < 0.002) lebenK = 0;
+    let p = pose;
+    if (standLeben && !STILL && lebenK > 0) {
+      const atemA = pose.atem || 0, rest = atemA * (1 - lebenK);
+      p = standLeben(Object.assign({}, pose, { schulterHub: (pose.schulterHub || 0) - 0.011 * atemA * lebenK }), a.lebenZeit, { staerke: lebenK });
+      p.atem = (p.atem || 0) + rest;
+    }
+    if (test) letzteL = { atem: p.atem || 0, hub: p.schulterHub || 0, bx: p.becken.x, by: p.becken.y, bz: p.becken.z, kd: (p.kopf && p.kopf.dreh) || 0, kn: (p.kopf && p.kopf.neigung) || 0, k: lebenK };
+    return p;
+  }
+
   /* ---------- Jedes Bild (die Ansicht ruft das direkt vor dem Zeichnen) ---------- */
   /* ---------- PR-Raum: Powerlifting-Stimmung (09.11.2026): schwarze Gummiplatten mit weißem Rand unter den Geräten und Scheibenstapel an den Wänden; das warme Licht kommt über die LED und die Lampen ---------- */
   if (pr) {
@@ -1927,7 +2025,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   for (let z = zAnfang - FACH; z > zEnde + 3; z -= FACH) lampenOrte.push([0, z]);   // über dem Gang, zwischen den Querschienen
   for (const s of stationen) lampenOrte.push([s.pos.x, s.pos.z]);   // über jeder Station
   for (const g of deko) lampenOrte.push([g.position.x * 0.96, g.position.z]);   // über jedem Deko-Gerät
-  const LAMPE_H = 1.5, LAMPE_Y = WAND - LAMPE_H, lampeFarbe = new THREE.Color(pr ? 0xff9a4a : P.led).lerp(new THREE.Color(0xfff1d6), 0.55), qFlach = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2);
+  const LAMPE_H = 1.5, LAMPE_Y = Math.min(WAND - LAMPE_H, 6.1), lampeFarbe = new THREE.Color(pr ? 0xff9a4a : P.led).lerp(new THREE.Color(0xfff1d6), 0.55), qFlach = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2);
   const lichtT = tex(zeichne(128, 128, (x, b, h) => { const g = x.createRadialGradient(b / 2, h / 2, 0, b / 2, h / 2, b / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, b, h); }));
   const lampeInnenM = grund(0xffffff, { side: THREE.DoubleSide, fog: false });
   const lampeSchnur = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), grund(0x0c0d10), lampenOrte.length);
@@ -1946,7 +2044,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     fragmentShader: 'varying vec2 vU; uniform sampler2D karte; uniform vec3 farbe; uniform float deckkraft; void main(){ gl_FragColor = vec4(farbe, texture2D(karte, vU).a * deckkraft); }' }), lampenOrte.length);
   lampeGlow.renderOrder = 3;
   lampenOrte.forEach(([x, z], i) => {
-    m4.compose(V(x, WAND - LAMPE_H / 2, z), qNull, V(1, LAMPE_H, 1)); lampeSchnur.setMatrixAt(i, m4);
+    m4.compose(V(x, (WAND + LAMPE_Y) / 2, z), qNull, V(1, WAND - LAMPE_Y, 1)); lampeSchnur.setMatrixAt(i, m4);   // Stufe 2a: Schnur von der Decke bis zur Lampe
     m4.compose(V(x, LAMPE_Y, z), qNull, V(1, 1, 1)); lampeSchirm.setMatrixAt(i, m4);
     m4.compose(V(x, LAMPE_Y - 0.04, z), qNull, V(1, 1, 1)); lampeBirne.setMatrixAt(i, m4);
     m4.compose(V(x, 0.014, z), qFlach, V(1, 1, 1)); lampeFleck.setMatrixAt(i, m4);
@@ -1959,15 +2057,16 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   /* ---------- Live-Gym: Ausbau nach Devins Vorlage (10.11.2026): LED-Linien an Decke und Wänden statt Hängelampen, leuchtendes DK an der Rückwand, Leuchtschrift mit Lounge,
      Theke, Kübelpflanzen, Kurzhantel-Ablage, großes DK im Boden. Alles eigene Formen, keine fremden Marken; Sprüche sind allgemeine Sätze ---------- */
   if (LIVE) {
-    for (const o of [lampeSchnur, lampeSchirm, lampeBirne, lampeGlow]) o.visible = false;
+    lampeGlow.visible = false;   // Stufe 2a: Bei 9 m Decke hängen die Lampen wieder sichtbar (Schnur, Schirm, Birne); der Lichtschein um die Birne bleibt aus
     // Lichtkegel von der Decke (19.11.2026, Devin: „beim Handy sehe ich keine Lichter, die von oben runter leuchten, wenn du in den Nachtmodus bist“): Ohne Hängelampen kam das Licht
     // nachts nur aus dem Schein der LED-Linien, und den schaltet die Qualitätsstufe am Handy als Erstes ab. Jetzt fällt über dem Gang und über jeder Station ein warmer Kegel von der
     // Decke bis zum Boden, mit Lichtfleck unten. Einfache Flächen mit Additivmischung, unabhängig vom Schein; über den Deko-Geräten nicht (weniger Überzeichnen am Handy)
     {
-      const hK = WAND - 0.05, warm = new THREE.Color(hexMisch(WELT.licht, WB, 0.25));
+      const hK = LAMPE_Y - 0.05, warm = new THREE.Color(hexMisch(WELT.licht, WB, 0.25));
       lampeKegel.geometry.dispose(); lampeKegel.geometry = new THREE.ConeGeometry(1.5, hK, 24, 1, true); lampeKegelU.hoehe.value = hK; lampeKegelU.farbe.value.copy(warm); lampeFleckM.color.copy(warm);
       lampenOrte.forEach(([x, z], i) => { m4.compose(V(x, hK / 2, z), qNull, V(1, 1, 1)); lampeKegel.setMatrixAt(i, m4); });
       lampeKegel.instanceMatrix.needsUpdate = true; lampeKegel.count = lampeFleck.count = lampenOrte.length - deko.length; liveKegel = true;
+      lampeSchnur.count = lampeSchirm.count = lampeBirne.count = lampeKegel.count;   // Stufe 2a: Lampen nur dort, wo ein Lichtkegel ist
     }
     const neonM = new THREE.MeshBasicMaterial({ color: new THREE.Color(WHELL), toneMapped: false, fog: false }), linien = [], YD = WAND - 0.04;
     const strich = (x0, y0, z0, x1, y1, z1, d) => linien.push([V(x0, y0, z0), V(x1, y1, z1), d || 0.05]);
@@ -1980,7 +2079,11 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const belegt = [[halle.spiegel.z, halle.spiegel.laenge / 2 + 0.6], [WAAGE_Z, 1.6], [LOUNGE_Z, 3.2]];   // linke Wand: hier hängen schon Spiegel, Tafeln, Poster, Leuchtschrift
     for (let z = halle.spiegel.z - halle.spiegel.laenge / 2 - 3.2; z > zEnde + 3; z -= FACH) belegt.push([z, 1.6]);
     const xl = -BREITE / 2 + WAND_D / 2 + 0.04;
-    for (let z = zAnfang - 1.2; z > zEnde + 1; z -= 1.55) if (!belegt.some(([m, r]) => Math.abs(z - m) < r)) strich(xl, 0.25, z, xl, WAND - 0.3, z, 0.05);   // senkrechte Lichtstreifen links
+    for (let z = zAnfang - 1.2; z > zEnde + 1; z -= 1.55) if (!belegt.some(([m, r]) => Math.abs(z - m) < r)) {
+      if (halle.galerie && z < halle.galerie.zMax + 0.1) { strich(xl, 0.25, z, xl, halle.galerie.unten - 0.15, z, 0.05); strich(xl, GAL_Y + 0.25, z, xl, WAND - 0.3, z, 0.05); }   // Stufe 2a: unter und über der Galerie
+      else if (halle.treppe && z < halle.treppe.zUnten + 0.6) strich(xl, treppeHoehe(z) + 1.4, z, xl, WAND - 0.3, z, 0.05);   // über der Treppe
+      else strich(xl, 0.25, z, xl, WAND - 0.3, z, 0.05);
+    }   // senkrechte Lichtstreifen links
     for (const sx of [-1, 1]) for (const x of [TUER_B / 2 + 0.45]) strich(sx * x, 0.2, zEnde + WAND_D / 2 + 0.04, sx * x, WAND - 0.25, zEnde + WAND_D / 2 + 0.04, 0.06);   // Rückwand
     const neon = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), neonM, linien.length), q = new THREE.Quaternion(), vz = V(0, 0, 1);
     linien.forEach(([p0, p1, d], i) => { const r = p1.clone().sub(p0), l = r.length(); q.setFromUnitVectors(vz, r.normalize()); m4.compose(p0.clone().add(p1).multiplyScalar(0.5), q, V(d, d * 0.7, l)); neon.setMatrixAt(i, m4); });
@@ -2459,14 +2562,14 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         } else if (LOOKL) { standAnker.l.an = standAnker.r.an = false; standSchritt = null; }
         if (LOOKL) for (const sd of ['l', 'r']) fussWeltZuletzt[sd] = aktiv == null && !posAn ? { x: F.x + pose.fuss[sd].x, z: F.z + pose.fuss[sd].z, h: H } : null;
         if (LOOKL && !lauft) { fussFest.l.an = fussFest.r.an = false; fussFest.l.ab = fussFest.r.ab = 0; }
-        if (!lauft && LOOKL) { pose.becken.y += Math.sin(zeit * 1.5) * 0.005 + Math.sin(zeit * 0.79 + 1.3) * 0.002; }   // G19: ruhiger Atem (Periode rund 4,2 s), dazu ein langsamer zweiter Takt
-        else if (!lauft) pose.becken.y += Math.sin(zeit * 1.9) * 0.004;
+        // Stufe 2a: Der Atem im Stand (vorher hier ein eigener Sinus fürs Becken, G19) kommt jetzt aus standLeben (lebenStand, direkt vor gelenke)
+        if (!lauft && !LOOKL) pose.becken.y += Math.sin(zeit * 1.9) * 0.004;
         // Fehlersuche 16.11. (offen aus dem Kombitest: „im Stand fehlen Gewichtsverlagerung und Kopf“): im Stand verlagert sich das Gewicht langsam von Fuß zu Fuß (Becken bis 1,6 cm seitlich,
         // die Hüfte der belasteten Seite etwas höher), der Kopf schaut ab und zu wenige Grad zur Seite. Die Füße bleiben stehen (sie hängen nicht am Becken). Blendet nach dem Anhalten in rund 1 s ein, nie bei „weniger Bewegung“.
         standT = !lauft && LOOKL && !STILL && aktiv == null && !posAn ? Math.min(1, standT + dt) : 0;
         if (standT > 0) {
           const k = glatt(standT), wv = Math.sin(zeit * 0.9) * 0.7 + Math.sin(zeit * 0.37 + 2.1) * 0.3, rx = -Math.cos(H), rz = Math.sin(H);
-          pose.becken.x += rx * 0.016 * wv * k; pose.becken.z += rz * 0.016 * wv * k; pose.becken.y -= 0.004 * Math.abs(wv) * k;
+          void wv; void rx; void rz;   // Stufe 2a: die Gewichtsverlagerung (Becken) kommt jetzt aus standLeben; hier bleibt nur der Blick zur Seite
           pose.kopf = Object.assign({}, pose.kopf, { dreh: ((pose.kopf && pose.kopf.dreh) || 0) + 9 * k * (Math.sin(zeit * 0.31 + 0.7) * 0.75 + Math.sin(zeit * 0.83) * 0.25), neigung: ((pose.kopf && pose.kopf.neigung) || 0) + 2 * k * Math.sin(zeit * 0.53 + 1.1) });
         }
         reach += (reachZiel - reach) * Math.min(1, dt * (STILL ? 100 : 7));
@@ -2500,7 +2603,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
             pose.wirbel = Object.assign({}, pose.wirbel || {}, { dreh: ((pose.wirbel && pose.wirbel.dreh) || 0) + 5.5 * tw });
             if (!STILL) pose.becken = pose.becken.clone().add(V(lx, 0, lz).multiplyScalar(0.012 * Math.min(1, kA) * -Math.cos(ph)));
           }
-          if (!spieler) a.atme(pose, null);   // Brustatmung, Lidschlag, kleine Kopfbewegungen wie beim eigenen Charakter (der atmet weiter unten schon)
+          if (!spieler && a.lebendig) a.atme(pose, null);   // Brustatmung (Stufe 2a: nicht bei „Bewegung reduzieren“), Lidschlag, kleine Kopfbewegungen wie beim eigenen Charakter (der atmet weiter unten schon)
         }
         posAnwenden(pose, dt);
         if (pr && !spieler) {   // ohne eigenen Charakter: Knopf „PR eintragen“, sobald die Figur am Gerät steht
@@ -2510,7 +2613,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         }
         if (spieler) {
           if (spieler.haltung) spieler.haltung(pose, H);
-          a.atme(pose, null);   // er lebt: atmet, blinzelt, und steht er, schaut er dich an, solange du nicht hinter ihm stehst
+          if (a.lebendig) a.atme(pose, null);   // er lebt: atmet, blinzelt, und steht er, schaut er dich an, solange du nicht hinter ihm stehst
           a.schaue(pose, lauft ? null : a.kamera.position, lauft ? 0 : 1, !lauft);
           if (modus === 'gehen') {
             let b = null, bd = 2.5;
@@ -2545,7 +2648,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           if (d < 1.15) zurPrTuer();
           if (na !== naheTuer) { naheTuer = na; stand(); }
         }
-        const gK = mitFaust(gelenke(pose), pose); glasNetz(gK);   // Glas (27.11.): letzte Sicherung, bevor gezeichnet wird
+        const poseL = lebenStand(pose, dt, lauft), gK = mitFaust(gelenke(poseL), poseL); glasNetz(gK);   // Glas (27.11.): letzte Sicherung, bevor gezeichnet wird
         a.figur.stelle(gK); if (a.figur.glut) a.figur.glut(0);
         if (hupf > 0) { hupf = Math.max(0, hupf - dt / 0.62); const u = 1 - hupf; a.figur.gruppe.position.y = Math.sin(u * Math.PI) * 0.62; } else a.figur.gruppe.position.y = 0;
         if (namensTafel) namensTafel.position.y = 2.2 + a.figur.gruppe.position.y;
@@ -2615,7 +2718,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       const nx = Math.sin(PR_TUER_W), nz = Math.cos(PR_TUER_W), seite = (p) => (p.x - prT.pos.x) * nx + (p.z - prT.pos.z) * nz;
       prT.gruppe.visible = seite(K.pos) > 0 && seite(F) > -0.2;
     }
-    for (const g of deko) { const dx = K.pos.x - g.position.x, dz = K.pos.z - g.position.z; g.visible = dx * dx + dz * dz > 6.8; }   // Deko-Geräte nah an der Kamera ausblenden (2,6 m)
+    if (saeulenNah) saeulenNah(K.pos);   // Stufe 2a
+  for (const g of deko) { const dx = K.pos.x - g.position.x, dz = K.pos.z - g.position.z; g.visible = dx * dx + dz * dz > 6.8; }   // Deko-Geräte nah an der Kamera ausblenden (2,6 m)
     if (prT) prT.schild.material.opacity = klemme((Math.hypot(K.pos.x - prT.pos.x, K.pos.z - prT.pos.z) - 3.6) / 2.6, 0, 1);
     if (prT && prT.fluegel) {   // die Flügel schwingen auf, wenn die Figur nah ist oder zur Tür läuft
       const nah = tuerUnterwegs || Math.hypot(F.x - prT.pos.x, F.z - prT.pos.z) < 3.4;
@@ -2737,6 +2841,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     },
     dreh(w) { kamW = w; kamDreh = null; }, weiter: () => weiter.click(), knopfText: () => weiter.textContent,
     bildzeit(an) { if (an) { bildMess.werte = []; bildMess.an = true; return null; } bildMess.an = false; const w = bildMess.werte.slice().sort((x, y) => x - y); return w.length ? { n: w.length, mittel: w.reduce((s, x) => s + x, 0) / w.length, median: w[w.length >> 1], p90: w[Math.floor(w.length * 0.9)], max: w[w.length - 1] } : null; },
+    haus: () => ({ galerie: halle.galerie, treppe: halle.treppe, wand: WAND, saeulen: saeulenOrte.length, lebenK }), leben: () => letzteL,
     halle: () => ({ breite: BREITE, fach: FACH, zAnfang, zEnde, laenge: LAENGE, tempo: JOGG, figurRand: FIGUR_RAND }), plan: () => (livePlan ? { klein: livePlan.klein } : null), naheZiel: () => naheZiel, kamera: () => ({ x: K.pos.x, y: K.pos.y, z: K.pos.z }),
     zaehler: () => ({ ...zaehler }),
     zustand: () => ({ sL: +schrittL.toFixed(3), vG: +vGlatt.toFixed(2), gv: +gehV.toFixed(2), fa: +fussAusT.toFixed(2), ss: standSchritt ? standSchritt.sd + standSchritt.t.toFixed(2) : '', wl: warLauf, st: +standT.toFixed(2), kw: +kamW.toFixed(4), ow: orbit ? +orbit.w.toFixed(4) : null, or: orbit ? +orbit.r.toFixed(3) : null, erk: !erkKnopf.hidden, erkLauf: !!erkLauf, tipp: letzterTipp }),
