@@ -232,7 +232,10 @@ function weltStil() {
     '.raum.live .live-plan.klein .live-plan-kopf svg, .raum.live .live-plan.klein .live-plan-titel small { display: none; }',
     '.raum.live .live-plan.klein .live-plan-zahl { font-style: normal; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--live-gold); }',
     '.raum.live .live-plan.klein .live-plan-titel b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
-    '.raum.live .live-plan.klein .live-plan-liste { width: min(262px, calc(100vw - 150px)); max-height: min(46vh, 320px); overflow-y: auto; overscroll-behavior: contain; }'
+    '.raum.live .live-plan.klein .live-plan-liste { width: min(262px, calc(100vw - 150px)); max-height: min(46vh, 320px); overflow-y: auto; overscroll-behavior: contain; }',
+    // Knüppel am Handy (Stufe 2b, Devin: „dass man nicht den direkt sieht … durchsichtbar. Sieht man nur leicht“): in Ruhe 40 % Deckkraft, beim Anfassen 85 %
+    '.raum.live .raum-stick { opacity: .4; transition: opacity .18s ease; }',
+    '.raum.live .raum-stick.an { opacity: .85; }'
   ].join('\n');
   document.head.append(s);
 }
@@ -1056,7 +1059,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   /* ---------- Haus (Strand-Gym Stufe 2a, 30.11.2026): Galerie an der linken Wand auf Stahlstützen mit Glasgeländer, gerade Treppe aus Beton vom Eingang hinauf, unten ein geschlossenes Glastor
      (die Treppe ist in 2a nicht begehbar). Wenige Zeichenaufrufe: Platte 1 Netz (Farben je Seite), Stufen, Geländer und Handläufe 1 Netz (Farben je Punkt), Glas 1 Netz, Stützen 1 Netz (einzeln
      ausblendbar), Lichtleiste unter der Kante 2. Stufen, Geländer, Glas und Stützen liegen auf Ebene 2: Der Marmorboden spiegelt sie nicht (spart dort einen Durchgang), Kamera und Wandspiegel sehen sie. ---------- */
-  let saeulenNah = null; const saeulenOrte = [];
+  let saeulenNah = null, pflanzenTest = null; const saeulenOrte = [], GROSS_Z = [];   // GROSS_Z (Stufe 2b): Plätze der großen Poster über der Galerie
   const treppeHoehe = (z) => (halle.treppe ? halle.treppe.hoehe * klemme((halle.treppe.zUnten - z) / (halle.treppe.zUnten - halle.treppe.zOben), 0, 1) : 0);
   if (halle.galerie) {
     const G = halle.galerie, T = halle.treppe, gx0 = -BREITE / 2, gx1 = G.xMax, gz0 = zEnde, gz1 = G.zMax, gzM = (gz0 + gz1) / 2, gL = gz1 - gz0;
@@ -1105,6 +1108,22 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     saeulenNah = (k) => { let neu = false; saeulenOrte.forEach(([x, z], i) => { const w = Math.hypot(k.x - x, k.z - z) < 0.9 && k.y < G.unten; if (w !== weg[i]) { weg[i] = w; saeuleSetzen(i); neu = true; } }); if (neu) saeulen.instanceMatrix.needsUpdate = true; };
     for (const me of [stahlNetz, glasNetzM, saeulen]) { me.layers.set(2); raum.add(me); }
     leiste(true, gL - 0.4, gx1 - 0.12, G.unten - 0.05, gzM);   // warme Lichtlinie unter der Kante der Galerie
+    // Stufe 2b (30.11.2026): Die Galerie ist eingerichtet, man sieht von unten, dass hier trainiert wird: Bänke, Matten, eine Kurzhantel-Ablage (ein Netz, Ebene 2). Sie bleibt nicht begehbar.
+    { const ein = sammel(), PAD = GOLD ? '#1E2026' : '#2E3138', MATTE = hexMisch(GOLD ? '#2B2D33' : '#8E9097', WA, 0.3), HG = GAL_Y;
+      const drin = (z) => z > gz0 + 1.2 && z < gz1 - 1;
+      // Änderung 30.11. (Hauptsitzung): oben bleibt an der Kante ein freier Gang von mindestens 1,2 m (hier rund 2,4 m), Möbel und Pflanzen stehen an der Wand, zwischen den großen Postern
+      for (let z = gz1 - 7.8; drin(z); z -= 9) {   // Hantelbank: Polster, zwei Füße
+        ein.dazu(new THREE.BoxGeometry(0.42, 0.1, 1.25), lage(-12.75, HG + 0.45, z), PAD);
+        for (const dz of [-0.45, 0.45]) ein.dazu(new THREE.BoxGeometry(0.36, 0.4, 0.06), lage(-12.75, HG + 0.2, z + dz), LAUF);
+      }
+      for (let z = gz1 - 10; drin(z); z -= 18) ein.dazu(new THREE.BoxGeometry(0.95, 0.03, 1.9), lage(-12.75, HG + 0.015, z), MATTE);   // Matten
+      for (let z0 = gz1 - 19; drin(z0 - 1.1); z0 -= 18) {   // Kurzhantel-Ablage an der Wand: Gestell und sechs Paar Hanteln
+        ein.dazu(new THREE.BoxGeometry(0.5, 0.05, 2.2), lage(-13.45, HG + 0.62, z0), STAHL);
+        for (const dz of [-1.05, 1.05]) ein.dazu(new THREE.BoxGeometry(0.05, 0.62, 0.05), lage(-13.45, HG + 0.31, z0 + dz), STAHL);
+        for (let i = 0; i < 6; i++) for (const dx of [-0.13, 0.13]) { const r = 0.05 + i * 0.008; ein.dazu(new THREE.CylinderGeometry(r, r, 0.07, 10), lage(-13.45 + dx, HG + 0.65 + r, z0 - 0.9 + i * 0.36, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)), GOLD ? '#1A1B1F' : '#2B2D32'); }
+      }
+      const einNetz = ein.netz(wandM); einNetz.layers.set(2); raum.add(einNetz); }
+    for (let z = gz1 - 3; z > gz0 + 3; z -= 9) GROSS_Z.push(z);   // große Poster über der Galerie (an der linken Wand)
     // Hindernisse: Stützen, Treppe samt Raum darunter und Tor (die Figur läuft nicht hinein)
     // Abstand wie an der Glasfront: Der Körper reicht beim Gehen rund 0,5 m vor die Körpermitte (Hand, Fußspitze), darum halten Stützen und die Stirn der Treppe mehr Abstand als die Figur breit ist
     for (const [x, z] of saeulenOrte) hindernisse.push({ x, z, r: 0.5 });
@@ -1145,10 +1164,36 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     } catch (e) { /* geht das Abgießen nicht, gibt es eben keine Statuen */ }
     finally { H = altH; posAn = false; posMix = 0; }
   }
+  /* Eigene Legenden-Poster (Stufe 2b, 30.11.2026, Auftrag: „klassische Posen als Schattenriss im Stil alter Bodybuilding-Plakate … dazu Devins eigene Figur und DK-Sprüche“):
+     warmer Verlauf mit Strahlen in den Farben der Welt, die DK-Figur in der Pose, abwechselnd als dunkler Schattenriss und als echte Figur; Titel ist der Name der Pose, darunter ein DK-Spruch.
+     Keine echten Personen, keine Namen, keine fremden Marken. Leinwand 300 × 450 Bildpunkte. */
+  const POSE_TITEL = ['DOPPELBIZEPS', 'LATSPREAD', 'SEITLICHE BRUST', 'RÜCKEN-BIZEPS', 'RÜCKEN-LAT', 'SEITLICHER TRIZEPS', 'BAUCH UND BEINE', 'MOST MUSCULAR'];
+  const SPRUECHE = ['DK · DRANBLEIBEN', 'DK · JEDE WIEDERHOLUNG ZÄHLT', 'DK · SAUBER VOR SCHWER', 'DK · DEIN TRAINING, DEIN WEG', 'DK · DISZIPLIN', 'DK · STÄRKER ALS GESTERN'];
+  function plakat(bild, nr, i) {
+    const bw = bild.width, bh = bild.height, schatten = i % 2 === 0, fig = document.createElement('canvas'); fig.width = bw; fig.height = bh;
+    if (schatten) {   // Schattenriss: was nicht Hintergrund ist (Hintergrund beim Rendern #15141C), wird dunkle Druckfarbe
+      const d = bild.data, tinte = hexTeile(hexMisch('#120D0A', WB, 0.12));
+      for (let p = 0; p < d.length; p += 4) { const weg = Math.abs(d[p] - 21) + Math.abs(d[p + 1] - 20) + Math.abs(d[p + 2] - 28); d[p] = tinte[0]; d[p + 1] = tinte[1]; d[p + 2] = tinte[2]; d[p + 3] = weg > 24 ? 255 : weg > 10 ? 120 : 0; }
+    }
+    fig.getContext('2d').putImageData(bild, 0, 0);
+    return zeichne(300, 450, (x, b, h) => {
+      const hell = hexMisch(WA, '#F4E3C4', 0.55), g = x.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, hexMisch(WB, '#1A1410', 0.35)); g.addColorStop(0.58, hell); g.addColorStop(1, '#1A1410'); x.fillStyle = g; x.fillRect(0, 0, b, h);
+      x.save(); x.translate(b / 2, h * 0.5); for (let k = 0; k < 24; k++) { x.rotate(Math.PI / 12); x.fillStyle = k % 2 ? 'rgba(255,244,222,0.12)' : 'rgba(0,0,0,0.05)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(-34, -h); x.lineTo(34, -h); x.closePath(); x.fill(); } x.restore();
+      if (!schatten) { x.globalAlpha = 0.96; }
+      x.drawImage(fig, 18, 30, b - 36, (b - 36) * bh / bw); x.globalAlpha = 1;
+      if (!schatten) { const v = x.createRadialGradient(b / 2, h * 0.42, b * 0.3, b / 2, h * 0.45, b * 0.9); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(20,14,10,0.45)'); x.fillStyle = v; x.fillRect(0, 0, b, h); }
+      x.fillStyle = 'rgba(18,13,10,0.92)'; x.fillRect(0, h - 92, b, 92);
+      x.strokeStyle = '#F4E3C4'; x.lineWidth = 5; x.strokeRect(7, 7, b - 14, h - 14);
+      dkZeichen(x, 44, 38, 30, '#F4E3C4', hexMisch(WA, '#F4E3C4', 0.3));
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#F4E3C4'; x.font = '900 31px ' + SCHRIFT; x.fillText(POSE_TITEL[nr] || '', b / 2, h - 60, b - 26);
+      x.fillStyle = hexMisch(WA, '#FFFFFF', 0.35); x.font = '700 14px ' + SCHRIFT; x.fillText(SPRUECHE[i % SPRUECHE.length], b / 2, h - 26, b - 26);
+    });
+  }
   function posterMachen() {
     if (pr) return;
     const R = a.renderer, gl = R.getContext(), pxr = R.getPixelRatio(), bw = 240, bh = 360, puffer = new Uint8Array(bw * bh * 4), leinwaende = [];
-    const posterNr = [0, 2, 3, 7].filter((n) => POSEN[n]);   // Front Double Biceps, Side Chest, Back Double Biceps, Most Muscular
+    const posterNr = (LIVE ? [0, 1, 2, 3, 6, 7] : [0, 2, 3, 7]).filter((n) => POSEN[n]);   // Stufe 2b: sechs Posen in der Halle   // Front Double Biceps, Side Chest, Back Double Biceps, Most Muscular
     const kam = new THREE.PerspectiveCamera(28, bw / bh, 0.1, 40); kam.position.set(0, 1.12, 4.6); kam.lookAt(0, 1.0, 0); kam.updateMatrixWorld(true);
     const versteckt = []; for (const o of szene.children) if (o !== a.figur.gruppe && !o.isLight && o.visible) { versteckt.push(o); o.visible = false; }
     const hg = szene.background, nebel = szene.fog, altH = H, vp = new THREE.Vector4(); R.getViewport(vp);
@@ -1161,6 +1206,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         R.setRenderTarget(null); R.setViewport(0, 0, bw / pxr, bh / pxr); R.render(szene, kam);
         gl.readPixels(0, 0, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, puffer);
         const bild = new ImageData(bw, bh); for (let y = 0; y < bh; y++) bild.data.set(puffer.subarray((bh - 1 - y) * bw * 4, (bh - y) * bw * 4), y * bw * 4);   // von unten nach oben gelesen
+        if (LIVE) { leinwaende.push(plakat(bild, nr, leinwaende.length)); continue; }   // Stufe 2b: eigene Legenden-Poster
         leinwaende.push(zeichne(300, 450, (x, b, h) => {
           const fig = document.createElement('canvas'); fig.width = bw; fig.height = bh; fig.getContext('2d').putImageData(bild, 0, 0);
           x.fillStyle = '#15141c'; x.fillRect(0, 0, b, h); x.drawImage(fig, 14, 14, b - 28, (b - 28) * bh / bw);
@@ -1179,6 +1225,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     for (const s of [-1, 1]) { plaetze.push([s * (BREITE / 2 - 1.15), 2.3, zAnfang - WAND_D / 2 - 0.03, Math.PI, wandVorn]); plaetze.push([s * (BREITE / 2 - 1.15), 2.3, zEnde + WAND_D / 2 + 0.03, 0, wandHinten]); }
     for (let z = halle.spiegel.z - halle.spiegel.laenge / 2 - 3.2 - FACH; z > zEnde + 3; z -= 2 * FACH) if (!LIVE || Math.abs(z - LOUNGE_Z) > 1) plaetze.push([-BREITE / 2 + WAND_D / 2 + 0.03, 2.6, z, Math.PI / 2, null]);
     plaetze.forEach(([x, y, z, dreh, ziel], i) => tafel(tx[i % tx.length], 1.5, 2.25, x, y, z, dreh, ziel));
+    GROSS_Z.forEach((z, i) => tafel(tx[(i + 2) % tx.length], 2.0, 3.0, -BREITE / 2 + WAND_D / 2 + 0.03, 7.35, z, Math.PI / 2, wandL).layers.set(2));   // Stufe 2b: große Poster über der Galerie, von der ganzen Halle zu sehen
   }
   const prT = prTuer ? { pos: V(PR_TUER_X, 0, PR_TUER_Z), r: 1.5, istTuer: true, schild: null, vorn: V(PR_TUER_X - 3.2, 0, PR_TUER_Z - 0.4), raus: Math.atan2(-3.2, -0.4) } : null;
   let naheTuer = false, tuerUnterwegs = false;
@@ -1256,6 +1303,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         if (drin) { frei = Math.max(1.3 / L, t - 0.2 / L); break; }
       }
       if (frei < 1) { p.x = F.x + dx * frei; p.z = F.z + dz * frei; p.y = 1.35 + (p.y - 1.35) * frei + (1 - frei) * 0.9; }   // näher heran und etwas höher, so bleibt die Figur im Bild
+      if (liveKegel) for (let i = 0; i < lampeKegel.count; i++) { const o = lampenOrte[i]; if (Math.hypot(p.x - o[0], p.z - o[1]) < 0.8 && p.y > LAMPE_Y - 0.55) p.y = LAMPE_Y - 0.55; }   // Stufe 2b: nicht durch Hängelampen und ihre Schnüre
       return { pos: p, blick: V(k.blick.x, k.blick.y, k.blick.z), fov: hochkant() ? 68 : 54 };
     }
     const k = folgeKamera(halle, F, kamW, kamZ, !!spieler);   // geht nie durch eine Wand, nie über die Decke; dein Charakter ist groß im Bild
@@ -1505,7 +1553,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   let waageAktiv = false, waageGesperrt = false, waageZeit = 0, kreisSperre = null, kreisZeit = 0;
   // G19 (16.11., Vorgaben von 3D-Ablauf, Devin: „lass den Charakter viel natürlicher wirken“): Gehen 1,5 m/s, Joggen (Sprint, Weg zum Gerät) 2,6–2,8 m/s, Schritte aus dem zurückgelegten Weg,
   // Anlaufen und Anhalten weich, Drehen höchstens 265 °/s, im Stand Atmen und Gewichtsverlagerung
-  let gangX = 0, gangZ = -1, gangVX = 0, gangVZ = 0, haltSperre = 0, drehT = 0, zugJetzt = 1, gehV = 0, gehVx = 0, gehVz = 0, gehDx = 0, gehDz = -1, vGlatt = 0, ankommt = false, gegenEingabe = false; const fussFest = { l: { an: false, x: 0, z: 0, dx: 0, dz: 0, ab: 0 }, r: { an: false, x: 0, z: 0, dx: 0, dz: 0, ab: 0 } }, fussZuletzt = { l: null, r: null }, fussAus = { l: null, r: null }; let fussAusT = 0, warLauf = false, standT = 0, standSchritt = null, standLetzt = null, warAktiv = false; const standAnker = { l: { an: false, x: 0, z: 0, h: 0 }, r: { an: false, x: 0, z: 0, h: 0 } }, fussWeltZuletzt = { l: null, r: null }; const GEH = 1.5, GEH_V = 2.2, JOGG = 2.0 /* 27.11. (Strand-Gym Stufe 1): ruhiges Gehen 2 m/s statt Sprint 4 m/s; der Name bleibt, es ist das höchste Tempo */, FV = V(0, 0, 0), LEINE = 0.07; let selbstBewegt = false, kamWVor = null; /* Gang 3 (20.11.): selbstBewegt = in diesem Bild selbst gelaufen; kamWVor = Kamerawinkel im letzten Bild */ const armVers = { l: { v: 0, y: 0, s: 0 }, r: { v: 0, y: 0, s: 0 } }; let armK = 0, armVor = 1, armVX = 0, armVZ = 0, armFX = null, armFZ = 0;   // lockerer Gang (18.11.)   // kreis*: in den Kreis einer Station laufen startet sie (16.11.)
+  let gangX = 0, gangZ = -1, gangVX = 0, gangVZ = 0, haltSperre = 0, drehT = 0, zugJetzt = 1, gehV = 0, gehVx = 0, gehVz = 0, gehDx = 0, gehDz = -1, vGlatt = 0, ankommt = false, gegenEingabe = false; const fussFest = { l: { an: false, x: 0, z: 0, dx: 0, dz: 0, ab: 0 }, r: { an: false, x: 0, z: 0, dx: 0, dz: 0, ab: 0 } }, fussZuletzt = { l: null, r: null }, fussAus = { l: null, r: null }; let fussAusT = 0, warLauf = false, standT = 0, standSchritt = null, standLetzt = null, warAktiv = false; const standAnker = { l: { an: false, x: 0, z: 0, h: 0 }, r: { an: false, x: 0, z: 0, h: 0 } }, fussWeltZuletzt = { l: null, r: null }; const GEH = 1.5, GEH_V = 2.2, JOGG = 2.7 /* 30.11. (Stufe 2b, Devin: „ich würde sogar 50 % schneller machen. Oder, 35 wäre am besten“): 35 % schneller. GEH und GEH_V (Bezug für Schrittlänge und Armschwung) bleiben: Die Schritte werden länger statt nur schneller, so gleiten die Füße beim Anhalten, Wenden und in Kurven weniger (gemessen mit werkzeug/messe-fuss.js, im Bericht 2b). Davor: 27.11. (Strand-Gym Stufe 1): ruhiges Gehen 2 m/s statt Sprint 4 m/s; der Name bleibt, es ist das höchste Tempo */, FV = V(0, 0, 0), LEINE = 0.07; let selbstBewegt = false, kamWVor = null; /* Gang 3 (20.11.): selbstBewegt = in diesem Bild selbst gelaufen; kamWVor = Kamerawinkel im letzten Bild */ const armVers = { l: { v: 0, y: 0, s: 0 }, r: { v: 0, y: 0, s: 0 } }; let armK = 0, armVor = 1, armVX = 0, armVZ = 0, armFX = null, armFZ = 0;   // lockerer Gang (18.11.)   // kreis*: in den Kreis einer Station laufen startet sie (16.11.)
   function zurWaage() {
     if (!waage || modus === 'draussen' || waageAktiv || spiegelAktiv) return;
     tipp.classList.add('weg'); karte.classList.remove('offen'); orbit = null;
@@ -1852,9 +1900,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     let x = (e.clientX - mx) / gr, y = (e.clientY - my) / gr; const l = Math.hypot(x, y); sprint = l > 1.12; if (l > 1) { x /= l; y /= l; }   // über den Rand gezogen: rennen
     gehX = x; gehY = y; stickK.style.transform = 'translate(' + x * gr + 'px,' + y * gr + 'px)';
   };
-  stick.addEventListener('pointerdown', (e) => { stickId = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch (x) {} stickSetzen(e); if (selbstGehen()) gang = null; tipp.classList.add('weg'); if (livePlan && livePlan.zuklappen) livePlan.zuklappen(); });
+  stick.addEventListener('pointerdown', (e) => { stickId = e.pointerId; stick.classList.add('an'); try { stick.setPointerCapture(e.pointerId); } catch (x) {} stickSetzen(e); if (selbstGehen()) gang = null; tipp.classList.add('weg'); if (livePlan && livePlan.zuklappen) livePlan.zuklappen(); });
   stick.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) stickSetzen(e); });
-  const stickLos = (e) => { if (e.pointerId !== stickId) return; stickId = null; gehX = gehY = 0; sprint = false; stickK.style.transform = ''; };
+  const stickLos = (e) => { if (e.pointerId !== stickId) return; stickId = null; stick.classList.remove('an'); gehX = gehY = 0; sprint = false; stickK.style.transform = ''; };
   stick.addEventListener('pointerup', stickLos); stick.addEventListener('pointercancel', stickLos); stick.addEventListener('lostpointercapture', stickLos);   // Finger weg, ohne dass ein „pointerup“ kommt: die Figur bleibt stehen
   // Zweiter Joystick, rechts über dem großen Knopf: die Kamera (nur beim Gehen; an der Übung wischt man oder zoomt mit zwei Fingern)
   const kamStick = el('div', 'raum-kamstick'), kamStickK = el('i'); kamStick.append(kamStickK); kamStick.setAttribute('aria-hidden', 'true'); if (!LOOKL) wurzel.append(kamStick);   // seit 16.11. ohne Kamera-Knüppel (Devin: „nur den Beweg-Joystick“), umsehen durch Wischen über das Bild
@@ -2076,7 +2124,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       for (const sx of [-1, 1]) { strich(sx * xr, YD, z0, sx * SCHIENEN_X[1], YD, z); strich(sx * xr, YD, z1, sx * SCHIENEN_X[1], YD, z - FACH); }
     }
     for (const sx of [-1, 1]) strich(sx * (BREITE / 2 - 0.4), YD - 0.03, zAnfang - 0.6, sx * (BREITE / 2 - 0.4), YD - 0.03, zEnde + 0.6, 0.06);   // Lichtbänder an den Längsseiten
-    const belegt = [[halle.spiegel.z, halle.spiegel.laenge / 2 + 0.6], [WAAGE_Z, 1.6], [LOUNGE_Z, 3.2]];   // linke Wand: hier hängen schon Spiegel, Tafeln, Poster, Leuchtschrift
+    const belegt = [...GROSS_Z.map((z) => [z, 1.4]), [halle.spiegel.z, halle.spiegel.laenge / 2 + 0.6], [WAAGE_Z, 1.6], [LOUNGE_Z, 3.2]];   // linke Wand: hier hängen schon Spiegel, Tafeln, Poster, Leuchtschrift
     for (let z = halle.spiegel.z - halle.spiegel.laenge / 2 - 3.2; z > zEnde + 3; z -= FACH) belegt.push([z, 1.6]);
     const xl = -BREITE / 2 + WAND_D / 2 + 0.04;
     for (let z = zAnfang - 1.2; z > zEnde + 1; z -= 1.55) if (!belegt.some(([m, r]) => Math.abs(z - m) < r)) {
@@ -2152,7 +2200,25 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const pflanze = (x, z, w) => { hindernisse.push({ x, z, r: 0.45 }); const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = w; const t = new THREE.Mesh(topfGeo, schwarz); t.position.y = 0.36; const r = new THREE.Mesh(randGeo, goldM); r.rotation.x = Math.PI / 2; r.position.y = 0.72; g.add(t, r, new THREE.Mesh(blattGeo, blattM)); raum.add(g); };
     for (let z = zAnfang - 1.4; z > zEnde + 1; z -= FACH) pflanze(BREITE / 2 - 0.75, z, z);   // an der Glasfront
     for (const dz of [-2.4, 2.4]) pflanze(-BREITE / 2 + 0.75, LOUNGE_Z + dz, dz);   // neben der Lounge
-    for (const sx of [-1, 1]) pflanze(sx * (BREITE / 2 - 0.8), zEnde + 0.9, sx);   // Ecken der Rückwand
+    for (const sx of [-1, 1]) pflanze(sx * (BREITE / 2 - 0.8), zEnde + 0.9, sx);
+    // Stufe 2b (30.11.2026): mehr Grün im Haus, alle neuen Pflanzen instanziert (4 Zeichenaufrufe für alle zusammen, Ebene 2): Agaven und kleine Zimmerpalmen in Töpfen.
+    // Unten an der Wand unter der Galerie und an der Glasfront zwischen den vorhandenen Pflanzen; oben auf der Galerie an der Wand (die Kronen sieht man von unten über dem Geländer).
+    // Unten halten sie Abstand wie die Stützen, nur weiter (Blätter reichen bis rund 1,1 m): Agave 1,2 m, Palme 1,3 m um die Mitte; nichts im Laufweg und in keinem Kreis eines Geräts.
+    if (halle.galerie) {
+      const G = halle.galerie, T = halle.treppe, agaven = [], palmenI = [];   // je [x, y, z, Größe, Drehung]
+      void T;   // Änderung 30.11.: keine Pflanze an der jetzigen Treppe (sie wird in 2c ersetzt)
+      for (const z of [G.zMax - 11.1, G.zMax - 21.1]) if (z > G.zMin + 2 && Math.abs(z - LOUNGE_Z) > 3) agaven.push([-13.15, 0, z, 1.05, z]);
+      for (let z = zAnfang - 4.4 - 2 * FACH; z > zEnde + 3; z -= 2 * FACH) palmenI.push([13.0, 0, z, 1.0, z * 1.3]);
+      for (let z = G.zMax - 5.6; z > G.zMin + 1.5; z -= 9) palmenI.push([-13.1, GAL_Y, z, 0.9, z]);   // oben an der Wand zwischen den großen Postern, der Gang an der Kante bleibt frei
+      const n = agaven.length + palmenI.length, topfI = new THREE.InstancedMesh(topfGeo, schwarz, n), randI = new THREE.InstancedMesh(randGeo, goldM, n);
+      const blattI = new THREE.InstancedMesh(blattGeo, blattM, agaven.length), palmI = new THREE.InstancedMesh(palmenGeo(), palmen.material, palmenI.length);
+      const qp = new THREE.Quaternion(), qRand = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2); let k = 0;
+      const topf = (x, y, z, s, w) => { qp.setFromAxisAngle(Y, w); m4.compose(V(x, y + 0.36 * s, z), qp, V(s, s, s)); topfI.setMatrixAt(k, m4); m4.compose(V(x, y + 0.72 * s, z), qRand, V(s, s, s)); randI.setMatrixAt(k, m4); k++; };
+      agaven.forEach(([x, y, z, s, w], i) => { topf(x, y, z, s, w); qp.setFromAxisAngle(Y, w); m4.compose(V(x, y, z), qp, V(s, s, s)); blattI.setMatrixAt(i, m4); if (y === 0) hindernisse.push({ x, z, r: 1.2 }); });
+      palmenI.forEach(([x, y, z, s, w], i) => { const sp = 1.25 * s; topf(x, y, z, sp, w); qp.setFromAxisAngle(Y, w); m4.compose(V(x, y + 0.72 * sp, z), qp, V(0.3 * s, 0.3 * s, 0.3 * s)); palmI.setMatrixAt(i, m4); if (y === 0) hindernisse.push({ x, z, r: 1.3 }); });
+      for (const me of [topfI, randI, blattI, palmI]) { me.instanceMatrix.needsUpdate = true; me.frustumCulled = false; me.layers.set(2); raum.add(me); }
+      pflanzenTest = { agaven, palmen: palmenI, blattI, palmI };
+    }   // Ecken der Rückwand
     { // Kurzhantel-Ablage rechts vorn (an der Glasfront), zwei Reihen
       const g = new THREE.Group(); g.position.set(BREITE / 2 - 1.5, 0, zAnfang - 8.5); raum.add(g); hindernisse.push({ box: [BREITE / 2 - 1.85, BREITE / 2 - 1.1, zAnfang - 10.8, zAnfang - 6.2] });
       const L = 4.4; for (const sz of [-1, 1]) { block(g, 0.06, 0.78, 0.06, 0.32, 0.39, sz * L / 2, schwarz); block(g, 0.06, 0.78, 0.06, -0.32, 0.39, sz * L / 2, schwarz); }
@@ -2416,7 +2482,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
             const rv = st > 0.01 ? (dx * Math.sin(H) + dz * Math.cos(H)) / st : 1, rs2 = Math.max(0, 1 - rv * rv);
             const fV = !STRAFE ? 1 : rv >= 0 ? rv * rv + rs2 * 0.5 : rv * rv * 0.6 + rs2 * 0.5;
             // Gang 3 (20.11.): immer Sprint, schon ab gut einem Drittel Knüppel-Ausschlag volles Tempo (Devin: „lieber den Sprinten die ganze Zeit anhaben“, die Kunden sollen nicht lange am Handy sitzen)
-            // 27.11. (Strand-Gym Stufe 1): ruhiges Tempo. Knüppel wenig gedrückt = schlendern (1 m/s), ganz gedrückt = zügig gehen (2 m/s); Tasten gehen immer zügig
+            // 27.11. (Strand-Gym Stufe 1): ruhiges Tempo. Knüppel wenig gedrückt = schlendern (halbes Tempo), ganz gedrückt = zügig gehen (JOGG); Tasten gehen immer zügig
             const vZiel = st > 0.01 ? (0.5 + 0.5 * klemme((st - 0.3) / 0.55, 0, 1)) * JOGG * (STRAFE ? 1 : fV) : 0, zx = st > 0.01 ? dx / st * vZiel : 0, zz = st > 0.01 ? dz / st * vZiel : 0;
             gegenEingabe = st > 0.01 && gehV > 0.05 && (dx / st * gehDx + dz / st * gehDz) < -0.3;
             const kv = Math.min(1, dt * (vZiel > gehV ? 9 : 12)); gehVx += (zx - gehVx) * kv; gehVz += (zz - gehVz) * kv; gehV = Math.hypot(gehVx, gehVz);
@@ -2841,7 +2907,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     },
     dreh(w) { kamW = w; kamDreh = null; }, weiter: () => weiter.click(), knopfText: () => weiter.textContent,
     bildzeit(an) { if (an) { bildMess.werte = []; bildMess.an = true; return null; } bildMess.an = false; const w = bildMess.werte.slice().sort((x, y) => x - y); return w.length ? { n: w.length, mittel: w.reduce((s, x) => s + x, 0) / w.length, median: w[w.length >> 1], p90: w[Math.floor(w.length * 0.9)], max: w[w.length - 1] } : null; },
-    haus: () => ({ galerie: halle.galerie, treppe: halle.treppe, wand: WAND, saeulen: saeulenOrte.length, lebenK }), leben: () => letzteL,
+    haus: () => ({ galerie: halle.galerie, treppe: halle.treppe, wand: WAND, saeulen: saeulenOrte.length, lebenK }), leben: () => letzteL, pflanzen: () => pflanzenTest,
     halle: () => ({ breite: BREITE, fach: FACH, zAnfang, zEnde, laenge: LAENGE, tempo: JOGG, figurRand: FIGUR_RAND }), plan: () => (livePlan ? { klein: livePlan.klein } : null), naheZiel: () => naheZiel, kamera: () => ({ x: K.pos.x, y: K.pos.y, z: K.pos.z }),
     zaehler: () => ({ ...zaehler }),
     zustand: () => ({ sL: +schrittL.toFixed(3), vG: +vGlatt.toFixed(2), gv: +gehV.toFixed(2), fa: +fussAusT.toFixed(2), ss: standSchritt ? standSchritt.sd + standSchritt.t.toFixed(2) : '', wl: warLauf, st: +standT.toFixed(2), kw: +kamW.toFixed(4), ow: orbit ? +orbit.w.toFixed(4) : null, or: orbit ? +orbit.r.toFixed(3) : null, erk: !erkKnopf.hidden, erkLauf: !!erkLauf, tipp: letzterTipp }),
