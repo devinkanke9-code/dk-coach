@@ -2442,6 +2442,19 @@
     return plan;
   }
   // Höchstzahl Sätze pro Übung (Daten-Maximum, Einstieg 3, Altersgrenze) und Krafttage pro Woche (Level, Alter)
+  // Trainer-Freigabe gesperrt (30.11.2026): Kommt die Grenze aus der Gesundheit (Beschwerden, Schwangerschaft, Bluthochdruck, Diabetes, Osteoporose, Übergewicht, Ältere)
+  // oder ist der Kunde im Wiedereinstieg, bleibt sie fest. Zurück: Grund als Text, leer = Freigabe möglich. Einsteiger, Wiedereinsteiger-Gruppe ohne OP und Sportler sperren nicht.
+  var FREIGABE_SPERRE = ['schwangerschaft', 'nach_geburt', 'bluthochdruck', 'diabetes_typ2', 'osteoporose', 'rueckenschmerzen_unspezifisch', 'knieprobleme', 'schulterprobleme', 'uebergewicht_adipositas', 'aeltere'];
+  function freigabeSperre(W, kIn) {
+    try {
+      var k = JSON.parse(JSON.stringify(kIn)); k.level = +k.level || 1; k.alter = k.alter != null && k.alter !== '' ? +k.alter : null;
+      var scr = pruefeScreening(W, k), gruppen = ermittleZielgruppen(W, k, scr.zielgruppen);
+      var treffer = arr(gruppen).filter(function (z) { return z && FREIGABE_SPERRE.indexOf(z.id) >= 0; });
+      if (treffer.length) return treffer.map(function (z) { return z.name || z.id; }).join(', ');
+      if (einschraenkungen(W, k, gruppen, scr).we) return 'Wiedereinstieg';
+      return '';
+    } catch (e) { return 'Gesundheits-Check'; }
+  }
   // Trainer-Freigabe aktiv? Dann die Zahl der Krafttage, die der Plan haben soll, sonst 0 (30.11.2026)
   function freigabeKrafttage(W, k) {
     if (!k || !k.krafttage_freigabe) return 0;
@@ -2460,7 +2473,7 @@
   function krafttageGrenze(W, ctx, ohneFreigabe) {
     var sr = (W.regeln && W.regeln.split_regeln) || {};
     var max = sr.max_krafttage_pro_level ? sr.max_krafttage_pro_level[String(ctx.level)] : null;
-    if (!ohneFreigabe && max != null && ctx.kunde && ctx.kunde.krafttage_freigabe) { var tF = Math.min(6, +ctx.kunde.tage || +ctx.kunde.tage_pro_woche || 0); if (tF > max) max = tF; }
+    if (!ohneFreigabe && max != null && ctx.kunde && ctx.kunde.krafttage_freigabe && !freigabeSperre(W, ctx.kunde)) { var tF = Math.min(6, +ctx.kunde.tage || +ctx.kunde.tage_pro_woche || 0); if (tF > max) max = tF; }
     if (ctx.ag && ctx.ag.max_krafttage != null && (max == null || ctx.ag.max_krafttage < max)) max = ctx.ag.max_krafttage;
     return max;
   }
@@ -2699,6 +2712,7 @@
     // eigene Pläne und Vorlagen
     satzGrenze: function (W, kunde) { return satzGrenze(W, kontext(W, kunde)); },
     krafttageGrenze: function (W, kunde, ohneFreigabe) { return krafttageGrenze(W, kontext(W, kunde), ohneFreigabe); },
+    krafttageFreigabeSperre: function (W, kunde) { return freigabeSperre(W, kunde); },
     planUebung: function (W, kunde, u) { return planUebung(W, kontext(W, kunde), u); },
     erlaubteUebungen: function (W, kunde) { var c = kontext(W, kunde); return W.uebungen.filter(function (e) { return uebungErlaubt(e, c).length === 0; }); },
     planNachrechnen: planNachrechnen,
