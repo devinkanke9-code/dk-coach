@@ -2510,12 +2510,16 @@ function fsVerlaufBlatt(name) {
 }
 /* Beispiel-Statistik (25.11.2026, App-Store-Prüfung Punkt 2): Probetrainings im Beispielplan landen nie in der echten Statistik. Damit man (und Apple im Review)
    die Statistik trotzdem ohne eigenen Plan ausprobieren kann, rechnet sie im Beispiel mit erfundenen Trainings der letzten zehn Wochen
-   (Ganzkörper A und B aus dem Beispielplan, langsam schwerer). Nichts davon wird gespeichert, die echte Statistik bleibt unberührt. */
+   (Ganzkörper A und B aus dem Beispielplan, langsam schwerer). Nichts davon wird gespeichert, die echte Statistik bleibt unberührt.
+   30.11.2026: B liegt auf heute (A drei Tage davor). Vorher lagen beide 1 und 4 Tage zurück, montags war die laufende Woche darum leer
+   („In diesem Zeitraum hast du nicht trainiert.“). Das heutige Training liegt vor der aktuellen Uhrzeit, frühestens um Mitternacht. */
 function beispielTrainings() {
-  const p = beispielPlan(), start = [[60, 35, 30, 35, 20, 15, 25], [14, 10, 8, 5]], liste = [];
+  const p = beispielPlan(), start = [[60, 35, 30, 35, 20, 15, 25], [14, 10, 8, 5]], liste = [], jetzt = Date.now();
+  const heuteFrueh = new Date(jetzt); heuteFrueh.setHours(0, 0, 0, 0);
   for (let w = 9; w >= 0; w--) {
-    [[0, 4], [1, 1]].forEach(([ti, vor]) => {
+    [[0, 3], [1, 0]].forEach(([ti, vor]) => {
       const t = p.t[ti], tag = new Date(); tag.setHours(17, 30, 0, 0); tag.setDate(tag.getDate() - vor - 7 * w);
+      if (w === 0 && vor === 0) tag.setTime(Math.max(heuteFrueh.getTime(), Math.min(tag.getTime(), jetzt - 90 * 60000)));
       const stufe = 9 - w, s = tag.getTime();
       liste.push({ s, e: s + (t.m || 45) * 60000, n: t.n, u: t.u.map((u, j) => {
         const grund = start[ti][j] || 10, schritt = grund >= 20 ? 2.5 : 1, kg = grund + schritt * Math.floor(stufe / 2);

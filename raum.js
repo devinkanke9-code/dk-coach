@@ -26,13 +26,14 @@ const PR_TUER_X = BREITE / 2 - 4.8, PR_TUER_Z = 3.4, PR_TUER_W = -Math.PI / 2 + 
 const frei = (rich, ab, von, bis) => (rich > 1e-9 ? (bis - ab) / rich : rich < -1e-9 ? (von - ab) / rich : Infinity);   // wie viele Schritte in Richtung rich man von ab aus kommt, bis die Grenze von oder bis erreicht ist
 
 // Maße der Halle für n Stationen. innen = Innenseiten der Wände, kasten = wo die Kamera sein darf (RAND Abstand zu jeder Wand, 0,2 m unter der Decke)
-export function hallenMass(n) {
+const WAND_STD = WAND, WAND_PR = 7.6;   // 29.11.2026 (Devin: „den Raum erhöhen“): Der PR-Raum ist höher als die Halle (nie niedriger, falls die Halle einmal höher wird)
+export function hallenMass(n, wand = WAND) {
   const zStart = 3.6, zAnfang = zStart + 3.4, zStation = (i) => -2 - i * FACH, zEnde = zStation(Math.max(1, n) - 1) - ENDE_ABSTAND;
   const innen = { xMin: -BREITE / 2 + WAND_D / 2, xMax: BREITE / 2 - WAND_D / 2, zMin: zEnde + WAND_D / 2, zMax: zAnfang - WAND_D / 2 };
-  return { n, breite: BREITE, wand: WAND, fach: FACH, seiteX: SEITE_X, stationR: STATION_R, rand: RAND, orbitY: [ORBIT_Y_MIN, ORBIT_Y_MAX], tuerB: TUER_B, tuerH: TUER_H, figurRand: FIGUR_RAND, terrasse: TERRASSE, waage: { x: WAAGE_X, z: WAAGE_Z, r: WAAGE_R }, spiegel: { x: SPIEGEL_X, z: SPIEGEL_Z, r: SPIEGEL_R, laenge: SPIEGEL_LAENGE, w: SPIEGEL_W },
+  return { n, breite: BREITE, wand, fach: FACH, seiteX: SEITE_X, stationR: STATION_R, rand: RAND, orbitY: [ORBIT_Y_MIN, ORBIT_Y_MAX], tuerB: TUER_B, tuerH: TUER_H, figurRand: FIGUR_RAND, terrasse: TERRASSE, waage: { x: WAAGE_X, z: WAAGE_Z, r: WAAGE_R }, spiegel: { x: SPIEGEL_X, z: SPIEGEL_Z, r: SPIEGEL_R, laenge: SPIEGEL_LAENGE, w: SPIEGEL_W },
     zStart, zAnfang, zEnde, zStation, laenge: zAnfang - zEnde, zMitte: (zAnfang + zEnde) / 2,
     stationX: (i) => (i % 2 === 0 ? -SEITE_X : SEITE_X), stationWinkel: (i) => (i % 2 === 0 ? Math.PI / 2 - 0.38 : -Math.PI / 2 + 0.38),
-    innen, kasten: { xMin: innen.xMin + RAND, xMax: innen.xMax - RAND, zMin: innen.zMin + RAND, zMax: innen.zMax - RAND, yMin: 0.3, yMax: WAND - 0.2 } };
+    innen, kasten: { xMin: innen.xMin + RAND, xMax: innen.xMax - RAND, zMin: innen.zMin + RAND, zMax: innen.zMax - RAND, yMin: 0.3, yMax: wand - 0.2 } };
 }
 // Kamera in der Halle halten: Der Arm von von (Figur oder Mitte der Station) zur gewünschten Kamera zu wird kürzer, wo er an eine Wand stößt (gleiche Richtung), und die Höhe bleibt unter der Decke.
 // Steht von selbst draußen (Figur vor der Tür), wird die Kamera in den Kasten geschoben. So geht sie nie durch eine Wand und nie nach draußen.
@@ -340,6 +341,9 @@ function spiegelFlaeche(THREE, breite, hoehe, opt) {
 
 // pr (optional): Die Halle ist der PR-Raum. { rang, titel, level, ausgang }, die Übungen tragen scheiben und wert. prTuer (optional): Im Gym steht die Tür zum PR-Raum, der Aufruf kommt, wenn die Figur durch ist. abTuer: Die Figur kommt gerade aus dem PR-Raum zurück.
 export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStationWeg, beiZu, spieler, status, pr, prTuer, abTuer, test, beiSchwach }) {   // beiSchwach(ms) (optional, 27.11.): das Gerät ist für das Gym zu langsam, die App wechselt zu „Nur mein Plan“   // status (optional): liefert den Spielstand für die Waage im Eingang; ohne ihn gibt es keine Waage
+  // 29.11.2026 (Devin: „beim PA-Raum die Kamerasicht, wenn du reinkommst, besser machen … den Raum erhöhen … genauso wie beim wo du deinen Trainingsplan siehst, normal bewegen“):
+  // Der PR-Raum ist höher (WAND gilt ab hier je Raum) und hat Kamera und Steuerung wie die Halle (PRK). Plan, Karte, Statuen und Einführung der Halle bleiben nur in der Halle (LIVE).
+  const WAND = pr ? Math.max(WAND_PR, WAND_STD) : WAND_STD, PRK = !!pr;
   const LIVE = !pr;   // Live-Gym: frei laufen (WASD, Maus, zwei Knüppel), Anzeige wie im Spiel, Einrichtung der Vorlage
   const SELBST = !STILL;   // 27.11.2026 (Strand-Gym Stufe 1): selbst laufen, kein Springen und kein Hinlaufen per Antippen (bei „Bewegung reduzieren“ bleibt der direkte Weg)
   const LOOKL = true;   // Look der Vorlage (Farben, Marmor mit Spiegelung, Glasdach, Schein, Qualitätsstufen) seit 10.11. nachts auch im PR-Raum; dort bleiben orangenes Licht, Gummiplatten und Scheiben
@@ -355,7 +359,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const kopf = el('div', 'raum-kopf'), kopfT = el('b', null, titel || 'Dein Gym heute'), kopfS = el('span', 'raum-stand');
   const punkte = el('div', 'raum-punkte'); if (!pr) uebungen.forEach(() => punkte.append(el('i')));
   const kopfText = el('div', 'raum-kopftext'); kopfText.append(kopfT, kopfS); kopf.append(zu, kopfText, punkte);
-  const tipp = el('div', 'raum-tipp', pr ? (LOOKL ? 'Lauf in den Kreis eines Geräts und trag deinen PR ein' : 'Geh zu einem Gerät und trag deinen PR ein') : spieler ? 'Knüppel: laufen · Wischen: Kamera' + (status ? ' · Waage: Status' : '') : 'Station' + (status ? ', Waage' : '') + ' oder Spiegel antippen · Knüppel: selbst laufen');
+  const tipp = el('div', 'raum-tipp', pr ? (matchMedia('(pointer: coarse)').matches ? 'Knüppel: laufen · Wischen: umsehen · Kreis am Gerät: PR eintragen' : 'WASD: laufen · Maus ziehen: umsehen · Kreis am Gerät: PR eintragen') : spieler ? 'Knüppel: laufen · Wischen: Kamera' + (status ? ' · Waage: Status' : '') : 'Station' + (status ? ', Waage' : '') + ' oder Spiegel antippen · Knüppel: selbst laufen');
   const stick = el('div', 'raum-stick'), stickK = el('i'); stick.append(stickK); stick.setAttribute('aria-hidden', 'true');
   const weiter = el('button', 'raum-weiter'); weiter.type = 'button';
   const unten = el('div', 'raum-unten'); unten.append(stick, weiter);
@@ -410,7 +414,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const lichter = szene.children.filter((o) => o.isDirectionalLight);
   let kameraLicht = null;   // eigener Charakter: warmes Licht aus Richtung der Kamera, so stimmt der Hautton von jeder Seite
   if (spieler) { kameraLicht = new THREE.DirectionalLight(0xfff0e4, GOLD ? 1.1 : 0.6); szene.add(kameraLicht); }
-  const halle = hallenMass(uebungen.length);
+  const halle = hallenMass(uebungen.length, WAND);
   szene.fog = new THREE.Fog(P.himmelHorizont,Math.max(70, halle.laenge + 30), 520 + halle.laenge);
   // Geräte passend zum Raum
   const gm = a.geraete;
@@ -1161,7 +1165,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     if (Math.abs(a.kamera.fov - K.fov) > 0.01) { a.kamera.fov = K.fov; a.kamera.updateProjectionMatrix(); }
   };
   const verfolgen = () => {
-    if (LIVE) {
+    if (LIVE || PRK) {   // PR-Raum (29.11.): dieselbe Kamera wie in der Halle, auch mit eigenem Charakter
       const k = folgeKamera(halle, F, kamW, kamZ, 'live', kamNick), p = V(k.pos.x, k.pos.y, k.pos.z);
       // Live-Gym (Devin: „Kamera wie im Spiel … geht nie durch Wände oder Geräte“): Steht zwischen Figur und Kamera ein Gerät, Möbel oder eine Statue (unter 2,6 m Höhe), rückt die Kamera davor heran
       const dx = p.x - F.x, dz = p.z - F.z, L = Math.hypot(dx, dz); let frei = 1;
@@ -1305,6 +1309,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const erkFlaeche = el('div', 'raum-erklaer'); erkFlaeche.style.cssText = 'position:absolute;left:0;top:0;right:0;height:0;pointer-events:none;z-index:6';
   const erkKnopf = el('button', 'erklaer-knopf'), erkWelle = el('span', 'ek-welle'); erkWelle.setAttribute('aria-hidden', 'true'); erkKnopf.type = 'button'; erkKnopf.hidden = true; erkKnopf.style.pointerEvents = 'auto'; erkKnopf.style.bottom = '14px'; erkKnopf.append(erkWelle, 'Coach DK erklärt');
   const drehHinweis = el('div', null, ''); drehHinweis.setAttribute('aria-hidden', 'true'); drehHinweis.style.cssText = 'position:absolute;left:50%;bottom:76px;transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;padding:8px 14px;border-radius:999px;font-size:13px;text-align:center;background:var(--live-glas,rgba(14,14,18,.72));color:var(--live-text,#F5F1E7);border:1px solid var(--live-rand,rgba(232,196,104,.28));opacity:0;transition:opacity .3s;pointer-events:none';
+  // 29.11.2026: buehne.css gibt .erklaer-knopf „display: inline-flex“, das schlug das hidden-Attribut: Nach „Zurück“ vom Gerät blieb „Coach DK erklärt“ stehen (PR-Raum und Halle). Jetzt versteckt hidden ihn wirklich
+  Object.defineProperty(erkKnopf, 'hidden', { configurable: true, get() { return this.style.display === 'none'; }, set(v) { this.style.display = v ? 'none' : ''; } }); erkKnopf.hidden = true;
   erkFlaeche.append(drehHinweis, erkKnopf); wurzel.append(erkFlaeche); erkAn = true;
   const erkHoehe = () => {   // Fläche über der Karte, aus dem Layout (nicht aus der laufenden Bewegung der Karte): Karte unten = nur ihr Kopf zählt
     const offenK = karte.classList.contains('offen'), unten = karte.classList.contains('unten'), blick = parseFloat(karte.style.getPropertyValue('--raum-blick')) || 64;
@@ -1741,7 +1747,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     else if (modus === 'gehen' || modus === 'lauf') {   // Live-Gym: ziehen = umsehen und drehen (wie im Spiel: Finger oder Maus nach rechts = nach rechts drehen, nach oben = nach oben sehen); Zoom mit Mausrad oder zwei Fingern
       const maus = e.pointerType === 'mouse';
       kamHand = performance.now(); kamDreh = null; kamW -= dx * (maus ? 0.005 : 0.0065);
-      if (LIVE) kamNick = klemme(kamNick - dy * (maus ? 0.003 : 0.004), -0.6, 1); else kamZ = klemme(kamZ + dy * 0.004, 0.55, 2.3);
+      if (LIVE || PRK) kamNick = klemme(kamNick - dy * (maus ? 0.003 : 0.004), -0.6, 1); else kamZ = klemme(kamZ + dy * 0.004, 0.55, 2.3);   // PR-Raum (29.11.): nach oben und unten sehen wie in der Halle (vorher zoomte es)
       tipp.classList.add('weg');
     }
   });
@@ -2296,7 +2302,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
             } else { F.x += dx / l * rest; F.z += dz / l * rest; zielH = Math.atan2(dx, dz); rest = 0; }
           }
           // Weg zum Gerät (antippen) geht die Figur selbst: dann dreht die Kamera weich hinter sie (hat man eben selbst gedreht, 1,5 s nicht)
-          if (STRAFE && LIVE && modus === 'lauf' && performance.now() - kamHand > 1500) kamW += winkelDiff(kamW, H + Math.PI) * (1 - Math.exp(-dt * 1.8));
+          if (STRAFE && (LIVE || PRK) && modus === 'lauf' && performance.now() - kamHand > 1500) kamW += winkelDiff(kamW, H + Math.PI) * (1 - Math.exp(-dt * 1.8));
           bewegt = gang ? (gang.tempo || TEMPO) / TEMPO : 1;
         } else if (modus === 'gehen' && (gehX || gehY || (LOOKL && gehV > 0.02))) {
           const sin = Math.sin(kamW), cos = Math.cos(kamW), st = Math.hypot(gehX, gehY);
@@ -2574,7 +2580,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       K.pos.lerp(z.pos, k); K.blick.lerp(z.blick, k); K.fov += (z.fov - K.fov) * k;
     } else if (modus !== 'draussen' || gang) {
       if (modus === 'gehen' || modus === 'lauf') {   // Kamera-Joystick: rechts und links dreht die Kamera, oben und unten hebt und senkt den Blick (ohne Finger geht der Blick weich zurück)
-        if (kamStickX || kamStickY) { kamW -= kamStickX * 1.9 * dt; kamNick = klemme(kamNick - kamStickY * 1.6 * dt, LIVE ? -0.6 : -0.3, 1); } else if (kamNick && !LIVE) kamNick -= kamNick * (1 - Math.exp(-dt * 1.6));   // Live-Gym: der Blick bleibt, wie man ihn gestellt hat
+        if (kamStickX || kamStickY) { kamW -= kamStickX * 1.9 * dt; kamNick = klemme(kamNick - kamStickY * 1.6 * dt, LIVE || PRK ? -0.6 : -0.3, 1); } else if (kamNick && !(LIVE || PRK)) kamNick -= kamNick * (1 - Math.exp(-dt * 1.6));   // Live-Gym: der Blick bleibt, wie man ihn gestellt hat
         if (kamDreh != null) {   // Weg zeigen (27.11.): die Kamera dreht weich zum Ziel, der Blick geht wieder geradeaus
           const d = winkelDiff(kamW, kamDreh), k = STILL ? 1 : 1 - Math.exp(-dt * 5); kamW += d * k; if (kamNickZiel != null) kamNick += (kamNickZiel - kamNick) * k;
           if (Math.abs(d) < 0.01) { kamDreh = null; kamNickZiel = null; }
@@ -2637,7 +2643,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   wegU.bis.value = 0;
   const ausPr = !!(abTuer && prT);   // zurück aus dem PR-Raum: Die Figur steht vor der Tür, ohne Einzug
   if (ausPr) { frei(prT.vorn, prT.raus); if (STRAFE) kamW = H + Math.PI; modusSetzen('gehen'); const z = verfolgen(); K.pos.copy(z.pos); K.blick.copy(z.blick); K.fov = z.fov; tipp.classList.add('weg'); einstiegLaeuft = false; tuerEin = tuerEinZiel = 1; }
-  else if (LIVE) { frei(V(0, 0, zStart - 5.2), Math.PI); if (STRAFE) kamW = 0; modusSetzen('gehen'); einstiegLaeuft = false; tuerEin = tuerEinZiel = 1; const z = verfolgen(); K.pos.copy(z.pos); K.blick.copy(z.blick); K.fov = z.fov; }   // Live-Gym: man steht gleich in der Halle, hinter der Figur
+  else if (LIVE || PRK) { frei(V(0, 0, zStart - 5.2), Math.PI); if (STRAFE) kamW = 0; modusSetzen('gehen'); einstiegLaeuft = false; tuerEin = tuerEinZiel = 1; const z = verfolgen(); K.pos.copy(z.pos); K.blick.copy(z.blick); K.fov = z.fov; }   // Live-Gym: man steht gleich in der Halle, hinter der Figur
   else { if (spieler) F.z = zAnfang + 0.3; frei(F, Math.PI); }
   a.figur.gruppe.visible = true;
   legeKamera();
@@ -2681,7 +2687,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   }
   if (ausPr) pop('Zurück im', 'Gym');
   else pop(pr ? 'Willkommen im' : spieler ? 'Dein Charakter' : 'Dein Gym heute', pr ? 'PR-Raum' : (spieler && spieler.name) || titel || 'Training');
-  if (ausPr || LIVE) { /* er steht schon da */ }
+  if (ausPr || LIVE || PRK) { /* er steht schon da (PR-Raum seit 29.11. auch: gleich drinnen hinter der Figur, mit Blick auf die Geräte und den Rang) */ }
   else if (spieler) {
     popEl.style.top = '70%'; setTimeout(() => { popEl.style.top = ''; }, 1600);   // das Gesicht bleibt frei
     // Der Einstieg zeigt ihn von vorn. Bei „Bewegung reduzieren“ geht es ohne Fahrt gleich los
