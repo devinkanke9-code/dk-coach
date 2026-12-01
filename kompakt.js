@@ -176,6 +176,7 @@
     if (er.hand && er.hand.pro_mahlzeit) { var p = er.hand.pro_mahlzeit; e.hd = { e: p.eiweiss, g: p.gemuese, k: p.kohlenhydrate, f: p.fett, m: er.hand.mahlzeiten }; if (er.hand.anpassen) e.hd.a = er.hand.anpassen; }
     // Essen in der App (26.11.2026): ju = unter 18 (dann nur Teller, kein Zählen), zf = Devin hat Zählen trotzdem freigegeben (nur zum Bedarf, nie mit Minus)
     if (kunde.alter != null && kunde.alter !== '' && +kunde.alter < 18) e.ju = 1;
+    if (kunde.alter != null && kunde.alter !== '' && isFinite(+kunde.alter) && +kunde.alter >= 18) e.vj = 1;   // volljährig (Stufe 2g, Devin 30.11.: „Ja, Zeichen im Plan“): Sauna-Uhr im Gym nur ab 18. Nicht er: er ist schon der Energiebedarf (kcal)
     if (kunde.essen_zaehlen_frei === true) e.zf = 1;
     return e;
   }
@@ -207,6 +208,7 @@
       if (['e', 'g', 'k', 'f'].every(function (s) { return s in hd; })) aus.hd = hd;
     }
     if (e.ju === 1) aus.ju = 1;   // unter 18 (26.11.2026, Essen)
+    if (e.vj === 1 && e.ju !== 1) aus.vj = 1;   // volljährig (Stufe 2g, Sauna-Uhr); nie zusammen mit ju
     if (e.zf === 1) aus.zf = 1;   // Zählen von Devin freigegeben
     return aus;
   }

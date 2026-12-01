@@ -296,7 +296,7 @@ function aktuelleWoche(p) {
 const tauschKey = (p) => 'dk_tausch_' + p.id;
 function tauschLaden(p) { const t = speicher.lies(tauschKey(p), null); return t && t.d === p.d && t.m ? t.m : {}; }
 function mitWechsel(p) {
-  if (!p || p.id === 'beispiel' || !konten()[p.id] || !p.t.some((t) => t.u.some((u) => u.a))) return p;
+  if (!p || (p.id !== 'beispiel' && !konten()[p.id]) || !p.t.some((t) => t.u.some((u) => u.a))) return p;   // Stufe 2g: Beispiel durchlassen (Tausch zeigen, Devin 01.12.)
   const w = aktuelleWoche(p), pins = tauschLaden(p), wf = p.wf || [];
   return Object.assign({}, p, { fokus: wf.length ? wf[w % wf.length] : '', t: p.t.map((t, ti) => {
     const wahl = t.u.map((roh) => {
@@ -717,6 +717,7 @@ function uebungZeigen(id) {   // 27.11.2026: Übung nach ID aus allen Trainings 
 function beispielEnde() {
   const plaene = speicher.lies('dk_plaene', {}); delete plaene.beispiel; speicher.schreib('dk_plaene', plaene);
   if (speicher.lies('dk_aktiv', null) === 'beispiel') speicher.schreib('dk_aktiv', null);
+  try { localStorage.removeItem('dk_tausch_beispiel'); } catch (e) { /* ohne Speicher nichts zu tun */ }   // Stufe 2g (01.12.2026): ein Tausch im Beispiel (auch über das Feedback-Blatt) bleibt nach „Beispiel beenden“ nicht liegen
   if (LAUF && LAUF.plan === 'beispiel') { LAUF = null; laufSichern(); }
   S.tagWahl = null; S.ansicht = 'heute'; zeichne(); window.scrollTo(0, 0);
 }
@@ -1248,11 +1249,12 @@ function analyseAnsicht() {
 // Beispielplan (Redesign 24.11.2026): dieselben Daten für die Planvorschau auf der Startseite und die Demo. Heute ist immer ein Trainingstag,
 // das zweite Training drei Tage später (vorher fest Mo und Do: dienstags sah man einen Ruhetag und einen verpassten Montag).
 function beispielPlan() {
-  const t = (n, m, u) => ({ n, m, u: u.map(([i, s, w, r, p]) => ({ i, s, w, r, p })) });
+  const t = (n, m, u) => ({ n, m, u: u.map(([i, s, w, r, p, a]) => (a && a.length ? { i, s, w, r, p, a } : { i, s, w, r, p })) });
+  const ersatz = (...k) => k.filter((x) => UEBUNGEN[x] && UEBUNGEN[x].a).map((i) => ({ i, w: [10, 12], r: [2, 3], p: [90, 120] }));   // Stufe 2g: Tausch im Beispiel zeigen, nur Übungen mit 3D
   const ids = Object.keys(UEBUNGEN);
   const nimm = (...k) => k.find((x) => UEBUNGEN[x]) || ids[0];
   const p = { v: 1, id: 'beispiel', n: 'Beispiel', z: 'muskelaufbau', l: 2, s: 'Ganzkörper 2×', d: isoHeute(), importiert: isoHeute(), w: ['e', 'a', 'a', 'a', 'a', 'd'], ft: [heuteIndex(), (heuteIndex() + 3) % 7].sort((x, y) => x - y),
-    t: [t('Ganzkörper A', 50, [[nimm('beinpresse'), 3, [10, 12], [2, 3], [90, 120]], [nimm('latzug_breit'), 3, [10, 12], [2, 3], [90, 120]], [nimm('brustpresse_maschine'), 3, [10, 12], [2, 3], [90, 120]], [nimm('kabelrudern_sitzend'), 3, [10, 12], [2, 3], [90, 120]], [nimm('butterfly_maschine'), 2, [12, 15], [2, 3], [60, 90]], [nimm('trizepsdruecken_kabel'), 2, [12, 15], [2, 3], [60, 90]], [nimm('bauchmaschine_crunch'), 2, [12, 15], [2, 3], [60, 90]]]),
+    t: [t('Ganzkörper A', 50, [[nimm('beinpresse'), 3, [10, 12], [2, 3], [90, 120], ersatz('hackenschmidt_kniebeuge', 'beinstrecker')], [nimm('latzug_breit'), 3, [10, 12], [2, 3], [90, 120], ersatz('latzug_eng_neutral')], [nimm('brustpresse_maschine'), 3, [10, 12], [2, 3], [90, 120]], [nimm('kabelrudern_sitzend'), 3, [10, 12], [2, 3], [90, 120]], [nimm('butterfly_maschine'), 2, [12, 15], [2, 3], [60, 90]], [nimm('trizepsdruecken_kabel'), 2, [12, 15], [2, 3], [60, 90]], [nimm('bauchmaschine_crunch'), 2, [12, 15], [2, 3], [60, 90]]]),
       t('Ganzkörper B', 45, [[nimm('kh_rumaenisches_kreuzheben'), 3, [8, 12], [2, 3], [90, 120]], [nimm('kurzhantel_schulterdruecken_sitzend'), 3, [8, 12], [2, 3], [90, 120]], [nimm('split_squat'), 2, [8, 12], [2, 3], [90, 120]], [nimm('kurzhantel_seitheben'), 2, [12, 15], [2, 3], [60, 90]]])],
     // Status „Deine Ernährung“ (23.11.2026): erfundene Nährwerte im Format von Feld e (kompakt.js), Mann mit 80 kg, Muskelaufbau
     e: { v: 1, kc: 2900, er: 2640, ar: 'p', jk: 33, ew: [128, 176], ek: [1.6, 2.2], eb: 80, ft: 95, fm: 64, kh: 360, tr: 1410, kg: 80,
@@ -2469,10 +2471,12 @@ function laufTauschen(i, slot, neuId) {
   LAUF.uebungen[i] = neu;
   LAUF.getauscht = neu.id === slot.id ? null : { i, von: alt.name, zu: neu.name, vonId: alt.id };
   if (i === LAUF.ue && LAUF.phase === 'satz') { LAUF.seit = Date.now(); LAUF.entwurf = null; }
+  LAUF.vor = [];   // Stufe 2g: Ein Tausch ist ein neuer Schritt, „Vor ›“ holt danach keine alte Pause mit der alten Übung
   TM.tausch = false; TM.tauschNaechste = false; laufSichern();
   toast(neu.id === slot.id ? 'Wieder wie im Plan: ' + neu.name : 'Nur heute: ' + neu.name);
   timerZeigen();
   if (TM.el) TM.el.scrollTop = 0;   // die Bestätigung steht oben
+  const kartenRolle = TM.gym && TM.el && TM.el.closest('.raum-inhalt'); if (kartenRolle) kartenRolle.scrollTop = 0;   // Stufe 2g: im Gym rollt die Karte, nicht TM.el
 }
 // „Rückgängig“: zurück zu der Übung, die vor dem Tausch dran war
 function laufTauschZurueck() {
@@ -2484,6 +2488,8 @@ function laufTauschZurueck() {
 function tauschHinweis(i) {
   const g = LAUF.getauscht;
   if (!g || g.i !== i || !LAUF.uebungen[i] || LAUF.uebungen[i].log.length) return null;
+  if (TM.gym) return h('div', { class: 'tm-karte tm-getauscht', role: 'status', style: 'display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px' },   // Stufe 2g: im Gym eine kurze Zeile, damit Satz, Ziel und Uhr ohne Rollen zu sehen sind
+    h('small', { class: 'tm-label', style: 'margin:0', text: 'Nur heute getauscht' }), h('button', { class: 'knopf text klein', type: 'button', onclick: laufTauschZurueck, text: 'Rückgängig' }));
   return h('div', { class: 'tm-karte tm-getauscht', role: 'status' },
     h('small', { class: 'tm-label', text: 'Nur heute getauscht' }),
     h('p', null, 'Statt ', h('b', { text: g.von }), ' jetzt ', h('b', { text: g.zu }), '. Gleicher Muskel, gleiche Sätze. Dein Plan bleibt, wie er ist.'),
@@ -3041,7 +3047,7 @@ function timerLaeuft() {
   }
   if (pause || letzter) {
     const s = u.log[u.log.length - 1];
-    const kg = h('input', { class: 'eingabe', id: 'tm-kg', inputmode: 'decimal', autocomplete: 'off', placeholder: '–', value: s.kg, 'aria-label': 'Gewicht in kg', oninput: (e) => eintragen('kg', e.target.value) });
+    const kg = h('input', { class: 'eingabe', id: 'tm-kg', inputmode: 'decimal', autocomplete: 'off', placeholder: '–', value: s.kg == null ? '' : String(s.kg).replace('.', ','), 'aria-label': 'Gewicht in kg', oninput: (e) => eintragen('kg', e.target.value) });
     const wdh = h('input', { class: 'eingabe', id: 'tm-wdh', inputmode: 'numeric', autocomplete: 'off', placeholder: '–', value: s.wdh, 'aria-label': u.sek ? 'Gehalten in Sekunden' : 'Wiederholungen', oninput: (e) => eintragen('wdh', e.target.value) });
     // Kunden-Test 22.11.2026: Das Eintragen lag unter dem großen Pause-Ring, auf dem Handy erst nach Scrollen sichtbar, und niemand wusste,
     // dass es sich von selbst speichert. Jetzt steht es direkt unter den Werten, mit dem Satz dazu.
@@ -3104,7 +3110,7 @@ function timerLaeuft() {
   if (TM.frage) teile.push(h('div', { class: 'tm-frage' }, h('p', { text: 'Training jetzt beenden? Die fertigen Sätze bleiben gespeichert.' }),
     h('div', { class: 'tm-zwei' }, h('button', { class: 'knopf', type: 'button', onclick: () => { TM.frage = false; timerZeigen(); }, text: 'Weitermachen' }),
       h('button', { class: 'knopf', type: 'button', style: 'border-color:var(--stopp);color:var(--stopp)', onclick: () => laufBeenden('abgebrochen'), text: 'Beenden' }))));
-  else teile.push(h('button', { class: 'knopf text tm-ende', type: 'button', onclick: () => { TM.frage = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-frage'); if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Training vorzeitig beenden' }));
+  else teile.push(h('button', { class: 'knopf text tm-ende', type: 'button', onclick: () => { TM.frage = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-frage'), sc = x && TM.gym && x.closest('.raum-inhalt'); if (sc) sc.scrollTop += x.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; else if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Training vorzeitig beenden' }));
   return teile;
 }
 function timerFertig() {

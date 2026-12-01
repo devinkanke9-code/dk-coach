@@ -80,7 +80,9 @@ export function saunaErwachsen(lies) {
   const pid = lies('dk_aktiv'), pl = pid && (lies('dk_plaene') || {})[pid];
   if (pl && pl.e && pl.e.ju === 1) return false;
   const da = alter.filter((x) => x != null);
-  return da.length > 0 && da.every((x) => x >= 18);
+  if (da.some((x) => x < 18)) return false;   // Stufe 2g: irgendwo unter 18 = keine Uhr (das Strengere gilt, auch gegen das Zeichen im Plan)
+  if (pl && pl.e && pl.e.vj === 1) return true;   // Stufe 2g: Zeichen „volljährig“ im Plan (kompakt.js setzt e.vj nur bei bekanntem Alter ab 18)
+  return da.length > 0;
 }
 export function saunaFest(sa, y0, x, y, z, m, glas) {
   const box = (x0, x1, y1a, y1b, z0, z1) => x > x0 - m && x < x1 + m && y > y0 + y1a - m && y < y0 + y1b + m && z > z0 - m && z < z1 + m;
