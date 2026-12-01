@@ -2366,6 +2366,7 @@ function gymAusLink() {
 }
 function gymStation(i, ort) {
   const u = LAUF.uebungen[i];
+  if (LAUF.ue !== i) LAUF.entwurf = null;   // Stufe 2f (Fund aus 2e): Getipptes gilt nur für die Station, an der es getippt wurde; „Zurück zum Satz“ an dieselbe Station behält es
   LAUF.ue = i; LAUF.satz = Math.min(u.log.length, u.saetze - 1); LAUF.phase = 'satz'; LAUF.seit = Date.now(); LAUF.uebungFertig = false;
   TM.gym = ort; TM.frage = false; laufSichern(); timerZeigen();
 }
@@ -2432,12 +2433,12 @@ function laufEintrag(p, roh) {
   if (z && z.art === 'tausch') e.tg = (UEBUNGEN[z.orig.i] || {}).n || z.orig.i;
   return e;
 }
-// Tausch mitten im Training: nur solange die Übung noch keinen Satz hat. Im 3D-Gym nicht, dort steht die Station schon.
+// Tausch mitten im Training: nur solange die Übung noch keinen Satz hat. Seit Stufe 2f auch im 3D-Gym (Devin: „Ja, im Gym auch“): Die Station stellt sich in der Halle um (raum.js stationTauschen).
 // i: welche Übung des Trainings (Standard: die aktuelle; in der Pause auch die nächste)
 function laufSlot(i) {
   if (i == null) i = LAUF.ue;
   const e = LAUF.uebungen[i];
-  if (TM.gym || !e || e.log.length) return null;
+  if (!e || e.log.length) return null;
   const p = aktiverPlan(), roh = p && p.id === LAUF.plan && (p.t[LAUF.tagNr - 1] || { u: [] }).u[i];
   return roh && roh.z ? uebung(roh) : null;
 }
@@ -3028,7 +3029,7 @@ function timerLaeuft() {
   } else {
     teile.push(h('div', { class: 'tm-titel' }, h('p', { class: 'leise klein', text: 'Übung ' + (LAUF.ue + 1) + ' von ' + LAUF.uebungen.length }),
       h('h1', { class: 'tm-name', text: u.name }), satzPunkte(u, pause || letzter ? -1 : LAUF.satz)));
-    // Geführter Einstieg (30.11.2026): die 3D-Erklärung der aktuellen Übung, „Zurück zum Satz“ führt an dieselbe Stelle. Im Gym zeigt die Station die Übung (raum.js, Sitzung WELT)
+    // Geführter Einstieg (30.11.2026): die 3D-Erklärung der aktuellen Übung, „Zurück zum Satz“ führt an dieselbe Stelle. Seit Stufe 2e auch an der Station im Gym: Das Blatt liegt über dem Gym, das so lange nicht rechnet (raum.js)
     if ((UEBUNGEN[u.id] || {}).a) teile.push(h('button', { class: 'knopf klein tm-ansehen', type: 'button', 'aria-haspopup': 'dialog', onclick: uebungAnsehen, text: 'Übung ansehen' }));
     teile.push(h('div', { class: 'tm-werte' },
       h('div', null, h('small', { text: 'Satz' }), h('b', { text: Math.min(LAUF.satz + 1, u.saetze) + ' / ' + u.saetze })),
@@ -3083,7 +3084,7 @@ function timerLaeuft() {
     if (u.vorsicht) info.push(h('p', { class: 'tm-tipp' }, h('b', { text: 'Vorsicht ' }), u.vorsicht));
     // Satz speichern (24.11.2026): Gewicht und Wiederholungen direkt über dem Knopf, beides mit dem Daumen erreichbar, auch bei offener Tastatur (klebt unten)
     const ew = LAUF.entwurf || {}, vorKg = u.log.length ? u.log[u.log.length - 1].kg : (vor && vor[0] != null ? String(vor[0]) : '');
-    const kgFeld = h('input', { class: 'eingabe zahl', id: 'tm-kg', inputmode: 'decimal', autocomplete: 'off', enterkeyhint: 'next', placeholder: '–', value: ew.kg != null ? ew.kg : (vorKg || ''), 'aria-label': 'Gewicht in kg',
+    const kgFeld = h('input', { class: 'eingabe zahl', id: 'tm-kg', inputmode: 'decimal', autocomplete: 'off', enterkeyhint: 'next', placeholder: '–', value: String(ew.kg != null ? ew.kg : (vorKg || '')).replace('.', ','), 'aria-label': 'Gewicht in kg',
       oninput: (e) => entwurfSetzen('kg', e.target.value), onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); const w = document.getElementById('tm-wdh'); if (w) w.focus(); } } });
     if (ew.kg == null && vorKg) entwurfSetzen('kg', vorKg);
     const wdhFeld = h('input', { class: 'eingabe zahl', id: 'tm-wdh', inputmode: 'numeric', autocomplete: 'off', enterkeyhint: 'done', placeholder: u.dosis.replace(/ Wdh$/, ''), value: ew.wdh || '', 'aria-label': u.sek ? 'Gehalten in Sekunden' : 'Wiederholungen',
@@ -3094,8 +3095,10 @@ function timerLaeuft() {
       TM.fehler ? h('p', { class: 'tm-fehler', role: 'alert', text: TM.fehler }) : h('p', { class: 'leise klein tm-speichert', text: 'Was du nicht weißt, lässt du leer.' }),
       speichernKnopf));
     const w = laufWahl(LAUF.ue);
-    if (w.wahl.length && !TM.tausch) teile.push(h('button', { class: 'knopf', type: 'button', onclick: () => { TM.tausch = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-tausch'); if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Gerät besetzt? Übung tauschen' }));
+    if (w.wahl.length && !TM.tausch) teile.push(h('button', { class: 'knopf', type: 'button', onclick: () => { TM.tausch = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-tausch'), sc = x && TM.gym && x.closest('.raum-inhalt'); if (sc) sc.scrollTop += x.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; else if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Gerät besetzt? Übung tauschen' }));
     if (w.wahl.length && TM.tausch) teile.push(h('div', { class: 'tm-karte' }, tauschAuswahl(LAUF.ue, w, () => { TM.tausch = false; timerZeigen(); })));
+    // Stufe 2f: An der Station im Gym folgt die Station dem Tausch (Schild, Dosis, Gerät, Figur), auch nach „Rückgängig“. Ist es dieselbe Übung, tut das Gym nichts.
+    if (TM.gym && GYM && GYM.raum && GYM.raum.stationTauschen) GYM.raum.stationTauschen(LAUF.ue, { id: u.id, name: u.name, dosis: u.saetze + ' × ' + u.dosis, d: UEBUNGEN[u.id] || { n: u.name, m: [] } });
     if (info.length) teile.push(h('div', { class: 'tm-karte' }, info));
   }
   if (TM.frage) teile.push(h('div', { class: 'tm-frage' }, h('p', { text: 'Training jetzt beenden? Die fertigen Sätze bleiben gespeichert.' }),

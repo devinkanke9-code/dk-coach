@@ -1524,7 +1524,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   nzIn.append('Nächste Station: ', nzName); naechstZeile.append(nzIn); wurzel.append(naechstZeile);
   let nzWar = '';
   function naechstTakt() {
-    const n = naechste(), zeigen = LIVE && n != null && (modus === 'gehen' || modus === 'lauf') && !einstiegLaeuft && !saunaDrin(), k = zeigen ? 'n' + n : '';
+    const n = naechste(), zeigen = LIVE && n != null && (modus === 'gehen' || modus === 'lauf') && !einstiegLaeuft && !saunaDrin(), k = zeigen ? 'n' + n + ':' + stationen[n].u.name : '';   /* Stufe 2f: neuer Name nach einem Tausch */
     if (k === nzWar) return;
     nzWar = k; naechstZeile.style.display = zeigen ? 'flex' : 'none'; if (zeigen) nzName.textContent = stationen[n].u.name;
   }
@@ -1556,7 +1556,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const n = naechste(), st = n != null ? stationen[n] : null; let sp = null;
     const r = bild.getBoundingClientRect(), wo = (q, hy) => { const v = raum.localToWorld(q.pos.clone().setY(hy == null ? 0.7 : hy)).project(a.kamera);   /* Stufe 2c: Höhe wählbar */ return v.z < 1 ? { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } : null; };
     if (st) sp = wo(st);
-    return { x: F.x, z: F.z, kamW, modus, n, sp, alle: stationen.map((q) => ({ i: q.i, fertig: !!q.fertig, sp: wo(q) })), ebene, y: F.y, tipp: letzterTipp, gang: !!gang, aktiv, saunaSp: saunaZiele ? saunaZiele.map((s) => ({ art: s.istSauna, sp: wo(s, s.y) })) : null, sitzt: sitzt ? sitzt.art : null, ziele: stationen.map((q) => [+q.start.x.toFixed(2), +q.start.z.toFixed(2)]), gerechnet: zaehler.gerechnet, zeichen: zeichen.visible ? { x: +zeichen.position.x.toFixed(2), z: +zeichen.position.z.toFixed(2), sp: wo({ pos: zeichen.position }, ZEICHEN_Y) } : null, nst: naechstZeile.style.display !== 'none' ? nzName.textContent : null, zs: zsWar, satzBei, kamAbw: orbit && orbit.heim ? +Math.abs(winkelDiff(orbit.w, orbit.heim.w)).toFixed(2) : null, treppeSp: treppeZiel ? (ebene === 'unten' ? wo(treppeZiel) : wo({ pos: V(TR.mx, 0, TR.mz).setY(0) }, TR.hoehe - 1.2)) : null };   // Stufe 2c: Ebene, Höhe, Treppe im Bild (oben ein Punkt weiter oben in der Treppe)
+    return { x: F.x, z: F.z, kamW, modus, n, sp, alle: stationen.map((q) => ({ i: q.i, fertig: !!q.fertig, sp: wo(q) })), ebene, y: F.y, tipp: letzterTipp, gang: !!gang, aktiv, saunaSp: saunaZiele ? saunaZiele.map((s) => ({ art: s.istSauna, sp: wo(s, s.y) })) : null, sitzt: sitzt ? sitzt.art : null, ziele: stationen.map((q) => [+q.start.x.toFixed(2), +q.start.z.toFixed(2)]), namen: stationen.map((q) => q.u.name), ids: stationen.map((q) => q.u.id), dosen: stationen.map((q) => q.u.dosis || ''), geraet: stationen.map((q) => (q.statisch ? q.statisch.uuid.slice(0, 8) : null)), schildV: stationen.map((q) => (q.schild && q.schild.material.map ? q.schild.material.map.version : null)), figur: aktiv != null ? stationen[aktiv].u.id : null, kname: kName.textContent, gerechnet: zaehler.gerechnet, zeichen: zeichen.visible ? { x: +zeichen.position.x.toFixed(2), z: +zeichen.position.z.toFixed(2), sp: wo({ pos: zeichen.position }, ZEICHEN_Y) } : null, nst: naechstZeile.style.display !== 'none' ? nzName.textContent : null, zs: zsWar, satzBei, kamAbw: orbit && orbit.heim ? +Math.abs(winkelDiff(orbit.w, orbit.heim.w)).toFixed(2) : null, treppeSp: treppeZiel ? (ebene === 'unten' ? wo(treppeZiel) : wo({ pos: V(TR.mx, 0, TR.mz).setY(0) }, TR.hoehe - 1.2)) : null };   // Stufe 2c: Ebene, Höhe, Treppe im Bild (oben ein Punkt weiter oben in der Treppe)
   };
   function modusSetzen(m) {
     modus = m; if (m !== 'gehen') kamDreh = null;
@@ -1592,14 +1592,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     lauf(route(F, s.start), () => { zielH = s.startH; warte = STILL ? 0 : LOOKL ? 0.34 : 0.22; nachWarte = () => ankommen(i); });
     kameraZu(verfolgen, 0.7);
   }
-  function ankommen(i) {
-    ankommt = true; kreisSperre = i;   // nach „Zurück“ steht die Figur im Kreis: erst nach dem Verlassen startet er wieder
-    const s = stationen[i];
-    F.copy(s.start); H = zielH = s.startH;
-    if (s.anim) setzeAktiv(i);
-    else { s.sichtLokal = V(0.8, 1.6, 4.2); s.zielLokal = V(0, 0.9, 0); }
-    pop(pr ? 'PR-Raum' : 'Station ' + (i + 1), s.u.name);
-    s.schild.visible = false; lichtSaeule.visible = false;
+  // Stufe 2f: Kamerabahn um die Figur an der Station (vorher mitten in ankommen; jetzt auch für den Tausch an der Station)
+  function stationsBahn(s) {
     const nah = spieler && spieler.karteKlein;   // Probetag mit kleiner Karte: Figur groß. Die Karte der App mit den Sätzen ist höher, dort bleibt es beim normalen Abstand
     const sv = stationsSicht(s, { hochkant: hochkant(), nah: !!nah, spieler: !!spieler });   // die Rechnung steht oben (reine Funktion, wird auch gemessen)
     const blick = V(sv.blick.x, sv.blick.y, sv.blick.z), sicht = V(sv.sicht.x, sv.sicht.y, sv.sicht.z), off = sicht.clone().sub(blick);
@@ -1612,6 +1606,17 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       bahn.mitte0 = blick.clone(); bahn.beweg = V(b.x * c + b.z * n + s.pos.x, b.y, -b.x * n + b.z * c + s.pos.z);
       bahn.rNah = Math.max(0.6, Math.min(bahn.r * 0.6, (a.bewegGroesse || 0.6) * 0.75 / Math.tan(sichtStation() * Math.PI / 360)));
     }
+    return { bahn, start, blick };
+  }
+  function ankommen(i) {
+    ankommt = true; kreisSperre = i;   // nach „Zurück“ steht die Figur im Kreis: erst nach dem Verlassen startet er wieder
+    const s = stationen[i];
+    F.copy(s.start); H = zielH = s.startH;
+    if (s.anim) setzeAktiv(i);
+    else { s.sichtLokal = V(0.8, 1.6, 4.2); s.zielLokal = V(0, 0.9, 0); }
+    pop(pr ? 'PR-Raum' : 'Station ' + (i + 1), s.u.name);
+    s.schild.visible = false; lichtSaeule.visible = false;
+    const { bahn, start, blick } = stationsBahn(s);   // Stufe 2f: Rechnung in stationsBahn (auch nach einem Tausch)
     kameraZu({ pos: V(start.x, start.y, start.z), blick, fov: start.fov || sichtStation() }, 1.5, () => {
       orbit = bahn; bahn.heim = { w: bahn.w, r: bahn.r, y: bahn.y }; ankommt = false;   // Stufe 2e: Blick der Station für „Zurück zum Satz“
       kNr.textContent = pr ? s.u.name : 'Station ' + (i + 1) + ' von ' + N; kNr.dataset.station = i; kInhalt.textContent = ''; kName.textContent = pr ? (s.u.wert || 'Noch offen') : s.u.name; karteUnten(false, true);
@@ -1727,6 +1732,34 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     blitz.classList.remove('an'); void blitz.offsetWidth; blitz.classList.add('an');
     modusSetzen('lauf');
     ankommen(i);
+  }
+  // Stufe 2f (Devin: „Ja, im Gym auch“): Übung an der Station getauscht oder „Rückgängig“. Die Station stellt sich an Ort und Stelle um: Schild, Dosis, Gerät und Figur.
+  // Kein Weg nötig: Das neue Gerät steht dort, wo die Station ist. Steht die Figur gerade hier, zeigt sie gleich die neue Übung; die Satz-Karte der App bleibt, wie sie ist.
+  function stationTauschen(i, neu) {
+    const s = stationen[i];
+    if (!s || pr || !neu || !neu.id || s.u.id === neu.id) return false;
+    s.u = Object.assign({}, s.u, { id: neu.id, name: neu.name || neu.id, dosis: neu.dosis || '' });
+    s.d = neu.d || { n: s.u.name, m: [] };
+    const hier = aktiv === i || (modus === 'station' && +kNr.dataset.station === i);
+    if (hier) { a.uebung = null; a.intro = null; a.geraete.leeren(); a.figur.markiere([]); }
+    s.anim = s.d && s.d.a ? M.animation(s.d.a) : null;
+    s.startLokal = V(0, 0, 1.8); s.startW = Math.PI;
+    if (!s.anim && s.statisch) { s.gruppe.remove(s.statisch); s.statisch = null; }   // neue Übung ohne 3D: kein altes Gerät stehen lassen
+    const oben = geraetBauen(s);
+    s.start = ausLokal(s, s.startLokal); s.startH = s.startW + s.winkel;
+    s.schildMalen(); s.schild.position.y = Math.min(oben, 2.5) + 0.75 + (LIVE ? 0.35 : 0);
+    if (hier) {
+      F.copy(s.start); H = zielH = s.startH; legeHalle(F, 0);
+      if (s.anim) setzeAktiv(i); else { if (aktiv != null && stationen[aktiv].statisch) stationen[aktiv].statisch.visible = true; aktiv = null; s.sichtLokal = V(0.8, 1.6, 4.2); s.zielLokal = V(0, 0.9, 0); }
+      kName.textContent = s.u.name;
+      const { bahn, start, blick } = stationsBahn(s);
+      bahn.heim = { w: bahn.w, r: bahn.r, y: bahn.y }; orbit = null; orbitZiel = null;
+      kameraZu({ pos: V(start.x, start.y, start.z), blick, fov: start.fov || sichtStation() }, 0.9, () => { orbit = bahn; });
+      if (erkLauf) { try { erkLauf.ende(); } catch (e) { /* schon zu Ende */ } }
+      stationHilfe(i);   // „Coach DK erklärt“ für die neue Übung
+    }
+    stand();
+    return true;
   }
   function zurueckZurKarte(hochspringen) {
     karte.classList.remove('offen'); orbit = null;
@@ -2851,7 +2884,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       zuklappen() { if (planKlein && !plan.classList.contains('zu')) this.umschalten(); },
       auffrischen() {
         const n = naechste(), fertig = N - offeneZahl();
-        zeilen.forEach((li, i) => { li.className = stationen[i].fertig ? 'fertig' : i === n ? 'jetzt' : ''; });
+        zeilen.forEach((li, i) => { li.className = stationen[i].fertig ? 'fertig' : i === n ? 'jetzt' : ''; const sp = li.children[1], em = li.children[2]; if (sp && sp.textContent !== stationen[i].u.name) sp.textContent = stationen[i].u.name; if (em && em.textContent !== (stationen[i].u.dosis || '')) em.textContent = stationen[i].u.dosis || ''; });   // Stufe 2f: nach einem Tausch der neue Name
         pkZahl.textContent = fertig + '/' + N;
         if (planKlein) pkB.textContent = n == null ? 'Alles geschafft' : stationen[n].u.name;   // eine Zeile: Fortschritt und nächste Übung
         else pkS.textContent = (titel || 'Training') + ' · ' + fertig + ' von ' + N;
@@ -3530,5 +3563,5 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     zaehler: () => ({ ...zaehler }),
     zustand: () => ({ sL: +schrittL.toFixed(3), vG: +vGlatt.toFixed(2), gv: +gehV.toFixed(2), fa: +fussAusT.toFixed(2), ss: standSchritt ? standSchritt.sd + standSchritt.t.toFixed(2) : '', wl: warLauf, st: +standT.toFixed(2), kw: +kamW.toFixed(4), ow: orbit ? +orbit.w.toFixed(4) : null, or: orbit ? +orbit.r.toFixed(3) : null, erk: !erkKnopf.hidden, erkLauf: !!erkLauf, tipp: letzterTipp }),
     tippe(x, z) { if (selbstGehen()) lauf([V(x, 0, z)], null); }, zur: (i) => zurStation(i), direkt: (i) => direktZur(i), zurueck: () => zurueckZurKarte(false), knueppel(x, y) { if (x || y) { if (selbstGehen()) gang = null; } gehX = x; gehY = y; } } } : {};
-  return { schliessen, stationFertig, zumSpiegel, scheibenSetzen, jubel, karteRunter: () => karteUnten(true), zurKarte: () => (waageAktiv ? statusZu() : spiegelAktiv ? spiegelZu() : zurueckZurKarte(false)), ...zugang };
+  return { schliessen, stationFertig, stationTauschen, zumSpiegel, scheibenSetzen, jubel, karteRunter: () => karteUnten(true), zurKarte: () => (waageAktiv ? statusZu() : spiegelAktiv ? spiegelZu() : zurueckZurKarte(false)), ...zugang };
 }
