@@ -86,12 +86,12 @@
  * Ein kleines Schild nennt kurz den Namen. Gemerkt in dk_look auf diesem Gerät. Ohne Eintrag gilt das frühe Skript in index.html (neue Besucher: Ozean).
  * Die Seite zeichnet sich selbst neu (Ereignis „dk-look“: app.js zeichnet die Ansicht neu, buehne.js baut die Vorschaubilder neu), alle Farben hören auf data-look.
  * Look 5 (27.11.2026): In der Kunden-App fünf neue Welten („ein Tag am Meer“): Ozean → Abendrot → Dämmerung → Lagune → Morgenrot. Die technischen Namen bleiben
- * (champagner, gold, sport, lagune, klar), eine früher gewählte Welt bleibt also gültig und zeigt ihre Nachfolgerin. Die Trainer-Seite behält bis zu ihrer eigenen Lieferung die alten drei.
+ * (champagner, gold, sport, lagune, klar), eine früher gewählte Welt bleibt also gültig und zeigt ihre Nachfolgerin. Seit 01.12.2026 gilt das auch in der Trainer-Seite.
  * Unter „Infos“ (Kunden-App) stehen dieselben Farbwelten zum direkten Antippen (window.dkFarbe).
  * Früher: Menü und location.reload(). Das war langsam, sprang auf „Heute“ zurück, und wo der Speicher fehlt (abgeschirmte Trainer-Seite), ging die Wahl beim Neuladen verloren. */
 (function () {
   var SCHLUESSEL = 'dk_look';
-  var NEU = !!document.querySelector('link[href$="sport.css"]');   // Look 5 steht in sport.css, also nur in der Kunden-App. Die Trainer-Seite nimmt diese Datei auch (app/build.js), hat aber kein sport.css
+  var NEU = !!document.querySelector('link[href$="sport.css"], meta[name="dk-look5"]');   // Look 5: in der Kunden-App über sport.css, in der Trainer-Seite über die Marke dk-look5 im Kopf (ihre Farben stehen dort im ersten <style>). Andere Seiten behalten die alten drei
   var WELTEN = NEU ? [['champagner', 'Ozean'], ['gold', 'Abendrot'], ['sport', 'Dämmerung'], ['lagune', 'Lagune'], ['klar', 'Morgenrot']] : [['gold', 'Schwarz-Gold'], ['lagune', 'Lagune'], ['klar', 'Lounge-Weiß']];
   var LEISTE = NEU ? { champagner: '#060A12', gold: '#0E0909', sport: '#0A0812', lagune: '#EEF8F6', klar: '#FFF6F0' } : { klar: '#F5F5F7', gold: '#060608', lagune: '#86CBEE' };   // Farbe der Handy-Leiste, wie im frühen Skript in index.html
   var root = document.documentElement, schild = null, schildUhr = 0, bald = 0;
