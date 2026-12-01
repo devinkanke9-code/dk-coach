@@ -549,3 +549,10 @@ html:has(.raum), html:has(.raum) body { overflow: hidden; }
 .farb-eintrag:active { transform: scale(.98); }
 .farb-eintrag:focus-visible { outline: 2px solid var(--akzent); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .farb-eintrag { transition: none; } .farb-eintrag:active { transform: none; } }
+
+/* Erklär-Blase einklappen (Kundenwunsch 01.12.2026): Leiste antippen oder wischen, dann nur Überschrift, Lautsprecher, ✕ und Zeitleiste */
+:root:root .eb-griff { display: grid; place-items: center; width: 100%; height: 20px; margin: -8px 0 -2px; padding: 0; border: 0; background: none; color: inherit; cursor: grab; touch-action: none; }
+:root:root .eb-griff span { width: 38px; height: 4px; border-radius: 999px; background: currentColor; opacity: .45; }
+:root:root .erklaer-blase.oben .eb-griff { order: 9; margin: -2px 0 -8px; }
+:root:root .erklaer-blase.zu .eb-text, :root:root .erklaer-blase.zu .eb-nav { display: none; }
+:root:root .erklaer-blase.zu { gap: 4px; padding-top: 10px; padding-bottom: 8px; }

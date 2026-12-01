@@ -2475,7 +2475,7 @@ function laufTauschen(i, slot, neuId) {
   TM.tausch = false; TM.tauschNaechste = false; laufSichern();
   toast(neu.id === slot.id ? 'Wieder wie im Plan: ' + neu.name : 'Nur heute: ' + neu.name);
   timerZeigen();
-  if (TM.el) TM.el.scrollTop = 0;   // die Bestätigung steht oben
+  if (TM.el) { TM.el.scrollTop = 0; const un = TM.el.querySelector('.tm-unten'); if (un) un.scrollTop = 0; }   // die Bestätigung steht oben (auch im Timer-Blatt)
   const kartenRolle = TM.gym && TM.el && TM.el.closest('.raum-inhalt'); if (kartenRolle) kartenRolle.scrollTop = 0;   // Stufe 2g: im Gym rollt die Karte, nicht TM.el
 }
 // „Rückgängig“: zurück zu der Übung, die vor dem Tausch dran war
@@ -2993,9 +2993,21 @@ function timerZeigen() {
   }
   document.body.style.overflow = 'hidden';
   const el = TM.el, fokusRein = !document.activeElement || document.activeElement === document.body || !document.activeElement.closest('.tm') || el.contains(document.activeElement); el.textContent = '';
-  el.append(h('div', { class: 'tm-in' }, LAUF.phase === 'fertig' ? timerFertig() : timerLaeuft()));
-  const stelle = LAUF.phase + ':' + LAUF.ue + ':' + LAUF.satz;
-  if (TM.stelle !== stelle) { TM.stelle = stelle; TM.frage = false; el.scrollTop = 0; el.classList.remove('still'); }   // Kunden-Test 22.11.2026: „Training jetzt beenden?“ blieb beim nächsten Satz offen
+  const teile = LAUF.phase === 'fertig' ? timerFertig() : timerLaeuft();
+  const stelle = LAUF.phase + ':' + LAUF.ue + ':' + LAUF.satz, neueStelle = TM.stelle !== stelle;
+  // Training mit Figur oben (Kundenwunsch 01.12.2026): oben die Figur, unten der Timer als Blatt mit Griff-Leiste (figurImTraining)
+  const fig = figurImTraining();
+  if (fig && neueStelle && fig.naechste) TM.blatt = 'teil';   // vor einer neuen Übung immer erst die Figur zeigen
+  el.classList.toggle('tm-geteilt', !!fig); el.classList.toggle('voll', !!fig && TM.blatt === 'voll');
+  let scroller = el;
+  if (fig) {
+    const unten = h('div', { class: 'tm-unten' }, blattGriff(), h('div', { class: 'tm-in' }, geteiltOrdnen(teile)));
+    unten.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input, textarea') && TM.blatt !== 'voll') blattSetzen(true); });   // Tastatur: Timer groß
+    el.append(h('div', { class: 'tm-figur' }, h('div', { class: 'tm-figur-kopf' }, h('small', { text: fig.naechste ? 'Als Nächstes' : 'Jetzt' }), h('b', { text: fig.u.name })), trainingsBuehne(fig.u)), unten);
+    scroller = unten;
+    if (TM.buehne) TM.buehne.ruhe(TM.blatt === 'voll');
+  } else el.append(h('div', { class: 'tm-in' }, teile));
+  if (neueStelle) { TM.stelle = stelle; TM.frage = false; scroller.scrollTop = 0; el.classList.remove('still'); }   // Kunden-Test 22.11.2026: „Training jetzt beenden?“ blieb beim nächsten Satz offen
   const bilder = [...el.querySelectorAll('.tm-als [data-vorschau]')].filter((x) => x.dataset.vorschau && !x.querySelector('img'));
   if (bilder.length) standbilder(lade3d, bilder, (id) => UEBUNGEN[id]).catch(() => {});
   timerTick();
@@ -3007,6 +3019,55 @@ function trainingsBuehne(u) {
   const d = UEBUNGEN[u.id] || { n: u.name, m: [] };
   if (TM.gezeigt !== u.id) { TM.gezeigt = u.id; TM.buehne.zeige(d); }
   return TM.buehne.el;
+}
+/* Training mit Figur oben (Kundenwunsch 01.12.2026, über Devin): Außerhalb des 3D-Gyms zeigt die obere Fläche (ca. 2/3) die 3D-Figur, unten liegt der Timer
+   als Blatt mit Griff-Leiste. Leiste hochziehen oder antippen = Timer über den ganzen Bildschirm wie bisher, runterziehen = wieder die Figur.
+   Während der Sätze die aktuelle Übung, in der Pause vor einer neuen Übung schon die nächste („Als Nächstes“), damit man sich vorbereiten kann (Devin: „Immer im Training“).
+   „Coach DK erklärt“ auf der Figur spricht mit Stimme 3, nur auf Tipp (Devin). Ohne 3D-Figur bleibt es wie bisher. Im Gym nie (dort ist die Figur im Raum). */
+function figurImTraining() {
+  if (!LAUF || TM.gym || LAUF.phase === 'fertig') return null;
+  const u = aktUe(); if (!u) return null;
+  const naechste = LAUF.phase === 'pause' && LAUF.satz >= u.saetze - 1 && LAUF.uebungen[LAUF.ue + 1] ? LAUF.uebungen[LAUF.ue + 1] : null;
+  const zeig = naechste || u;
+  return (UEBUNGEN[zeig.id] || {}).a ? { u: zeig, naechste: !!naechste } : null;
+}
+// Im Blatt kommt zuerst, was man jetzt braucht: die Uhr und der Hauptknopf (bzw. Eintragen + Speichern), darunter alles andere wie bisher
+function geteiltOrdnen(teile) {
+  const liste = [].concat(teile).flat(Infinity).filter(Boolean), figurEl = TM.buehne && TM.buehne.el;
+  const raus = (test) => { const i = liste.findIndex((x) => x.nodeType === 1 && test(x)); return i >= 0 ? liste.splice(i, 1)[0] : null; };
+  if (figurEl) raus((x) => x === figurEl);
+  const uhr = raus((x) => x.classList.contains('tm-ring') || x.classList.contains('tm-satzuhr'));
+  const tun = raus((x) => x.classList.contains('tm-aktion')) || raus((x) => x.classList.contains('tm-gross'));
+  const oben = [uhr, tun].filter(Boolean);
+  if (oben.length) liste.unshift(h('div', { class: 'tm-oben' + (uhr && uhr.classList.contains('tm-ring') ? ' mit-ring' : '') }, oben));
+  return liste;
+}
+function blattSetzen(voll) {
+  TM.blatt = voll ? 'voll' : 'teil';
+  if (!TM.el) return;
+  TM.el.classList.toggle('voll', voll);
+  const g = TM.el.querySelector('.tm-griff');
+  if (g) { g.setAttribute('aria-expanded', String(voll)); g.setAttribute('aria-label', voll ? 'Timer kleiner, Übung zeigen' : 'Timer groß'); }
+  const un = TM.el.querySelector('.tm-unten'); if (un) { un.style.height = ''; un.style.transition = ''; }
+  if (TM.buehne) TM.buehne.ruhe(voll);
+}
+// Griff-Leiste: ziehen (Blatt folgt dem Finger, rastet oben oder unten ein) oder antippen (wechselt); mit der Tastatur Enter/Leertaste
+function blattGriff() {
+  const voll = TM.blatt === 'voll';
+  let start = null, bewegt = false;
+  const griff = h('button', { class: 'tm-griff', type: 'button', 'aria-expanded': String(voll), 'aria-label': voll ? 'Timer kleiner, Übung zeigen' : 'Timer groß',
+    onpointerdown: (e) => { const un = griff.closest('.tm-unten'); if (!un) return; start = { y: e.clientY, h: un.getBoundingClientRect().height }; bewegt = false; try { griff.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } },
+    onpointermove: (e) => {
+      if (!start) return;
+      const dy = e.clientY - start.y; if (Math.abs(dy) > 6) bewegt = true; if (!bewegt) return;
+      const un = griff.closest('.tm-unten'); if (!un || !TM.el) return;
+      un.style.transition = 'none'; un.style.height = Math.max(140, Math.min(TM.el.clientHeight, start.h - dy)) + 'px';
+    },
+    onpointerup: (e) => { if (!start) return; const dy = e.clientY - start.y, war = TM.blatt === 'voll'; start = null; blattSetzen(!bewegt ? !war : (war ? dy < 60 : dy < -40)); },
+    onpointercancel: () => { if (!start) return; start = null; blattSetzen(TM.blatt === 'voll'); },
+    onclick: (e) => { if (e.detail === 0) blattSetzen(TM.blatt !== 'voll'); } },
+  h('span', { 'aria-hidden': 'true' }));
+  return griff;
 }
 function timerLaeuft() {
   const u = aktUe(), pause = LAUF.phase === 'pause', letzter = LAUF.phase === 'letzter';

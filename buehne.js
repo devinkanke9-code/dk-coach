@@ -42,7 +42,7 @@ export function buehne({ lade3d, fotoGross }) {
   const fotoBild = h('img', { alt: '', onerror: () => { foto.hidden = true; } });
   const foto = h('button', { class: 'devin-foto', type: 'button', hidden: true, 'aria-label': 'Foto vergrößern: So macht’s Devin', onclick: () => fotoGross && fotoGross(fotoBild.src) },
     fotoBild, h('span', { text: 'So macht’s Devin' }));
-  // Coach DK erklärt: Figur hält an, Körperteil leuchtet, Pfeil und Text (ohne Stimme)
+  // Coach DK erklärt: Figur hält an, Körperteil leuchtet, Pfeil und Text; mit Stimme, wenn es zur Übung Sprachdateien gibt (d.s, nur Kunden-App)
   let gezeigt = null, erk = null, zuletzt = null;
   const erklaerKnopf = h('button', { class: 'erklaer-knopf', type: 'button', hidden: true, onclick: () => {
     if (!ansicht || !gezeigt) return;
@@ -100,6 +100,17 @@ export function buehne({ lade3d, fotoGross }) {
 // Erklärt eine Übung Punkt für Punkt auf der 3D-Bühne. fertig() kommt, wenn die Erklärung zu Ende ist oder abgebrochen wurde.
 export function erklaerung(ansicht, d, buehneEl, fertig) {
   const punkte = erklaerPunkte(d);
+  // Stimme (01.12.2026, Devin wählte Stimme 3): d.s = Sprachdateien [Name, Punkt 1 … n, Schluss] aus build.js, 0 = fehlt (dann still wie bisher).
+  // Ein einziges Audio-Element, angelegt im Tipp auf „Coach DK erklärt“ (iPhone spielt Ton nur nach einem Tipp). Ton aus/an merkt sich das Handy (dk_stimme).
+  // Lädt eine Datei nicht (offline, langsam) oder fehlt sie, geht es nach der Lesezeit weiter wie ohne Stimme.
+  const sDateien = Array.isArray(d.s) && d.s.length === punkte.length + 2 ? d.s : null;
+  let ton = null, tonAn = false, tonWarte = null;
+  if (sDateien) {
+    try { tonAn = localStorage.getItem('dk_stimme') !== 'aus'; } catch (e) { tonAn = true; }
+    try { ton = new Audio(); ton.preload = 'auto'; } catch (e) { ton = null; }
+  }
+  // Dateien liegen unter stimme/ neben index.html; aus „Mein Charakter“ (charakter/…) eine Ebene höher
+  const stimmeUrl = (f) => new URL((/\/charakter\//.test(location.pathname) ? '../' : '') + 'stimme/' + f + '.mp3', location.href).href;
   const SVG = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); return e; };
   const pfeil = svg('svg', { class: 'erklaer-pfeil', 'aria-hidden': 'true' });
@@ -115,8 +126,34 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
   // Zeitleiste: zeigt, wann der nächste Punkt kommt
   const zeit = h('div', { class: 'eb-zeit' }, h('i'));
   const pauseKnopf = h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Pause', text: '❚❚', onclick: () => { pausiert = !pausiert; pauseKnopf.textContent = pausiert ? '▶' : '❚❚'; pauseKnopf.setAttribute('aria-label', pausiert ? 'Weiter' : 'Pause'); gehe(Math.max(0, i)); } });
+  // Lautsprecher-Knopf nur, wenn es Stimme gibt: aus = still und nur lesen, an = der Punkt beginnt neu mit Stimme
+  const tonBild = svg('svg', { viewBox: '0 0 24 24', width: '18', height: '18', 'aria-hidden': 'true' });
+  const tonZeigen = () => {
+    tonBild.textContent = '';
+    tonBild.append(svg('path', { d: 'M4 9h3.5L12 5v14l-4.5-4H4z', fill: 'currentColor' }));
+    if (tonAn) { tonBild.append(svg('path', { d: 'M15.5 9a4 4 0 0 1 0 6', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }), svg('path', { d: 'M18 6.5a7.5 7.5 0 0 1 0 11', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' })); }
+    else tonBild.append(svg('path', { d: 'M15.5 9.5l5 5m0-5l-5 5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }));
+    if (tonKnopf) { tonKnopf.setAttribute('aria-label', tonAn ? 'Stimme aus' : 'Stimme an'); tonKnopf.setAttribute('aria-pressed', String(!tonAn)); }
+  };
+  const tonKnopf = sDateien && ton ? h('button', { class: 'eb-knopf eb-ton', type: 'button', onclick: () => {
+    tonAn = !tonAn;
+    try { localStorage.setItem('dk_stimme', tonAn ? 'an' : 'aus'); } catch (e) { /* privates Fenster: gilt nur jetzt */ }
+    tonZeigen();
+    if (!vorbei && !pausiert) neuStarten();
+  } }, tonBild) : null;
+  if (tonKnopf) tonZeigen();
+  // Blase einklappen (Kundenwunsch 01.12.2026): Auf dem Handy verdeckt der Text manchmal die Figur. Leiste antippen oder wegwischen = nur noch eine schmale Zeile,
+  // die Stimme erklärt weiter und der Pfeil bleibt sichtbar; nochmal antippen oder zurückwischen = wieder ganz.
+  let zu = false, griffY = null;
+  const ebGriff = h('button', { class: 'eb-griff', type: 'button', 'aria-label': 'Text einklappen', 'aria-expanded': 'true',
+    onpointerdown: (e) => { griffY = e.clientY; try { ebGriff.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } },
+    onpointerup: (e) => { if (griffY == null) return; const dy = e.clientY - griffY; griffY = null; einklappen(Math.abs(dy) < 8 ? !zu : (oben ? dy < 0 : dy > 0)); },
+    onpointercancel: () => { griffY = null; },
+    onclick: (e) => { if (e.detail === 0) einklappen(!zu); } }, h('span', { 'aria-hidden': 'true' }));
+  function einklappen(an) { zu = an; blase.classList.toggle('zu', zu); ebGriff.setAttribute('aria-expanded', String(!zu)); ebGriff.setAttribute('aria-label', zu ? 'Text zeigen' : 'Text einklappen'); }
   const blase = h('div', { class: 'erklaer-blase', role: 'status', 'aria-live': 'polite' },
-    h('div', { class: 'eb-kopf' }, art, h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Erklärung beenden', text: '✕', onclick: () => ende() })),
+    ebGriff,
+    h('div', { class: 'eb-kopf' }, art, tonKnopf, h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Erklärung beenden', text: '✕', onclick: () => ende() })),
     text,
     h('div', { class: 'eb-nav' },
       h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Vorheriger Punkt', text: '◀', onclick: () => gehe(Math.max(0, i - 1)) }),
@@ -135,6 +172,7 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
     const H = buehneEl.clientHeight, bh = blase.offsetHeight;
     if (!oben && pos.y > H - bh - 40) oben = true; else if (oben && pos.y < H - bh - 120) oben = false;
     blase.classList.toggle('oben', oben);
+    ebGriff.classList.toggle('unten', oben);   // Blase oben: Leiste an der Unterkante
     const ax = Math.min(Math.max(pos.x, blase.offsetLeft + 30), blase.offsetLeft + blase.offsetWidth - 30);
     const ay = oben ? blase.offsetTop + bh + 4 : blase.offsetTop - 4;
     const dx = pos.x - ax, dy = pos.y - ay, l = Math.hypot(dx, dy) || 1;
@@ -145,20 +183,56 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
     pfeil.classList.add('an');
   };
   function zeigeBlase(kopf, inhalt, klasse) {
-    blase.className = 'erklaer-blase ' + klasse + (oben ? ' oben' : '');
+    blase.className = 'erklaer-blase ' + klasse + (oben ? ' oben' : '') + (zu ? ' zu' : '');
     pfeil.setAttribute('class', 'erklaer-pfeil ' + klasse);
     art.textContent = kopf; text.textContent = inhalt;
     text.classList.remove('neu'); void text.offsetWidth; text.classList.add('neu');
     leiste.textContent = '';
     punkte.forEach((p, j) => leiste.append(h('span', { class: 'eb-p ' + p.art + (j === i ? ' jetzt' : j < i ? ' war' : '') })));
   }
-  function stoppen() { clearTimeout(warte); zeit.firstChild.style.transition = 'none'; zeit.firstChild.style.width = '0'; }
+  function tonStopp() {
+    clearTimeout(tonWarte);
+    if (ton) { ton.onended = ton.onerror = ton.onloadedmetadata = null; try { ton.pause(); } catch (e) { /* schon still */ } }
+  }
+  function stoppen() { clearTimeout(warte); tonStopp(); zeit.firstChild.style.transition = 'none'; zeit.firstChild.style.width = '0'; }
+  // Zeitleiste über ms voll laufen lassen
+  function balken(ms) {
+    const b = zeit.firstChild;
+    b.style.transition = 'none'; b.style.width = '0'; void b.offsetWidth;
+    b.style.transition = 'width ' + ms + 'ms linear'; b.style.width = '100%';
+  }
   // Nach ms zum nächsten Schritt; die Zeitleiste läuft dabei voll
   function spaeter(ms, weiter) {
-    const balken = zeit.firstChild;
-    void balken.offsetWidth;
-    balken.style.transition = 'width ' + ms + 'ms linear'; balken.style.width = '100%';
+    balken(ms);
     warte = setTimeout(weiter, ms);
+  }
+  // Satz j sprechen (0 = Name, 1 … n = Punkte, n + 1 = Schluss), weiter kurz nach seinem Ende. Ohne Datei, mit Ton aus oder bei Fehler: nach ms wie ohne Stimme.
+  function sprich(j, ms, weiter) {
+    tonStopp();
+    const f = sDateien && tonAn && ton ? sDateien[j] : 0;
+    if (!f) return spaeter(ms, weiter);
+    let erledigt = false;
+    const still = () => { if (erledigt || vorbei) return; erledigt = true; tonStopp(); spaeter(ms, weiter); };
+    ton.onloadedmetadata = () => {
+      if (erledigt || vorbei) return;
+      const dauer = isFinite(ton.duration) ? ton.duration * 1000 : 0;
+      if (!dauer) return still();
+      clearTimeout(tonWarte);
+      balken(dauer + 600);
+      tonWarte = setTimeout(still, dauer + 5000);   // Ton bleibt hängen: nicht ewig warten
+    };
+    ton.onended = () => { if (erledigt || vorbei) return; erledigt = true; tonStopp(); warte = setTimeout(weiter, 600); };
+    ton.onerror = still;
+    tonWarte = setTimeout(still, 3000);   // Netz zu langsam oder offline: ohne Ton weiter
+    ton.src = stimmeUrl(f);
+    try { const p = ton.play(); if (p && p.catch) p.catch(still); } catch (e) { still(); }
+  }
+  // Ton an/aus mitten in der Erklärung: den Schritt neu beginnen
+  function neuStarten() {
+    if (vorbei) return;
+    if (i < 0) { stoppen(); sprich(0, 1800, () => gehe(0)); }
+    else if (i >= punkte.length) { stoppen(); sprich(punkte.length + 1, 2600, ende); }
+    else gehe(i);
   }
   function gehe(n) {
     if (vorbei) return;
@@ -168,24 +242,25 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
     const p = punkte[i];
     ansicht.hinweis(p.teil ? p : null);
     zeigeBlase(ART_NAME[p.art] + ' · ' + (i + 1) + '/' + punkte.length, p.text, p.art);
-    if (!pausiert) spaeter(lesezeit(p.text), () => gehe(i + 1));
+    if (!pausiert) sprich(i + 1, lesezeit(p.text), () => gehe(i + 1));
   }
   function schluss() {
     i = punkte.length;
     ansicht.hinweis(null);
     zeigeBlase('Coach DK', 'Jetzt bist du dran. Achte auf diese Punkte!', 'technik');
-    spaeter(2600, ende);
+    sprich(punkte.length + 1, 2600, ende);
   }
   function ende() {
     if (vorbei) return;
     vorbei = true; stoppen();
+    if (ton) { try { ton.removeAttribute('src'); ton.load(); } catch (e) { /* schon frei */ } ton = null; }
     ansicht.beiBild = null; ansicht.hinweis(null);
     pfeil.remove(); blase.remove(); buehneEl.classList.remove('erklaert');
     fertig();
   }
   // Start: Name der Übung, dann Punkt für Punkt
   zeigeBlase('Coach DK erklärt', d.n, 'technik');
-  spaeter(1800, () => gehe(0));
+  sprich(0, 1800, () => gehe(0));
   return { ende };
 }
 

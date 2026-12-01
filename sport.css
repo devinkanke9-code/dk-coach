@@ -1073,3 +1073,40 @@ body:has(.tm) .toast { z-index: 60; }
 :root:root .tm-schritte .tm-pfeil span { font-size: 20px; line-height: 1; }
 :root:root .tm-schritte .tm-pfeil:disabled { opacity: .38; }
 :root:root .tm-schritte .tm-pfeil:only-child { margin-right: auto; }
+
+/* ---------- Training mit Figur oben, Timer unten (Kundenwunsch 01.12.2026) ---------- */
+:root:root .tm.tm-geteilt { overflow: hidden; padding: 0; display: flex; flex-direction: column; }
+:root:root .tm-geteilt .tm-figur { position: relative; flex: 1 1 auto; min-height: 0; }
+:root:root .tm-geteilt .tm-figur .buehne { height: 100%; border-radius: 0; }
+:root:root .tm-geteilt.voll .tm-figur { visibility: hidden; }
+:root:root .tm-figur-kopf { position: absolute; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 10px); left: max(12px, env(safe-area-inset-left, 0px)); max-width: calc(100% - 84px);
+  display: grid; gap: 2px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--tm-grund, #000) 74%, transparent); pointer-events: none; }
+:root:root .tm-figur-kopf small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--text2); }
+:root:root .tm-figur-kopf b { font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+:root:root .tm-geteilt .tm-unten { position: relative; z-index: 7; flex: 0 0 auto; height: clamp(260px, 38vh, 440px); height: clamp(260px, 38dvh, 440px); margin-top: -22px;
+  overflow-y: auto; overscroll-behavior: contain; border-radius: 22px 22px 0 0; background: var(--tm-grund, var(--seite)); box-shadow: 0 -10px 28px rgba(0, 0, 0, .28);
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 20px) max(16px, env(safe-area-inset-left, 0px)); transition: height .3s ease; }
+:root:root .tm-geteilt.voll .tm-unten { height: calc(100% - env(safe-area-inset-top, 0px)); margin-top: env(safe-area-inset-top, 0px); }
+:root:root .tm-griff { position: sticky; top: 0; z-index: 3; display: grid; place-items: center; width: calc(100% + 32px); height: 32px; margin: 0 -16px 2px; padding: 0;
+  border: 0; border-radius: 22px 22px 0 0; background: var(--tm-grund, var(--seite)); cursor: grab; touch-action: none; }
+:root:root .tm-griff span { width: 44px; height: 5px; border-radius: 999px; background: var(--text2); opacity: .55; }
+:root:root .tm-griff:focus-visible { outline: 2px solid var(--akzent); outline-offset: -4px; }
+:root:root .tm-geteilt .tm-ansehen { display: none; }   /* die Figur steht ja oben */
+:root:root .tm-geteilt .tm-figur:has(.buehne.erklaert) .tm-figur-kopf { display: none; }   /* beim Erklären steht der Name in der Blase */
+:root:root .tm-geteilt .erklaer-blase.oben { top: calc(env(safe-area-inset-top, 0px) + 10px); }   /* nicht unter der Uhrzeit-Leiste des iPhones */
+:root:root .tm-geteilt .erklaer-blase:not(.oben) { bottom: 32px; }   /* das Timer-Blatt liegt 22 px über der Figur */
+:root:root .tm-geteilt .buehne .steuer { bottom: 30px; }
+:root:root .tm-oben { display: grid; gap: 12px; }
+:root:root .tm-geteilt .tm-unten .tm-in { grid-template-columns: minmax(0, 1fr); }   /* kleines Handy (320 px): nichts ragt rechts heraus */
+:root:root .tm-oben > *, :root:root .tm-oben .tm-eingabe, :root:root .tm-oben .tm-eingabe label { min-width: 0; }
+:root:root .tm-geteilt .tm-kopf .marke { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .tm-geteilt .tm-kopf .tm-klein { margin-right: 0; flex: 0 0 auto; }
+:root:root .tm-oben.mit-ring { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+:root:root .tm-geteilt .tm-oben .tm-ring { width: 124px; }
+:root:root .tm-geteilt .tm-oben .tm-ring .tm-zeit { font-size: 32px; }
+:root:root .tm-geteilt .tm-oben .tm-aktion { position: static; margin: 0; padding: 0; background: none; }
+:root:root .tm-geteilt.voll .tm-oben .tm-ring { width: min(56vw, 220px); }
+:root:root .tm-geteilt.voll .tm-oben .tm-ring .tm-zeit { font-size: clamp(44px, 13vw, 66px); }
+:root:root .tm-geteilt.voll .tm-oben.mit-ring { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+:root:root .tm-geteilt.voll .tm-oben.mit-ring .tm-gross { width: 100%; }
+@media (prefers-reduced-motion: reduce) { :root:root .tm-geteilt .tm-unten { transition: none; } }
