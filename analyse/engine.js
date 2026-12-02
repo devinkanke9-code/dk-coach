@@ -375,6 +375,7 @@
     return /^rumpf/.test(ex.muster) && a.every(function (x) { return an(x) || x === 'koerpergewicht' || x === 'bank'; });
   }
 
+  var SPRUENGE = { sprung_kniebeuge: 1, box_sprung: 1, sprung_ausfallschritt: 1, plyo_liegestuetz: 1 };   // Sprung- und Schnellkraft-Übungen (Feld sprung: true in wissen/daten wirkt genauso)
   function uebungErlaubt(ex, ctx) {
     var gruende = [];
     if (ex.level_min > ctx.level) gruende.push('Level');
@@ -397,6 +398,8 @@
     if (ctx.grenzen.idsMeiden && ctx.grenzen.idsMeiden[ex.id]) gruende.push('Nicht bei ' + ctx.grenzen.idsMeiden[ex.id]);
     if (ctx.ausschluss[ex.id]) gruende.push('Kunde mag sie nicht');
     if (ctx.level <= 1 && ex.technik_anspruch >= 3) gruende.push('Technik zu schwer');
+    // Devin 02.12.2026 (Karte „Sprünge U18“): Sprung- und Schnellkraft-Übungen erst ab 18 (Wachstumsfugen), auch mit Eltern-Ja und Level 3; Alter unbekannt zählt wie unter 18
+    if ((ex.sprung || SPRUENGE[ex.id]) && !(+ctx.kunde.alter >= 18)) gruende.push('Sprünge erst ab 18');
     var we = ctx.grenzen.we;
     if (we) {
       var pos = ex.position;

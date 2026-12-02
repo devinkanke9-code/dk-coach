@@ -432,7 +432,7 @@ function leiste() {
   n.classList.remove('sieben'); n.classList.add('mit-mehr');
   const aktiv = S.ansicht === 'fortschritt' ? 'statistik' : S.ansicht === 'essen' || S.ansicht === 'gesund' ? 'status' : S.ansicht;   // die alte Seite Fortschritt ist jetzt Statistik; Essen und Gesundheits-Scan gehören zu Status (am Handy unter Mehr)
   const knopf = (id, name, icon, klasse, aktuell) => {
-    const b = h('button', { type: 'button', class: klasse || null, 'aria-current': aktuell ? 'page' : null, onclick: () => geh(id) });
+    const b = h('button', { type: 'button', class: klasse || null, 'aria-current': aktuell ? 'page' : null, 'data-ziel': id, onclick: () => geh(id) });   // data-ziel: für die Tour
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg>';
     b.append(h('span', { text: name })); return b;
   };
@@ -453,6 +453,82 @@ function ansichtMehr() {
         b.append(h('span', null, h('b', { text: name(id) }), h('small', { text })), h('span', { class: 'mehr-pfeil', 'aria-hidden': 'true', text: '›' }));
         return b;
       }))))];
+}
+/* ---------- Kurze Tour beim ersten Öffnen (Kundenfeedback 02.12.2026, Devin: „eine digitale und direkte Einführung innerhalb der App“, kein Video) ----------
+   Ein Licht liegt auf dem echten Knopf, eine Blase erklärt ihn in ein, zwei Sätzen. Sechs Schritte: Training starten, Übungen, Woche, Plan, Übungen-Seite, Mehr.
+   Die Tour hält nie fest: Ein Tipp neben die Blase geht ganz normal an die App und beendet die Tour (auch Prüf-Werkzeuge klicken so einfach weiter).
+   Einmal je Handy (dk_tour), unter Infos „Tour nochmal ansehen“. Nicht während eines Trainings, im Gym oder bei offenem Blatt. */
+const TOUR_KEY = 'dk_tour';
+let TOUR_GEPLANT = false, TOUR_AUS = null;
+const leisteKnopf = (...ids) => { for (const id of ids) { const b = document.querySelector('nav.leiste button[data-ziel="' + id + '"]'); if (b && b.offsetParent) return b; } return null; };
+const TOUR = [
+  { ziel: () => document.querySelector('#ansicht .start-wahl, #ansicht .rg-offen .aktionen, #ansicht .ruhetag'), titel: 'Hier startest du', text: 'Dein Training von heute. „Ins 3D-Gym“: Du läufst zu deinen Geräten. „Nur mein Plan“: Übung, Sätze und Timer, sonst nichts.' },
+  { ziel: () => document.querySelector('#ansicht .ueb-liste .ueb-karte'), titel: 'Deine Übungen', text: 'Tipp auf den Namen oder das Bild: Coach DK zeigt und erklärt die Übung in 3D. Mit dem Kreis hakst du sie ab.' },
+  { ziel: () => document.querySelector('#ansicht .woche-karte'), titel: 'Deine Woche', text: 'Punkt heißt Trainingstag, Haken heißt geschafft. Tipp auf einen Tag, dann siehst du sein Training.' },
+  { ziel: () => leisteKnopf('plan'), titel: 'Plan', text: 'Alle Trainingstage deines Plans, wie du steigerst und welche Tage du trainierst.' },
+  { ziel: () => leisteKnopf('uebungen'), titel: 'Übungen', text: 'Jede Übung in 3D, mit Erklärung von Coach DK.' },
+  { ziel: () => leisteKnopf('mehr', 'info'), titel: 'Mehr', text: 'Fortschritt, Rang, Essen, Infos und deine Frage an Devin. Dort startest du diese Tour auch nochmal.' }
+];
+function tourGesehen() { try { return !!localStorage.getItem(TOUR_KEY); } catch (e) { return true; } }
+function tourPlanen() {
+  if (TOUR_GEPLANT || TOUR_AUS || tourGesehen()) return;
+  TOUR_GEPLANT = true;
+  setTimeout(() => { if (S.ansicht === 'heute' && S.plan) tourStarten(); else TOUR_GEPLANT = false; }, 900);
+}
+function tourStarten() {
+  if (TOUR_AUS || document.querySelector('.tm, .raum, .blatt.offen')) { TOUR_GEPLANT = false; return; }
+  const sichtbar = (el) => !!el && el.getClientRects().length > 0;
+  const schritte = TOUR.filter((s) => sichtbar(s.ziel()));
+  if (!schritte.length) { TOUR_GEPLANT = false; return; }
+  let i = 0, ziel = null, raf = 0;
+  const licht = h('div', { class: 'tour-licht', 'aria-hidden': 'true' });
+  const titel = h('b', { class: 'tour-titel', id: 'tour-titel' }), text = h('p', { class: 'tour-text' }), punkte = h('div', { class: 'tour-punkte', 'aria-hidden': 'true' });
+  const zurueck = h('button', { class: 'knopf text klein', type: 'button', text: 'Zurück', onclick: () => zeige(i - 1) });
+  const weiter = h('button', { class: 'knopf haupt klein', type: 'button', onclick: () => (i < schritte.length - 1 ? zeige(i + 1) : ende()) });
+  const blase = h('div', { class: 'tour-blase', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'tour-titel' },
+    h('div', { class: 'tour-kopf' }, titel, h('button', { class: 'knopf text klein tour-zu', type: 'button', text: 'Überspringen', onclick: () => ende() })),
+    text, h('div', { class: 'tour-fuss' }, punkte, h('div', { class: 'tour-knoepfe' }, zurueck, weiter)));
+  // Licht und Blase an den Knopf legen; die Blase steht darunter, wenn Platz ist, sonst darüber
+  function legen() {
+    raf = 0;
+    if (!ziel || !ziel.isConnected) return ende();
+    const r = ziel.getBoundingClientRect(), rand = 6, vw = innerWidth, vh = innerHeight;
+    Object.assign(licht.style, { left: (r.left - rand) + 'px', top: (r.top - rand) + 'px', width: (r.width + 2 * rand) + 'px', height: (r.height + 2 * rand) + 'px' });
+    const nav = ziel.closest('nav') ? null : document.querySelector('nav.leiste:not([hidden])'), unten = nav && nav.getClientRects().length ? Math.min(vh, nav.getBoundingClientRect().top) : vh;   // nicht über die Leiste unten
+    const bw = Math.min(340, vw - 32), bh = blase.offsetHeight || 170;
+    let top = r.bottom + 14; if (top + bh > unten - 10) top = Math.max(12, r.top - bh - 14);
+    const left = Math.max(16, Math.min(vw - bw - 16, r.left + r.width / 2 - bw / 2));
+    Object.assign(blase.style, { width: bw + 'px', left: left + 'px', top: top + 'px' });
+  }
+  const neuLegen = () => { if (!raf) raf = requestAnimationFrame(legen); };
+  function zeige(n) {
+    i = Math.max(0, Math.min(schritte.length - 1, n));
+    ziel = schritte[i].ziel();
+    if (!sichtbar(ziel)) return i < schritte.length - 1 ? zeige(i + 1) : ende();
+    titel.textContent = schritte[i].titel; text.textContent = schritte[i].text;
+    weiter.textContent = i < schritte.length - 1 ? 'Weiter' : 'Fertig';
+    zurueck.hidden = i === 0;
+    punkte.textContent = ''; schritte.forEach((s, j) => punkte.append(h('i', { class: j === i ? 'an' : null })));
+    if (!ziel.closest('nav')) { const r = ziel.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 220) ziel.scrollIntoView({ block: 'center' }); }
+    legen(); requestAnimationFrame(legen);
+    try { weiter.focus({ preventScroll: true }); } catch (e) { /* egal */ }
+  }
+  // Ein Tipp außerhalb der Blase geht an die App und beendet die Tour (nichts wird festgehalten)
+  const draussen = (e) => { if (!blase.contains(e.target)) ende(); };
+  const taste = (e) => { if (e.key === 'Escape') ende(); };
+  function ende() {
+    if (!TOUR_AUS) return;
+    try { localStorage.setItem(TOUR_KEY, 'gesehen'); } catch (e) { /* egal */ }
+    document.removeEventListener('pointerdown', draussen, true); document.removeEventListener('keydown', taste, true);
+    removeEventListener('scroll', neuLegen, true); removeEventListener('resize', neuLegen);
+    if (raf) cancelAnimationFrame(raf);
+    licht.remove(); blase.remove(); TOUR_AUS = null;
+  }
+  TOUR_AUS = ende;
+  document.body.append(licht, blase);
+  document.addEventListener('pointerdown', draussen, true); document.addEventListener('keydown', taste, true);
+  addEventListener('scroll', neuLegen, true); addEventListener('resize', neuLegen);
+  zeige(0);
 }
 // Seitenwechsel: oben anfangen und den Fokus auf die Überschrift der neuen Seite setzen (Tastatur und Vorlesen wissen, wo sie sind)
 function geh(id) {
@@ -499,6 +575,7 @@ function zeichne() {
   // laufendes Training nach Neuladen wieder zeigen. Seit 24.11.2026 nur, wenn der letzte Schritt keine 30 Minuten her ist und es nicht ausgeblendet wurde:
   // Wer Stunden später öffnet, sieht auf „Heute“ zuerst das offene Training mit Stand und „Training fortsetzen“.
   if (LAUF && LAUF.phase !== 'fertig' && !TM.el && !LAUF.gym && !TM.klein && Date.now() - (LAUF.seit || 0) < 30 * 60000) setTimeout(timerZeigen, 0);
+  if (z === 'plan' && S.ansicht === 'heute') tourPlanen();   // Einfacher (02.12.2026): kurze Tour beim ersten Öffnen
 }
 
 /* ---------- Willkommen ---------- */
@@ -1563,20 +1640,33 @@ function ansichtHeute() {
   if (offen) teile.push(offen);
   teile.push(ti >= 0 ? trainingsKarte(p, ti, S.tagWahl === heute) : ruhetagKarte(p, S.tagWahl, heute));
   teile.push(wochenKarte(p, heute));
-  teile.push(zielKarte(p));   // Geführter Einstieg (30.11.2026): Ziel mit Startwert, letztem Wert und Etappenziel
-  if (ko && ko.id === p.id && ko.c) teile.push(charakterLink());
-  if (!istBeispiel) teile.push(Rang.kurzKarte({ h, oeffnen: () => geh('rang') }));
-  teile.push(fortschrittKarte(p));
+  // Einfacher (Kundenfeedback 02.12.2026, Devin: „übersichtlicher aufteilen … idiotensicher“): Sichtbar bleibt, was jetzt zählt. Sicherheits-Hinweise
+  // und ein fälliger Wochen-Check stehen immer offen, alles Weitere liegt aufgeräumt unter „Mehr für dich“ (zugeklappt, das Handy merkt sich offen/zu).
   teile.push(Schutz.heuteKarte(schutzOpt(p)));   // A-Lizenz (B37): nur solange eine verletzte Stelle pausiert ist
   teile.push(Schutz.bremsKarte(schutzOpt(p)));   // A-Lizenz Paket 6 (B38): Wochen-Check bremst diese Woche
   teile.push(Schutz.einsteigerKarte(schutzOpt(p)));   // A-Lizenz Paket 8 (B06): Level 1, erste 4 Wochen
-  teile.push(Gesund.kurzKarte(gesundOpt()));   // Gesundheits-Scan (26.11.2026): Ampel der letzten 7 Tage, Wochen-Check wenn fällig
-  teile.push(tippKarte(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti));
-  if (!istBeispiel) teile.push(verlaufBlock());
   const w = aktuelleWoche(p), ph = PHASE[(p.w || [])[w]];   // die Zeile „Woche x von y“ steht jetzt in der Wochenkarte
   if (!ph && p.w && w >= p.w.length) teile.push(h('p', { class: 'meldung klein', text: 'Dein Plan ist durch. Sprich mit Devin über den nächsten.' }));
-  teile.push(installKompakt());
+  const gesund = Gesund.kurzKarte(gesundOpt()), checkFaellig = !!gesund && /Wochen-Check/.test(gesund.textContent || '');   // Gesundheits-Scan (26.11.2026): Ampel der letzten 7 Tage, Wochen-Check wenn fällig
+  if (checkFaellig) teile.push(gesund);
+  teile.push(heuteMehr([zielKarte(p),   // Geführter Einstieg (30.11.2026): Ziel mit Startwert, letztem Wert und Etappenziel
+    ko && ko.id === p.id && ko.c ? charakterLink() : null,
+    istBeispiel ? null : Rang.kurzKarte({ h, oeffnen: () => geh('rang') }),
+    fortschrittKarte(p),
+    checkFaellig ? null : gesund,
+    tippKarte(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti),
+    istBeispiel ? null : verlaufBlock(),
+    installKompakt()]));
   return teile;
+}
+// „Mehr für dich“ auf Heute: Ziel, Fortschritt, Rang, Tipp des Tages, Verlauf und „Als App aufs Handy“ in einem zugeklappten Block
+function heuteMehr(liste) {
+  const teile = liste.flat().filter(Boolean); if (!teile.length) return null;
+  const d = h('details', { class: 'block heute-mehr' }, h('summary', null, h('span', null, h('b', { text: 'Mehr für dich' }), h('small', { text: 'Ziel, Fortschritt, Tipp des Tages' }))),
+    h('div', { class: 'heute-mehr-inhalt' }, teile));
+  try { d.open = localStorage.getItem('dk_heute_mehr') === 'auf'; } catch (e) { /* privates Fenster: zu */ }
+  d.addEventListener('toggle', () => { try { localStorage.setItem('dk_heute_mehr', d.open ? 'auf' : 'zu'); } catch (e) { /* egal */ } });
+  return d;
 }
 // Offenes Training zuerst (Rückkehrer, 24.11.2026): Tagesname, wie lange es läuft und wie viele Sätze schon gespeichert sind. Fortsetzen hat Vorrang vor Beenden.
 function offenesTraining(p) {
@@ -1690,8 +1780,7 @@ function trainingsKarte(p, ti, istHeute) {
         istHeute ? h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: fertig, 'aria-label': anzeigeName(u) + ' erledigt',
           onchange: (e) => erledigtSetzen(p, ti, ui, e.target.checked) }), h('span', { 'aria-hidden': 'true' })) : null,
         h('button', { class: 'ueb-name', type: 'button', 'aria-haspopup': 'dialog', onclick: () => oeffneUebung(u, ti), text: anzeigeName(u) }),
-        h('div', { class: 'ueb-dosis' }, h('b', { text: satzZahl(p, u) + ' × ' + dosis(u) }), u.pause.length ? h('small', { text: 'Pause ' + pauseText(u) }) : null),
-        letztZeile(u, p),
+        h('div', { class: 'ueb-dosis' }, h('b', { text: satzZahl(p, u) + ' × ' + dosis(u) })),   // Einfacher (02.12.2026): Pause und „Letztes Mal“ stehen im Training
         u.notiz ? h('div', { class: 'notiz', text: u.notiz }) : null,
         angepasstBlock(angepasst(p, u), true), fuerDichBlock(u, true),
         mini3d(u));
@@ -1911,6 +2000,8 @@ function ansichtInfo() {
       ko.code && KONTAKT.briefkasten ? h('button', { class: 'knopf klein', type: 'button', text: 'Nach neuem Plan suchen', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Suche …'; const r = await zugangPruefen(true); if (r === 'neu') { toast('Neuer Stand von Devin ist da'); return; } if (r === 'aus') return; b.disabled = false; b.textContent = 'Nach neuem Plan suchen'; toast(r === 'aktuell' || r === 'unbekannt' ? 'Dein Plan ist aktuell.' : r === 'erneuert' ? CODE_TEXTE.erneuert : r === 'offline' || r === 'netz' ? 'Keine Verbindung. Bitte mit Internet nochmal.' : 'Gerade nicht möglich. Bitte später nochmal.'); } }) : null,
       h('button', { class: 'knopf klein', type: 'button', onclick: abmelden, text: 'Abmelden' })) : null,
     feedbackBlock(),   // Feedback an Devin (20.11.2026)
+    h('section', { class: 'block' }, h('h2', { text: 'Kurze Tour' }), h('p', { class: 'leise klein', text: 'Zeigt dir in sechs Schritten, wo was ist.' }),
+      h('button', { class: 'knopf klein', type: 'button', text: 'Tour nochmal ansehen', onclick: () => { try { localStorage.removeItem(TOUR_KEY); } catch (e) { /* egal */ } TOUR_GEPLANT = false; geh('heute'); } })),
     installKarte(true),
     gefuehlBlock(),
     farbBlock(),

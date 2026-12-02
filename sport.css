@@ -1148,3 +1148,24 @@ body:has(.tm) .toast { z-index: 60; }
 @media (prefers-reduced-motion: reduce) { :root:root .tm-geteilt .tm-unten.gleitet { transition: none; } }
 /* Dreieck im Knopf „Coach DK erklärt“ (LOOK Stufe 2, Fund B, 01.12.2026): buehne.css färbt es mit --knopf-voll, seit Look 5 ein Verlauf und als Randfarbe ungültig; in Ozean, Dämmerung, Lagune und Morgenrot war es darum so gefärbt wie der Punkt (unsichtbar) */
 :root:root .ek-welle::before { border-left-color: var(--akzent); }
+
+/* ---------- Einfacher (Kundenfeedback 02.12.2026): „Mehr für dich“ auf Heute und kurze Tour ---------- */
+:root:root .heute-mehr > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; cursor: pointer; list-style: none; }
+:root:root .heute-mehr > summary::-webkit-details-marker { display: none; }
+:root:root .heute-mehr > summary > span { display: grid; gap: 2px; }
+:root:root .heute-mehr > summary small { color: var(--text2); font-size: 13px; }
+:root:root .heute-mehr > summary::after { content: "›"; font-size: 22px; color: var(--text2); transform: rotate(90deg); transition: transform .2s ease; }
+:root:root .heute-mehr[open] > summary::after { transform: rotate(-90deg); }
+:root:root .heute-mehr-inhalt { display: grid; gap: 12px; margin-top: 12px; }
+:root:root .heute-mehr-inhalt > .block { margin: 0; }
+:root:root .tour-licht { position: fixed; z-index: 90; border-radius: 16px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55), 0 0 0 2px var(--akzent); transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; }
+:root:root .tour-blase { position: fixed; z-index: 91; display: grid; gap: 10px; padding: 16px; border-radius: 18px; background: var(--blatt, var(--karte)); color: var(--text); box-shadow: 0 18px 40px rgba(0, 0, 0, .4); }
+:root:root .tour-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+:root:root .tour-titel { font-size: 17px; }
+:root:root .tour-text { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text); }
+:root:root .tour-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+:root:root .tour-knoepfe { display: flex; gap: 8px; }
+:root:root .tour-punkte { display: flex; gap: 6px; }
+:root:root .tour-punkte i { width: 7px; height: 7px; border-radius: 50%; background: var(--text2); opacity: .45; }
+:root:root .tour-punkte i.an { background: var(--akzent); opacity: 1; }
+@media (prefers-reduced-motion: reduce) { :root:root .tour-licht, :root:root .heute-mehr > summary::after { transition: none; } }
