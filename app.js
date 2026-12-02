@@ -118,7 +118,10 @@ async function ohneCode(teil, lesen) {
 // darum seit 13.11.2026: immer fragen (auch auf einem leeren Handy) und nie den Plan eines Zugangs mit Code ersetzen.
 async function planEinlesen(code) {
   try {
-    const p = K.planSauber(await entpacke(code));
+    const roh = await entpacke(code);
+    const siegel = await K.siegelPruefen(roh, 'p', '', SIEGEL);   // Echtheitssiegel (01.12.2026): Devins Vorschau „App ansehen“ ist gesiegelt, alte #p=-Links nicht
+    if (!siegelGilt(siegel)) { gesehen(code); toast(SIEGEL_TEXTE[siegel] || SIEGEL_TEXTE.falsch); return false; }
+    const p = K.planSauber(roh);
     if (!p) throw new Error('kein Plan');
     p.id = p.id || ('p' + Date.now().toString(36));
     const plaene = speicher.lies('dk_plaene', {});
@@ -126,7 +129,8 @@ async function planEinlesen(code) {
     gesehen(code);   // auch bei Nein: Der Start-Link einer Home-Bildschirm-App fragt dann nicht bei jedem Start neu
     if (konten()[p.id]) { toast('Nicht übernommen: Für deinen Zugang kommen Pläne nur mit Code von Devin.'); return false; }
     if (alt && alt.d && p.d && alt.d > p.d) return false;   // ein älterer Link überschreibt nie einen neueren Plan
-    if (!confirm('Diesen Plan übernehmen? Er kommt ohne Code. Echte Pläne von Devin kommen heute immer mit Code. Tipp nur auf OK, wenn du sicher bist, dass der Link von Devin ist.'
+    if (!confirm((siegel === 'ok' ? 'Diesen Plan übernehmen? Er kommt ohne Code, ist aber mit Devins Echtheitssiegel (Vorschau).'
+      : 'Diesen Plan übernehmen? Er kommt ohne Code. Echte Pläne von Devin kommen heute immer mit Code. Tipp nur auf OK, wenn du sicher bist, dass der Link von Devin ist.')
       + (alt ? ' Dein gespeicherter Plan wird dabei ersetzt.' : ''))) { toast('Plan nicht übernommen.'); return false; }
     p.importiert = alt && alt.importiert || isoHeute();
     plaene[p.id] = p;
@@ -155,11 +159,42 @@ function linkDatenOk(d) {
   // t darf nicht in der Zukunft liegen: Sonst könnte ein gefälschter Link alle echten als „älter“ aussperren
   return !!d && d.v === 2 && /^k[A-Za-z0-9]{1,16}$/.test(d.k || '') && typeof d.t === 'number' && d.t <= Date.now() + 1728e5 && (!d.n || typeof d.n === 'string') && (!d.bis || /^\d{4}-\d{2}-\d{2}$/.test(d.bis)) && (!d.p || pruefePlan(d.p));
 }
+/* ---------- Echtheitssiegel (01.12.2026, Devin: „Login sicherer“) ----------
+ * Jeder Stand von Devin (Link #z=, Briefkasten, Vorschau #p=) trägt ein Siegel seiner Trainer-Seite. Die App prüft es mit dem öffentlichen Schlüssel aus kontakt.json.
+ * Verändert oder nicht von Devin ('falsch'): nie übernommen. Ohne Siegel ('ohne', alte Links): bis zum Stichtag wie bisher, ab KONTAKT.siegel.ab nicht mehr (Devin: 14 Tage).
+ * Was schon auf dem Handy liegt, bleibt. Ein alter oder falscher Link führt zum Code: Mit dem Code holt die App den gesiegelten Stand beim Briefkasten.
+ * standOeffnen ist die einzige Stelle, die einen Stand von Devin aufschließt (kunden-app/sicherheit-pruefen.js prüft das). */
+const SIEGEL = (KONTAKT.siegel && KONTAKT.siegel.schluessel) || [];
+const siegelPflicht = () => !!(SIEGEL.length && KONTAKT.siegel.ab && isoHeute() >= KONTAKT.siegel.ab);
+const siegelGilt = (s) => s === 'ok' || (s === 'ohne' && !siegelPflicht());
+const SIEGEL_TEXTE = {
+  falsch: 'Dieser Link ist nicht von Devin oder wurde verändert. Er wurde nicht übernommen. Gib oben deinen Code aus Devins Nachricht ein.',
+  ohne: 'Dieser Link ist zu alt. Gib oben deinen Code aus Devins Nachricht ein, dann bist du drin.',
+  offline: 'Dieser Link ist zu alt. Öffne ihn nochmal mit Internet oder gib oben deinen Code ein.'
+};
+async function standOeffnen(code, teil) {   // → { d, siegel } oder null (falscher Code, kaputter Link, keine echte Form)
+  let d = null;
+  try { d = await K.entpacken(code, teil); } catch (e) { return null; }
+  const siegel = await K.siegelPruefen(d, 'z', code, SIEGEL);   // zuerst das Siegel, dann erst die Form
+  return linkDatenOk(d) ? { d, siegel } : null;
+}
+// Link mit bekanntem Code, aber alt oder falsch gesiegelt: nicht übernehmen, stattdessen mit dem Code den echten Stand beim Briefkasten holen
+async function siegelAblehnen(siegel, code, teil) {
+  gesehen(teil);
+  if (code && KONTAKT.briefkasten && navigator.onLine !== false) {
+    const aus = await codeHolen(code);
+    if (aus === 'ok') { toast('Fertig, du bist eingeloggt.'); return true; }
+    if (aus === 'aus' || aus === 'abgelaufen' || aus === 'erneuert') { toast(CODE_TEXTE[aus]); return true; }
+  }
+  toast(siegel === 'ohne' && navigator.onLine === false ? SIEGEL_TEXTE.offline : SIEGEL_TEXTE[siegel] || SIEGEL_TEXTE.falsch);
+  return true;
+}
 async function zugangEinlesen(teil) {
   for (const c of new Set(Object.values(konten()).map((k) => k.code).filter(Boolean))) {   // Code schon bekannt? Dann ohne Eingabe
-    let d = null;
-    try { d = await K.entpacken(c, teil); } catch (e) { continue; }
-    if (!linkDatenOk(d)) continue;
+    const st = await standOeffnen(c, teil);
+    if (!st) continue;
+    if (!siegelGilt(st.siegel)) return siegelAblehnen(st.siegel, c, teil);
+    const d = st.d;
     if (typeof freiFuer === 'function' && !(await freiFuer(c))) {   // Schalter „aus“ bei Devin: der Link geht nicht auf (typeof: app/test.js prüft zugangEinlesen allein)
       gesehen(teil);
       if (konten()[d.k]) { sperren(d.k); speicher.schreib('dk_konto', d.k); speicher.schreib('dk_aktiv', d.k); }
@@ -226,17 +261,17 @@ async function textEinlesen(text) {
   if (!z) { await planEinlesen(p[1]); zeichne(); return; }
   const c = codeInText(text.replace(z[0], ''));   // steht der Code mit in der Nachricht: gleich einloggen
   if (c) {
-    let d = null;
-    try { d = await K.entpacken(c, z[1]); } catch (e) {}
-    if (linkDatenOk(d)) {
+    const st = await standOeffnen(c, z[1]);
+    if (st && siegelGilt(st.siegel)) {
       if (!(await freiFuer(c))) { toast(CODE_TEXTE.aus); return; }
-      anmelden(d, c, z[1]); zeichne(); fotosVorladen(); return;
+      anmelden(st.d, c, z[1]); zeichne(); fotosVorladen(); return;
     }
-    if (KONTAKT.briefkasten) {   // Link kaputt oder abgeschnitten: Der Code allein reicht
+    if (KONTAKT.briefkasten) {   // Link kaputt, abgeschnitten, alt oder falsch gesiegelt: Der Code allein reicht
       const aus = await codeHolen(c);
       if (aus === 'ok') { gesehen(z[1]); zeichne(); fotosVorladen(); toast('Fertig, du bist eingeloggt.'); return; }
       if (aus === 'aus' || aus === 'erneuert' || aus === 'abgelaufen') { toast(CODE_TEXTE[aus]); return; }
     }
+    if (st) { gesehen(z[1]); toast(st.siegel === 'ohne' && navigator.onLine === false ? SIEGEL_TEXTE.offline : SIEGEL_TEXTE[st.siegel] || SIEGEL_TEXTE.falsch); zeichne(); return; }
   }
   await zugangEinlesen(z[1]); zeichne(); fotosVorladen();
 }
@@ -537,8 +572,10 @@ async function zugangPruefen(vonHand) {
   if (warAus) kontoSetzen(ko.id, { aus: null });
   const bisNeu = bisUebernehmen(ko.id, r);   // Verlängerung nach Zahlung oder Ablauf: gilt sofort, ohne neuen Plan
   if (r.erneuert || !r.neu || typeof r.z !== 'string') { if (warAus || bisNeu) zeichne(); return r.erneuert ? 'erneuert' : bisNeu ? 'bis' : 'aktuell'; }
-  let d = null; try { d = await K.entpacken(ko.code, r.z); } catch (e) {}
-  if (!linkDatenOk(d) || d.k !== ko.id) { if (warAus) zeichne(); return 'passt-nicht'; }
+  const st = await standOeffnen(ko.code, r.z);
+  if (!st || st.d.k !== ko.id) { if (warAus) zeichne(); return 'passt-nicht'; }
+  if (!siegelGilt(st.siegel)) { if (warAus) zeichne(); return 'siegel'; }   // nicht übernehmen, der Plan auf dem Handy bleibt
+  const d = st.d;
   if (!vonHand && document.querySelector('.raum, .tm, .blatt.offen')) { STAND_ZULETZT = 0; return 'warte'; }   // inzwischen ein Training geöffnet: später
   const ansichtVorher = S.ansicht;
   anmelden(d, ko.code, r.z);
@@ -562,7 +599,9 @@ const CODE_TEXTE = {
   aus: 'Dein Zugang ist gerade ausgeschaltet. Schreib Devin, dann schaltet er ihn wieder an.',
   erneuert: 'Für dich gibt es einen neuen Code. Nimm den Code aus Devins neuester Nachricht.',
   abgelaufen: 'Dein Zugang ist abgelaufen. Ist er verlängert, geht derselbe Code wieder, ohne neuen Link.',
-  pause: 'Zu viele falsche Versuche mit alten Codes. Bitte in 10 Minuten nochmal.'
+  pause: 'Zu viele falsche Versuche mit alten Codes. Bitte in 10 Minuten nochmal.',
+  'siegel-alt': 'Dein Plan bei Devin hat noch kein Echtheitssiegel. Schreib Devin, dann öffnet er kurz seine Trainer-Seite und dein Code geht wieder.',   // Echtheitssiegel (01.12.2026)
+  'siegel-falsch': 'Dein Plan bei Devin passt nicht zum Echtheitssiegel. Schreib Devin, er schickt dir einen neuen Link.'
 };
 async function codeHolen(code) {
   const ziffern = K.appCodeNormal(code), frage = await codeFrage(ziffern);
@@ -579,9 +618,10 @@ async function codeHolen(code) {
     } catch (e) { return 'netz'; } finally { clearTimeout(uhr); }
   } else return { aus: 'aus', abgelaufen: 'abgelaufen', erneuert: 'erneuert', pause: 'pause', unbekannt: 'unbekannt' }[r.grund] || 'netz';
   if (!teil || teil === 'leer' || !/^[A-Za-z0-9_-]{20,}$/.test(teil)) return 'unbekannt';
-  let d = null;
-  try { d = await K.entpacken(ziffern, teil); } catch (e) {}
-  if (!linkDatenOk(d)) return 'passt-nicht';
+  const st = await standOeffnen(ziffern, teil);
+  if (!st) return 'passt-nicht';
+  if (!siegelGilt(st.siegel)) return st.siegel === 'falsch' ? 'siegel-falsch' : 'siegel-alt';
+  const d = st.d;
   if (konten()[d.k] && konten()[d.k].aus) kontoSetzen(d.k, { aus: null });   // der Code geht wieder: Devin hat angeschaltet
   anmelden(d, ziffern, teil);
   bisUebernehmen(d.k, r);   // erstes Holen: das Ende aus dem Briefkasten (nach einer Zahlung später als im Plan)
@@ -946,18 +986,19 @@ function codeAnsicht() {
     if (laeuft) return;
     if (!K.appCodeGueltig(feld.value)) { fehler.textContent = codeFalsch(feld.value); return; }
     laeuft = true; knopf.disabled = true; knopf.textContent = 'Prüfe …'; fehler.textContent = '';
-    let d = null;
-    try { d = await K.entpacken(feld.value, S.wartet); } catch (e) {}
+    const st = await standOeffnen(feld.value, S.wartet);
     let grund = '';
-    if (linkDatenOk(d)) {
-      if (await freiFuer(feld.value)) { anmelden(d, feld.value, S.wartet); zeichne(); window.scrollTo(0, 0); fotosVorladen(); return; }
+    if (st && siegelGilt(st.siegel)) {
+      if (await freiFuer(feld.value)) { anmelden(st.d, feld.value, S.wartet); zeichne(); window.scrollTo(0, 0); fotosVorladen(); return; }
       grund = 'aus';
-    } else if (KONTAKT.briefkasten) {   // Link kaputt oder abgeschnitten (Instagram schneidet nach 1000 Zeichen ab): Der Code allein reicht
+    } else if (KONTAKT.briefkasten) {   // Link kaputt, abgeschnitten (Instagram schneidet nach 1000 Zeichen ab), alt oder falsch gesiegelt: Der Code allein reicht
       const teil = S.wartet, aus = await codeHolen(feld.value);
       if (aus === 'ok') { gesehen(teil); zeichne(); window.scrollTo(0, 0); fotosVorladen(); toast('Fertig, du bist eingeloggt.'); return; }
-      if (aus === 'aus' || aus === 'erneuert' || aus === 'abgelaufen' || aus === 'netz') grund = aus;
+      if (aus === 'aus' || aus === 'erneuert' || aus === 'abgelaufen' || aus === 'netz' || aus === 'siegel-alt' || aus === 'siegel-falsch') grund = aus;
     }
     laeuft = false; knopf.disabled = false; knopf.textContent = 'Einloggen';
+    // Echtheitssiegel (01.12.2026): Der Code passt zum Link, aber der Link ist alt oder verändert, und der Briefkasten half nicht weiter
+    if (st && !siegelGilt(st.siegel) && (!grund || grund === 'netz')) { fehler.textContent = grund === 'netz' ? SIEGEL_TEXTE.offline : SIEGEL_TEXTE[st.siegel] || SIEGEL_TEXTE.falsch; feld.select(); return; }
     // QA 25.11.2026 (Rolle 08): Der Link ließ sich mit dem Code nicht öffnen. Ohne Netz kann die App Devins Briefkasten nicht fragen, der Code passt aber sicher nicht zu diesem Link
     if (grund === 'netz') { fehler.textContent = 'Der Code passt nicht zu diesem Link. Prüf die Ziffern in Devins Nachricht. Ohne Internet kann die App nicht nachsehen, ob Devin dir einen neueren Code geschickt hat.'; feld.select(); return; }
     fehler.textContent = grund ? CODE_TEXTE[grund] : 'Der Code passt nicht zu diesem Link. Prüf die Ziffern in Devins Nachricht. Ist der Link abgeschnitten? Dann gib den Code oben auf devin-kanke.com ein.';
@@ -3401,16 +3442,19 @@ async function umzugEinlesen(teil) {
   if (!confirm('Daten von der alten Adresse übernehmen? Der Link kommt ohne Code. Tipp nur auf OK, wenn du ihn selbst in der alten App über „Alles mitnehmen“ geöffnet hast.'
     + (leer ? '' : ' Dein Stand hier bleibt, das Neuere gewinnt.'))) { toast('Nicht übernommen.'); return false; }
   let neu = 0;
+  // Echtheitssiegel (01.12.2026): Ein Umzug-Link kann kein Siegel von Devin tragen. Ab dem Stichtag bringt er nur noch Trainings und Trainingstage mit,
+  // Zugänge und Pläne kommen dann nur noch gesiegelt (Code eingeben oder kurzer Link).
+  const nurTrainings = siegelPflicht();
   // Ein Zugang, der hier schon mit Code liegt, wechselt durch den Umzug nie seinen Code, und sein Plan kommt nur mit demselben Code mit (13.11.2026)
   const kVorher = Object.assign({}, kHier);
   const fremd = (id) => !!(kVorher[id] && kVorher[id].code) && !(ist(d.dk_konten) && ist(d.dk_konten[id]) && typeof d.dk_konten[id].code === 'string' && K.appCodeNormal(d.dk_konten[id].code) === K.appCodeNormal(kVorher[id].code));
   // Konten: nur mit gültigem Code, der neuere Stand (t) gewinnt
-  if (ist(d.dk_konten)) for (const [id, ko] of Object.entries(d.dk_konten)) {
+  if (!nurTrainings && ist(d.dk_konten)) for (const [id, ko] of Object.entries(d.dk_konten)) {
     if (!K.idOk(id) || !ist(ko) || typeof ko.t !== 'number' || ko.t > Date.now() + 1728e5 || typeof ko.code !== 'string' || !K.appCodeGueltig(ko.code) || fremd(id)) continue;
     if (!kHier[id] || !(kHier[id].t >= ko.t)) { kHier[id] = Object.assign({}, ko, { id, code: K.appCodeAnzeige(ko.code) }); neu++; }
   }
   // Pläne: geprüft wie beim Start, ein neuerer Plan (Erstelldatum d) gewinnt, der Beispielplan bleibt zurück
-  if (ist(d.dk_plaene)) for (const [id, p] of Object.entries(d.dk_plaene)) {
+  if (!nurTrainings && ist(d.dk_plaene)) for (const [id, p] of Object.entries(d.dk_plaene)) {
     const sauber = id !== 'beispiel' && K.idOk(id) && !fremd(id) && K.planSauber(p);
     if (sauber && (!pHier[id] || (sauber.d || '') > (pHier[id].d || ''))) { pHier[id] = Object.assign(sauber, { id }); neu++; }
   }
@@ -3421,7 +3465,7 @@ async function umzugEinlesen(teil) {
     const jetzt = speicher.lies(k, null) || '';
     if ((!K.idOk(jetzt) || !(kHier[jetzt] || pHier[jetzt])) && K.idOk(d[k] || '') && (kHier[d[k]] || pHier[d[k]])) speicher.schreib(k, d[k]);
   }
-  if (!speicher.lies('dk_wartet', null) && typeof d.dk_wartet === 'string' && /^[A-Za-z0-9_-]{8,20000}$/.test(d.dk_wartet)) speicher.schreib('dk_wartet', d.dk_wartet);
+  if (!nurTrainings && !speicher.lies('dk_wartet', null) && typeof d.dk_wartet === 'string' && /^[A-Za-z0-9_-]{8,20000}$/.test(d.dk_wartet)) speicher.schreib('dk_wartet', d.dk_wartet);
   // Trainings: vereint (gleicher Start = dasselbe Training), neueste zuerst, höchstens 40 wie in der App
   const lauf = (r) => ist(r) && typeof r.s === 'number' && typeof r.e === 'number' && Array.isArray(r.u) && r.u.length <= 60 && JSON.stringify(r).length < 20000 &&
     r.u.every((x) => ist(x) && typeof x.n === 'string' && Array.isArray(x.z) && x.z.length <= 40 && x.z.every((s) => Array.isArray(s) && s.length <= 4 && s.every((w) => w === null || typeof w === 'number')));
@@ -3444,7 +3488,7 @@ async function umzugEinlesen(teil) {
   }
   gespeichertesPruefen();
   S.umzugNeu = true; S.tagWahl = null; S.ansicht = 'heute'; dauerhaft();
-  toast(neu ? 'Umzug geschafft: Plan, Code und Trainings sind da.' : 'Alles war schon da.');
+  toast(nurTrainings ? 'Trainings übernommen. Deinen Plan holst du mit deinem Code von Devin (oben eingeben).' : neu ? 'Umzug geschafft: Plan, Code und Trainings sind da.' : 'Alles war schon da.');
   return true;
 }
 

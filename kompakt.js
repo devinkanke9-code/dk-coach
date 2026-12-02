@@ -140,6 +140,64 @@
     }).then(function (roh) { return JSON.parse(new TextDecoder().decode(roh)); });
   }
 
+  /* ---------- Echtheitssiegel (01.12.2026, Devin: „Login sicherer“) ----------
+   * Die Trainer-Seite unterschreibt jeden Stand (Link #z=, Briefkasten, Vorschau #p=) mit ihrem geheimen Schlüssel (ECDSA P-256, WebCrypto).
+   * Den geheimen Schlüssel gibt es nur in Devins Trainer-Seite. Die App kennt nur den öffentlichen Teil (kontakt.json „siegel“) und prüft damit.
+   * Unterschrieben wird nicht der Link, sondern der Inhalt: kanon() schreibt die Daten immer gleich (Schlüssel sortiert), egal in welcher Reihenfolge sie ankamen.
+   * Dazu kommen Art ('z' = Zugang mit Code, 'p' = Vorschau ohne Code), die Nummer des Schlüssels und eine Prüfsumme des Codes: Ein echter Stand
+   * lässt sich so nicht mit einem anderen Code neu verschlüsseln und weiterreichen (umetikettieren).
+   * Felder im Stand: siegel_nr = Nummer des Schlüssels, siegel = Unterschrift (64 Byte r‖s, base64url). Eigene Namen, weil der Plan schon ein Feld s hat (#p=).
+   * Alte Apps und planSauber kennen die Felder nicht und lassen sie liegen.
+   * Ergebnis der Prüfung: 'ok' (echt), 'ohne' (kein Siegel, oder die App kennt noch keinen Schlüssel), 'falsch' (verändert, fremder Schlüssel, anderer Code). */
+  var SIEGEL_ALG = { name: 'ECDSA', namedCurve: 'P-256' }, SIEGEL_SIGN = { name: 'ECDSA', hash: 'SHA-256' };
+  function kanon(v) {   // JSON mit sortierten Schlüsseln; was JSON.stringify weglässt (undefined, Funktionen), fehlt auch hier
+    if (v === null || typeof v !== 'object') { var s = JSON.stringify(v); return s === undefined ? 'null' : s; }
+    if (typeof v.toJSON === 'function') return kanon(v.toJSON());
+    if (Array.isArray(v)) return '[' + v.map(function (x) { return x === undefined || typeof x === 'function' ? 'null' : kanon(x); }).join(',') + ']';
+    return '{' + Object.keys(v).filter(function (k) { return v[k] !== undefined && typeof v[k] !== 'function'; }).sort()
+      .map(function (k) { return JSON.stringify(k) + ':' + kanon(v[k]); }).join(',') + '}';
+  }
+  function siegelBindung(art, code) {   // 'z': Prüfsumme der Code-Ziffern (eigene Vorsilbe, nicht die des Briefkastens), 'p': ohne Code
+    if (art !== 'z') return Promise.resolve('-');
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode('dk-siegel|' + appCodeNormal(code))).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  }
+  // ohne Prototyp: Ein Feld „__proto__“ (aus JSON.parse ein ganz normales Feld) bleibt so ein Feld und ist mit unterschrieben
+  function ohneSiegel(d) { var r = Object.create(null); Object.keys(d).forEach(function (k) { if (k !== 'siegel' && k !== 'siegel_nr') r[k] = d[k]; }); return r; }
+  function siegelText(art, i, bindung, d) { return new TextEncoder().encode('dk-siegel|1|' + art + '|' + i + '|' + bindung + '|' + kanon(ohneSiegel(d))); }
+  // Trainer-Seite: Stand unterschreiben. schluessel = { i, privat (CryptoKey, nur 'sign') }. Gibt eine Kopie mit siegel_nr und siegel zurück.
+  function siegeln(d, art, code, schluessel) {
+    var rein = JSON.parse(JSON.stringify(d));   // genau das, was nach dem Verpacken in der App ankommt
+    delete rein.siegel; delete rein.siegel_nr;
+    return siegelBindung(art, code).then(function (bindung) {
+      return crypto.subtle.sign(SIEGEL_SIGN, schluessel.privat, siegelText(art, schluessel.i, bindung, rein));
+    }).then(function (sig) { rein.siegel_nr = schluessel.i; rein.siegel = base64url(new Uint8Array(sig)); return rein; });
+  }
+  var SIEGEL_CACHE = {};
+  function siegelSchluessel(k) {   // öffentlicher Schlüssel aus { i, x, y } (JWK-Koordinaten), je Nummer nur einmal einlesen
+    var id = k.i + '|' + k.x + '|' + k.y;
+    if (!SIEGEL_CACHE[id]) SIEGEL_CACHE[id] = crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: k.x, y: k.y, ext: true }, SIEGEL_ALG, false, ['verify']);
+    return SIEGEL_CACHE[id];
+  }
+  function siegelListeOk(liste) {   // was in kontakt.json stehen darf: Nummer 1–99, x und y je 43 Zeichen base64url
+    return Array.isArray(liste) && liste.every(function (k) { return k && Number.isInteger(k.i) && k.i >= 1 && k.i <= 99 && /^[A-Za-z0-9_-]{43}$/.test(k.x || '') && /^[A-Za-z0-9_-]{43}$/.test(k.y || ''); });
+  }
+  // App: Siegel prüfen, BEVOR irgendetwas aus dem Stand benutzt wird (vor planSauber). liste = öffentliche Schlüssel aus kontakt.json
+  function siegelPruefen(d, art, code, liste) {
+    return Promise.resolve().then(function () {
+      if (!d || typeof d !== 'object' || Array.isArray(d)) return 'falsch';
+      if (!siegelListeOk(liste) || !liste.length) return 'ohne';   // App ohne Schlüssel: kann nicht prüfen
+      if (d.siegel === undefined && d.siegel_nr === undefined) return 'ohne';
+      if (typeof d.siegel !== 'string' || !/^[A-Za-z0-9_-]{86}$/.test(d.siegel) || !Number.isInteger(d.siegel_nr)) return 'falsch';
+      var k = liste.filter(function (x) { return x.i === d.siegel_nr; })[0];
+      if (!k) return 'falsch';
+      return Promise.all([siegelSchluessel(k), siegelBindung(art, code)]).then(function (r) {
+        return crypto.subtle.verify(SIEGEL_SIGN, r[0], vonBase64url(d.siegel), siegelText(art, d.siegel_nr, r[1], d));
+      }).then(function (echt) { return echt ? 'ok' : 'falsch'; });
+    }).catch(function () { return 'falsch'; });
+  }
+
   /* ---------- Plan aus einem Link prüfen (Sicherheitsprüfung 4.11.2026) ----------
    * Ein Link kann gefälscht sein: Durch kommt nur, was die Form eines echten Plans hat. Angezeigt wird ohnehin nur als Text,
    * hier geht es darum, dass falsche Typen die App nicht abstürzen lassen und riesige Zahlen sie nicht lahmlegen.
@@ -386,7 +444,7 @@
 
   var API = { planKompakt: planKompakt, planCode: planCode, base64url: base64url, kundenId: kundenId,
     appCodeNeu: appCodeNeu, appCodeNormal: appCodeNormal, appCodeGueltig: appCodeGueltig, appCodeAnzeige: appCodeAnzeige,
-    verpacken: verpacken, entpacken: entpacken, analyseAbschnitte: analyseAbschnitte, analyseUebernehmen: analyseUebernehmen,
+    verpacken: verpacken, entpacken: entpacken, kanon: kanon, siegeln: siegeln, siegelPruefen: siegelPruefen, siegelListeOk: siegelListeOk, analyseAbschnitte: analyseAbschnitte, analyseUebernehmen: analyseUebernehmen,
     analyseSeiteLesen: analyseSeiteLesen, ZG_NUR_TRAINER: ZG_NUR_TRAINER, planSauber: planSauber, idOk: idOk,
     ausDeflate: function (b) { return strom(b, DecompressionStream); } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
