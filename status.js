@@ -6,6 +6,10 @@
 // Skins sind fertige Charakter-Daten wie Devins Charaktere (nur Zahlen und Farben, charakter/kurzform.js) und laufen im Gym über charakter/gym.js.
 // Die 3D-Figur kennt bisher nur einen Männerkörper mit kurzen Haaren, darum sind alle Skins Männer-Figuren. Bilder: arbeit-status/skins-vorschau.js.
 
+// Hauptfigur (Entscheidung 01.12.2026, Stufe 3 FIGUR): Die normale Figur trägt Devins Look (Saunahut, Tanktop, Shorts) und heißt darum „Devin (Coach DK)“ statt „Standard“.
+// Das Gesicht ist das Modell-Gesicht, nicht sein echtes; darum nur Name und Look, nirgends „dein Coach in echt“. Die Kennung bleibt 'standard' (gespeicherte Wahlen gelten weiter).
+export const STANDARD_NAME = 'Devin (Coach DK)';
+
 export const SKINS = [
   { id: 'athlet', name: 'Athlet', bild: 'skin-athlet.jpg', c: { v: 1, z: [182, 82, 11, 4, 92, 87, 8], c: 'd6a27c2b1d1424180f5a3a2216161b16161bf3f3f1f2f2f2', a: [1, 0, 0, 1], n: 'Athlet' } },
   { id: 'kraftpaket', name: 'Kraftpaket', bild: 'skin-kraftpaket.jpg', c: { v: 1, z: [178, 96, 17, 6, 92, 87, 3], c: '8d5a3b1515151111115a3a22c8f1351b1c20f3f3f116161b', a: [2, 0, 0, 1], n: 'Kraftpaket' } },
@@ -32,7 +36,7 @@ export function figurFuer(p, eigen, lies) {
   const w = p ? lies(schluessel(p), null) : null, gewaehlt = w && typeof w === 'object' && typeof w.f === 'string' ? w : null;
   if (eigen && (!gewaehlt || gewaehlt.f === 'eigen' || gewaehlt.e !== kennung(eigen))) return { id: 'eigen', c: eigen, name: 'Dein Charakter', eigen: true };
   const s = gewaehlt ? SKINS.find((x) => x.id === gewaehlt.f) : null;
-  return s ? { id: s.id, c: s.c, name: s.name, eigen: false } : { id: 'standard', c: null, name: 'Standard', eigen: false };
+  return s ? { id: s.id, c: s.c, name: s.name, eigen: false } : { id: 'standard', c: null, name: STANDARD_NAME, eigen: false };
 }
 
 // Zahlen des eigenen Charakters wie auf „Mein Charakter“ (charakter/stand.js): Körperfett eingetragen oder geschätzt.
@@ -160,7 +164,7 @@ export function ansicht(o) {
     h('section', { class: 'block status-gymwahl' }, h('h2', { text: 'Wer trainiert im Gym?' }),
       h('div', { class: 'st-figuren' },
         o.eigen ? kachel('eigen', 'Mein Charakter', null) : null,
-        kachel('standard', 'Standard', 'skin-standard.jpg'),
+        kachel('standard', STANDARD_NAME, 'skin-standard.jpg'),
         SKINS.map((s) => kachel(s.id, s.name, s.bild))),
       h('p', { class: 'leise klein', text: o.waehlen ? 'Trainiert überall: im Gym, beim Training und in den Übungen. Die Wahl bleibt nur auf diesem Handy.' : 'Gilt ab dem nächsten Gang ins Gym. Die Wahl bleibt nur auf diesem Handy.' }))];
 }

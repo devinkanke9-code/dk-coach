@@ -9,7 +9,7 @@
 // Neue Figur von Devin (Entscheidung 23.11.2026): Hat der Kunde selbst etwas gewählt oder eingestellt, wird nichts still überschrieben. Er sieht einmal einen Hinweis
 // mit „Neue Figur von deinem Coach übernehmen“ oder „Meine behalten“. Hat er nie etwas eingestellt, nimmt die App Devins neue Figur einfach.
 // Vor dem 23.11.2026 galt die Wahl je Plan (dk_figur_beispiel war eine eigene Wahl), und ein neuer Charakter von Devin war sofort gewählt.
-import { SKINS, kennung } from './status.js';
+import { SKINS, kennung, STANDARD_NAME } from './status.js';
 
 const WAHL = 'dk_figur', WAHL_K = (k) => 'dk_figur_' + k.id, MEINE = (k) => 'dk_meine_figur_' + k.id;
 const kurz = (c) => c && typeof c === 'object' && c.v === 1 && Array.isArray(c.z);
@@ -53,7 +53,7 @@ export function jetzt(o) {
   if (devin && (!w || w.f === 'eigen')) return fig;   // ohne eigene Wahl wie bisher: Devins Charakter
   const neu = devin && eigeneWahl && w.e !== kennung(devin) ? 'wahl' : null;   // Devin hat eine (neue) Figur geschickt, seit der Kunde gewählt hat
   const s = w ? SKINS.find((x) => x.id === w.f) : null;
-  return s ? { id: s.id, c: s.c, name: s.name, eigen: false, neu } : { id: 'standard', c: null, name: 'Standard', eigen: false, neu };
+  return s ? { id: s.id, c: s.c, name: s.name, eigen: false, neu } : { id: 'standard', c: null, name: STANDARD_NAME, eigen: false, neu };
 }
 
 // Wahl unter Status (oder „Im Gym spielen“ auf „Mein Charakter“). o: { plan, konto, lies, schreib }

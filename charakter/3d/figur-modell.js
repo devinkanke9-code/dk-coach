@@ -1916,10 +1916,14 @@ export class FigurModell {
       // Stütz (Liegestütz, Vierfüßler, Hand auf Bank oder Wand): Hand liegt flach auf, Rücken zeigt von der Fläche weg, Finger in der
       // Fläche — in Richtung der Finger, sonst Richtung Kopf, sonst Richtung Bauch (gelenke() kennt nur eine kleine Hand ohne Finger)
       const flach = g.flach && g.flach[s], haelt = !flach && g.haelt && g.haelt[s];
-      if (flach) {
-        const n = flach.clone().normalize(), inFlaeche = (v) => v.clone().sub(n.clone().multiplyScalar(v.dot(n)));
-        fing = [...(g.flachFinger && g.flachFinger[s] ? [inFlaeche(g.flachFinger[s].clone())] : []), inFlaeche(fing), inFlaeche(R.oben), inFlaeche(R.vor)].find((v) => v.length() > 0.3) || senkrecht(Z, n);   // G14: flachFinger
-        fing.normalize(); handRuecken = n;
+      // 02.12.2026 (Stufe 3): fw = Anteil flach (0 … 1). Im Ablauf davor gibt mische() ihn beim Wechsel locker ↔ flach stetig vor (g.flachW, Fläche g.flachN), sonst gilt 1 bzw. 0 wie bisher.
+      // Hand, Finger und Daumen gehen in diesem Maß zwischen locker und flach über, statt in einem Bild umzuklappen
+      const fw = g.flachW && g.flachW[s] != null ? g.flachW[s] : flach ? 1 : 0, flF = flach || (g.flachN && g.flachN[s]) || null, ganzFlach = !!flach && fw >= 1;
+      if (flF && fw > 0) {
+        const n = flF.clone().normalize(), inFlaeche = (v) => v.clone().sub(n.clone().multiplyScalar(v.dot(n)));
+        const fF = ([...(g.flachFinger && g.flachFinger[s] ? [inFlaeche(g.flachFinger[s].clone())] : []), inFlaeche(fing), inFlaeche(R.oben), inFlaeche(R.vor)].find((v) => v.length() > 0.3) || senkrecht(Z, n)).normalize();   // G14: flachFinger
+        if (fw >= 1) { fing = fF; handRuecken = n; }
+        else { fing = fing.clone().lerp(fF, fw).normalize(); handRuecken = handRuecken.clone().lerp(n, fw).normalize(); }
       }
       const hand = abbilden(new THREE.Matrix4(), P(S + 'Hand'), ru.finger, senkrecht(ru.ruecken, ru.finger), wrist, fing, senkrecht(handRuecken, fing, ruecken));
       setze(S + 'Hand', hand);
@@ -1936,17 +1940,17 @@ export class FigurModell {
       const griff = haelt ? griffLoesen(P, ru, S, typeof g.haelt[s] === 'number' ? g.haelt[s] : GRIFF_R) : null;
       const kw0 = griff ? (g.kelchW && g.kelchW[s]) || 0 : 0, kw = Math.abs(kw0), kwF = kw0 < 0 ? kw * kw : kw, KK = kw0 < 0 ? KELCH.innen : S === 'Right' ? KELCH.unten : KELCH, kSg = S === 'Left' ? 1 : -1, d0 = g.haken && griff ? { abd: kSg * KELCH.haken.daumen.abd, dreh: kSg * KELCH.haken.daumen.dreh, curl: KELCH.haken.daumen.curl } : griff && griff.daumen, griffD = griff ? (kw ? { abd: d0.abd + (kSg * KK.daumen.abd - d0.abd) * kw, dreh: d0.dreh + (kSg * KK.daumen.dreh - d0.dreh) * kw, curl: d0.curl + (KK.daumen.curl - d0.curl) * kw } : d0) : null;
       const winkel = KRUEMMUNG;
-      let krumm = flach ? 0 : haelt ? 1 : Math.max(0, Math.min(1, (wrist.y - 0.07) / 0.13));
-      if (!flach && !haelt) for (const c of [krumm, 0.6, 1]) { krumm = c; if (P(S + 'HandMiddle4').clone().applyMatrix4(kette('Middle', zuHand, winkel, c)[3][1]).y > 0.01) break; }
+      let krumm = ganzFlach ? 0 : haelt ? 1 : Math.max(0, Math.min(1, (wrist.y - 0.07) / 0.13));
+      if (!ganzFlach && !haelt) for (const c of [krumm, 0.6, 1]) { krumm = c; if (P(S + 'HandMiddle4').clone().applyMatrix4(kette('Middle', zuHand, winkel, c)[3][1]).y > 0.01) break; }
       // Greifen als Bewegung (Devin, 1.11.: „seine Hände öffnen … zu den Griffen … greift … drückt die auch“): zu = 0 offen … 1 am Griff anliegend,
       // darüber drückt die Hand; ohne Griff öffnet g.handAuf (0 locker … 1 offen) die lockere Hand. Ohne Angabe wie gehabt: am Griff zu, sonst locker
       // Freie Hand: halb offen (locker geschlossen sah sie in der Luft aus, als wolle sie etwas greifen; Devin, 2.11. zum Dead Bug)
-      const zu = griff ? (g.griffZu && g.griffZu[s] != null ? g.griffZu[s] : 1) : 0, offen = !griff && !flach ? (g.handAuf && g.handAuf.locker ? 0.22 : Math.max(0.55, (g.handAuf && g.handAuf[s]) || 0)) : 0;
-      const mischW = (a, ca, b, cb) => [0, 1, 2].map((i) => a[i] * ca + b[i] * cb);
-      for (const f of FINGER) for (const [n, m] of kette(f, zuHand, griff ? mischW(kw ? mischW(g.haken ? KELCH.haken.finger[f] : griff.finger[f], 1 - kwF, KK.finger[f], kwF) : g.haken ? KELCH.haken.finger[f] : griff.finger[f], zu, OFFEN, Math.max(0, 1 - zu)) : mischW(winkel, krumm * (1 - offen), OFFEN, offen), 1,
+      const zu = griff ? (g.griffZu && g.griffZu[s] != null ? g.griffZu[s] : 1) : 0, offen = !griff && !ganzFlach ? (g.handAuf && g.handAuf.locker ? 0.22 : Math.max(0.55, (g.handAuf && g.handAuf[s]) || 0)) : 0;
+      const mischW0 = (a, ca, b, cb) => [0, 1, 2].map((i) => a[i] * ca + b[i] * cb), mischW = (a, ca, b, cb) => mischW0(a, ca, b, cb).map((x) => x * (1 - fw));   // flach (fw = 1): Finger gestreckt
+      for (const f of FINGER) for (const [n, m] of kette(f, zuHand, griff ? mischW(kw ? mischW0(g.haken ? KELCH.haken.finger[f] : griff.finger[f], 1 - kwF, KK.finger[f], kwF) : g.haken ? KELCH.haken.finger[f] : griff.finger[f], zu, OFFEN, Math.max(0, 1 - zu)) : mischW(winkel, krumm * (1 - offen), OFFEN, offen), 1,
         griff ? hand.clone().multiply(umPunkt(P(S + 'Hand' + f + '1'), ru.ruecken, -(griff.spreiz[f] * (1 - kw) + -kSg * KK.neigung[f] * RAD * kw) * Math.min(1, zu))) : hand)) setze(n, m);
       const zuD = Math.min(1, zu);
-      const daumenStart = flach ? hand.clone().multiply(umPunkt(P(S + 'HandThumb1'), ru.finger, ru.daumenFlach))
+      const daumenStart = fw > 0 && !griff ? hand.clone().multiply(umPunkt(P(S + 'HandThumb1'), ru.finger, ru.daumenFlach * fw))
         : griff ? hand.clone().multiply(umPunkt(P(S + 'HandThumb1'), ru.ruecken.clone().negate(), griffD.abd * RAD * zuD)).multiply(umPunkt(P(S + 'HandThumb1'), ru.finger, griffD.dreh * RAD * zuD)) : hand;
       for (const [n, m] of kette('Thumb', daumenAchse, griff ? mischW(DAUMEN_GRIFF, griffD.curl * zuD, DAUMEN_OFFEN, 1 - zuD) : mischW(DAUMEN, krumm * (1 - offen), DAUMEN_OFFEN, offen), 1, daumenStart)) setze(n, m);
       // Bein: Kniescheibe zeigt dorthin, wohin das Knie aus der Linie Hüfte–Knöchel herausragt

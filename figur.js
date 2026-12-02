@@ -354,7 +354,7 @@ export function gelenke(pose) {
   }
   // Nacken (18.11.2026): wie weit Kinn-zurück und Hals-mitbiegen den Kopf versetzen; der echte Körper (figur-modell.js) setzt den Kopf sonst fest auf den Hals
   const kopfVersatz = pose.kopf && (pose.kopf.hals || pose.kopf.zurueck) ? nacken.clone().sub(brust).addScaledVector(R.oben, -m.hals) : null;
-  const out = { kopfVersatz, handHaut: pose.handHaut || null, drehGlatt: !!pose.drehGlatt, flachFinger: pose.flachFinger || null, atem: pose.atem || 0, spann: pose.spann || 0, mimik: pose.mimik || null, griffZu: pose.griffZu || null, handAuf: pose.handAuf || null, kelchW: Object.assign({}, pose.kelchW), haken: pose.haken || false, schulterHub: hubS, schulterVor: vorS, schulterBasis, schulterDreh, R, RB, wirbel: wb, becken, brust, nacken, kopf, kopfQ: kq.clone().multiply(R.q), schulter, huefte, ellbogen: {}, ellbogenAchse: {}, hand: {}, handZiel: {}, handgelenk: {}, flach: {}, haelt: {}, faust: pose.faust || {}, handAchse: {}, handRuecken: {}, handKnick: {}, handFinger: {}, handMitte: {}, knie: {}, knoechel: {}, fussZiel: {}, zehe: {}, ballen: {}, ferse: {}, sohleN: {} };
+  const out = { kopfVersatz, handHaut: pose.handHaut || null, drehGlatt: !!pose.drehGlatt, flachFinger: pose.flachFinger || null, flachW: pose.flachW || null, flachN: pose.flachN || null, atem: pose.atem || 0, spann: pose.spann || 0, mimik: pose.mimik || null, griffZu: pose.griffZu || null, handAuf: pose.handAuf || null, kelchW: Object.assign({}, pose.kelchW), haken: pose.haken || false, schulterHub: hubS, schulterVor: vorS, schulterBasis, schulterDreh, R, RB, wirbel: wb, becken, brust, nacken, kopf, kopfQ: kq.clone().multiply(R.q), schulter, huefte, ellbogen: {}, ellbogenAchse: {}, hand: {}, handZiel: {}, handgelenk: {}, flach: {}, haelt: {}, faust: pose.faust || {}, handAchse: {}, handRuecken: {}, handKnick: {}, handFinger: {}, handMitte: {}, knie: {}, knoechel: {}, fussZiel: {}, zehe: {}, ballen: {}, ferse: {}, sohleN: {} };
   for (const s of ['l', 'r']) {
     const sg = s === 'l' ? 1 : -1;
     // Arme: Ellbogen zeigt standardmäßig nach hinten-außen
@@ -524,6 +524,10 @@ export function gelenke(pose) {
       const a = arm.ende.clone().sub(arm.mitte).normalize(), r = ausrichtung(a, !flach);
       out.ellbogen[s] = arm.mitte; out.ellbogenAchse[s] = arm.achse; out.handgelenk[s] = arm.ende; out.flach[s] = flach;
       out.hand[s] = flach ? arm.ende.clone() : arm.ende.clone().add(faust(r));
+      // 02.12.2026 (Stufe 3): Wechselt die Hand im Ablauf davor zwischen locker und flach, gibt mische() den Anteil flachW (0 locker … 1 flach). Die Faustmitte liegt dann
+      // entsprechend zwischen Faust und Handgelenk (die Finger öffnen sich in figur-modell.js im selben Maß), statt in einem Bild 5 cm zu springen
+      const fw = pose.flachW && pose.flachW[s] != null ? pose.flachW[s] : null;
+      if (fw != null) out.hand[s] = arm.ende.clone().add(faust(flach ? ausrichtung(a, true) : r).multiplyScalar(1 - fw));
       out.handAchse[s] = a; out.handRuecken[s] = r.n;
       // handMitte = Mitte der Hand (Leuchten, Coach erklärt)
       out.handKnick[s] = r.k != null ? r.k : knick; out.handFinger[s] = r.ak;

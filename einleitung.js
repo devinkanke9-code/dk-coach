@@ -311,14 +311,20 @@ function mische(A, B, u, hand = u, vorne = 0) {
   // in beiden Lagen woanders hin (flach: über der Fläche, sonst hinter der Faustmitte): In einem Bild sprangen Hand und Ellbogen 9 bis 16 cm (rund 50 Übungen). Jetzt wandert das Handgelenk im mittleren
   // Teil des Wegs (25–75 %) stetig von der einen Lage zur anderen; in der Mitte liegt es genau dazwischen, erst dort klappen die Finger um
   if (!(la && lb) && hand > 0.25 && hand < 0.75) {
-    let gD = null;
+    let gD = null; const fw = {}, fn = {};
     for (const s of ['l', 'r']) {
       if (!!A.flach[s] === !!B.flach[s] && !!A.greift[s] === !!B.greift[s]) continue;
       const vorMitte = hand < 0.5, andere = Object.assign({}, p, { flach: Object.assign({}, p.flach, { [s]: vorMitte ? B.flach[s] : A.flach[s] }), greift: Object.assign({}, p.greift, { [s]: vorMitte ? B.greift[s] : A.greift[s] }) });
       gD = gD || gelenke(p);
       const gO = gelenke(andere), w = 0.5 * glatt(vorMitte ? (hand - 0.25) / 0.25 : (0.75 - hand) / 0.25);
       p.hand = Object.assign({}, p.hand, { [s]: p.hand[s].clone().addScaledVector(gO.handgelenk[s].clone().sub(gD.handgelenk[s]), w) });
+      // 02.12.2026 (Stufe 3): Auch die Finger öffnen sich stetig (64 Übungen: die Hand klappte in einem Bild von locker auf flach). Nur, wenn gelenke() die Hand auf beiden
+      // Seiten wirklich verschieden legt (eine Hand am Boden legt es von selbst flach)
+      if (!!gD.flach[s] === !!gO.flach[s]) continue;
+      const wf = glatt((hand - 0.25) / 0.5), fA = vorMitte ? gD.flach[s] : gO.flach[s], fB = vorMitte ? gO.flach[s] : gD.flach[s];
+      fw[s] = fB ? wf : 1 - wf; fn[s] = fA || fB;
     }
+    if (fw.l != null || fw.r != null) { p.flachW = fw; p.flachN = fn; }
   }
   return p;
 }
@@ -329,6 +335,7 @@ function drehePose(p, m, w) {
   n.hand = seiten((s) => um(p.hand[s])); n.fuss = seiten((s) => um(p.fuss[s]));
   for (const k of ['ellbogenPol', 'kniePol', 'fussRicht', 'handflaeche']) n[k] = seiten((s) => r(p[k][s]));
   n.flach = seiten((s) => (p.flach[s] ? r(p.flach[s]) : null));
+  if (p.flachN) n.flachN = seiten((s) => (p.flachN[s] ? r(p.flachN[s]) : null));
   n.fussFlaeche = seiten((s) => (p.fussFlaeche && p.fussFlaeche[s] ? r(p.fussFlaeche[s]) : null));
   return n;
 }
