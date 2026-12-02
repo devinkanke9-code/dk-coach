@@ -1693,6 +1693,26 @@
             continue;
           }
         }
+        // Zeitfehler (02.12.2026): Mit der Mindestzahl Übungen (4) und je 2 Sätzen passt Kraft (3–5 min Pause) nicht in 30–45 Minuten und Muskelaufbau mit 4 Grundübungen
+        // nicht in 30 (Tage mit ca. 43–48 statt 30 Minuten, jedes Alter). Wie bei den Plan-Vorlagen: lieber 2–3 Übungen als über die Zeit. Pausen bleiben, wie sie sind
+        // (unter 18 nie kürzer als bei Erwachsenen, satzpausen). Zuerst Ergänzungen in derselben Reihenfolge wie oben, Schwerpunkt bleibt. Nur Tage, die sonst über die Zeit gingen.
+        // Bleiben genau eine Drück- und eine Zugübung, behält der 1., 3. … Tagestyp das Ziehen und der 2., 4. … das Drücken (Woche zieht nie weniger, als sie drückt).
+        if (!tag.vorlage && tag.uebungen.length - spAnz > 2) {
+          var wegK = ergaenzung.length ? ergaenzung[ergaenzung.length - 1] : null;
+          if (!wegK) {
+            var freiK = tag.uebungen.filter(function (u) { return !geschuetzt(u); });
+            var musterK = function (u) { return W.index[u.id].muster || ''; };
+            var druckK = freiK.filter(function (u) { return /_druecken$/.test(musterK(u)); }), zugK = freiK.filter(function (u) { return /_ziehen$/.test(musterK(u)); });
+            wegK = freiK[freiK.length - 1];
+            if (wegK && /_(druecken|ziehen)$/.test(musterK(wegK)) && druckK.length === 1 && zugK.length === 1) {
+              var typNr = uniq(tage.map(function (t) { return t.typ; })).indexOf(tag.typ);
+              wegK = typNr % 2 === 0 ? druckK[0] : zugK[0];
+            }
+          }
+          if (!wegK) wegK = letzteOhneSchwerpunkt(tag.uebungen); else tag.uebungen.splice(tag.uebungen.indexOf(wegK), 1);
+          (tag.gestrichen = tag.gestrichen || []).push(W.index[wegK.id].name);
+          continue;
+        }
         warnungen.push(tag.name + ': passt nicht ganz in ' + k.minuten + ' Minuten (ca. ' + Math.round(dauer()) + ').');
         break;
       }
@@ -1936,6 +1956,7 @@
     if (+k.level === 1 && l1 && l1.text && Array.isArray(plan.hinweise) && plan.hinweise.indexOf(l1.text) < 0) plan.hinweise.unshift(l1.text);
     var dehnTausch = dehnungErgaenzen(W, ctx, plan);   // A-Lizenz B07: je Muskel und Woche mindestens eine Übung in der Dehnung
     if (dehnTausch.length) plan.dehnung_getauscht = dehnTausch;
+    arr(plan.tage).forEach(function (t) { t.dauer_min = tagDauer(W, t); });   // Zeitfehler (02.12.2026): Der Tausch ändert Übungen und Pausen, also die Dauer neu rechnen (sonst steht die alte da)
     tempoAb65(W, plan);   // A-Lizenz Paket 6 (B05/B25b)
     atemStufen(W, plan);   // A-Lizenz Paket 8 (B08a)
     plan.tages_check = { blutdruck: ja(k, 'bluthochdruck_diagnose'), zucker: ja(k, 'diabetes_unterzucker_mittel') || ja(k, 'diabetes_typ1') };
@@ -1948,6 +1969,7 @@
         plan = vb.plan; plan.verbessert = vb.aenderungen;
         var dehnTausch2 = dehnungErgaenzen(W, ctx, plan);   // A-Lizenz B07/B05/B08a: nach dem Verbessern noch einmal (es kann Übungen getauscht haben)
         if (dehnTausch2.length) plan.dehnung_getauscht = arr(plan.dehnung_getauscht).concat(dehnTausch2);
+        arr(plan.tage).forEach(function (t) { t.dauer_min = tagDauer(W, t); });   // Zeitfehler (02.12.2026): wie oben nach dem Tausch
         tempoAb65(W, plan); atemStufen(W, plan);
         plan.qualitaet = pruefeQualitaet(W, plan);
       }
@@ -2909,6 +2931,7 @@
     // Bei Beschwerden oder Wiedereinstieg tauscht der Generator nichts (der Plan ist um die Stelle herum gebaut; Beschwerden gehen zu Devin) – nur die Qualität meldet es
     if (arr(ctx.kunde && ctx.kunde.beschwerden).some(function (b) { return b && b !== 'keine'; }) || (ctx.grenzen && ctx.grenzen.we)) return getauscht;
     var gedehnt = function (id, m) { return arr(D.uebungen[id]).indexOf(m) >= 0; };
+    var minuten = +(ctx.kunde && (ctx.kunde.minuten || ctx.kunde.minuten_pro_einheit)) || 0;
     dehnungFehlt(W, plan).forEach(function (m) {
       var kandidaten = [];
       arr(plan.tage).forEach(function (t) { if (t.leicht) return; arr(t.uebungen).forEach(function (u) {
@@ -2920,8 +2943,16 @@
       }); });
       for (var j = 0; j < kandidaten.length; j++) {
         var ex = kandidaten[j], tageMit = arr(plan.tage).filter(function (t) { return arr(t.uebungen).some(function (u) { return u.id === ex.id; }); });
+        // Zeitfehler (02.12.2026): Der Tausch darf keinen Tag über die Zeit bringen, z. B. Rudern mit kurzer Pause → Langhantel-Rudern mit 3–5 min (60 → 68 Minuten).
+        // Spielraum 2 Minuten wie im Passungs-Check; war der Tag schon länger, darf er nicht noch länger werden.
+        var passtZeit = function (e) {
+          return !minuten || tageMit.every(function (t) {
+            var probe = Object.assign({}, t, { uebungen: t.uebungen.map(function (u) { return u.id === ex.id ? planUebung(W, ctx, { id: e.id, saetze: u.saetze, notiz: u.notiz }) : u; }) });
+            return tagDauer(W, probe) <= Math.max(minuten + 2, tagDauer(W, t));
+          });
+        };
         var alt = alternativen(W, ctx, ex).filter(function (e) {
-          return gedehnt(e.id, m) && arr(ex.muskel_primaer).every(function (x) { return arr(e.muskel_primaer).indexOf(x) >= 0; }) && !tageMit.some(function (t) { return arr(t.uebungen).some(function (u) { return u.id === e.id; }); });
+          return gedehnt(e.id, m) && arr(ex.muskel_primaer).every(function (x) { return arr(e.muskel_primaer).indexOf(x) >= 0; }) && !tageMit.some(function (t) { return arr(t.uebungen).some(function (u) { return u.id === e.id; }); }) && passtZeit(e);
         })[0];
         if (!alt) continue;
         tageMit.forEach(function (t) { t.uebungen.forEach(function (u, i) {
