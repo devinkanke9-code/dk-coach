@@ -286,6 +286,28 @@ export function griffLoesen(P, ru, S, r) {
 }
 // Hinweis: FARBEN & Co. aus figur.js erst in Funktionen benutzen (figur.js importiert diese Datei, die Module hängen im Kreis)
 
+/* ---------- T-Shirt ausziehen (Sitzung FIGUR, Stufe 3 B, 02.12.2026) ----------
+   uAusZ je Figur (this.u): x = Ruhe-Höhe der Rolllinie (unter ihr ist kein Shirt mehr; < 0 = Shirt ganz an, alles wie bisher), y = Wulst 0…1 (der Saum rollt sich auf),
+   z = 0…1 Ärmel gleiten über dem Kopf von innen nach außen ab (T-Shirt, Langarm). Wortgleich in charakter/kleidung.js (MASKEN): wer eins ändert, ändert beide. */
+export const AUS_GLSL = `
+#ifndef DK_AUS_GLSL
+#define DK_AUS_GLSL
+uniform vec4 uAusZ;
+float dkAusUnter(vec3 p) {
+  if (uAusZ.x < 0.0) return 0.0;
+  float dkRu = 1.0 - smoothstep(uAusZ.x - 0.003, uAusZ.x + 0.003, p.y);
+  float dkAe = step(0.2, abs(p.x)) * step(1.28, p.y);
+  float dkAb = step(0.001, uAusZ.z) * step(abs(p.x), mix(0.2, 0.76, uAusZ.z));
+  return mix(dkRu, dkAb, dkAe);
+}
+float dkWulst(vec3 p) {
+  if (uAusZ.x < 0.0 || uAusZ.y <= 0.0) return 0.0;
+  float dkD = (p.y - uAusZ.x - 0.008) / 0.017, dkW = atan(p.x, p.z + 0.015), dkC = cos(dkW);
+  return uAusZ.y * exp(-dkD * dkD) * (0.005 + 0.012 * dkC * dkC);
+}
+#endif
+`;
+
 /* ---------- Kleidung und Saunahut (Devins Look) ---------- */
 // Masken in der Ruhelage (p = Punkt vor dem Skinning). Tanktop: Saum über dem Hosenbund, Ausschnitt vorn tief (U), hinten flacher,
 // tiefe Armlöcher (Ellipse um das Schultergelenk), dazwischen die Träger über den Trapez. Hosenbeine bis knapp übers Knie,
@@ -1154,6 +1176,7 @@ float dkStoffH = 0.0, dkHoseAuf = 0.0;   // dkHoseAuf: aufgemalte Hose auf der H
 vec4 dkK;
 #if DK_STOFF == 1
 if (dkRandTop(vRuhe) < 0.0 || vH.y < 0.955 || abs(vRuhe.x) > 0.24 || vRuhe.y > 1.63) discard;
+if (dkAusUnter(vRuhe) > 0.5) discard;
 {
   dkK = dkKachel(vRuhe, 12.0);
   float dkR = dkRandTop(vRuhe), dkS = vH.y - 0.955;
@@ -1169,6 +1192,7 @@ if (dkRandTop(vRuhe) < 0.0 || vH.y < 0.955 || abs(vRuhe.x) > 0.24 || vRuhe.y > 1
     float dkNass = smoothstep(0.42, 0.95, dkMa * (0.42 + 0.72 * uSchweiss) + 0.22 * (texture2D(uDetail, vRuhe.xy * 1.1 + vRuhe.zy * 0.5, 4.0).a - 0.5));
     dkC *= 1.0 - 0.24 * dkNass;
   }
+  if (uAusZ.y > 0.0) { float dkRo = vRuhe.y - uAusZ.x; dkC *= 1.0 - uAusZ.y * (0.22 * (1.0 - smoothstep(0.0, 0.006, dkRo)) + 0.08 * exp(-(dkRo - 0.03) * (dkRo - 0.03) / 0.0001)); }
   diffuseColor.rgb = dkC;
   dkStoffH = 0.00028 * (dkK.b - 0.5) * (1.0 - 0.8 * dkBand) + 0.00055 * dkBand + 0.00055 * dkSaumB - 0.00045 * max(dkN, dkSeite);
 }
@@ -1205,6 +1229,7 @@ __SCHUH__
 float dkBund = abs(vRuhe.x) <= 0.215 && vRuhe.y >= 0.6 ? 1.0 - smoothstep(1.03, 1.04, vRuhe.y) : 0.0;
 float dkHose = max(max(vKleid.x, dkHosenbein(vRuhe)), dkBund);
 float dkTop = dkTanktop(vRuhe) * (1.0 - dkBund);
+dkTop *= 1.0 - dkAusUnter(vRuhe);
 float dkSock = dkSocke(vRuhe);
 if (dkHose > 0.0) {
   // Aufgemalte Hose wie der lockere Stoff (27.11.2026): dieselbe Webstruktur. Wo die enge Hose unter der lockeren hervorkommt (Gesäß bei gebeugter Hüfte, Oberkante), sah man bis dahin glatten,
@@ -1365,6 +1390,28 @@ float dkFilz(vec3 x) {
 }
 `;
 
+// Zusammengeknülltes Shirt (Stufe 3 B): Kugel mit festen Beulen (kein Zufall), Farbe = Oberteil der Figur (dieselbe Farbe, auch bei eigenem Charakter), rauer Stoff
+export const AUSWURF = { dauer: 0.44 };   // = AUSZIEHEN.landung − AUSZIEHEN.wurf in figur.js
+function buendelNetz(farbe) {
+  // Kugel ohne doppelte Punkte (sonst bleiben die Kanten hart), darauf schräge Falten (Grate aus 1 − |sin|) und Beulen; 642 Punkte, 1280 Dreiecke
+  const roh = new THREE.IcosahedronGeometry(1, 3), RP = roh.attributes.position, nr = new Map(), pos = [], idx = [];
+  for (let i = 0; i < RP.count; i++) {
+    const x = RP.getX(i), y = RP.getY(i), z = RP.getZ(i), k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+    let j = nr.get(k); if (j === undefined) { j = pos.length / 3; nr.set(k, j); pos.push(x, y, z); } idx.push(j);
+  }
+  roh.dispose();
+  for (let j = 0; j < pos.length; j += 3) {
+    const x = pos[j], y = pos[j + 1], z = pos[j + 2];
+    const r = 0.88 + 0.1 * (1 - Math.abs(Math.sin(x * 4.3 + y * 2.1 - z * 1.3))) + 0.08 * (1 - Math.abs(Math.sin(z * 5.1 - x * 1.9 + y * 0.7))) + 0.06 * Math.sin(y * 7 + x * 3) + 0.05 * Math.sin((x - z) * 9);
+    pos[j] = x * r; pos[j + 1] = y * r; pos[j + 2] = z * r;
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
+  mat.color = farbe;   // dieselbe Farbe wie das Oberteil (ändert sie sich, ändert sich das Bündel mit)
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; m.name = 'ShirtBuendel';
+  return m;
+}
 export class FigurModell {
   constructor(k = geladen) {
     if (!k) throw new Error('Körper noch nicht geladen (ladeKoerper())');
@@ -1387,6 +1434,7 @@ export class FigurModell {
       uWelle: { value: new THREE.Vector3() }, uStoffZeit: { value: 0 }, uDetail: { value: detailTextur() }, uLogo: { value: logoTextur() }, uLogoAn: { value: logoTextur() ? 1 : 0 }, uSchweiss: { value: 0 },
       uPec: { value: new THREE.Vector2() }, uAtem: { value: 0 }, uSpann: { value: 0 }, uMA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uMB: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uMC: { value: [0, 0] }, uMasse: { value: 0 }, uStoff: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHK: { value: Array.from({ length: 22 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHR: { value: [new THREE.Vector3(0, -9, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(0.01, 0.01, 0), new THREE.Vector3(0.01, 0.01, 0)] }, uMimik: { value: new THREE.Vector4() }, uBlick: { value: new THREE.Vector2() }
     };
+    this.u.uAusZ = { value: new THREE.Vector4(-1, 0, 0, 0) };   // T-Shirt ausziehen (Stufe 3 B): je Figur, < 0 = Shirt an
     const t = k.tex || {};   // ohne Texturen (Prüfung in Node): nur Form
     const stoff = {
       // Haut (Devin, 2.11.: „mehr realistischer … mehr Textur, mehr Körperzeichen“; die Karten baut textur/baue-haut.mjs): Relief in Rot und Grün in voller Stärke (Grün zeigt wie beim Modell nach oben,
@@ -1448,17 +1496,66 @@ export class FigurModell {
     Object.assign(s.uniforms, this.u);
     // Brust (vor dem Skinning, in der Ruhelage): angespannt wölbt sie sich nach vorn und rückt zum Brustbein, gedehnt wird sie flacher
     // Stoff-Hüllen (DK_STOFF): vRuhe ist der Punkt auf der Haut (Masken wie bei der aufgemalten Kleidung), die enge Hülle geht mit
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 leucht;\nattribute vec2 kleid;\nattribute vec2 pec;\nuniform vec2 uPec;\nuniform float uAtem;\nattribute vec4 spann;\nuniform float uSpann;\n' + SPIEL_PARS_GLSL + '\nuniform vec4 uMimik;\nuniform vec2 uBlick;\nfloat dkG(float v, float m, float b) { float d = (v - m) / b; return exp(-d * d); }\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nvarying vec3 vRN;\n#ifdef DK_STOFF\nattribute vec3 ruhe;\nattribute vec3 eng;\nuniform vec3 uStoff[3];\nuniform vec3 uWelle;\nuniform float uStoffZeit;\nvarying vec3 vH;\n#endif\n#ifdef DK_SCHUH\nattribute vec2 schuh;\nvarying vec2 vSchuh;\n#endif' + HOSE_KOERPER_GLSL)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'attribute vec2 leucht;\nattribute vec2 kleid;\nattribute vec2 pec;\nuniform vec2 uPec;\nuniform float uAtem;\nattribute vec4 spann;\nuniform float uSpann;\n' + SPIEL_PARS_GLSL + '\nuniform vec4 uMimik;\nuniform vec2 uBlick;\nfloat dkG(float v, float m, float b) { float d = (v - m) / b; return exp(-d * d); }\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nvarying vec3 vRN;\n#ifdef DK_STOFF\nattribute vec3 ruhe;\nattribute vec3 eng;\nuniform vec3 uStoff[3];\nuniform vec3 uWelle;\nuniform float uStoffZeit;\nvarying vec3 vH;\n#endif\n#ifdef DK_SCHUH\nattribute vec2 schuh;\nvarying vec2 vSchuh;\n#endif' + HOSE_KOERPER_GLSL)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal - spann.xyz * uSpann);\n' + SPIEL_GLSL)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeucht = leucht;\nvKleid = kleid;\nfloat dkPec = uPec.x * pec.x + uPec.y * pec.y;\nvec3 dkPecV = normal * dkPec * (dkPec > 0.0 ? 0.018 : 0.009);\ndkPecV.x -= (uPec.x * pec.x - uPec.y * pec.y) * 0.009;\ndkPecV += normal * (spann.w * uSpann + dkMH + (pec.x + pec.y) * 0.012 * uMasse);\n' + ATEM_GLSL + MIMIK_GLSL + 'transformed += dkPecV;\n' +
-        'vRN = normal;\n#ifdef DK_SCHUH\nvSchuh = schuh;\n#endif\n#ifdef DK_STOFF\nvRuhe = ruhe;\nvH = position;\nvec3 dkEng = eng + dkPecV;\n#else\nvRuhe = position;\n#endif')
+        'vRN = normal;\n#ifdef DK_SCHUH\nvSchuh = schuh;\n#endif\n#ifdef DK_STOFF\nvRuhe = ruhe;\nvH = position;\nvec3 dkEng = eng + dkPecV;\n#if DK_STOFF == 1\ntransformed += normal * dkWulst(ruhe);\n#endif\n#else\nvRuhe = position;\n#endif')
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + STOFF_FALL_GLSL);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSpiel;\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nuniform vec4 uMimik;\nuniform float uGlut;\nuniform float uHinweis;\nuniform vec3 uGlutFarbe;\nuniform vec3 uMuskelFarbe;\nuniform vec3 uHinweisFarbe;\nuniform vec3 uHose;\nuniform vec3 uSchuh;\nuniform vec3 uOberteil;\nuniform vec3 uSocke;\n' + KLEIDUNG_GLSL + STOFF_PARS_GLSL)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'varying float vSpiel;\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nuniform vec4 uMimik;\nuniform float uGlut;\nuniform float uHinweis;\nuniform vec3 uGlutFarbe;\nuniform vec3 uMuskelFarbe;\nuniform vec3 uHinweisFarbe;\nuniform vec3 uHose;\nuniform vec3 uSchuh;\nuniform vec3 uOberteil;\nuniform vec3 uSocke;\n' + KLEIDUNG_GLSL + STOFF_PARS_GLSL)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + STOFF_FARBE_GLSL.replace('__SCHUH__', SCHUH_FARBE_GLSL) + MIMIK_FARBE + 'float dkMuskel = vLeucht.x * (1.0 - vLeucht.y);\n#if defined(DK_STOFF) && DK_STOFF == 1\ndkMuskel *= 0.16 + 0.34 * vSpiel;\n#elif defined(DK_STOFF)\ndkMuskel *= 0.012;\n#elif defined(USE_NORMALMAP_TANGENTSPACE)\ndkMuskel *= (1.0 - 0.78 * dkTop) * (1.0 - 0.99 * dkHose);\ndiffuseColor.rgb *= vec3(1.0) + vec3(0.05, -0.012, -0.025) * vSpiel;\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, uMuskelFarbe * (0.32 + 1.0 * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), dkMuskel * (0.24 + 0.24 * vSpiel));\ndiffuseColor.rgb = mix(diffuseColor.rgb, uHinweisFarbe, vLeucht.y);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor *= mix(1.45, 0.55, texture2D(normalMap, vNormalMapUv).b);\n#endif\nroughnessFactor = mix(roughnessFactor, 0.92, dkStoff);\n#ifdef DK_SCHUH\nroughnessFactor = dkSchuhRau;\n#endif\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor *= (1.0 + 0.3 * dkHautA * (dkMi.g - 0.6)) * (1.0 - 0.16 * vSpiel);\n#endif')
       .replace('#include <normal_fragment_maps>', '#ifdef USE_NORMALMAP_TANGENTSPACE\nvec3 mapN = vec3(texture2D(normalMap, vNormalMapUv).rg * 2.0 - 1.0, 0.0);\nmapN.xy *= normalScale * (1.0 + 1.1 * vSpiel);\nmapN.z = sqrt(max(0.02, 1.0 - dot(mapN.xy, mapN.xy)));\nnormal = normalize(tbn * mapN);\n#else\n#include <normal_fragment_maps>\n#endif\nnormal = normalize(mix(normal, nonPerturbedNormal, dkStoff * 0.75 + dkHoseAuf * 0.17));\n' + STOFF_FALTEN_GLSL)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#if defined(USE_SHEEN) && defined(USE_NORMALMAP_TANGENTSPACE)\nmaterial.sheenColor *= 1.0 - dkHose;\nmaterial.sheenColor += dkHose * (uHose * 0.8 + vec3(0.2)) * 0.6;\nmaterial.sheenRoughness = mix(material.sheenRoughness, 0.65, dkHose);\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - dkStoff;\n#endif\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGlutFarbe * (uGlut * dkMuskel * (0.025 + 0.11 * vSpiel) * (0.3 + 0.7 * max(normal.z, 0.0))) + uHinweisFarbe * (uHinweis * vLeucht.y);');
+  }
+  // T-Shirt ausziehen (Stufe 3 B): Stoff aus figur.js ausziehPose() bzw. ausziehEnde() auf diese Figur; g = gelenke() desselben Bilds (Hände). stoff = null: Shirt wieder ganz an.
+  // Die Rolllinie gilt nur für diese Figur (uAusZ in this.u). Ist das Shirt ganz weg, wird die Hülle nicht mehr gezeichnet (ein Aufruf weniger). Das Bündel ist ein kleines eigenes Netz (1280 Dreiecke).
+  // Beim Laden des Gyms einmal winzig sichtbar, damit sein Programm mit vorgewärmt wird; das erste shirtAus(null) blendet es aus
+  // Tiefster Punkt des Bündels unter seiner Mitte (m, negativ) bei jetziger Drehung und Größe
+  buendelUnten() {
+    const m = this.buendel, P = m.geometry.attributes.position, v = V(); let u = 0;
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).multiply(m.scale).applyQuaternion(m.quaternion); if (v.y < u) u = v.y; }
+    return u;
+  }
+  shirtVorwaermen() {
+    if (!this.buendel) { this.buendel = buendelNetz(this.u.uOberteil.value); this.gruppe.add(this.buendel); }
+    const m = this.buendel; m.visible = true; m.position.set(0, 1, 0); m.scale.setScalar(1e-4); m.updateMatrix();
+  }
+  shirtAus(stoff, g) {
+    const u = this.u.uAusZ.value, top = this.meshes.find((m) => m.material.defines && m.material.defines.DK_STOFF === 1);
+    if (!stoff) {
+      u.set(-1, 0, 0, 0);
+      if (top && this._topSicht != null) { top.visible = this._topSicht; this._topSicht = null; }
+      if (this.buendel) this.buendel.visible = false;
+      this._buendelLos = null;
+      return;
+    }
+    u.set(stoff.roll, stoff.wulst || 0, stoff.kopf || 0, 0);
+    if (top) { if (this._topSicht == null) this._topSicht = top.visible; top.visible = this._topSicht && !(stoff.roll > 1.64 && stoff.kopf >= 1); }
+    const b = stoff.buendel;
+    if (!b || b.s <= 0.01) { if (this.buendel) this.buendel.visible = false; return; }
+    if (!this.buendel) { this.buendel = buendelNetz(this.u.uOberteil.value); this.gruppe.add(this.buendel); }
+    const m = this.buendel, H = 0.034;   // halbe Höhe des Bündels am Boden
+    m.visible = true;
+    if (b.flug == null) {   // in der Hand: zwischen beiden Fäusten, dann in der rechten
+      const mitte = g.hand.l.clone().add(g.hand.r).multiplyScalar(0.5), rechts = g.hand.r.clone().add(V(0, -0.02, 0));
+      const p = mitte.lerp(rechts, b.halt), achse = g.hand.r.clone().sub(g.hand.l), d = achse.length();
+      m.position.copy(p);
+      const lang = Math.max(0.075, Math.min(0.11, d * 0.5 + 0.02)) * (1 - b.halt) + 0.075 * b.halt;
+      m.quaternion.setFromUnitVectors(V(1, 0, 0), d > 1e-4 ? achse.multiplyScalar(1 / d) : V(1, 0, 0));
+      m.scale.set(lang, 0.06, 0.065).multiplyScalar(0.25 + 0.75 * b.s);
+      this._buendelLos = { p: p.clone(), q: m.quaternion.clone() };
+    } else {   // Wurf: aus der Hand mit Schwung (Schwerkraft), landet neben der Figur und legt sich flach (liegt mit dem tiefsten Punkt 1,2 cm über dem Boden: Teller des Posing-Platzes)
+      const los = this._buendelLos || { p: g.hand.r.clone(), q: new THREE.Quaternion() }, T = AUSWURF.dauer, tau = Math.min(1, b.flug) * T, ziel = b.ziel.clone().setY(0.012 + 0.045);
+      const v0 = ziel.clone().sub(los.p).sub(V(0, -0.5 * 9.81 * T * T, 0)).multiplyScalar(1 / T), quer = V(-v0.z, 0, v0.x); if (quer.lengthSq() < 1e-8) quer.set(1, 0, 0);
+      m.quaternion.copy(los.q).premultiply(new THREE.Quaternion().setFromAxisAngle(quer.normalize(), -2.2 * Math.min(1, b.flug)));
+      const pl = b.liegt ? b.platt || 0 : 0;
+      if (b.liegt) m.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(v0.x, v0.z)), pl);
+      m.scale.set(0.075 * (1 + 0.45 * pl), 0.06 * (1 - 0.43 * pl), 0.065 * (1 + 0.45 * pl)).multiplyScalar(Math.max(0.01, Math.min(1, b.s)));
+      if (b.liegt) { m.position.copy(ziel); m.position.y = 0.012 - this.buendelUnten(); }
+      else { m.position.copy(los.p).addScaledVector(v0, tau).add(V(0, -0.5 * 9.81 * tau * tau, 0)); m.position.y = Math.max(m.position.y, 0.012 - this.buendelUnten()); }
+    }
+    m.updateMatrix();
   }
   // Feste Größen der Ruhelage: Gelenkpunkte, Rumpfachse, Richtungen von Armen, Händen und Daumen
   ruhelage() {

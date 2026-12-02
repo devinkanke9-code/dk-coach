@@ -99,6 +99,9 @@ function vollstaendig(pose) {
   p.fussFlaeche = seiten((s) => (pose.fussFlaeche && pose.fussFlaeche[s] ? pose.fussFlaeche[s].clone() : null));
   if (pose.schulterHub) p.schulterHub = pose.schulterHub;
   if (pose.schulterVor) p.schulterVor = pose.schulterVor;
+  // 02.12.2026 (Stufe 3, Übergang): Schultergürtel bleibt tief (schulterMit) und freie Hand an der Haut (handHaut) gelten schon im Ablauf; ohne beides sprang die Hand im ersten Bild der Übung
+  if (pose.schulterMit) p.schulterMit = Object.assign({}, pose.schulterMit);
+  if (pose.handHaut) p.handHaut = Object.assign({}, pose.handHaut);
   p.handKnick = Object.assign({}, pose.handKnick || {});
   p.kelchW = Object.assign({}, g.kelchW);
   // Hantel dort, wo gelenke() die Hände hingelegt hat (Arme über dem Kopf: die Schulter hebt sie mit)
@@ -267,6 +270,10 @@ function mische(A, B, u, hand = u, vorne = 0) {
   for (const x of ['zurueck', 'hals', 'seit']) if (A.kopf[x] || B.kopf[x]) p.kopf[x] = mix(A.kopf[x] || 0, B.kopf[x] || 0, u);   // Nacken (18.11.2026)
   if (A.schulterHub || B.schulterHub) p.schulterHub = mix(A.schulterHub || 0, B.schulterHub || 0, u);   // Schultergürtel läuft mit, sonst springt er am Ende des Ablaufs in die Startpose
   if (A.schulterVor || B.schulterVor) p.schulterVor = mix(A.schulterVor || 0, B.schulterVor || 0, u);
+  // 02.12.2026 (Stufe 3, Übergang): Schultergürtel (schulterMit, ohne Angabe 1) und Hand an der Haut (Anteil handHautW 0…1) laufen mit der Hand mit, statt in der Startpose der Übung umzuschalten
+  const mitV = (P, s) => (P.schulterMit && P.schulterMit[s] != null ? P.schulterMit[s] : 1), hautV = (P, s) => (P.handHautW && P.handHautW[s] != null ? P.handHautW[s] : P.handHaut && P.handHaut[s] ? 1 : 0);
+  if (A.schulterMit || B.schulterMit) p.schulterMit = seiten((s) => mix(mitV(A, s), mitV(B, s), hand));
+  if (A.handHaut || B.handHaut) { p.handHautW = seiten((s) => mix(hautV(A, s), hautV(B, s), hand)); p.handHaut = seiten((s) => p.handHautW[s] > 0.001); }
   if (A.wirbel || B.wirbel) { const wa = A.wirbel || {}, wb = B.wirbel || {}; p.wirbel = { beuge: mix(wa.beuge || 0, wb.beuge || 0, u), seit: mix(wa.seit || 0, wb.seit || 0, u), dreh: mix(wa.dreh || 0, wb.dreh || 0, u) }; }
   const wA = wurzeln(A), wB = wurzeln(B), wM = wurzeln(p);
   p.hand = seiten((s) => imBogen(A.hand[s], B.hand[s], wA, wB, { n: 'schulter', m: wM }, hand, s));
@@ -1794,7 +1801,8 @@ export function baueEinleitung(anim, ger, z, kamera) {
   if (tuch) tuch.visible = false;
   // Runde 6: Band über dem Rücken (Liegestütz mit Band) ebenso: erst mit dem Greifen da (Befund 23.11.: es hing in der Startpose über dem Boden, der Rücken legte sich beim Hinlegen 14 cm hinein)
   const rueckenBand = r6 && z.b1 && z.b1.isObject3D ? z.b1 : null;
-  return {
+  const hautAus = {};   // Seiten, deren Hand im Ablauf nicht an die Haut geht (siehe unten)
+  const ein = {
     dauer, tStart: G.t, griffPlan,
     // Pose zur Zeit sek (setzt bis zum Aufstehen auch die Hanteln); gehtMit: ab wann die Geräte mit den Händen mitgehen (Hanteln nach
     // dem Aufstehen, sonst nach dem Greifen)
@@ -1807,13 +1815,19 @@ export function baueEinleitung(anim, ger, z, kamera) {
       if (tuch) tuch.visible = sek >= Math.min(tMit, tGriff);
       if (rueckenBand && sek < Math.min(tMit, tGriff)) for (const m of z.b1_kette || [rueckenBand]) m.visible = false;
       const ende = 1 - glatt((sek - (dauer - 0.45)) / 0.4);   // die letzten 0,45 s ohne Eingriff: der Ablauf endet genau in der Startpose der Übung (sonst Sprung bei der Übergabe)
-      return ueberBoden(ueberBodenteilen(Object.assign({}, p, griffStand(sek)), alt ? [] : hantelAmBoden.length && sek < haeltAb ? FLACH.concat(hantelAmBoden) : FLACH, ende, Q), ende);
+      const erg = ueberBoden(ueberBodenteilen(Object.assign({}, p, griffStand(sek)), alt ? [] : hantelAmBoden.length && sek < haeltAb ? FLACH.concat(hantelAmBoden) : FLACH, ende, Q), ende);
+      // 02.12.2026 (Stufe 3, Übergang): Hand an die Haut (wie die Übung sie legt) erst in den letzten 0,5 s, weich; vorher ist die Hand oft noch weit weg, und handAnHaut griffe nur in manchen Bildern
+      if (erg.handHautW || erg.handHaut) { const k = glatt((sek - (dauer - 0.5)) / 0.45), w0 = erg.handHautW || seiten((s) => (erg.handHaut[s] ? 1 : 0)); erg.handHautW = seiten((s) => (hautAus[s] ? 0 : (w0[s] || 0) * k)); erg.handHaut = seiten((s) => erg.handHautW[s] > 0.001); }
+      return erg;
     },
     // eigene Geräte (oben): immer, mit der Zeit dieses Bilds in z.ablaufZeit (die props der Vorlage setzen sie damit)
     gehtMit: (sek) => { if (eigeneGeraete) { z.ablaufZeit = sek - tSchritte0; return true; } return sek >= Math.min(tMit, tGriff); },
     // zum Prüfen: Art, gewählter Einstieg, Ende des Laufens (mit Drehen)
     art, einstieg: plan.name, phasen: { gehenBis: tGehen + DAUER.drehen }, aufheben: auf && Object.assign({ d: auf.d }, auf.wahl)
   };
+  // 02.12.2026 (Stufe 3, Übergang): Hände, die im Ablauf etwas greifen, eine Hantel aufheben, eine Griffachse haben oder in der Übung eine Faust machen, liegen dort nicht an der Haut (haltErkennen legt sie nicht an)
+  for (const s of ['l', 'r']) if (griffPlan[s] || (z.griffAchse && z.griffAchse[s]) || (G.erg && G.erg.pose && G.erg.pose.faust && G.erg.pose.faust[s]) || (auf && auf.halter && Object.values(auf.halter).some((h) => h === s || h === 'beide'))) hautAus[s] = true;
+  return ein;
 }
 
 // Art der Startpose aus den Gelenken

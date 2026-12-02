@@ -8,6 +8,25 @@ uniform float uDkAermel;
 uniform float uDkLang;
 uniform float uDkOhne;
 uniform float uDkFalte;
+// T-Shirt ausziehen (Sitzung FIGUR, Stufe 3 B, 02.12.2026): Rolllinie je Figur. Wortgleich mit AUS_GLSL in figur-modell.js (wer eins ändert, ändert beide); der Schutz verhindert die doppelte Erklärung
+#ifndef DK_AUS_GLSL
+#define DK_AUS_GLSL
+uniform vec4 uAusZ;
+float dkAusUnter(vec3 p) {
+  if (uAusZ.x < 0.0) return 0.0;
+  float dkRu = 1.0 - smoothstep(uAusZ.x - 0.003, uAusZ.x + 0.003, p.y);
+  float dkAe = step(0.2, abs(p.x)) * step(1.28, p.y);
+  float dkAb = step(0.001, uAusZ.z) * step(abs(p.x), mix(0.2, 0.76, uAusZ.z));
+  return mix(dkRu, dkAb, dkAe);
+}
+float dkWulst(vec3 p) {
+  if (uAusZ.x < 0.0 || uAusZ.y <= 0.0) return 0.0;
+  float dkD = (p.y - uAusZ.x - 0.008) / 0.017, dkW = atan(p.x, p.z + 0.015), dkC = cos(dkW);
+  return uAusZ.y * exp(-dkD * dkD) * (0.005 + 0.012 * dkC * dkC);
+}
+#endif
+// „oben ohne“ an diesem Punkt: für die ganze Figur (uDkOhne) oder weil das Shirt hier schon hochgerollt ist (uAusZ)
+float dkOhneAt(vec3 p) { return max(uDkOhne, dkAusUnter(p)); }
 // Oben ohne sieht man die Oberkante der Hose: vorn unter dem Nabel, an den Seiten über dem Hüftknochen, hinten etwas höher (wie bundOben in koerperform.js)
 float dkBundOben(vec3 p) { float v = smoothstep(-0.07, 0.05, p.z); return mix(1.088, 1.04 + 0.62 * p.x * p.x, v); }
 float dkAusschnitt(vec3 p) {
@@ -16,7 +35,7 @@ float dkAusschnitt(vec3 p) {
 }
 float dkOberteil(vec3 p) {
   if (uDkAermel <= 0.0 || p.y < 0.94 || p.y > 1.62) return 0.0;
-  return smoothstep(0.952, 0.958, p.y) * smoothstep(-0.002, 0.002, dkAusschnitt(p)) * (1.0 - smoothstep(uDkAermel - 0.002, uDkAermel + 0.002, abs(p.x)));
+  return smoothstep(0.952, 0.958, p.y) * smoothstep(-0.002, 0.002, dkAusschnitt(p)) * (1.0 - smoothstep(uDkAermel - 0.002, uDkAermel + 0.002, abs(p.x))) * (1.0 - dkAusUnter(p));
 }
 float dkLangBein(vec3 p) {
   if (uDkLang <= 0.0 || abs(p.x) > 0.215 || p.y > 0.82) return 0.0;
@@ -29,13 +48,13 @@ const DICKE = `
 {
   float dkOd = uDkAermel > 0.0 && position.y > 0.94 && position.y < 1.62 ? smoothstep(0.0, 0.006, dkAusschnitt(position)) * (1.0 - smoothstep(uDkAermel - 0.015, uDkAermel + 0.002, abs(position.x))) : 0.0;
   float dkBd = uDkLang > 0.0 && abs(position.x) <= 0.215 && position.y <= 0.82 ? smoothstep(0.11, 0.125, position.y) : 0.0;
-  float dkOb2 = uDkOhne > 0.5 && abs(position.x) <= 0.235 && position.y > 0.6 ? 1.0 - smoothstep(dkBundOben(position) - 0.008, dkBundOben(position) - 0.001, position.y) : 0.0;
+  float dkOb2 = dkOhneAt(position) > 0.5 && abs(position.x) <= 0.235 && position.y > 0.6 ? 1.0 - smoothstep(dkBundOben(position) - 0.008, dkBundOben(position) - 0.001, position.y) : 0.0;
   transformed += normal * (dkOd * 0.0028 + dkBd * (mix(0.018, 0.013, smoothstep(0.13, 0.36, position.y)) + 0.009 * smoothstep(0.4, 0.6, position.y)) + dkOb2 * mix(0.0048, 0.0032, smoothstep(0.93, 1.0, position.y)));
 }
 #endif
 `;
 const STOFF_OBEN = `
-if (uDkOhne > 0.5) {
+if (dkOhneAt(vRuhe) > 0.5) {
   float dkBo = dkBundOben(vRuhe) - vRuhe.y;
   if (dkBund > 0.0) {
     vec4 dkK5 = dkKachel(vRuhe, 19.0);
@@ -107,7 +126,7 @@ if (uDkOhne > 0.5) {
     diffuseColor.rgb = mix(diffuseColor.rgb, dkC2, dkOb);
     dkStoffH = dkOb * (0.00028 * (dkK2.b - 0.5) * (1.0 - 0.8 * dkBandH) + 0.00055 * dkBandH + 0.00055 * dkBandA - 0.00045 * dkNt);
   }
-  float dkTk = dkTanktop(vRuhe) * (1.0 - dkBund) * (1.0 - dkOb) * (1.0 - uDkOhne);
+  float dkTk = dkTanktop(vRuhe) * (1.0 - dkBund) * (1.0 - dkOb) * (1.0 - dkOhneAt(vRuhe));
   if (dkTk > 0.0) {
     vec4 dkK4 = dkKachel(vRuhe, 12.0);
     diffuseColor.rgb = mix(diffuseColor.rgb, uOberteil * (1.0 + 0.26 * (dkK4.a - 0.5)) * (1.0 + 0.1 * (dkK4.b - 0.5)), dkTk);
@@ -140,22 +159,25 @@ function patche(mat, name, f) {
   mat.customProgramCacheKey = () => vorher + '|kleidung-' + name;
   mat.needsUpdate = true;
 }
-export function vorbereiten(figur) {
+export function vorbereiten(figur, o = {}) {
   if (figur.kleidungBereit) return;
   figur.kleidungBereit = true;
+  // o.hoseImSchattierer (T-Shirt am Spiegel, Stufe 3 B): Die normale Figur der App teilt die Punkte der Shorts mit allen anderen Figuren der Seite (Training, Blätter). Sie bleiben darum unverändert;
+  // den engeren Bund rechnet der Schattierer, und nur dort, wo die Figur gerade „oben ohne“ ist (beim eigenen Charakter wie bisher einmal auf der CPU)
+  const imSch = !!o.hoseImSchattierer;
   patche(figur.koerperMesh.material, 'haut', (s) => {
     s.vertexShader = ersetze(s.vertexShader, '#include <skinning_vertex>', DICKE + '#include <skinning_vertex>');
     let t = s.fragmentShader;
-    t = ersetze(t, '1.0 - smoothstep(1.03, 1.04, vRuhe.y)', 'mix(1.0 - smoothstep(0.958, 0.964, vRuhe.y), 1.0 - smoothstep(-0.0009, 0.0009, vRuhe.y - dkBundOben(vRuhe)), uDkOhne)');
-    t = ersetze(t, 'float dkHose = max(max(vKleid.x, dkHosenbein(vRuhe)), dkBund);', 'float dkHose = max(max(max(vKleid.x * (1.0 - uDkOhne), dkHosenbein(vRuhe)), dkBund), dkLangBein(vRuhe));');
-    t = ersetze(t, 'float dkTop = dkTanktop(vRuhe) * (1.0 - dkBund);', 'float dkTop = max(dkTanktop(vRuhe) * (1.0 - uDkOhne), dkOberteil(vRuhe)) * (1.0 - dkBund);');
+    t = ersetze(t, '1.0 - smoothstep(1.03, 1.04, vRuhe.y)', 'mix(1.0 - smoothstep(0.958, 0.964, vRuhe.y), 1.0 - smoothstep(-0.0009, 0.0009, vRuhe.y - dkBundOben(vRuhe)), dkOhneAt(vRuhe))');
+    t = ersetze(t, 'float dkHose = max(max(vKleid.x, dkHosenbein(vRuhe)), dkBund);', 'float dkHose = max(max(max(vKleid.x * (1.0 - dkOhneAt(vRuhe)), dkHosenbein(vRuhe)), dkBund), dkLangBein(vRuhe));');
+    t = ersetze(t, 'float dkTop = dkTanktop(vRuhe) * (1.0 - dkBund);', 'float dkTop = max(dkTanktop(vRuhe) * (1.0 - dkOhneAt(vRuhe)), dkOberteil(vRuhe)) * (1.0 - dkBund);');
     t = ersetze(t, 'float dkSock = dkSocke(vRuhe);', 'float dkSock = dkSocke(vRuhe) * (1.0 - dkLangBein(vRuhe));');
     t = ersetze(t, 'diffuseColor.rgb = mix(diffuseColor.rgb, uOberteil, dkTop);', 'diffuseColor.rgb = mix(diffuseColor.rgb, uOberteil, dkTop);\n' + STOFF_OBEN);
     t = ersetze(t, 'material.sheenColor *= 1.0 - dkHose;', 'material.sheenColor *= (1.0 - dkHose) * (1.0 - dkTop);\nmaterial.sheenColor += dkTop * (uOberteil * 0.8 + vec3(0.2)) * 0.35;\nmaterial.sheenRoughness = mix(material.sheenRoughness, 0.65, dkTop);');
     s.fragmentShader = t;
   });
   for (const m of figur.meshes) {
-    if (!(m.material.defines && m.material.defines.DK_STOFF === 2)) continue;
+    if (imSch || !(m.material.defines && m.material.defines.DK_STOFF === 2)) continue;
     const g = m.geometry, P = g.attributes.position, E = g.attributes.eng, R = g.attributes.ruhe, st = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
     if (P.dkAngelegt) continue;   // gemeinsame Daten des Körpers: nur einmal, auch wenn es eine zweite Figur gibt (Gym)
     P.dkAngelegt = true;
@@ -166,12 +188,12 @@ export function vorbereiten(figur) {
   for (const m of figur.meshes) {
     const art = m.material.defines && m.material.defines.DK_STOFF;
     if (art === 1) patche(m.material, 'top', (s) => { s.fragmentShader = ersetze(s.fragmentShader, 'float dkR = dkRandTop(vRuhe), dkS = vH.y - 0.955;', 'float dkR = dkRandTop(vRuhe) + (uDkAermel > 0.0 ? 1.0 : 0.0), dkS = vH.y - 0.955;'); });
-    if (art === 2) patche(m.material, 'hose', (s) => {
-      s.fragmentShader = ersetze(s.fragmentShader, 'vH.y > 0.935', 'vH.y > mix(0.935, 0.985, uDkOhne)');
-      s.fragmentShader = ersetze(s.fragmentShader, 'float dkBund = smoothstep(0.972, 0.976, vH.y);', 'float dkBund = smoothstep(0.972, 0.976, vH.y) * (1.0 - uDkOhne);');
+    if (art === 2) patche(m.material, imSch ? 'hose-s' : 'hose', (s) => {
+      s.fragmentShader = ersetze(s.fragmentShader, 'vH.y > 0.935', 'vH.y > mix(0.935, 0.985, dkOhneAt(vRuhe))');
+      s.fragmentShader = ersetze(s.fragmentShader, 'float dkBund = smoothstep(0.972, 0.976, vH.y);', 'float dkBund = smoothstep(0.972, 0.976, vH.y) * (1.0 - dkOhneAt(vRuhe));');
       s.fragmentShader = ersetze(s.fragmentShader, 'dkS = vH.y - 0.6;', 'dkS = vH.y - 0.6 + uDkLang;');
       s.fragmentShader = ersetze(s.fragmentShader, 'if (vH.y < 0.6 ||', 'if (vH.y < 0.6 + 0.14 * uDkLang ||');
-      s.vertexShader = ersetze(s.vertexShader, '#include <skinning_vertex>', 'transformed = mix(transformed, dkEng + normal * 0.0195, uDkLang * (1.0 - smoothstep(0.76, 0.92, position.y)));\n#include <skinning_vertex>');
+      s.vertexShader = ersetze(s.vertexShader, '#include <skinning_vertex>', (imSch ? 'transformed = dkEng + (transformed - dkEng) * mix(1.0, 1.0 - smoothstep(0.86, 1.0, ruhe.y), dkOhneAt(ruhe));\n' : '') + 'transformed = mix(transformed, dkEng + normal * 0.0195, uDkLang * (1.0 - smoothstep(0.76, 0.92, position.y)));\n#include <skinning_vertex>');
     });
   }
 }

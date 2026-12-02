@@ -354,7 +354,7 @@ export function gelenke(pose) {
   }
   // Nacken (18.11.2026): wie weit Kinn-zurück und Hals-mitbiegen den Kopf versetzen; der echte Körper (figur-modell.js) setzt den Kopf sonst fest auf den Hals
   const kopfVersatz = pose.kopf && (pose.kopf.hals || pose.kopf.zurueck) ? nacken.clone().sub(brust).addScaledVector(R.oben, -m.hals) : null;
-  const out = { kopfVersatz, handHaut: pose.handHaut || null, drehGlatt: !!pose.drehGlatt, flachFinger: pose.flachFinger || null, flachW: pose.flachW || null, flachN: pose.flachN || null, atem: pose.atem || 0, spann: pose.spann || 0, mimik: pose.mimik || null, griffZu: pose.griffZu || null, handAuf: pose.handAuf || null, kelchW: Object.assign({}, pose.kelchW), haken: pose.haken || false, schulterHub: hubS, schulterVor: vorS, schulterBasis, schulterDreh, R, RB, wirbel: wb, becken, brust, nacken, kopf, kopfQ: kq.clone().multiply(R.q), schulter, huefte, ellbogen: {}, ellbogenAchse: {}, hand: {}, handZiel: {}, handgelenk: {}, flach: {}, haelt: {}, faust: pose.faust || {}, handAchse: {}, handRuecken: {}, handKnick: {}, handFinger: {}, handMitte: {}, knie: {}, knoechel: {}, fussZiel: {}, zehe: {}, ballen: {}, ferse: {}, sohleN: {} };
+  const out = { kopfVersatz, handHaut: pose.handHaut || null, handHautW: pose.handHautW || null, drehGlatt: !!pose.drehGlatt, flachFinger: pose.flachFinger || null, flachW: pose.flachW || null, flachN: pose.flachN || null, atem: pose.atem || 0, spann: pose.spann || 0, mimik: pose.mimik || null, griffZu: pose.griffZu || null, handAuf: pose.handAuf || null, kelchW: Object.assign({}, pose.kelchW), haken: pose.haken || false, schulterHub: hubS, schulterVor: vorS, schulterBasis, schulterDreh, R, RB, wirbel: wb, becken, brust, nacken, kopf, kopfQ: kq.clone().multiply(R.q), schulter, huefte, ellbogen: {}, ellbogenAchse: {}, hand: {}, handZiel: {}, handgelenk: {}, flach: {}, haelt: {}, faust: pose.faust || {}, handAchse: {}, handRuecken: {}, handKnick: {}, handFinger: {}, handMitte: {}, knie: {}, knoechel: {}, fussZiel: {}, zehe: {}, ballen: {}, ferse: {}, sohleN: {} };
   for (const s of ['l', 'r']) {
     const sg = s === 'l' ? 1 : -1;
     // Arme: Ellbogen zeigt standardmäßig nach hinten-außen
@@ -526,7 +526,7 @@ export function gelenke(pose) {
       out.hand[s] = flach ? arm.ende.clone() : arm.ende.clone().add(faust(r));
       // 02.12.2026 (Stufe 3): Wechselt die Hand im Ablauf davor zwischen locker und flach, gibt mische() den Anteil flachW (0 locker … 1 flach). Die Faustmitte liegt dann
       // entsprechend zwischen Faust und Handgelenk (die Finger öffnen sich in figur-modell.js im selben Maß), statt in einem Bild 5 cm zu springen
-      const fw = pose.flachW && pose.flachW[s] != null ? pose.flachW[s] : null;
+      const fw = out.flachW && out.flachW[s] != null ? out.flachW[s] : null;   // out.flachW = pose.flachW, dazu anlegen() mit Anteil (unten)
       if (fw != null) out.hand[s] = arm.ende.clone().add(faust(flach ? ausrichtung(a, true) : r).multiplyScalar(1 - fw));
       out.handAchse[s] = a; out.handRuecken[s] = r.n;
       // handMitte = Mitte der Hand (Leuchten, Coach erklärt)
@@ -568,7 +568,20 @@ export function gelenke(pose) {
     };
     // G18: Hand nachträglich versetzen (Ende von gelenke(): Faust und Kurzhantel aus dem Oberschenkel) und freie Hand flach an die Haut legen (haltErkennen)
     (out.versetzen = out.versetzen || {})[s] = (dv) => { if (flach) return; hz.add(dv); out.handZiel[s] = hz; arm = armLegen(hz); eintragen(); };
-    (out.anlegen = out.anlegen || {})[s] = () => handAnHaut(out, s, (W, n) => { flach = n; hz.copy(W); out.handZiel[s] = hz; arm = ik(schulter[s], W, m.oberarm, m.unterarm, polImGelenk(W, m.unterarm, polFuer(W))); eintragen(); });
+    // anteil < 1 (Stufe 3, Übergang im Ablauf davor): Handgelenk nur so weit zur Haut, Hand und Finger im selben Maß flach (flachW/flachN wie mische()), Handrücken gemischt
+    (out.anlegen = out.anlegen || {})[s] = (anteil = 1) => handAnHaut(out, s, (W, n) => {
+      if (anteil >= 0.999) { flach = n; hz.copy(W); out.handZiel[s] = hz; arm = ik(schulter[s], W, m.oberarm, m.unterarm, polImGelenk(W, m.unterarm, polFuer(W))); eintragen(); return; }
+      if (anteil <= 0.001) return;
+      const Wm = out.handgelenk[s].clone().lerp(W, anteil);
+      // schon flach (Vorlage bzw. mische): Fläche und Ort gehen weich zur Haut
+      if (flach) { flach = flach.clone().lerp(n, anteil).normalize(); hz.copy(Wm); out.handZiel[s] = hz; arm = ik(schulter[s], Wm, m.oberarm, m.unterarm, polImGelenk(Wm, m.unterarm, polFuer(Wm))); eintragen(); return; }
+      // gerade im Übergang locker → flach (mische, flachW): der größere Anteil gilt, die Fläche geht von der aus mische zur Haut
+      const fw0 = out.flachW && out.flachW[s] != null ? out.flachW[s] : 0, nAlt = out.flachN && out.flachN[s], fw = Math.max(fw0, anteil);
+      out.flachW = Object.assign({}, out.flachW, { [s]: fw }); out.flachN = Object.assign({}, out.flachN, { [s]: nAlt ? nAlt.clone().lerp(n, anteil).normalize() : n.clone() });
+      hz.copy(Wm); out.handZiel[s] = hz; arm = ik(schulter[s], Wm, m.oberarm, m.unterarm, polImGelenk(Wm, m.unterarm, polFuer(Wm))); eintragen();
+      const a = arm.ende.clone().sub(arm.mitte).normalize(); flach = out.flachN[s]; const rF = ausrichtung(a, false); flach = null;
+      out.handRuecken[s] = out.handRuecken[s].clone().lerp(rF.n, fw).normalize(); out.handFinger[s] = out.handFinger[s].clone().lerp(rF.ak, fw).normalize();
+    });
     // Beine: Knie zeigt nach vorn (leicht außen)
     let fz = (pose.fuss && pose.fuss[s]) || huefte[s].clone().add(V(0.02 * sg, -(m.oberschenkel + m.unterschenkel), 0));
     if (sinkN && !pose.fussBleibt && fz.y > FUSS_LUFT + 0.1) fz = fz.clone().sub(sink);   // hängt der Körper, gehen die Füße in der Luft mit (nicht auf der Box: fussBleibt)
@@ -745,7 +758,7 @@ export function haltErkennen(g, z, festeStangen = [], gruppe = null) {
     // pose.faust: Hand ohne Griff zur Faust geschlossen (Arme verschränkt), wie um eine dünne Stange
     g.haelt[s] = haelt ? (griff && griff.r) || GRIFF_R : g.faust && g.faust[s] ? 0.006 : false;
     // G18: freie Hand, die die ganze Übung am Körper liegt (pose.handHaut, bewegungen.js handAufHaut) und nichts hält: liegt in jedem Bild flach auf der Haut (handAnHaut)
-    if (!g.haelt[s] && g.handHaut && g.handHaut[s] && g.anlegen && g.anlegen[s]) g.anlegen[s]();
+    if (!g.haelt[s] && g.handHaut && g.handHaut[s] && g.anlegen && g.anlegen[s]) g.anlegen[s](g.handHautW && g.handHautW[s] != null ? g.handHautW[s] : 1);
   }
 }
 // Griff an einem Punkt: dünner Zylinder (Gummi über Chrom), dessen Achse durch die Faust läuft; von mehreren der, dessen Oberfläche der
@@ -815,6 +828,88 @@ export function standLeben(pose, sek, o = {}) {
   if (!r.basis) p.rumpf = Object.assign({}, r, { seit: (r.seit || 0) - 0.5 * st * welle(sek, 0.53, 0.3), drehung: (r.drehung || 0) + 0.7 * st * welle(sek, 0.31, 1.1) });
   if (pose.hand) { const hand = {}; for (const s of ['l', 'r']) { const h = pose.hand[s]; if (!h) continue; if (pose.fest && pose.fest[s]) { hand[s] = h; continue; } const n = h.clone().add(V(dx, 0, dz)); if (h.genau) n.genau = h.genau; hand[s] = n; } p.hand = Object.assign({}, pose.hand, hand); }
   return p;
+}
+
+/* ---------- T-Shirt ausziehen am Spiegel (Sitzung FIGUR, Stufe 3 B, 02.12.2026) ----------
+   Devin: „Du kannst … posen, kannst dein T-Shirt ausziehen … vor den Spiegel. Und da hast du auch wirklich eine Animation, wie du das T-Shirt ausziehst.“
+   Reine Rechnung der Zeit wie standLeben: gleiche Zeit gibt die gleiche Pose, kein Zustand. pose: Stehen wie für gelenke(); t: Sekunden seit dem Start; o.H: Blickrichtung (Bogenmaß).
+   Ablauf: Die Hände greifen den Saum vorn an der Hüfte (nicht gekreuzt: gekreuzte Unterarme gingen bei diesem Körper durch Bauch oder Brust), ziehen ihn vor dem Bauch bis zur Brust hoch
+   (der Stoff rollt sich am Saum zu einem Wulst), die Arme gehen vor dem Gesicht vorbei über den Kopf, der Rest des Shirts rollt über Brust und Schultern hoch und liegt als Bündel in den
+   Händen (der Saunahut bleibt auf: es geht nie Stoff über Kopf oder Hut), dann gehen die Arme runter, das Bündel in der rechten Hand, und ein lockerer Wurf legt es neben die Figur.
+   Die Hände laufen auf weichen Kurven (Hermite, Tempo stetig) im Rahmen von Becken und Blickrichtung, Anfang und Ende sind genau die übergebene Pose: kein Sprung hinein und hinaus.
+   Rückgabe: { pose, stoff }. stoff für FigurModell.shirtAus(): roll (Ruhe-Höhe, unter der kein Stoff mehr ist), wulst (0…1), kopf (0…1: Ärmel gleiten ab), buendel (Größe, Halt, Wurf), fertig. */
+export const AUSZIEHEN = { dauer: 3.4, wurf: 2.86, landung: 3.3, ablage: [-0.62, -0.1] };   // ablage: [rechts (minus = rechts), vorn] vom Standpunkt aus, im Blick beim Wurf
+const AZ_SPUR = {
+  // Hände [zur linken Seite, hoch, nach vorn] ab dem Becken; null = wie die übergebene Pose
+  hl: [[0, null], [0.25, [0.21, -0.03, 0.15]], [0.45, [0.125, 0.015, 0.185]], [0.95, [0.135, 0.2, 0.235]], [1.45, [0.14, 0.4, 0.28]], [1.8, [0.13, 0.66, 0.33]], [2.1, [0.11, 0.88, 0.34]], [2.4, [0.24, 0.55, 0.2]], [2.85, null], [3.4, null]],
+  hr: [[0, null], [0.25, [-0.21, -0.03, 0.15]], [0.45, [-0.125, 0.015, 0.185]], [0.95, [-0.135, 0.2, 0.235]], [1.45, [-0.14, 0.4, 0.28]], [1.8, [-0.13, 0.66, 0.33]], [2.1, [-0.11, 0.88, 0.34]], [2.3, [-0.26, 0.7, 0.28]], [2.55, [-0.3, 0.45, 0.24]], [2.88, [-0.42, 0.3, 0.12]], [3.4, null]],
+  // Ellbogen (wohin sie zeigen) und Handflächen, gleicher Rahmen
+  pl: [[0, null], [0.45, [1, -0.2, -0.7]], [1.45, [1, 0, -0.4]], [1.8, [1, 0.2, 0.1]], [2.1, [1, 0.35, 0.3]], [2.4, [1, -0.3, -0.4]], [2.85, null], [3.4, null]],
+  pr: [[0, null], [0.45, [-1, -0.2, -0.7]], [1.45, [-1, 0, -0.4]], [1.8, [-1, 0.2, 0.1]], [2.1, [-1, 0.35, 0.3]], [2.3, [-1, 0.1, 0]], [2.55, [-1, -0.4, -0.2]], [2.88, [-1, -0.3, -0.4]], [3.4, null]],
+  fl: [[0, null], [0.45, [0, 0.2, -1]], [1.45, [0, 0.2, -1]], [2.1, [-1, 0, 0.2]], [2.85, null], [3.4, null]],
+  fr: [[0, null], [0.45, [0, 0.2, -1]], [1.45, [0, 0.2, -1]], [2.1, [1, 0, 0.2]], [2.55, [0.3, 0, -1]], [2.88, [0.3, -0.5, -1]], [3.4, null]],
+  // Rumpf nach vorn (Grad; beim Greifen schaut er auf den Saum), Kopf (Grad, plus = gesenkt), Schultern (m, minus = tief: Regel 4 bei Armen über dem Kopf)
+  n: [[0, 0], [0.45, 7], [0.95, 5], [1.45, 2], [1.8, 0], [2.1, -2], [2.6, 0], [3.4, 0]],
+  k: [[0, 0], [0.45, 16], [0.95, 13], [1.45, 8], [1.8, 3], [2.1, 0], [2.6, 0], [3.4, 0]],
+  hub: [[0, 0], [1.6, 0], [2.1, -0.012], [2.6, 0], [3.4, 0]],
+  // Schultergürtel hebt sich mit dem Oberarm nur zu diesem Anteil (Regel 4, Devin 20.11.: bei Armen über dem Kopf die Schulter nicht zum Ohr; der Arm dreht im Gelenk)
+  mit: [[0, 1], [1.45, 1], [1.8, 0.35], [2.2, 0.35], [2.6, 1], [3.4, 1]],
+  // Stoff: Rolllinie (Ruhe-Höhe, Saum 0,955), Wulst, Ärmel
+  roll: [[0.45, 0.955], [0.95, 1.14], [1.45, 1.36], [1.8, 1.645]],   // oben am Halsausschnitt genau dann, wenn die Hände dort vorbeikommen: der Stoff geht vom Körper in die Hände
+  wulst: [[0.45, 0], [0.7, 1], [1.45, 1], [1.78, 0]],
+  kopf: [[1.45, 0], [1.8, 1]]
+};
+// Hermite durch die Punkte (Tangenten aus den Nachbarn, an den Enden 0): Ort und Tempo stetig. werte: Zahlen oder Arrays (schon aufgelöst)
+function azKurve(spur, werte, t) {
+  if (typeof werte[0] === 'number') return azKurve(spur, werte.map((x) => [x]), t)[0];
+  const n = spur.length;
+  if (t <= spur[0][0]) return werte[0];
+  if (t >= spur[n - 1][0]) return werte[n - 1];
+  let i = 0; while (t > spur[i + 1][0]) i++;
+  const t0 = spur[i][0], t1 = spur[i + 1][0], h = t1 - t0, u = (t - t0) / h, u2 = u * u, u3 = u2 * u;
+  const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+  // Tangente aus den Nachbarn; 0 an den Enden und wo die Werte umkehren oder stehen bleiben (kein Überschwingen über einen Halt hinaus)
+  const steig = (j, k) => { if (j <= 0 || j >= n - 1) return 0; const a = werte[j][k] - werte[j - 1][k], c = werte[j + 1][k] - werte[j][k]; if (a * c <= 1e-12) return 0; return (werte[j + 1][k] - werte[j - 1][k]) / (spur[j + 1][0] - spur[j - 1][0]); };
+  const eins = (k) => h00 * werte[i][k] + h10 * h * steig(i, k) + h01 * werte[i + 1][k] + h11 * h * steig(i + 1, k);
+  return werte[0].map((_, k) => eins(k));
+}
+export function ausziehPose(pose, t, o = {}) {
+  const H = o.H || 0, links = V(Math.cos(H), 0, -Math.sin(H)), vorn = V(Math.sin(H), 0, Math.cos(H)), oben = V(0, 1, 0), b = pose.becken;
+  const zuRahmen = (v, ort) => { const d = ort ? v.clone().sub(b) : v; return [d.dot(links), d.dot(oben), d.dot(vorn)]; };
+  const ausRahmen = (a, ort) => { const v = links.clone().multiplyScalar(a[0]).addScaledVector(oben, a[1]).addScaledVector(vorn, a[2]); return ort ? v.add(b) : v; };
+  const spur = (name, standard, ort) => { const s = AZ_SPUR[name]; return azKurve(s, s.map((k) => (k[1] == null ? standard : k[1])), t); };
+  const p = Object.assign({}, pose);
+  const hand = {}, pol = {}, fl = {};
+  for (const s of ['l', 'r']) {
+    hand[s] = ausRahmen(spur('h' + s, zuRahmen(pose.hand[s], true)), true);
+    pol[s] = ausRahmen(spur('p' + s, zuRahmen(pose.ellbogenPol[s].clone().normalize()))).normalize();
+    if (pose.handflaeche) fl[s] = ausRahmen(spur('f' + s, zuRahmen(pose.handflaeche[s].clone().normalize()))).normalize();
+  }
+  p.hand = hand; p.ellbogenPol = pol; if (pose.handflaeche) p.handflaeche = fl;
+  const neig = spur('n', 0) * RAD, kopfN = spur('k', 0), hub = spur('hub', 0);
+  if (neig && p.rumpf && p.rumpf.basis) p.rumpf = Object.assign({}, p.rumpf, { basis: p.rumpf.basis.clone().multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), neig)) });
+  if (kopfN) p.kopf = Object.assign({}, p.kopf, { neigung: ((p.kopf && p.kopf.neigung) || 0) + kopfN });
+  if (hub) p.schulterHub = (p.schulterHub || 0) + hub;
+  const mit = spur('mit', 1); if (mit < 0.999) p.schulterMit = { l: mit, r: mit };
+  const L = AUSZIEHEN, faust = { l: t > 0.4 && t < 2.4, r: t > 0.4 && t < L.wurf };
+  if (faust.l || faust.r) p.faust = Object.assign({}, p.faust, faust);
+  // Stoff
+  const roll = t < 0.45 ? -1 : spur('roll', 0.955), wulst = t < 0.45 ? 0 : spur('wulst', 0), kopf = spur('kopf', 0);
+  let buendel = null;
+  if (t > 1.5) {
+    const s = glaettung((t - 1.5) / 0.4);
+    if (t < L.wurf) buendel = { s, halt: t < 2.15 ? 0 : glaettung((t - 2.15) / 0.3) };   // halt: 0 = zwischen beiden Händen, 1 = in der rechten
+    else {
+      const ab = L.ablage, ziel = V(0, 0, 0).addScaledVector(links, ab[0]).addScaledVector(vorn, ab[1]);
+      buendel = { s: 1, flug: Math.min(1, (t - L.wurf) / (L.landung - L.wurf)), ziel, liegt: t >= L.landung, platt: glaettung((t - L.landung) / 0.08) };
+    }
+  }
+  return { pose: p, stoff: { roll, wulst, kopf, buendel, fertig: t >= L.dauer } };
+}
+// Endzustand ohne Animation (Bewegung reduzieren): kein Shirt, das Bündel liegt schon
+export function ausziehEnde(o = {}) {
+  const H = o.H || 0, links = V(Math.cos(H), 0, -Math.sin(H)), vorn = V(Math.sin(H), 0, Math.cos(H)), ab = AUSZIEHEN.ablage;
+  return { roll: 9, wulst: 0, kopf: 1, buendel: { s: 1, flug: 1, ziel: V(0, 0, 0).addScaledVector(links, ab[0]).addScaledVector(vorn, ab[1]), liegt: true, platt: 1 }, fertig: true };
 }
 
 /* ---------- Material ---------- */

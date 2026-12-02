@@ -57,6 +57,7 @@ export function ausDaten(ansicht, D, o) {
   cha.setzeMuetze(f, D.muetze);
   if (D.farbenGesetzt) for (const id of FARBEN) farbe(f, id, wert(id));
   kl.setze(f, D.oben === 'ohne' && d.frau ? 'tank' : D.oben, D.unten);
+  f.frau = !!d.frau;   // T-Shirt am Spiegel (Stufe 3 B): Frauen behalten ihr Oberteil
   fris.setzeLaenge(f, +wert('h-laenge') / 10);
   const rZahl = form.modell(d.groesse, d.gewicht, d.fett);
   form.setzeForm(f, { bf: d.fett, rel: reliefMit(d.ffm, d.h2, v), a1: 0, a2: 0 }, SITZ);

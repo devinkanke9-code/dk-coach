@@ -970,6 +970,11 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     spiegel.schild = ssp;
   }
   spiegelEnde = () => spiegelF.entsorgen();
+  /* T-Shirt am Spiegel (Sitzung FIGUR, Stufe 3 B, 02.12.2026; Devin: „… dein T-Shirt ausziehen … vor den Spiegel. Und da hast du auch wirklich eine Animation, wie du das T-Shirt ausziehst“).
+     Ohne Shirt sieht die normale Figur aus wie ein eigener Charakter „oben ohne“ (charakter/kleidung.js: Bund der Shorts, Nabel, Brust). Das kommt jetzt beim Laden dazu, damit alle Programme beim
+     Vorwärmen unten mit übersetzt werden (sonst hinge es am Spiegel kurz). Klappt das Laden nicht (ohne Internet, nie geladen), zieht die Figur das Shirt nicht aus und posiert wie bisher. */
+  if (!spieler && a.figur && !a.figur.kleidungBereit) { try { (await import('./charakter/kleidung.js')).vorbereiten(a.figur, { hoseImSchattierer: true }); } catch (e) {} if (!offen) return; }   // hoseImSchattierer: die Shorts-Punkte teilt sie mit allen Figuren der Seite, daran ändert sich nichts
+  if (a.figur && a.figur.shirtVorwaermen) a.figur.shirtVorwaermen();
 
   /* ---------- Weg: leuchtende Punkte wie auf einer Spielkarte, Licht läuft bis zur nächsten Station ---------- */
   const wegPunkte = [V(0, 0.014, zStart)];
@@ -1952,7 +1957,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   ];
   function posChipsFaerben() {
     posChips.forEach((b, i) => b.classList.toggle('jetzt', posAn && posNr === i));
-    if (posName) posName.textContent = posAn ? POSEN[posNr].name : 'Tippe eine Pose an.';
+    if (posName) posName.textContent = azT >= 0 || azGeplant ? 'Zieht das Shirt aus …' : posAn ? POSEN[posNr].name : 'Tippe eine Pose an.';
   }
   function posChipsBauen() {   // fünf Knöpfe und darunter der Name der Pose: antippen = diese Pose, dieselbe nochmal = zurück ins Stehen
     posChips = [];
@@ -1966,6 +1971,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     return [reihe, posName];
   }
   function posWahl(nr, auto) {
+    if (azT >= 0 || azGeplant) { azWarte = [nr, auto]; return; }   // T-Shirt: die Pose kommt, sobald es aus ist
     if (posMix > 0.05) { posAlt = posNr; posNr = nr; posT = 0; } else { posAlt = posNr = nr; posT = 1; }   // aus dem Stehen: hineinblenden; aus einer Pose: hinüberblenden
     posAn = true; posAuto = !!auto; posHalt = 0; zielH = posGrund + POSEN[nr].dreh; posChipsFaerben();
   }
@@ -2008,6 +2014,47 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const sp = mix(A.spann, B.spann) * w; if (sp > (pose.spann || 0)) pose.spann = sp;
   }
 
+  /* T-Shirt ausziehen am Spiegel (Stufe 3 B): Die Bewegung rechnet figur.js (ausziehPose, reine Rechnung der Zeit), den Stoff zeigt figur-modell.js (shirtAus, nur diese Figur).
+     Ablauf: Kamera kommt an, dann 3,4 s Ausziehen, dann die Posen wie bisher. Weggehen: Die Arme blenden weich aus, das Shirt ist in 0,5 s wieder an (Rolllinie von den Schultern zum Saum),
+     das Bündel ist dann gleich weg. Bei „Bewegung reduzieren“ keine Bewegung: Das Shirt ist gleich aus bzw. gleich wieder an. Frauen behalten ihr Oberteil, „oben ohne“ hat nichts zu tun.
+     azT: Zeit seit dem Start (−1 = läuft nicht), azGeplant: startet, sobald die Kamera da ist, azW: Anteil der Bewegung (blendet beim Abbrechen aus), azLetzt: Zeit beim Abbrechen,
+     azStoff: Stoff fürs nächste Bild (null = Shirt an), azAn: Zeit beim Wiederanziehen (−1 = nicht), azAnVon: Rolllinie zu Beginn, azWarte: [Pose, auto] danach, azErst: Vorwärmen beenden */
+  let azT = -1, azGeplant = false, azW = 0, azLetzt = null, azStoff = null, azAn = -1, azAnVon = 1.645, azWarte = null, azErst = true, azHalt = null;   // azHalt: nur Prüfseite (Zeit festhalten für Bilder)
+  const azHatShirt = () => !!(a.figur && a.figur.kleidungBereit && a.figur.shirtAus && M.ausziehPose && !a.figur.frau && (!a.figur.kleidungArt || a.figur.kleidungArt.oben !== 'ohne'));
+  function azBild(pose, dt) {   // nach posAnwenden: legt die Ausziehbewegung über die Pose (beim Abbrechen weich hinaus)
+    if (azT >= 0) azT = azHalt != null ? azHalt : azT + dt; else azW = Math.max(0, azW - dt / 0.35);
+    const t = azT >= 0 ? azT : azLetzt;
+    if (t == null || azW <= 0) { azW = 0; azLetzt = null; return; }
+    const r = M.ausziehPose(pose, t, { H }), w = glatt(azW), q = r.pose, mv = (x, y) => x.clone().lerp(y, w);
+    if (azT >= 0) azStoff = r.stoff;
+    pose.hand = { l: mv(pose.hand.l, q.hand.l), r: mv(pose.hand.r, q.hand.r) };
+    pose.ellbogenPol = { l: mv(pose.ellbogenPol.l, q.ellbogenPol.l).normalize(), r: mv(pose.ellbogenPol.r, q.ellbogenPol.r).normalize() };
+    if (pose.handflaeche && q.handflaeche) pose.handflaeche = { l: mv(pose.handflaeche.l, q.handflaeche.l).normalize(), r: mv(pose.handflaeche.r, q.handflaeche.r).normalize() };
+    if (pose.rumpf && pose.rumpf.basis && q.rumpf && q.rumpf.basis) pose.rumpf = Object.assign({}, pose.rumpf, { basis: pose.rumpf.basis.clone().slerp(q.rumpf.basis, w) });
+    const kn = ((q.kopf && q.kopf.neigung) || 0) - ((pose.kopf && pose.kopf.neigung) || 0); if (kn) pose.kopf = Object.assign({}, pose.kopf, { neigung: ((pose.kopf && pose.kopf.neigung) || 0) + kn * w });
+    pose.schulterHub = (pose.schulterHub || 0) + ((q.schulterHub || 0) - (pose.schulterHub || 0)) * w;
+    if (w > 0.5 && q.faust) pose.faust = q.faust;
+    if (azT >= 0 && r.stoff.fertig) { azT = -1; azW = 0; azLetzt = null; const nw = azWarte || [0, true]; azWarte = null; posWahl(nw[0], nw[1]); }
+  }
+  function azStoffBild(g, dt) {   // nach figur.stelle: Stoff und Bündel auf die Figur
+    if (azErst) { azErst = false; if (!azStoff) a.figur.shirtAus(null); }
+    if (azAn >= 0) {   // wieder an: in 0,5 s von den Schultern zum Saum; das Bündel ist gleich weg (es hängt an der Figur, und die Halle läuft beim Weggehen unter ihr weg)
+      azAn += dt; const u = glatt(Math.min(1, azAn / 0.5));
+      if (azAn >= 0.5 || azAnVon < 0) { azAn = -1; azStoff = null; a.figur.shirtAus(null); return; }
+      a.figur.shirtAus({ roll: azAnVon + (0.955 - azAnVon) * u, wulst: 0, kopf: (azStoff ? azStoff.kopf || 0 : 0) * (1 - u), buendel: null }, g);
+      return;
+    }
+    if (azStoff) a.figur.shirtAus(azStoff, g);
+  }
+  if (test && typeof window !== 'undefined') window.dkShirt = (t) => { if (t !== undefined) azHalt = t; return { t: azT, an: azAn, geplant: azGeplant, w: azW, stoff: azStoff ? { roll: azStoff.roll, kopf: azStoff.kopf, buendel: !!azStoff.buendel } : null, spiegel: spiegelAktiv, frau: !!(a.figur && a.figur.frau), hatShirt: azHatShirt() }; };   // nur Prüfseite
+  function azWeg() {   // vom Spiegel weg: Ausziehen abbrechen (die Arme blenden aus), Shirt wieder an
+    if (azT >= 0) { azLetzt = azT; azT = -1; }
+    azGeplant = false; azWarte = null;
+    if (!azStoff) return;
+    if (STILL) { azStoff = null; a.figur.shirtAus(null); return; }
+    azAnVon = Math.min(1.645, azStoff.roll > 0 ? azStoff.roll : -1); azAn = 0;
+  }
+
   /* Spiegel (09.11.2026): hinlaufen (antippen) oder daraufgehen, dann dreht sich die Figur zum Spiegel und zeigt der Reihe nach die fünf Posen; Drehen und Karte runterwischen gehen wie an der Waage */
   let spiegelAktiv = false, spiegelGesperrt = false, spiegelZeit = 0;
   function zumSpiegel() {
@@ -2027,16 +2074,21 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   function spiegelStart() {
     if (spiegelAktiv) return;
     spiegelAktiv = true; spiegel.schild.visible = false;
-    F.copy(spiegel.pos); H = zielH = SPIEGEL_W; posGrund = SPIEGEL_W; posAn = false; posMix = 0; posWahl(0, true);
+    F.copy(spiegel.pos); H = zielH = SPIEGEL_W; posGrund = SPIEGEL_W; posAn = false; posMix = 0;
+    if (azAn >= 0) { azAn = -1; azStoff = null; a.figur.shirtAus(null); }   // kam die Figur gleich zurück, während das Shirt wieder anging
+    if (azHatShirt() && !azStoff) { if (STILL) { azStoff = M.ausziehEnde({ H: SPIEGEL_W }); posWahl(0, true); } else { azGeplant = true; azWarte = [0, true]; } }
+    else posWahl(0, true);
     const ss = spiegelSicht(halle, hochkant()), blick = V(ss.bahn.mitte.x, ss.bahn.mitte.y, ss.bahn.mitte.z);
     const bahn = { ...ss.bahn, mitte: blick, fov: sichtStation(), versatz: ss.senken, heben: 0, hebenZiel: 0 }, start = umlaufKamera(halle, bahn);
     kameraZu({ pos: V(start.x, start.y, start.z), blick, fov: start.fov || sichtStation() }, 1.3, () => {
-      orbit = bahn; kNr.textContent = 'Spiegel'; kNr.dataset.station = ''; kName.textContent = 'Posen'; spiegelKarte();
+      orbit = bahn; kNr.textContent = 'Spiegel'; kNr.dataset.station = ''; kName.textContent = 'Posen';
+      if (azGeplant) { azGeplant = false; azT = 0; azW = 1; azLetzt = null; }   // T-Shirt: jetzt, wo die Kamera da ist
+      spiegelKarte();
       karte.classList.add('offen'); modusSetzen('station'); karteUnten(false, true);
     });
   }
   function spiegelZu() {
-    posEnde(); karte.classList.remove('offen'); orbit = null; spiegelAktiv = false; spiegelGesperrt = true; spiegel.schild.visible = true;
+    azWeg(); posEnde(); karte.classList.remove('offen'); orbit = null; spiegelAktiv = false; spiegelGesperrt = true; spiegel.schild.visible = true;
     modusSetzen('gehen'); kameraZu(verfolgen, 1.0);
   }
   kZurueck.addEventListener('click', () => (waageAktiv ? statusZu() : spiegelAktiv ? spiegelZu() : zurueckZurKarte(false)));
@@ -3320,7 +3372,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         if (spieler) {
           if (spieler.haltung) spieler.haltung(pose, H);
           if (a.lebendig) a.atme(pose, null);   // er lebt: atmet, blinzelt, und steht er, schaut er dich an, solange du nicht hinter ihm stehst
-          a.schaue(pose, lauft ? null : a.kamera.position, lauft ? 0 : 1, !lauft);
+          a.schaue(pose, lauft ? null : a.kamera.position, (lauft ? 0 : 1) * (1 - glatt(azW)), !lauft);   // T-Shirt am Spiegel: beim Ausziehen schaut er nicht zur Kamera
           if (modus === 'gehen') {
             let b = null, bd = 2.5;
             if (ebene === 'unten') for (const s of stationen) { const d = Math.hypot(F.x - s.pos.x, F.z - s.pos.z); if (d < bd) { bd = d; b = s.i; } }
@@ -3331,6 +3383,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           if (modus === 'gehen' && ebene === 'unten') for (const s of stationen) { const d = Math.hypot(F.x - s.pos.x, F.z - s.pos.z); if (d < bd) { bd = d; b = s.i; } }
           if (b !== nahe) { nahe = b; stand(); }
         }
+        if (azT >= 0 || azW > 0) azBild(pose, dt);   // T-Shirt am Spiegel (Stufe 3 B): nach Posen, Haltung und Blick
         if (LIVE) {   // 27.11. (Strand-Gym Stufe 1): alles geschafft und vor der Zieltür: Der große Knopf heißt „Rausgehen“, und wer durch die Tür läuft, geht hinaus
           const nz = modus === 'gehen' && ebene === 'unten' && naechste() == null && Math.abs(F.x) < TUER_B / 2 + 1.5 && F.z < zEnde + 4.2;
           if (nz !== naheZiel) { naheZiel = nz; stand(); }
@@ -3361,6 +3414,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         }
         const poseL = lebenStand(pose, dt, lauft || !!sitzt), gK = mitFaust(gelenke(poseL), poseL); glasNetz(gK);   // Glas (27.11.): letzte Sicherung, bevor gezeichnet wird
         a.figur.stelle(gK); if (a.figur.glut) a.figur.glut(0);
+        if (azStoff || azAn >= 0 || azErst) azStoffBild(gK, dt);
         if (hupf > 0) { hupf = Math.max(0, hupf - dt / 0.62); const u = 1 - hupf; a.figur.gruppe.position.y = Math.sin(u * Math.PI) * 0.62; } else a.figur.gruppe.position.y = 0;
         if (namensTafel) namensTafel.position.y = 2.2 + a.figur.gruppe.position.y;
         legeHalle(F, 0);
