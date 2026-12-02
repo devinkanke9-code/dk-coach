@@ -1,6 +1,6 @@
 // DK Akademie — Offline-Speicher. VERSION und DATEIEN setzt bauen.mjs.
 // Nur für akademie/ (eigener Bereich, die Kunden-App hat ihren eigenen Service Worker eine Ebene höher).
-const VERSION = 'ba655dd0d4';
+const VERSION = 'eaf1b19b7a';
 const DATEIEN = ['./lernen.html', '3d/bewegungen.js', '3d/buehne.js', '3d/coach.js', '3d/einleitung.js', '3d/figur-modell.js', '3d/figur.js', '3d/koerper-augen.jpg', '3d/koerper-haar.jpg', '3d/koerper-haut-n.jpg', '3d/koerper-haut.jpg', '3d/koerper.txt', '3d/vendor/OrbitControls.js', '3d/vendor/three.module.min.js', 'akademie.css', 'akademie.js', 'antippen.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon.svg', 'inhalt.dkx', 'manifest.webmanifest', 'schloss.js', 'schriften/archivo.woff2', 'schriften/plex-mono-500.woff2', 'schriften/plex-sans.woff2', 'schriften/schriften.css', 'uebungen.js'];
 const NAME = 'dk-akademie-' + VERSION;
 
