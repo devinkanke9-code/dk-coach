@@ -532,6 +532,7 @@ function tourStarten() {
 }
 // Seitenwechsel: oben anfangen und den Fokus auf die Überschrift der neuen Seite setzen (Tastatur und Vorlesen wissen, wo sie sind)
 function geh(id) {
+  if (TOUR_AUS) TOUR_AUS();   // Tour zu, wenn die Seite wechselt (auch per Tastatur)
   S.ansicht = id; zeichne(); window.scrollTo(0, 0);
   const t = document.querySelector('#ansicht h1');
   if (t) { t.setAttribute('tabindex', '-1'); try { t.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
@@ -2476,6 +2477,7 @@ function altesTraining(p, ti) {
   ]);
 }
 function raumStarten(p, ti, abTuer) {
+  if (TOUR_AUS) TOUR_AUS();   // Tour zu, bevor das Gym aufgeht
   if (GYM || !p) return;
   if (gymGeraet()) {   // 27.11.: zu schwaches Gerät. Läuft genau dieses Training im Gym-Modus, geht es als „Nur mein Plan“ weiter, sonst nur der Hinweis
     if (LAUF && LAUF.phase !== 'fertig' && LAUF.gym && LAUF.plan === p.id && LAUF.tagNr === ti + 1) laufAlsPlan();
@@ -3140,6 +3142,7 @@ function besterSatz(u) {
 }
 function timerZeigen() {
   if (!LAUF) return;
+  if (TOUR_AUS) TOUR_AUS();   // Tour zu, bevor das Training aufgeht
   if (!TM.el) {
     TM.el = h('div', { class: 'tm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Training', tabindex: '-1' }); (TM.gym || document.body).append(TM.el);   // tabindex: Fokus in den Dialog (QA 25.11.2026)
     if (!(history.state && history.state.training)) history.pushState({ training: 1 }, '');
