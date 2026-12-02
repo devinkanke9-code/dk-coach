@@ -8,7 +8,7 @@ DK_FORMELN["cunningham"] = function (gewicht_kg, koerperfett_prozent) { return (
 DK_FORMELN["schofield_10_17"] = function (gewicht_kg, geschlecht) { return (geschlecht==='maennlich' ? 17.686*gewicht_kg+658.2 : 13.384*gewicht_kg+692.6); };
 DK_FORMELN["fettfreie_masse"] = function (gewicht_kg, koerperfett_prozent) { return (gewicht_kg*(1-koerperfett_prozent/100)); };
 DK_FORMELN["gesamtumsatz"] = function (grundumsatz, pal) { return (grundumsatz*pal); };
-DK_FORMELN["kalorien_fettabbau"] = function (grundumsatz, pal, alter, geschlecht) { return (alter<18 ? grundumsatz*pal : Math.min(grundumsatz*pal, Math.max(grundumsatz, geschlecht==='maennlich'?1500:1200, grundumsatz*pal*0.85, grundumsatz*pal-750))); };
+DK_FORMELN["kalorien_fettabbau"] = function (grundumsatz, pal, alter, geschlecht) { return (alter<18 ? grundumsatz*pal : Math.min(grundumsatz*pal, Math.max(grundumsatz, geschlecht==='maennlich'?1500:1200, grundumsatz*pal*0.85, grundumsatz*pal-500))); };
 DK_FORMELN["kalorien_muskelaufbau"] = function (grundumsatz, pal, alter) { return (alter<18 ? grundumsatz*pal : grundumsatz*pal*1.1); };
 DK_FORMELN["abnahme_kg_woche_min"] = function (gewicht_kg) { return (gewicht_kg*0.005); };
 DK_FORMELN["abnahme_kg_woche_max"] = function (gewicht_kg) { return (gewicht_kg*0.01); };

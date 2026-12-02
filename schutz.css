@@ -1,0 +1,43 @@
+/* Schutz (A-Lizenz, Devin 01.12.2026): Tages-Check, Erste Hilfe, Notfallkarte, Pause, Wächter. Ruhig, im Look der App (Variablen aus sport.css), keine Dauer-Animation.
+   Eigene Ebene über Training (.tm) und Gym (.raum, z-index 35), unter dem Hinweis (.toast, 60) – bewusst kein .blatt (das Gym hält bei .blatt.offen an). */
+.sz-schicht { position: fixed; inset: 0; z-index: 55; display: flex; align-items: flex-end; justify-content: center; background: rgba(5, 5, 5, .55);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
+.sz-karte { width: 100%; max-width: 560px; max-height: 92dvh; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 12px; align-content: start;
+  background: var(--seite, #0b0f17); color: var(--text, #fff); border: 1px solid var(--rand-weich, rgba(255, 255, 255, .12)); border-bottom: 0;
+  border-radius: 24px 24px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -12px 40px rgba(0, 0, 0, .45); }
+@supports (max-height: 92dvh) { .sz-karte { max-height: 92dvh; } }
+.sz-kopf { display: flex; align-items: center; gap: 8px; }
+.sz-kopf h2 { margin: 0; font-size: 20px; line-height: 1.25; flex: 1; min-width: 0; }
+.sz-zu { flex: none; }
+.sz-frage { display: grid; gap: 6px; padding: 12px; border-radius: 16px; background: var(--flaeche, rgba(255, 255, 255, .04)); border: 1px solid var(--rand-weich, rgba(255, 255, 255, .1)); }
+.sz-frage p { margin: 0; }
+.sz-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
+.sz-wahl-knopf { flex: 1 1 88px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--rand-weich, rgba(255, 255, 255, .14)); background: var(--reihe, transparent);
+  color: var(--text, #fff); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+.sz-wahl-knopf[aria-pressed="true"] { background: var(--knopf-voll, #fff); color: var(--auf-voll, #000); border-color: transparent; }
+.sz-stellen .sz-wahl-knopf { flex: 1 1 140px; text-align: left; }
+.sz-karte .knopf { width: 100%; }
+.sz-karte .knopf.text { width: auto; }
+.sz-karte .sz-zu { width: auto; }
+.sz-karte .meldung p { margin: 0; }
+.sz-karte .meldung ul, .sz-abschnitt ul, .sz-schritte { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.sz-abschnitt { display: grid; gap: 8px; }
+.sz-frei { display: grid; gap: 6px; padding: 12px; border-radius: 16px; border: 1px solid var(--warn, #e0a030); }
+.sz-frei p { margin: 0; }
+.sz-tel { text-align: center; text-decoration: none; }
+.sz-notfall .eingabe { width: 100%; }
+.sz-notfall .aktionen { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.sz-pause, .sz-waechter, .sz-bremse { box-shadow: inset 3px 0 0 var(--warn, #e0a030); }
+.sz-pause h2, .sz-waechter h2, .sz-bremse h2 { color: var(--warn, #e0a030); }
+.sz-bremse p { margin: 0; }
+.sz-einsteiger p { margin: 0; }
+.pr-bremse { margin: 0; }
+.sz-im-training { justify-self: center; }
+/* Über 20 Wdh (Paket 5): kleine Karte unten, über Training und Gym, unter dem Toast; geht nach 9 s von selbst */
+.sz-tipp { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 56; max-width: 520px; margin: 0 auto; display: grid; gap: 4px;
+  padding: 12px 14px; border-radius: 18px; background: var(--seite, #0b0f17); color: var(--text, #fff); border: 1px solid var(--rand-weich, rgba(255, 255, 255, .14));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .4), inset 3px 0 0 var(--akzent, #c8e64a); }
+.sz-tipp p { margin: 0; font-size: 15px; line-height: 1.4; }
+.sz-tipp-titel { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
+.sz-tipp .knopf { justify-self: end; }
+@media (max-width: 360px) { .sz-karte { padding-left: 12px; padding-right: 12px; } .sz-kopf h2 { font-size: 18px; } .sz-wahl-knopf { font-size: 14px; } }

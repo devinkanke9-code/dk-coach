@@ -40,6 +40,7 @@
           if (u.einheit === 'sek') o.e = 'sek';
           if (u.einseitig) o.j = 1;
           if (u.notiz) o.x = u.notiz;
+          if (u.atem === 'b') o.at = 1; else if (u.atem === 'c') o.at = 2;   // Atem-Hinweis (A-Lizenz B08a): 1 = schwere freie Grundübung, 2 = Pressatmung verboten
           if (u.eigene || u.id === 'eigene' || /^eigen/.test(u.id || '')) o.nm = u.name;
           if (u.fuer_dich && u.fuer_dich.length) o.y = u.fuer_dich.slice(0, 2).map(function (x) { return String(x && x.grund || ''); }).filter(Boolean);
           if (o.y && !o.y.length) delete o.y;
@@ -57,6 +58,9 @@
     };
     if (bs.length) aus.bs = bs;
     var nw = ernaehrungKompakt(p.ernaehrung, kunde); if (nw) aus.e = nw;   // Nährwerte für App und Status (23.11.2026)
+    if (Array.isArray(p.wenn_es_hakt) && p.wenn_es_hakt.length) aus.wh = p.wenn_es_hakt.slice(0, 3).map(function (x) { return String(x || ''); }).filter(Boolean);   // „Wenn es hakt“ (A-Lizenz B46)
+    if (Array.isArray(p.ziel_zeilen) && p.ziel_zeilen.length) aus.zl = p.ziel_zeilen.slice(0, 2).map(function (x) { return String(x || ''); }).filter(Boolean);   // „Dein Ziel“ mit Verhaltens- und Übungsziel (A-Lizenz B45/B47b)
+    if (p.tages_check && typeof p.tages_check === 'object') aus.tc = { b: p.tages_check.blutdruck ? 1 : 0, z: p.tages_check.zucker ? 1 : 0 };   // Tages-Check (A-Lizenz 01.12.2026): Blutdruck/Zucker fragen?
     return aus;
   }
   function base64url(bytes) {
@@ -283,6 +287,7 @@
           if (u.e === 'sek') o.e = 'sek';
           if (u.j) o.j = 1;
           if (u.x) o.x = text(u.x, 400);
+          if (u.at === 1 || u.at === 2) o.at = u.at;
           if (u.nm) o.nm = text(u.nm, 160);
           if (Array.isArray(u.b)) {   // „Angepasst wegen …“: Nummer der Beschwerde in bs und Grund, nur als Text
             var nb = Array.isArray(p.bs) ? Math.min(p.bs.length, 8) : 0;
@@ -316,6 +321,9 @@
     if (Array.isArray(p.wf)) { var wf = texte(p.wf, 8, 200); if (wf.length) aus.wf = wf; }
     if (Array.isArray(p.bs)) { var bs = liste(p.bs, 8).map(function (x) { return typeof x === 'string' ? x.slice(0, 120) : ''; }); if (bs.some(Boolean)) aus.bs = bs; }
     var nw = ernaehrungSauber(p.e); if (nw) aus.e = nw;   // Nährwerte (23.11.2026)
+    if (p.tc && typeof p.tc === 'object') aus.tc = { b: p.tc.b === 1 ? 1 : 0, z: p.tc.z === 1 ? 1 : 0 };   // Tages-Check (A-Lizenz 01.12.2026): nur 0 oder 1
+    if (Array.isArray(p.wh)) { var wh = p.wh.slice(0, 3).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return text(x, 300); }).filter(Boolean); if (wh.length) aus.wh = wh; }   // „Wenn es hakt“: nur Texte
+    if (Array.isArray(p.zl)) { var zl = p.zl.slice(0, 2).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return text(x, 200); }).filter(Boolean); if (zl.length) aus.zl = zl; }   // „Dein Ziel“: Verhaltens- und Übungsziel, nur Texte
     return aus;
   }
 

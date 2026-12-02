@@ -11,6 +11,7 @@ import * as Status from './status.js';   // Status (18.11.2026): eigener Charakt
 import * as Figurwahl from './figurwahl.js';   // Figur überall (23.11.2026): eine Wahl je Kunde für Gym, Station, Training und Übungen
 import * as Essen from './essen.js';   // Essen (26.11.2026): Tagesplan mit Zählen, Teller und Ampel ohne Zählen, nur auf diesem Handy
 import * as Gesund from './gesund.js';   // Gesundheits-Scan (26.11.2026): Ampel der letzten 7 Tage und Wochen-Check, nur auf diesem Handy
+import * as Schutz from './schutz.js';   // A-Lizenz (Devin 01.12.2026): Tages-Check vor dem Training, Notfallkarte, Erste Hilfe mit Pause, Wächter Essstörung
 import * as PrRaum from './pr-raum.js';
 import * as Spiel from './spiel.js';   // Punkte, Level und Serie fürs Gym (09.11.2026): nur Zahlen, nur auf diesem Handy
 import * as Statistik from './statistik.js';   // Dein Fortschritt (17.11.2026): Statistik aus den eigenen Trainings, nur auf diesem Handy
@@ -301,7 +302,7 @@ function aktiverPlan() {
 }
 function uebung(u) {
   const d = UEBUNGEN[u.i] || { n: u.nm || u.i, m: [], t: [], f: [], v: [] };
-  return { id: u.i, name: u.nm || d.n || u.i, saetze: u.s, wdh: u.w, rir: u.r, pause: u.p || [], einheit: u.e || d.e, einseitig: !!u.j, notiz: u.x, d, tausch: u.z || null, b: Array.isArray(u.b) ? u.b : [], y: Array.isArray(u.y) ? u.y.filter((x) => typeof x === 'string' && x) : [] };
+  return { id: u.i, name: u.nm || d.n || u.i, saetze: u.s, wdh: u.w, rir: u.r, pause: u.p || [], einheit: u.e || d.e, einseitig: !!u.j, notiz: u.x, d, tausch: u.z || null, b: Array.isArray(u.b) ? u.b : [], y: Array.isArray(u.y) ? u.y.filter((x) => typeof x === 'string' && x) : [], at: u.at === 1 || u.at === 2 ? u.at : 0 };
 }
 // „Angepasst wegen …“ (13.11.2026, Pläne bei Schmerzen): wofür Devins Generator die Übung wegen einer Beschwerde angepasst hat (bs und b aus dem Link). Nur Text.
 function angepasst(p, u) { const bs = (p && p.bs) || []; return (u.b || []).map(([i, g]) => ({ name: bs[i] || 'deiner Beschwerde', grund: g })).filter((x) => x.grund); }
@@ -1102,6 +1103,7 @@ ANALYSE.abschnitte.forEach((a) => a.felder.forEach((f) => { if (f.zeige_wenn) ST
 ANALYSE.screening.forEach((f) => { if (f.nur_wenn && f.nur_wenn.frage_ja) STEUER_S.add(f.nur_wenn.frage_ja); });
 function anSichtbar(f, e = EN) {
   const z = f.zeige_wenn; if (!z) return true;
+  if (z.ab != null) { const n = Number(e.a[z.feld]); return e.a[z.feld] != null && e.a[z.feld] !== '' && Number.isFinite(n) && n >= z.ab; }   // A-Lizenz B47a: z. B. nur ab 18
   const v = [].concat(e.a[z.feld] == null ? [] : e.a[z.feld]).map(String);
   if (z.enthaelt) return [].concat(z.enthaelt).some((x) => v.includes(String(x)));
   if (z.nicht_nur) return v.some((x) => ![].concat(z.nicht_nur).map(String).includes(x));
@@ -1384,11 +1386,12 @@ function zielKarte(p) {
   const z = zielLies(p), bsp = p.id === 'beispiel';
   const auf = (modus) => () => zielBlatt(p, modus);
   const kopfZeile = (knopf) => h('div', { class: 'woche-kopf' }, h('h2', { text: 'Dein Ziel' }), knopf || null);
-  if (!z) return h('section', { class: 'block ziel-karte' }, kopfZeile(),
+  const zeilen = Array.isArray(p.zl) && p.zl.length ? h('ul', { class: 'ziel-zeilen' }, p.zl.slice(0, 2).map((t) => h('li', { text: t }))) : null;   // A-Lizenz B45/B47b: Verhaltens- und Übungsziel aus dem Plan
+  if (!z) return h('section', { class: 'block ziel-karte' }, kopfZeile(), zeilen,
     h('p', { class: 'ziel-frage', text: ZIEL_FRAGE }),
     h('p', { class: 'leise klein', text: 'Schreib es in einem Satz auf. Kannst du es messen, siehst du hier deinen Startwert und dein erstes Etappenziel.' }),
     h('div', { class: 'aktionen' }, h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: auf('ziel'), text: 'Ziel eintragen' })));
-  const teile = [kopfZeile(bsp ? null : h('button', { class: 'knopf text klein', type: 'button', 'aria-haspopup': 'dialog', onclick: auf('ziel'), text: 'Ändern' })), h('p', { class: 'ziel-text', text: z.t })];
+  const teile = [kopfZeile(bsp ? null : h('button', { class: 'knopf text klein', type: 'button', 'aria-haspopup': 'dialog', onclick: auf('ziel'), text: 'Ändern' })), zeilen, h('p', { class: 'ziel-text', text: z.t })];
   if (!z.e) teile.push(h('p', { class: 'leise klein', text: 'Dieses Ziel hat keine Zahl. Sprich mit Devin darüber, woran ihr den Fortschritt festmacht.' }));
   else if (z.s == null) teile.push(h('p', { class: 'leise klein', text: 'Noch kein Startwert. Trag ein, wo du heute stehst.' }),
     h('div', { class: 'aktionen' }, h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: auf('start'), text: 'Startwert eintragen' })));
@@ -1497,13 +1500,16 @@ let OHNE_3D = false;   // Der PR-Raum hat nicht geladen: Die Rang-Seite zeigt da
 function ansichtStatus() {
   // Figur überall (23.11.2026): eigen = die eigene Figur des Kunden (was er auf „Mein Charakter“ eingestellt hat, sonst Devins Charakter), jetzt und waehlen aus figurwahl.js
   const ei = Figurwahl.eigene(figurZiel());
-  return [figurHinweis(), ...Status.ansicht({ h, plan: S.plan, eigen: ei.c, eigenNotiz: ei.notiz, jetzt: figurJetzt(), waehlen: figurWaehlen, lies: speicher.lies, schreib: speicher.schreib, toast, neu: zeichne,
+  return [figurHinweis(), Schutz.waechterKarte({ h, plan: S.plan, jung: !!(S.plan && S.plan.e && S.plan.e.ju) }), ...Status.ansicht({ h, plan: Schutz.planFuerZahlen(S.plan), eigen: ei.c, eigenNotiz: ei.notiz, jetzt: figurJetzt(), waehlen: figurWaehlen, lies: speicher.lies, schreib: speicher.schreib, toast, neu: zeichne,
     geh, vorladen: () => import('./charakter/gym.js').then((m) => m.vorladen()).catch(() => {}) })];
 }
 // Essen (26.11.2026): neu zeichnen ohne nach oben zu springen (Haken, Glas, Eintrag), nur der Tageswechsel bleibt oben
 function ansichtEssen() {
   const neu = () => { const y = window.scrollY; zeichne(); window.scrollTo(0, y); };
-  return Essen.ansicht({ h, plan: S.plan, lies: speicher.lies, schreib: speicher.schreib, toast, neu, blatt: oeffneBlatt, blattZu: () => schliesseBlatt() });
+  // A-Lizenz (B43): Warnwort Essstörung in einer Nachricht → ohne Kalorien- und Gewichtszahlen, mit Hilfetelefon
+  const teile = [].concat(Essen.ansicht({ h, plan: Schutz.planFuerZahlen(S.plan), lies: speicher.lies, schreib: speicher.schreib, toast, neu, blatt: oeffneBlatt, blattZu: () => schliesseBlatt() }));
+  teile.splice(1, 0, Schutz.waechterKarte({ h, plan: S.plan, jung: !!(S.plan && S.plan.e && S.plan.e.ju) }));   // unter der Überschrift
+  return teile;
 }
 // Gesundheits-Scan (26.11.2026, Devins Fragekarte): Training, Essen und Trinken aus vorhandenen Daten, Schlaf und Befinden aus dem Wochen-Check. Beschwerden gehen über „Frage an Devin“.
 function gesundOpt() {
@@ -1561,6 +1567,9 @@ function ansichtHeute() {
   if (ko && ko.id === p.id && ko.c) teile.push(charakterLink());
   if (!istBeispiel) teile.push(Rang.kurzKarte({ h, oeffnen: () => geh('rang') }));
   teile.push(fortschrittKarte(p));
+  teile.push(Schutz.heuteKarte(schutzOpt(p)));   // A-Lizenz (B37): nur solange eine verletzte Stelle pausiert ist
+  teile.push(Schutz.bremsKarte(schutzOpt(p)));   // A-Lizenz Paket 6 (B38): Wochen-Check bremst diese Woche
+  teile.push(Schutz.einsteigerKarte(schutzOpt(p)));   // A-Lizenz Paket 8 (B06): Level 1, erste 4 Wochen
   teile.push(Gesund.kurzKarte(gesundOpt()));   // Gesundheits-Scan (26.11.2026): Ampel der letzten 7 Tage, Wochen-Check wenn fällig
   teile.push(tippKarte(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti));
   if (!istBeispiel) teile.push(verlaufBlock());
@@ -1805,6 +1814,8 @@ function ansichtPlan() {
     p.sh ? h('p', { text: p.sh }) : null,
     p.ab && p.ab.length ? h('div', null, h('b', { class: 'klein', text: 'Sofort aufhören bei:' }), h('ul', { class: 'klein' }, p.ab.map((x) => h('li', { text: x })))) : null,
     (p.ar || []).map((r) => h('p', { class: 'klein' }, h('b', { text: r.t + ': ' }), r.x))));
+  if (Array.isArray(p.wh) && p.wh.length) teile.push(h('section', { class: 'block wenn-hakt' }, h('h2', { text: 'Wenn es hakt' }), h('ul', null, p.wh.slice(0, 3).map((t) => h('li', { text: t })))));   // A-Lizenz B46: Wenn-dann-Sätze aus dem Plan
+  teile.push(Schutz.notfallKarte(schutzOpt(p)));   // A-Lizenz (B20): Notfallkarte in jedem Plan, mit „Verletzt? Erste Hilfe“
   teile.push(trainingstageBlock(p));
   teile.push(h('p', { class: 'leise klein', text: 'Plan vom ' + new Date(p.d || p.importiert).toLocaleDateString('de-DE') + '. Gespeichert auf diesem Handy, läuft auch ohne Internet. Neuer Link von Devin = neuer Stand.' }));
   return teile;
@@ -2126,6 +2137,7 @@ const feedbackMailLink = (f) => 'mailto:' + KONTAKT.mail + '?subject=' + encodeU
    EIN Google-Skript in Devins Konto (analyse-eingang/analyse-eingang.gs, kontakt.json → eingang_skript) nimmt Analyse, Fragen, Trainings und Feedback an und legt sie als Mail in sein Gmail.
    Wie briefPost: JSON als Text, keine Cookies, nichts in der Adresse, 20 s Zeit; ok nur, wenn das Skript ok sagt. Ohne Skript oder offline gleich { ok: false }: Dann nimmt jeder Knopf die Mail-App wie bisher. */
 async function eingangSenden(daten) {
+  if (daten && typeof daten.text === 'string') Schutz.textPruefen(daten.text, S.plan);   // A-Lizenz (B43): Warnwort Essstörung → Zahlen aus, Hilfetelefon
   if (!KONTAKT.eingang || navigator.onLine === false) return { ok: false };
   const stopp = new AbortController(), uhr = setTimeout(() => stopp.abort(), 20000);
   try {
@@ -2379,7 +2391,8 @@ function raumStarten(p, ti, abTuer) {
     toast('Das Gym in 3D braucht ein stärkeres Gerät. Nimm „Nur mein Plan“.'); return;
   }
   if (LAUF && LAUF.phase !== 'fertig' && (LAUF.plan !== p.id || LAUF.tagNr !== ti + 1)) { altesTraining(p, ti); return; }
-  if (!LAUF || LAUF.phase === 'fertig') laufStarten(p, ti, true);
+  if ((!LAUF || LAUF.phase === 'fertig') && !Schutz.vorTraining(p, () => raumStarten(p, ti, abTuer), schutzOpt(p))) return;   // A-Lizenz (B18): Tages-Check vor jedem Training
+  if (!LAUF || LAUF.phase === 'fertig') { laufStarten(p, ti, true); if (!LAUF || LAUF.phase === 'fertig') return; }
   LAUF.gym = true; LAUF.phase = 'frei'; laufSichern(); wach(true);
   if (TM.buehne) { TM.buehne.weg(); TM.buehne = null; TM.gezeigt = null; }
   if (TM.el) { TM.el.remove(); TM.el = null; }
@@ -2387,7 +2400,7 @@ function raumStarten(p, ti, abTuer) {
   if (!(history.state && history.state.training)) history.pushState({ training: 1 }, '');
   const heute = tagFuer(p, heuteIndex()) === ti, haken = heute ? erledigtLaden(p, ti) : [];
   const wie = { lade3d, titel: LAUF.tagName, beiStation: gymStation, beiStationWeg: gymStationWeg, beiZu: gymZu, beiSchwach: gymZuSchwach, status: () => Spiel.status(), abTuer: !!abTuer, prTuer: () => { const zurueckZu = LAUF ? LAUF.tagNr - 1 : ti; GYM = null; gymStationWeg(); prRaumOeffnen(() => raumStarten(p, zurueckZu, true)); },   // status: Spielstand für die Karte im Raum (wirft nie)
-    uebungen: LAUF.uebungen.map((u, i) => ({ id: u.id, name: u.name, dosis: u.saetze + ' × ' + u.dosis, pause: '', d: UEBUNGEN[u.id] || { n: u.name, m: [] }, fertig: u.log.length >= u.saetze || haken.indexOf(i) >= 0 })) };
+    uebungen: LAUF.uebungen.map((u, i) => ({ id: u.id, name: u.name, dosis: u.saetze + ' × ' + u.dosis, pause: '', d: UEBUNGEN[u.id] || { n: u.name, m: [] }, fertig: u.log.length >= u.saetze || haken.indexOf(u.pl != null ? u.pl : i) >= 0 })) };
   raumLaden(wie, p)
     .then((r) => { if (GYM) GYM.raum = r; }, () => { toast('Das Gym lädt gerade nicht.'); gymZu(false); });
 }
@@ -2471,8 +2484,9 @@ function startKnopf(p, ti, text) {
 function laufEintrag(p, roh) {
   const u = uebung(roh), pz = u.pause, z = u.tausch, fokus = p.fokus && z && !z.art && !istSek(u) ? p.fokus : '';
   const e = { id: u.id, name: anzeigeName(u), saetze: Math.max(1, +satzZahl(p, u) || 1), dosis: dosis(u), sek: istSek(u),
-    rir: u.rir ? bereich(u.rir) : '', pauseMin: pz.length ? auf15(pz[0]) : 60, pauseMax: pz.length ? auf15(pz[pz.length - 1]) : 90,
-    tipp: fokus || (u.d.t || [])[0] || '', vorsicht: (u.d.v || [])[0] || '', angepasst: angepasst(p, u), log: [] };
+    rir: u.rir ? bereich(Schutz.rirBremse(u.rir, p)) : '', pauseMin: pz.length ? auf15(pz[0]) : 60, pauseMax: pz.length ? auf15(pz[pz.length - 1]) : 90,
+    tipp: fokus || (u.d.t || [])[0] || '', vorsicht: (u.d.v || [])[0] || '', angepasst: angepasst(p, u), log: [],
+    merk: typeof u.d.c === 'string' ? u.d.c : '', atem: Schutz.atemText(u.at === 1 && z && z.art === 'tausch' ? 0 : u.at) };   // A-Lizenz Paket 8 (B08a): Merksatz und Atem-Hinweis je Übung
   if (z && z.art === 'tausch') e.tg = (UEBUNGEN[z.orig.i] || {}).n || z.orig.i;
   return e;
 }
@@ -2482,7 +2496,7 @@ function laufSlot(i) {
   if (i == null) i = LAUF.ue;
   const e = LAUF.uebungen[i];
   if (!e || e.log.length) return null;
-  const p = aktiverPlan(), roh = p && p.id === LAUF.plan && (p.t[LAUF.tagNr - 1] || { u: [] }).u[i];
+  const p = aktiverPlan(), roh = p && p.id === LAUF.plan && (p.t[LAUF.tagNr - 1] || { u: [] }).u[e.pl != null ? e.pl : i];   // pl: Platz im Plan (A-Lizenz: pausierte Übung fehlt im Lauf)
   return roh && roh.z ? uebung(roh) : null;
 }
 // Was er an dieser Stelle nehmen darf: die sicheren Ersatzübungen aus dem Plan ohne das, was im Training schon dran ist. Ist gerade getauscht, steht oben die Übung aus dem Plan
@@ -2490,7 +2504,7 @@ function laufWahl(i) {
   const slot = laufSlot(i);
   if (!slot) return { slot: null, wahl: [] };
   const jetzt = LAUF.uebungen[i].id, imLauf = new Set(LAUF.uebungen.map((x) => x.id));
-  let wahl = tauschOptionen(slot).filter((a) => !imLauf.has(a.i));
+  let wahl = tauschOptionen(slot).filter((a) => !imLauf.has(a.i) && !Schutz.pausiert(a.i, aktiverPlan()));   // A-Lizenz (B37): nichts, was die verletzte Stelle belastet
   if (jetzt !== slot.id && UEBUNGEN[slot.id]) wahl = [{ i: slot.id, orig: true }].concat(wahl.filter((a) => a.i !== slot.id));
   return { slot, wahl };
 }
@@ -2557,13 +2571,18 @@ function alsNaechstes(i) {
     w.wahl.length && !TM.tauschNaechste ? h('button', { class: 'knopf klein tm-als-knopf', type: 'button', onclick: () => { TM.tauschNaechste = true; TM.el && TM.el.classList.add('still'); timerZeigen(); }, text: 'Gerät besetzt? Übung tauschen' }) : null,
     w.wahl.length && TM.tauschNaechste ? tauschAuswahl(i, w, () => { TM.tauschNaechste = false; timerZeigen(); }) : null);
 }
+// A-Lizenz (Devin 01.12.2026): vorher der Tages-Check (B18), verletzte Stelle pausiert (B37). pl = Platz im Plan (für Tausch und Haken, wenn eine Übung wegfällt)
+const schutzOpt = (p) => ({ h, plan: p || S.plan, toast, neu: zeichne, frage: (start) => frageBlatt(start), beenden: LAUF && LAUF.phase !== 'fertig' ? () => laufBeenden('abgebrochen') : null });
 function laufStarten(p, ti, gym) {
-  const jetzt = Date.now(), t = p.t[ti];
+  if (!gym && !Schutz.vorTraining(p, () => laufStarten(p, ti, gym), schutzOpt(p))) return;
+  const jetzt = Date.now(), t = p.t[ti], ues = Schutz.ohnePause(t.u.map((roh, i) => Object.assign(laufEintrag(p, roh), { pl: i })), p);
+  if (!ues.length) { toast('Heute fällt jede Übung wegen deiner verletzten Stelle weg. Gute Besserung!'); return; }
   LAUF = { v: 1, plan: p.id, kunde: p.n || '', tagNr: ti + 1, tagName: t.n, start: jetzt, ue: 0, satz: 0, phase: 'satz', seit: jetzt, pauseZiel: 0,
-    uebungen: t.u.map((roh) => laufEintrag(p, roh)), bs: (p.bs || []).filter(Boolean).slice(0, 8) };   // bs: Plan mit Beschwerden → nach dem Training nach den Schmerzen fragen
+    uebungen: ues, bs: (p.bs || []).filter(Boolean).slice(0, 8) };   // bs: Plan mit Beschwerden → nach dem Training nach den Schmerzen fragen
   TM.frage = false; TM.klein = false; TM.tausch = false; TM.tauschNaechste = false;
   if (gym) { LAUF.gym = true; LAUF.phase = 'frei'; }
   laufSichern(); piep(1); wach(true); if (!gym) timerZeigen();
+  Schutz.bremsTipp(p, { h, ansagen });   // A-Lizenz Paket 6 (B38): mehr Reserve / nicht steigern, solange der Wochen-Check es sagt
 }
 const aktUe = () => LAUF.uebungen[LAUF.ue];
 /* Zurück und Vor im Training (Kundenfeedback 30.11.2026): Vor jedem Schritt nach vorne (Satz speichern, weiter, auch wenn die Pause von selbst weitergeht)
@@ -2631,6 +2650,7 @@ function satzFertig() {
   }
   TM.fehler = null; sperre(450);   // derselbe Finger tippt sonst gleich auf „Bereit · weiter“ an derselben Stelle
   ansagen('Satz ' + u.log.length + ' gespeichert');   // QA 25.11.2026 (Rolle 15): für Screenreader
+  Schutz.wdhHinweis(u, eintrag, { h, ansagen, wahl: () => laufWahl(LAUF.ue).wahl.map((a) => a.i), name: (id) => (UEBUNGEN[id] || {}).n || '' });   // A-Lizenz Paket 5: über 20 Wdh → schwerere Variante
   if (!LAUF.gym && u.log.length >= u.saetze) {   // im Gym meldet es die Station, sonst hier: Übung fertig, alle Sätze gemacht
     LAUF.bonus = spielStation(S.plan, LAUF.ue) || null;
     const auf = LAUF.bonus && LAUF.bonus.levelAuf;
@@ -2820,7 +2840,8 @@ function fsUebung(u, r) {
   return h('button', { class: 'fs-ueb st-ueb-knopf', type: 'button', onclick: () => fsVerlaufBlatt(u.name), 'aria-label': u.name + ', Verlauf ansehen' },
     h('div', { class: 'fs-ueb-kopf' }, h('b', { text: u.name }), marke),
     h('div', { class: 'fs-ueb-wert' }, h('span', null, h('small', { text: 'Bester Satz ' }), h('b', { text: Statistik.satzText(u.bester, u.sek) })),
-      u.richtung ? h('span', { class: 'fs-aend ' + u.richtung, text: Statistik.PFEIL[u.richtung] + ' ' + u.diff }) : null),
+      u.richtung ? (u.messfehler ? h('span', { class: 'fs-aend gleich', 'aria-label': u.diff + ', noch im Messfehler', text: '≈ noch im Messfehler' })   // A-Lizenz B15
+        : h('span', { class: 'fs-aend ' + u.richtung, text: Statistik.PFEIL[u.richtung] + ' ' + u.diff })) : null),
     h('small', { class: 'leise', text: menge }),
     h('span', { class: 'st-mehr', text: 'Verlauf ansehen ›' }));
 }
@@ -2830,7 +2851,7 @@ function fsVerlaufBlatt(name) {
   try { v = Statistik.uebungVerlauf(fsListe(), name, { jetzt: Date.now() }); } catch (e) { return; }
   const einheit = (x) => (v.einheit === 'kg' ? Statistik.kgText(x) : Statistik.zahlText(x) + (v.einheit === 's' ? ' s' : ' Wdh'));
   const daten = v.punkte.map((p, i) => ({ label: p.label, name: p.name, wert: p.wert, text: p.text, zeigen: true, markiert: i === v.punkte.length - 1 }));
-  const steigerung = v.richtung === 'hoch' ? Statistik.PFEIL.hoch + ' ' + v.steigerung : v.mal > 1 ? 'gleich' : '–';
+  const steigerung = v.richtung === 'hoch' ? (v.messfehler ? '≈ ' : Statistik.PFEIL.hoch + ' ') + v.steigerung : v.mal > 1 ? 'gleich' : '–';
   oeffneBlatt(name, v.einheit === 'kg' ? 'Bestes Gewicht je Training' : v.einheit === 's' ? 'Längste Zeit je Training' : 'Meiste Wiederholungen je Training', [
     h('div', { class: 'st-verlauf' },
       Grafik.leuchtGraph(daten, { titel: 'Verlauf ' + name, wertText: einheit, abNull: false, achsenText: (x) => (v.einheit === 'kg' ? Statistik.kgText(x).replace(' kg', '') : fsKurz(x)), animieren: true,
@@ -2838,7 +2859,7 @@ function fsVerlaufBlatt(name) {
       h('div', { class: 'st-verlauf-werte' },
         stWert('Erstes Mal', v.erster ? v.erster.text : '–', v.erster ? v.erster.label : ''),
         stWert('Bestwert', v.bester ? v.bester.text : '–', v.bester ? v.bester.label : ''),
-        stWert('Steigerung', steigerung, v.prozent > 0 ? '+' + v.prozent + ' %' : '')),
+        stWert('Steigerung', steigerung, v.messfehler ? 'noch im Messfehler' : v.prozent > 0 ? '+' + v.prozent + ' %' : '')),
       h('p', { class: 'leise klein', text: v.mal === 1 ? 'Einmal mit Werten trainiert. Ab dem zweiten Mal siehst du hier deine Steigerung.'
         : v.mal + '× mit Werten trainiert. Je Training zählt der beste Satz: das meiste Gewicht, bei gleichem Gewicht die meisten Wiederholungen.' }))]);
 }
@@ -3268,7 +3289,9 @@ function timerLaeuft() {
     // Kunden-Test 23.11.2026: „Was heißt Reserve?“ und „Welches Gewicht soll ich nehmen?“ Beim ersten Satz einer Übung steht es jetzt hier.
     if (!vor && !u.sek && LAUF.satz === 0) info.push(h('p', { class: 'tm-tipp' }, h('b', { text: 'Erstes Mal ' }), 'Nimm so viel Gewicht, dass alle Wiederholungen sauber gehen. War es leicht, nimm nächstes Mal etwas mehr.'));
     if (u.rir && LAUF.satz === 0) info.push(h('p', { class: 'tm-tipp' }, h('b', { text: 'Reserve ' + u.rir + ' ' }), 'heißt: Hör auf, wenn noch ' + u.rir + ' Wiederholungen gehen würden.'));
+    if (u.merk) info.push(h('p', { class: 'tm-tipp tm-merk' }, h('b', { text: 'Merksatz ' }), u.merk));   // A-Lizenz Paket 8 (B08a)
     if (u.tipp) info.push(h('p', { class: 'tm-tipp' }, h('b', { text: 'Technik ' }), u.tipp));
+    if (u.atem && LAUF.satz === 0) info.push(h('p', { class: 'tm-tipp tm-atem' }, h('b', { text: 'Atmung ' }), u.atem));   // A-Lizenz Paket 8 (B08a): beim ersten Satz jeder Übung
     (u.angepasst || []).forEach((x) => info.push(h('p', { class: 'tm-tipp' }, h('b', { text: 'Angepasst wegen ' + x.name + ' ' }), x.grund)));
     if (u.vorsicht) info.push(h('p', { class: 'tm-tipp' }, h('b', { text: 'Vorsicht ' }), u.vorsicht));
     // Satz speichern (24.11.2026): Gewicht und Wiederholungen direkt über dem Knopf, beides mit dem Daumen erreichbar, auch bei offener Tastatur (klebt unten)
@@ -3294,6 +3317,7 @@ function timerLaeuft() {
     h('div', { class: 'tm-zwei' }, h('button', { class: 'knopf', type: 'button', onclick: () => { TM.frage = false; timerZeigen(); }, text: 'Weitermachen' }),
       h('button', { class: 'knopf', type: 'button', style: 'border-color:var(--stopp);color:var(--stopp)', onclick: () => laufBeenden('abgebrochen'), text: 'Beenden' }))));
   else teile.push(h('button', { class: 'knopf text tm-ende', type: 'button', onclick: () => { TM.frage = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-frage'), sc = x && TM.gym && x.closest('.raum-inhalt'); if (sc) sc.scrollTop += x.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; else if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Training vorzeitig beenden' }));
+  teile.push(Schutz.trainingKnopf(schutzOpt()));   // A-Lizenz (B37): Erste Hilfe auch mitten im Training
   return teile;
 }
 function timerFertig() {

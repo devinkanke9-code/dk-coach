@@ -251,6 +251,7 @@ export function berechne(eingabe, opt) {
       x.erstesMal = false; x.rekord = false;
       x.richtung = x.bester && x.vorher ? (besser(x.bester, x.vorher, x.sek) ? 'hoch' : besser(x.vorher, x.bester, x.sek) ? 'runter' : 'gleich') : null;
       x.diff = x.richtung ? diffText(x.bester, x.vorher, x.sek) : '';
+      x.messfehler = x.richtung === 'hoch' || x.richtung === 'runter' ? imMessfehler(x.bester, x.vorher, x.sek) : false;   // A-Lizenz B15
       aus.uebungen.push(x);
       continue;
     }
@@ -269,11 +270,12 @@ export function berechne(eingabe, opt) {
     x.rekord = !!x.bester && !!alles && besser(x.bester, alles, x.sek);
     x.richtung = x.bester && vorher ? (besser(x.bester, vorher, x.sek) ? 'hoch' : besser(vorher, x.bester, x.sek) ? 'runter' : 'gleich') : null;
     x.diff = x.richtung ? diffText(x.bester, vorher, x.sek) : '';
+    x.messfehler = x.richtung === 'hoch' || x.richtung === 'runter' ? imMessfehler(x.bester, vorher, x.sek) : false;   // A-Lizenz B15
     aus.uebungen.push(x);
   }
   aus.uebungen.sort((a, b) => b.volumen - a.volumen || b.saetze - a.saetze || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   aus.neueBestwerte = aus.uebungen.filter((x) => x.rekord).length;
-  aus.verbessert = aus.uebungen.filter((x) => x.richtung === 'hoch').length;
+  aus.verbessert = aus.uebungen.filter((x) => x.richtung === 'hoch' && !x.messfehler).length;   // A-Lizenz B15: Kleines im Messfehler zählt nicht als Steigerung
   // Verlauf für den Graphen: Woche je Tag, Monat je Tag, Jahr je Monat, Tag = die letzten 10 Trainingstage bis zu diesem,
   // Seit Beginn je Tag (bis 2 Wochen), je Woche (bis 16 Wochen), sonst je Monat. Hat niemand Gewicht eingetragen, zeigt er die Sätze.
   const faecher = [];
@@ -355,7 +357,7 @@ export function uebungVerlauf(eingabe, name, opt) {
   const zwei = punkte.length > 1;
   const richtung = zwei ? (besser(bester.bester, erster.bester, sek) ? 'hoch' : 'gleich') : null;
   return { name: n, sek, einheit, punkte, mal: punkte.length, erster, letzter, bester,
-    steigerung: zwei ? diffText(bester.bester, erster.bester, sek) : '', richtung,
+    steigerung: zwei ? diffText(bester.bester, erster.bester, sek) : '', richtung, messfehler: richtung === 'hoch' ? imMessfehler(bester.bester, erster.bester, sek) : false,
     prozent: zwei && erster.wert > 0 ? Math.round((bester.wert - erster.wert) / erster.wert * 100) : null };
 }
 
@@ -393,6 +395,17 @@ export function dauerText(sek) {
   return m < 60 ? m + ' min' : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ' h';
 }
 export const PFEIL = Object.freeze({ hoch: '↑', runter: '↓', gleich: '→' });
+/* „Noch im Messfehler“ (Devin 01.12.2026, A-Lizenz B15): kleinste echte Änderung wie in den Studien zur Messgenauigkeit – Gewicht/geschätztes Maximum
+   etwa 5 %, Wiederholungen etwa 3 (Stuhltest, Gill), Sekunden etwa 5 %. Kleinere Unterschiede zeigt die Statistik als „noch im Messfehler“, nicht als Fortschritt oder Rückschritt. */
+export const MESSFEHLER = Object.freeze({ kg_prozent: 5, wdh: 3, sek_prozent: 5 });
+export function imMessfehler(a, b, sek) {
+  if (!a || !b) return false;
+  const ka = a.kg > 0 ? a.kg : 0, kb = b.kg > 0 ? b.kg : 0, wa = a.w > 0 ? a.w : 0, wb = b.w > 0 ? b.w : 0;
+  if (ka === kb && wa === wb) return false;
+  if (sek) return wb > 0 && wa !== wb ? Math.abs(wa - wb) / wb * 100 < MESSFEHLER.sek_prozent : false;
+  if (kb > 0 && ka !== kb) return Math.abs(ka - kb) / kb * 100 < MESSFEHLER.kg_prozent;
+  return Math.abs(wa - wb) < MESSFEHLER.wdh;
+}
 
 /* ---------- Speicher: ein Schlüssel, nur Text. Tests tauschen ihn aus (setzeSpeicher), sonst ist es der Speicher des Browsers. ---------- */
 const istSpeicher = (s) => !!s && typeof s.lies === 'function' && typeof s.schreibe === 'function';

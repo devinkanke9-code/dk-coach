@@ -52,7 +52,7 @@
     return true;
   }
   function pruefeScreening(W, k) {
-    var res = { stopp: [], anpassen: [], hinweis: [], zielgruppen: [], beschwerden: [], zusatz: [], rirMin: 0 };
+    var res = { stopp: [], anpassen: [], hinweis: [], zielgruppen: [], beschwerden: [], zusatz: [], rirMin: 0, planHinweise: [], nurDevin: [] };
     var S = W.sicherheit || {};
     function einordnen(art, eintrag, freigabeMoeglich) {
       if (art === 'stopp' && k.arzt_freigabe && freigabeMoeglich !== false) { art = 'anpassen'; eintrag.folge = 'Ärztliche Freigabe liegt vor. ' + (eintrag.folge || ''); }
@@ -65,6 +65,9 @@
       if (f.zielgruppe) res.zielgruppen.push(f.zielgruppe);
       if (f.beschwerde) res.beschwerden.push(f.beschwerde);
       if (f.zusatz) res.zusatz.push(f.zusatz);
+      // A-Lizenz 01.12.2026 (B21b): Text für den Plan auch bei Hinweis-Fragen (z. B. Blutverdünner); B34c: nur Devin plant (z. B. Behinderung)
+      if (f.plan_hinweis) res.planHinweise.push(f.plan_hinweis);
+      if (f.nur_devin) res.nurDevin.push(f.id);
     });
     arr(S.screening_regeln).forEach(function (r) {
       var bd = r.bedingung || {};
@@ -821,6 +824,8 @@
     rir = [Math.max(rir[0], grenzen.rirMin), Math.max(rir[1], grenzen.rirMin)];
     var srI = grenzen.schlaf && grenzen.schlaf.regel;   // wenig Schlaf: freie Grundübungen mit mehr Reserve
     if (srI && srI.rir_min_frei_grund != null && ex.rolle === 'grund' && !maschinenUebung(ex)) rir = [Math.max(rir[0], srI.rir_min_frei_grund), Math.max(rir[1], srI.rir_min_frei_grund)];
+    // A-Lizenz 01.12.2026 (B01): 0 Reserve (Versagen) nur ab Level 5 und nur an Maschine oder Isolation; freie Grundübungen behalten mindestens 1
+    if (rir[0] < 1 && (+k.level < 5 || (ex.rolle === 'grund' && !maschinenUebung(ex)))) rir = [1, Math.max(rir[1], 1)];
     var pause = (R.pause_sek && (R.pause_sek[ex.rolle === 'grund' ? 'grund' : 'isolation'])) || [60, 120];
     var form = bewegungsform(W, ex);
     if (form && ex.wdh_bereich) return { wdh: ex.wdh_bereich.slice(), einheit: ex.einheit || 'wdh', rir: form.ohne_rir ? null : rir, pause: (form.pause_sek || pause).slice() };   // Reha, Dehnen, Cardio: Dosis aus der Übung
@@ -1029,8 +1034,29 @@
   // Formeln kommen als echte Funktionen (W.formeln = DK_FORMELN aus build.js), kein eval
   var ALLTAG_PAL = { sitzend: 'sitzend', gemischt: 'sitzend_etwas_bewegung', stehend_gehend: 'stehend_gehend', koerperlich_schwer: 'koerperlich_schwer' };
   // rechner.grenzen: Krankheiten/Zustände mit Ernährungsbezug, Essstörung, Schwangerschaft → keine Kalorien- oder Makrozahlen
-  var ERN_FRAGEN_SPERRE = /^(essstoerung|periode_aus|schwanger|diabetes|herz|bluthochdruck|schwere_erkrankung)/;
-  var ERN_GRUPPEN_SPERRE = ['schwangerschaft', 'nach_geburt', 'diabetes_typ2', 'bluthochdruck', 'osteoporose'];
+  // A-Lizenz 01.12.2026: Gefäßkrankheiten und Krebs (auch früher) sperren die Zahlen wie Herz und schwere Erkrankung (strenger)
+  var ERN_FRAGEN_SPERRE = /^(essstoerung|periode_aus|schwanger|diabetes|herz|bluthochdruck|schwere_erkrankung|gefaesse|krebs)/;
+  var ERN_GRUPPEN_SPERRE = ['schwangerschaft', 'nach_geburt', 'diabetes_typ2', 'bluthochdruck', 'osteoporose', 'nach_krebs'];
+  // Wächter Essstörung (A-Lizenz 01.12.2026, B43): Warnwort in den eigenen Worten des Kunden (Freitext der Analyse) → keine Kalorien- und Gewichtszahlen
+  function essWarnwort(W, k) {
+    var woerter = arr(W.sicherheit && W.sicherheit.essstoerung_waechter && W.sicherheit.essstoerung_waechter.woerter);
+    if (!woerter.length || !k) return '';
+    var texte = [];
+    arr(W.anamnese && W.anamnese.abschnitte).forEach(function (a) { arr(a.felder).forEach(function (f) { if ((f.typ === 'lang' || f.typ === 'text') && f.id !== 'name' && f.id !== 'notizen_coach' && typeof k[f.id] === 'string') texte.push(k[f.id]); }); });   // notizen_coach = Devins eigene Notiz
+    if (k.diktat && typeof k.diktat.zusammenfassung === 'string') texte.push(k.diktat.zusammenfassung);
+    arr(k.nachrichten_texte).forEach(function (t) { if (typeof t === 'string') texte.push(t); });
+    return essWarnwortIn(W, texte.join(' \n '));
+  }
+  function essWarnwortIn(W, text) {
+    var woerter = arr(W.sicherheit && W.sicherheit.essstoerung_waechter && W.sicherheit.essstoerung_waechter.woerter);
+    var t = String(text || '').toLowerCase();
+    for (var i = 0; i < woerter.length; i++) if (t.indexOf(String(woerter[i]).toLowerCase()) >= 0) return woerter[i];
+    var mu = arr(W.sicherheit.essstoerung_waechter.muster);
+    for (var j = 0; j < mu.length; j++) { try { var mm = new RegExp(mu[j]).exec(t); if (mm) return mm[0].slice(0, 40); } catch (e) {} }
+    var m = /nur\s*(noch)?\s*(\d{3,4})\s*(kcal|kalorien)/.exec(t);
+    if (m && +m[2] < 1500) return m[0];
+    return '';
+  }
   function runde(x, auf) { return Math.round(x / auf) * auf; }
   function altersWert(tabelle, alter) {   // Schlüssel wie "15-18" oder "65+"
     var key = Object.keys(tabelle || {}).filter(function (s) {
@@ -1064,6 +1090,8 @@
     // Sperren: dann keine Kalorien- und Makrozahlen
     Object.keys(k.screening || {}).forEach(function (id) { if (ERN_FRAGEN_SPERRE.test(id) && ja(k, id)) res.gruende.push('Gesundheits-Check: ' + id); });
     arr(gruppen).forEach(function (z) { if (ERN_GRUPPEN_SPERRE.indexOf(z.id) >= 0) res.gruende.push(z.name); });
+    var ew = essWarnwort(W, k);
+    if (ew) { res.gruende.push('Warnzeichen Essstörung im Text („' + ew + '“)'); res.essstoerung_warnzeichen = true; var EW = W.sicherheit.essstoerung_waechter; res.hinweise.push(EW.text + (k.alter != null && k.alter < 18 && EW.unter_18 ? ' ' + EW.unter_18 : '')); }
     // strengere Regel gilt: rechner.grenzen sperrt schon unter BMI 17 („ärztlich abklären“)
     if (/keine Kalorien|Fachkraft|ärztlich abklären/.test(aktion)) res.gruende.push('BMI ' + fmt(b) + ' (' + kat.label + ')');
     if (k.alter != null && k.alter < 10) res.gruende.push('unter 10 Jahre');
@@ -1108,7 +1136,10 @@
     // Eiweiß
     var ek = M.eiweiss_g_pro_kg || {}, gkg = null, art = '';
     if (!erwachsen) { var j = ek.jugendliche_15_18; if (k.alter >= 15 && j && g && j[g]) { gkg = [j[g], j[g]]; art = 'Jugendliche'; } }
-    else if (k.alter >= 65 && ek.ab_65) { gkg = [ek.ab_65, ek.ab_65]; art = 'ab 65'; }
+    else if (k.alter >= 65 && ek.ab_65) {   // A-Lizenz B44b (Devin 01.12.2026): 1,0–1,2 g/kg, mit Krafttraining (jeder Plan von DK Coach, also wer Trainingstage hat) mindestens 1,2
+      var kt65 = (+k.tage || 0) >= 1 && Array.isArray(ek.ab_65_krafttraining);
+      gkg = kt65 ? ek.ab_65_krafttraining.slice() : Array.isArray(ek.ab_65) ? ek.ab_65.slice() : [ek.ab_65, ek.ab_65]; art = kt65 ? 'ab 65 mit Krafttraining (mindestens 1,2 g/kg)' : 'ab 65';
+    }
     else if (k.ziel === 'muskelaufbau' || k.ziel === 'kraft') { gkg = ek.standard; art = 'Krafttraining'; }
     else if (k.ziel === 'fettabbau' && res.kalorien && res.kalorien.art === 'defizit') { gkg = ek.diaet; art = 'Krafttraining im Defizit'; }
     else { gkg = ek.sport; art = 'regelmäßiges Training'; }
@@ -1497,6 +1528,19 @@
     var cardio = weVorsichtig ? [] : arr(W.aufwaermen_cardio && W.aufwaermen_cardio.cardio).filter(function (c) {
       return arr(c.ziel).indexOf(k.ziel) >= 0 && imLevel(c.level, k.level);
     });
+    // A-Lizenz Paket 7 (Devin 01.12.2026, B28/B31): Cardio nach Gelenk und Ziel. Knie oder BMI ab 30 → nur Rad/Rudern (Rücken: nur Rad); Kraftziel → keine harte Ausdauer, nie am Beintag
+    var CW = W.aufwaermen_cardio && W.aufwaermen_cardio.cardio_wahl, cwHinweise = [];
+    if (CW && cardio.length) {
+      if (CW.kraftziel && arr(CW.kraftziel.ziele).indexOf(k.ziel) >= 0) {
+        cardio = cardio.filter(function (c) { return arr(CW.kraftziel.hart_ids).indexOf(c.id) < 0; });
+        if (CW.kraftziel.hinweis) cwHinweise.push(CW.kraftziel.hinweis);
+      }
+      var gs = CW.gelenkschonend, bsK = arr(k.beschwerden), bmiK = bmi(k);
+      if (gs && (bsK.some(function (x) { return arr(gs.beschwerden).indexOf(x) >= 0; }) || (bmiK != null && bmiK >= gs.bmi_ab))) {
+        var artK = bsK.indexOf('ruecken') >= 0 ? gs.art_ruecken : gs.art;
+        cardio = cardio.map(function (c) { var x = Object.assign({}, c); x.art = artK; x.gelenkwahl = true; return x; });
+      }
+    }
     var weTexte = [];
     if (grenzen.we) {
       var we0 = W.wiedereinstieg;
@@ -1539,7 +1583,7 @@
       cardio: cardio.slice(0, 2),
       erholung: W.aufwaermen_cardio && W.aufwaermen_cardio.erholung,
       schwerpunkte: sp.map(function (x) { return { id: x.def.id, name: x.def.name, uebungen: uniq(x.uebungen), ersatz: x.ersatz, gesperrt: x.gesperrt }; }),
-      hinweise: uniq(weTexte.concat(spHinweise, grenzen.hinweise, khHinweis ? [khHinweis] : [])),
+      hinweise: uniq(weTexte.concat(spHinweise, grenzen.hinweise, scr.planHinweise || [], khHinweis ? [khHinweis] : [], cwHinweise)),
       vorlieben: vorlieben,
       arzt_wenn: uniq(grenzen.arzt),
       warnungen: uniq(warnungen),
@@ -1552,12 +1596,39 @@
       ernaehrung: ernaehrung(W, k, scr, gruppen),
       ki_text: null
     };
+    // A-Lizenz 01.12.2026: B34c nur Devin plant (nie Autopilot); B18/B21a Tages-Check vor dem Training fragt Blutdruck/Zucker nur, wer es braucht
+    if (scr.nurDevin && scr.nurDevin.length) plan.nur_devin = scr.nurDevin.slice();
+    // A-Lizenz Paket 8 (Devin 01.12.2026): B45/B47b „Dein Ziel“ mit Verhaltens- und Übungsziel; B06 Level 1: Kraft kommt zuerst vom Lernen
+    var zAbschnitt = arr(W.plan_aufbau && W.plan_aufbau.abschnitte).filter(function (a) { return a.id === 'ziel'; })[0] || {};
+    var zUeb = null; plan.tage.some(function (t) { return arr(t.uebungen).some(function (u) { var ex = W.index[u.id]; if (ex && ex.rolle === 'grund' && !/^rumpf|dehnen|aufwaermen|cardio|nacken/.test(ex.muster)) { zUeb = ex.name; return true; } return false; }); });
+    if (zAbschnitt.verhaltensziel && zAbschnitt.uebungsziel) plan.ziel_zeilen = [String(zAbschnitt.verhaltensziel).replace('{tage}', plan.tage.length)].concat(zUeb ? [String(zAbschnitt.uebungsziel).replace('{uebung}', zUeb)] : []);
+    // A-Lizenz Paket 9 (Devin 01.12.2026, B46): „Wenn es hakt“ – 2–3 Wenn-dann-Sätze, zuerst die Hindernisse aus der Analyse, dann Standard
+    var WH = W.regeln.trainingsgewohnheit && W.regeln.trainingsgewohnheit.wenn_es_hakt;
+    if (WH && WH.saetze) {
+      var whL = [], whMax = +WH.max || 3;
+      arr(k.hindernisse_auswahl).forEach(function (x) { var t = WH.saetze[x]; if (t && whL.indexOf(t) < 0 && whL.length < whMax) whL.push(t); });
+      arr(WH.standard).forEach(function (t) { if (whL.length < 2 && whL.indexOf(t) < 0) whL.push(t); });
+      plan.wenn_es_hakt = whL;
+    }
+    var l1 = W.regeln.einsteiger_muskelkater_abbruch && W.regeln.einsteiger_muskelkater_abbruch.level1_erste_4_wochen;
+    if (+k.level === 1 && l1 && l1.text && Array.isArray(plan.hinweise) && plan.hinweise.indexOf(l1.text) < 0) plan.hinweise.unshift(l1.text);
+    var dehnTausch = dehnungErgaenzen(W, ctx, plan);   // A-Lizenz B07: je Muskel und Woche mindestens eine Übung in der Dehnung
+    if (dehnTausch.length) plan.dehnung_getauscht = dehnTausch;
+    tempoAb65(W, plan);   // A-Lizenz Paket 6 (B05/B25b)
+    atemStufen(W, plan);   // A-Lizenz Paket 8 (B08a)
+    plan.tages_check = { blutdruck: ja(k, 'bluthochdruck_diagnose'), zucker: ja(k, 'diabetes_unterzucker_mittel') || ja(k, 'diabetes_typ1') };
     if (grenzen.schlaf && grenzen.schlaf.id) plan.schlaf = { stufe: grenzen.schlaf.id, name: grenzen.schlaf.name, stunden: grenzen.schlaf.stunden, jugend: grenzen.schlaf.jugend, qualitaet_schlechter: grenzen.schlaf.qualitaet_schlechter, saetze_weniger: 0 };
     plan.qualitaet = pruefeQualitaet(W, plan);
     // Plan verbessern (18.11.2026): jeden neuen Plan gleich gegen die A-Lizenz-Checkliste prüfen und nachbessern, was gelb oder rot ist (Liste in plan.verbessert)
     if (!optionen.ohneVerbessern) {
       var vb = planVerbessern(W, k, plan, { vorlage: plan });
-      if (vb.aenderungen.length) { plan = vb.plan; plan.verbessert = vb.aenderungen; plan.qualitaet = pruefeQualitaet(W, plan); }
+      if (vb.aenderungen.length) {
+        plan = vb.plan; plan.verbessert = vb.aenderungen;
+        var dehnTausch2 = dehnungErgaenzen(W, ctx, plan);   // A-Lizenz B07/B05/B08a: nach dem Verbessern noch einmal (es kann Übungen getauscht haben)
+        if (dehnTausch2.length) plan.dehnung_getauscht = arr(plan.dehnung_getauscht).concat(dehnTausch2);
+        tempoAb65(W, plan); atemStufen(W, plan);
+        plan.qualitaet = pruefeQualitaet(W, plan);
+      }
     }
     var grenzText = extraGrenzeHinweis(W, k, plan);   // Wunsch-Muskeln (24.11.2026): ehrlich sagen, wenn die Extra-Übung wegen der Wochengrenze wegfällt
     if (grenzText && arr(plan.hinweise).indexOf(grenzText) < 0) plan.hinweise = arr(plan.hinweise).concat([grenzText]);
@@ -1697,6 +1768,8 @@
     var leer = plan.tage.filter(function (t) { return t.uebungen.length < 3; });
     if (leer.length) p.push({ ok: false, text: leer.length + ' Trainingstag(e) mit weniger als 3 Übungen' });
     if (!plan.progression) p.push({ ok: false, text: 'Keine Progressionsregel für dieses Level in der Wissensbasis' });
+    var ohneDehnung = plan.wiedereinstieg ? [] : dehnungFehlt(W, plan);   // A-Lizenz B07
+    if (ohneDehnung.length) p.push({ ok: false, text: 'Keine Übung in der Dehnung für: ' + ohneDehnung.map(muskelLesbar).join(', ') + ' (keine erlaubte Alternative oder von Hand geändert)' });
     if (!p.length) p.push({ ok: true, text: plan.wiedereinstieg ? 'Wiedereinstieg: Muskeln an der betroffenen Stelle fehlen mit Absicht' : 'Volumen, Übungszahl und Progression im Rahmen' });
     return p;
   }
@@ -1808,12 +1881,12 @@
       if (form(x) || !x.u.rir) return;
       var soll = null;
       if (x.ex) { try { soll = intensitaet(W, kunde, g, x.ex).rir; } catch (e) { soll = null; } }
-      var min = Math.max(soll ? soll[0] : 0, g.rirMin || 0, lvl <= 3 ? 1 : 0);
+      var min = Math.max(soll ? soll[0] : 0, g.rirMin || 0, lvl === 1 ? 3 : lvl <= 4 ? 1 : 0);   // A-Lizenz 01.12.2026: Einsteiger ≥ 3 (B13), Versagen erst ab Level 5 (B01)
       if (x.u.rir[0] < min) rirL.push(name(x) + ' RIR ' + x.u.rir[0] + ' statt mind. ' + min);
       if (g.wdh && x.u.einheit !== 'sek' && x.u.wdh && (x.u.wdh[0] < g.wdh[0] || x.u.wdh[1] > g.wdh[1])) wdhL.push(name(x) + ' ' + x.u.wdh.join('–'));
     });
     if (rirL.length || wdhL.length) punkt('intensitaet', 'rot', [rirL.length ? 'Zu nah am Versagen: ' + kurzListe(rirL) + '.' : '', wdhL.length ? 'Wiederholungen außerhalb ' + g.wdh.join('–') + ': ' + kurzListe(wdhL) + '.' : ''].filter(Boolean).join(' '));
-    else punkt('intensitaet', 'gruen', 'Reserve nach Regel' + (lvl <= 3 ? ', nie bis zum Versagen' : '') + (g.wdh ? ', Wiederholungen in ' + g.wdh.join('–') : '') + '.');
+    else punkt('intensitaet', 'gruen', 'Reserve nach Regel' + (lvl <= 4 ? ', nie bis zum Versagen' : '') + (g.wdh ? ', Wiederholungen in ' + g.wdh.join('–') : '') + '.');
 
     // 6. Unter 18
     var ag = alterGrenzen(W, k.alter);
@@ -2129,7 +2202,7 @@
       arr(plan.tage).forEach(function (t) { arr(t.uebungen).forEach(function (u) {
         var ex = exVon(u); if (istForm(u) || !u.rir) return;
         var soll = null; if (ex) { try { soll = intensitaet(W, ctx.kunde, g, ex).rir; } catch (e) { soll = null; } }
-        var min = Math.max(soll ? soll[0] : 0, g.rirMin || 0, lvl <= 3 ? 1 : 0), geaendert = false;
+        var min = Math.max(soll ? soll[0] : 0, g.rirMin || 0, lvl === 1 ? 3 : lvl <= 4 ? 1 : 0), geaendert = false;   // A-Lizenz 01.12.2026 (B13, B01)
         if (u.rir[0] < min) { u.rir = [min, Math.max(min, u.rir[1])]; geaendert = true; }
         if (g.wdh && u.einheit !== 'sek' && u.wdh && (u.wdh[0] < g.wdh[0] || u.wdh[1] > g.wdh[1])) {
           var lo = Math.max(u.wdh[0], g.wdh[0]), hi = Math.min(u.wdh[1], g.wdh[1]); u.wdh = lo <= hi ? [lo, hi] : g.wdh.slice(); geaendert = true;
@@ -2435,7 +2508,95 @@
     }, 0));
   }
   // Nach jeder Änderung von Hand: Nummern, Dauer, Volumen und Prüfung neu
+  // A-Lizenz B07 (Devin 01.12.2026): Jeder trainierte Hauptmuskel aus muskellaenge.json → muskeln_regel bekommt pro Woche mindestens eine Übung, die ihn in der
+  // Dehnung belastet. Fehlt sie, tauscht der Generator eine Übung mit diesem Hauptmuskel gegen eine erlaubte Alternative (alternativen = nur, was uebungErlaubt
+  // durchlässt: Level, Beschwerden, Gesundheits-Check, Ausrüstung), die ihn in der Dehnung belastet. Nie getauscht: Schwerpunkt/Extra, Lieblingsübungen, eigene
+  // Übungen und Übungen, die schon einen Muskel in der Dehnung belasten. Gibt es keine erlaubte Alternative, bleibt der Plan und die Qualität meldet es.
+  function dehnungFehlt(W, plan) {
+    var D = W.muskellaenge; if (!D || !D.uebungen) return [];
+    var alle = [];
+    arr(plan.tage).forEach(function (t) { if (t.leicht) return; arr(t.uebungen).forEach(function (u) { var ex = !u.eigen && W.index[u.id]; if (ex) alle.push(ex); }); });
+    return arr(D.muskeln_regel).filter(function (m) {
+      return alle.some(function (ex) { return arr(ex.muskel_primaer).indexOf(m) >= 0; }) && !alle.some(function (ex) { return arr(D.uebungen[ex.id]).indexOf(m) >= 0; });
+    });
+  }
+  function dehnungErgaenzen(W, ctx, plan) {
+    var D = W.muskellaenge, getauscht = [];
+    if (!D || !D.uebungen || !ctx) return getauscht;
+    // Bei Beschwerden oder Wiedereinstieg tauscht der Generator nichts (der Plan ist um die Stelle herum gebaut; Beschwerden gehen zu Devin) – nur die Qualität meldet es
+    if (arr(ctx.kunde && ctx.kunde.beschwerden).some(function (b) { return b && b !== 'keine'; }) || (ctx.grenzen && ctx.grenzen.we)) return getauscht;
+    var gedehnt = function (id, m) { return arr(D.uebungen[id]).indexOf(m) >= 0; };
+    dehnungFehlt(W, plan).forEach(function (m) {
+      var kandidaten = [];
+      arr(plan.tage).forEach(function (t) { if (t.leicht) return; arr(t.uebungen).forEach(function (u) {
+        var ex = !u.eigen && W.index[u.id];
+        if (!ex || arr(ex.muskel_primaer).indexOf(m) < 0 || arr(D.uebungen[ex.id]).length || /^(Schwerpunkt|Extra)/.test(u.notiz || '') || arr(u.angepasst).length || (ctx.liebling && ctx.liebling[ex.id])) return;
+        if (arr(u.fuer_dich).some(function (f) { return f && (f.art === 'liebling' || f.art === 'statt'); })) return;
+        if (kandidaten.indexOf(ex) < 0) kandidaten.push(ex);
+      }); });
+      for (var j = 0; j < kandidaten.length; j++) {
+        var ex = kandidaten[j], tageMit = arr(plan.tage).filter(function (t) { return arr(t.uebungen).some(function (u) { return u.id === ex.id; }); });
+        var alt = alternativen(W, ctx, ex).filter(function (e) {
+          return gedehnt(e.id, m) && arr(ex.muskel_primaer).every(function (x) { return arr(e.muskel_primaer).indexOf(x) >= 0; }) && !tageMit.some(function (t) { return arr(t.uebungen).some(function (u) { return u.id === e.id; }); });
+        })[0];
+        if (!alt) continue;
+        tageMit.forEach(function (t) { t.uebungen.forEach(function (u, i) {
+          if (u.id !== ex.id) return;
+          var nu = planUebung(W, ctx, { id: alt.id, saetze: u.saetze, notiz: u.notiz }); delete nu.hinweis; t.uebungen[i] = nu;
+        }); });
+        getauscht.push({ muskel: m, statt: ex.id, durch: alt.id });
+        break;
+      }
+    });
+    return getauscht;
+  }
+  // A-Lizenz Paket 6 (Devin 01.12.2026, B05/B25b): ab 65 genau eine Übung im Plan „zügig hoch, langsam runter“ (nur schmerzfrei), ohne Ziel Schnellkraft.
+  // Läuft bei jedem Nachrechnen (auch nach Änderungen in der Trainer-Seite): alte Markierung weg, dann neu wählen. Die Übung steht unter „Angepasst an dich“ (fuer_dich).
+  function tempoAb65(W, plan) {
+    var tu = null;
+    arr(W.zielgruppen && W.zielgruppen.zielgruppen).forEach(function (z) { if (z.id === 'aeltere' && z.tempo_uebung) tu = { def: z.tempo_uebung, ab: (z.erkennung && z.erkennung.alter_min) || 65 }; });
+    arr(plan.tage).forEach(function (t) { arr(t.uebungen).forEach(function (u) {
+      if (!Array.isArray(u.fuer_dich)) return;
+      u.fuer_dich = u.fuer_dich.filter(function (x) { return !x || x.art !== 'tempo'; });
+      if (!u.fuer_dich.length) delete u.fuer_dich;
+    }); });
+    var k = plan.kunde || {};
+    if (!tu || plan.status === 'stopp' || !(+k.alter >= tu.ab)) return;
+    var gelenke = [], mAnpassen = [];
+    arr(k.beschwerden).forEach(function (b) { arr(W.sicherheit && W.sicherheit.beschwerden).forEach(function (d) { if (d.id === b) { gelenke = gelenke.concat(Object.keys(d.gelenke || {})); mAnpassen = mAnpassen.concat(arr(d.muster_anpassen)); } }); });
+    var muster = arr(tu.def.muster), best = null, bestWert = 99;
+    arr(plan.tage).forEach(function (t) { if (t.leicht) return; arr(t.uebungen).forEach(function (u) {
+      var ex = !u.eigen && W.index[u.id];
+      if (!ex || ex.rolle !== 'grund' || u.einheit === 'sek' || ex.einseitig || (u.angepasst && u.angepasst.length) || +ex.technik_anspruch > 1) return;
+      var mi = muster.indexOf(ex.muster);
+      if (mi < 0 || mAnpassen.indexOf(ex.muster) >= 0 || gelenke.some(function (g) { return (ex.gelenkbelastung || {})[g] > 0; })) return;
+      var a = arr(ex.ausruestung), koerper = a.length && a.every(function (x) { return x === 'koerpergewicht' || x === 'bank'; });
+      if (!maschinenUebung(ex) && !koerper) return;
+      var wert = (mi < 2 ? 0 : 10) + (maschinenUebung(ex) ? 0 : 1);
+      if (wert < bestWert) { best = u.id; bestWert = wert; }
+    }); });
+    if (!best) return;
+    arr(plan.tage).forEach(function (t) { arr(t.uebungen).forEach(function (u) {
+      if (u.id !== best) return;
+      u.fuer_dich = [{ art: 'tempo', grund: tu.def.text }].concat(arr(u.fuer_dich));
+    }); });
+  }
+  // A-Lizenz Paket 8 (Devin 01.12.2026, B08a): Atem-Hinweis je Übung in drei Stufen (Texte in sicherheit.json → atem_hinweis).
+  // c = Pressatmung verboten (Check pressatmung_meiden oder Zielgruppe mit „Pressatmung“ unter nie) für jede Übung; b = Level ab 3, ab 18, schwere freie Grundübung; a = Rest (Feld fehlt).
+  function atemStufen(W, plan) {
+    var k = plan.kunde || {}, scr = plan.screening || {}, c = arr(scr.zusatz).indexOf('pressatmung_meiden') >= 0;
+    arr(plan.zielgruppen).forEach(function (z) { var d = arr(W.zielgruppen && W.zielgruppen.zielgruppen).filter(function (x) { return x.id === (z && z.id); })[0]; if (d && arr(d.nie).some(function (t) { return /Pressatmung/i.test(t); })) c = true; });
+    var FREI = ['langhantel', 'kurzhantel', 'kettlebell', 'trap_bar', 'sz_stange'];
+    arr(plan.tage).forEach(function (t) { arr(t.uebungen).forEach(function (u) {
+      delete u.atem;
+      if (c) { u.atem = 'c'; return; }
+      var ex = !u.eigen && W.index[u.id];
+      if (ex && +k.level >= 3 && +k.alter >= 18 && ex.rolle === 'grund' && !maschinenUebung(ex) && arr(ex.ausruestung).some(function (x) { return FREI.indexOf(x) >= 0; })) u.atem = 'b';
+    }); });
+  }
   function planNachrechnen(W, plan) {
+    tempoAb65(W, plan);
+    atemStufen(W, plan);
     arr(plan.tage).forEach(function (t, i) { t.nr = i + 1; t.dauer_min = tagDauer(W, t); });
     if (plan.volumen) plan.volumen.ist = volumenIst(W, plan.tage);
     if (plan.volumen) plan.qualitaet = pruefeQualitaet(W, plan);
@@ -2444,7 +2605,7 @@
   // Höchstzahl Sätze pro Übung (Daten-Maximum, Einstieg 3, Altersgrenze) und Krafttage pro Woche (Level, Alter)
   // Trainer-Freigabe gesperrt (30.11.2026): Kommt die Grenze aus der Gesundheit (Beschwerden, Schwangerschaft, Bluthochdruck, Diabetes, Osteoporose, Übergewicht, Ältere)
   // oder ist der Kunde im Wiedereinstieg, bleibt sie fest. Zurück: Grund als Text, leer = Freigabe möglich. Einsteiger, Wiedereinsteiger-Gruppe ohne OP und Sportler sperren nicht.
-  var FREIGABE_SPERRE = ['schwangerschaft', 'nach_geburt', 'bluthochdruck', 'diabetes_typ2', 'osteoporose', 'rueckenschmerzen_unspezifisch', 'knieprobleme', 'schulterprobleme', 'uebergewicht_adipositas', 'aeltere'];
+  var FREIGABE_SPERRE = ['schwangerschaft', 'nach_geburt', 'bluthochdruck', 'diabetes_typ2', 'osteoporose', 'rueckenschmerzen_unspezifisch', 'knieprobleme', 'schulterprobleme', 'uebergewicht_adipositas', 'aeltere', 'nach_krebs', 'rheuma_entzuendlich'];   // A-Lizenz 01.12.2026: neue Gesundheitsgruppen sperren genauso
   function freigabeSperre(W, kIn) {
     try {
       var k = JSON.parse(JSON.stringify(kIn)); k.level = +k.level || 1; k.alter = k.alter != null && k.alter !== '' ? +k.alter : null;
@@ -2709,6 +2870,8 @@
     alterGrenzen: alterGrenzen,
     ernaehrung: ernaehrung,
     ernaehrungFuer: ernaehrungFuer,
+    essWarnwortIn: essWarnwortIn,   // A-Lizenz 01.12.2026 (B43): Wächter Essstörung, auch für die Trainer-Seite
+    nurDevinFragen: function (W, kunde) { var k = kunde || {}; return arr(W.sicherheit && W.sicherheit.screening).filter(function (f) { return f.nur_devin && frageAktiv(k, f) && ja(k, f.id); }).map(function (f) { return f.id; }); },
     // eigene Pläne und Vorlagen
     satzGrenze: function (W, kunde) { return satzGrenze(W, kontext(W, kunde)); },
     krafttageGrenze: function (W, kunde, ohneFreigabe) { return krafttageGrenze(W, kontext(W, kunde), ohneFreigabe); },

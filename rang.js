@@ -3,6 +3,7 @@
 import * as Spiel from './spiel.js';
 import * as B from './bestleistung.js';
 import * as Medaille from './medaille.js';
+import { keinPR } from './schutz.js';   // A-Lizenz Paket 6 (B38a): unter 6 h Schlaf im Wochen-Check → diese Woche keine Bestleistung
 
 const komma = (x) => String(x).replace('.', ',');
 const offen = { form: null };
@@ -56,6 +57,8 @@ export function stangeBild(h, kg) {
 
 export function formular(c, u, min, opt = {}) {
   const h = c.h;
+  const kp = keinPR(c.plan);
+  if (kp) return h('p', { class: 'meldung klein pr-bremse', role: 'note', text: kp });
   const sicherBox = h('input', { type: 'checkbox', 'aria-label': 'Sicherheit bestätigen' });
   const sicherZeile = h('label', { class: 'pr-sicher' }, sicherBox, h('span', { text: 'Mit Sicherung oder Spotter, aufgewärmt und mindestens 5 Stunden geschlafen. Auf eigene Verantwortung.' }));
   sicherZeile.hidden = true;

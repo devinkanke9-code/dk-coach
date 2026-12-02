@@ -35,7 +35,7 @@ let VERSATZ = 0;   // 0 = heute, 1 = gestern … höchstens 6 Tage zurück
 /* ---------- Wer darf zählen? ---------- */
 // Unter 18 (Fragekarte 26.11.2026: „Teller-Regel, Zählen nur mit Freigabe“). Der Plan trägt kein Alter. Neue Pläne tragen ju = 1 (kompakt.js),
 // ältere erkennt man sicher an der Eiweiß-Rechnung in engine.js: unter 15 gibt es keine Eiweißzahl je kg, von 15 bis 17 genau einen Wert unter 1 g/kg
-// (rechner.json → jugendliche_15_18: 0,9 bzw. 0,8). Erwachsene haben immer einen Bereich (1,2–2 usw.) oder ab 65 genau 1,0.
+// (rechner.json → jugendliche_15_18: 0,9 bzw. 0,8). Erwachsene haben immer einen Bereich (1,2–2 usw.), ab 65 1,0–1,2 oder mit Krafttraining 1,2 (A-Lizenz 01.12.2026, beides ≥ 1).
 export function istJung(e) { return !!e && (e.ju === 1 || !Array.isArray(e.ek) || (e.ek[0] === e.ek[1] && e.ek[0] < 1)); }
 export function darfZaehlen(e) { return !!e && (!istJung(e) || e.zf === 1); }
 
