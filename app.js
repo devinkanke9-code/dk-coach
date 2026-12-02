@@ -2997,16 +2997,20 @@ function timerZeigen() {
   const stelle = LAUF.phase + ':' + LAUF.ue + ':' + LAUF.satz, neueStelle = TM.stelle !== stelle;
   // Training mit Figur oben (Kundenwunsch 01.12.2026): oben die Figur, unten der Timer als Blatt mit Griff-Leiste (figurImTraining)
   const fig = figurImTraining();
-  if (fig && neueStelle && fig.naechste) TM.blatt = 'teil';   // vor einer neuen Übung immer erst die Figur zeigen
-  el.classList.toggle('tm-geteilt', !!fig); el.classList.toggle('voll', !!fig && TM.blatt === 'voll');
+  if (!TM.blatt || (fig && neueStelle && fig.naechste && TM.blatt === 'voll')) TM.blatt = 'teil';   // vor einer neuen Übung die Figur zeigen; ganz unten bleibt ganz unten (Devin 02.12.2026)
+  el.classList.toggle('tm-geteilt', !!fig); el.classList.toggle('voll', !!fig && TM.blatt === 'voll'); el.classList.toggle('mini', !!fig && TM.blatt === 'mini');
   let scroller = el;
   if (fig) {
-    const unten = h('div', { class: 'tm-unten' }, blattGriff(), h('div', { class: 'tm-in' }, geteiltOrdnen(teile)));
-    unten.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input, textarea') && TM.blatt !== 'voll') blattSetzen(true); });   // Tastatur: Timer groß
-    el.append(h('div', { class: 'tm-figur' }, h('div', { class: 'tm-figur-kopf' }, h('small', { text: fig.naechste ? 'Als Nächstes' : 'Jetzt' }), h('b', { text: fig.u.name })), trainingsBuehne(fig.u)), unten);
-    scroller = unten;
+    const { kern, mehr } = geteiltOrdnen(teile), mehrEl = h('div', { class: 'tm-mehr' }, h('div', { class: 'tm-in' }, mehr));
+    const unten = h('div', { class: 'tm-unten' }, blattGriff(), kern, mehrEl, h('i', { class: 'tm-sicher', 'aria-hidden': 'true' }));
+    unten.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input, textarea') && TM.blatt !== 'voll') blattSetzen('voll'); });   // Tastatur: Blatt ganz hoch, die Felder bleiben sichtbar
+    blattZiehen(unten);
+    el.append(h('div', { class: 'tm-figur' }, h('div', { class: 'tm-figur-kopf' }, h('small', { text: fig.naechste ? 'Als Nächstes' : 'Jetzt' }), h('b', { text: fig.u.name })),
+      h('button', { class: 'tm-figur-zu', type: 'button', 'aria-label': 'Training ausblenden. Es läuft weiter, Fortsetzen steht auf Heute.', onclick: trainingAusblenden, text: 'Ausblenden' }), trainingsBuehne(fig.u)), unten);
+    scroller = mehrEl;
+    blattLegen(neueStelle && TM.blattY == null ? 'sofort' : 'weich');
     if (TM.buehne) TM.buehne.ruhe(TM.blatt === 'voll');
-  } else el.append(h('div', { class: 'tm-in' }, teile));
+  } else { el.append(h('div', { class: 'tm-in' }, teile)); TM.blattY = null; }
   if (neueStelle) { TM.stelle = stelle; TM.frage = false; scroller.scrollTop = 0; el.classList.remove('still'); }   // Kunden-Test 22.11.2026: „Training jetzt beenden?“ blieb beim nächsten Satz offen
   const bilder = [...el.querySelectorAll('.tm-als [data-vorschau]')].filter((x) => x.dataset.vorschau && !x.querySelector('img'));
   if (bilder.length) standbilder(lade3d, bilder, (id) => UEBUNGEN[id]).catch(() => {});
@@ -3020,8 +3024,11 @@ function trainingsBuehne(u) {
   if (TM.gezeigt !== u.id) { TM.gezeigt = u.id; TM.buehne.zeige(d); }
   return TM.buehne.el;
 }
-/* Training mit Figur oben (Kundenwunsch 01.12.2026, über Devin): Außerhalb des 3D-Gyms zeigt die obere Fläche (ca. 2/3) die 3D-Figur, unten liegt der Timer
-   als Blatt mit Griff-Leiste. Leiste hochziehen oder antippen = Timer über den ganzen Bildschirm wie bisher, runterziehen = wieder die Figur.
+/* Training mit Figur oben (Kundenwunsch 01.12.2026, über Devin): Außerhalb des 3D-Gyms zeigt die obere Fläche die 3D-Figur, unten liegt der Timer als Blatt.
+   Umbau 02.12.2026 (Devin: „da soll nicht so viel sein … komplett nach unten … nur noch ein Feld für den Timer und bereit weiter … richtig smooth“):
+   Im Blatt stehen nur die Uhr, der Hauptknopf und eine Zeile mit den Sätzen (bzw. kg/Wdh im Satz). Ganz runtergezogen bleibt nur ein kleines Feld mit Uhr und Knopf.
+   Hochgezogen kommt alles andere darunter (Korrigieren, ±30 s, Tipps, Tauschen, Beenden). Ziehen geht überall auf dem Blatt, nicht nur an der Leiste;
+   das Blatt folgt dem Finger (nur transform, die Figur rechnet dabei nicht neu) und rastet mit Schwung bei groß, mittel oder klein ein.
    Während der Sätze die aktuelle Übung, in der Pause vor einer neuen Übung schon die nächste („Als Nächstes“), damit man sich vorbereiten kann (Devin: „Immer im Training“).
    „Coach DK erklärt“ auf der Figur spricht mit Stimme 3, nur auf Tipp (Devin). Ohne 3D-Figur bleibt es wie bisher. Im Gym nie (dort ist die Figur im Raum). */
 function figurImTraining() {
@@ -3031,43 +3038,117 @@ function figurImTraining() {
   const zeig = naechste || u;
   return (UEBUNGEN[zeig.id] || {}).a ? { u: zeig, naechste: !!naechste } : null;
 }
-// Im Blatt kommt zuerst, was man jetzt braucht: die Uhr und der Hauptknopf (bzw. Eintragen + Speichern), darunter alles andere wie bisher
+// Im Blatt (Kern) steht nur, was man jetzt braucht: oben die Uhr neben dem Hauptknopf, darunter eine Zeile mit den Sätzen und im Satz die Felder kg/Wdh.
+// Alles andere kommt in den Teil darunter, der erst beim Hochziehen zu sehen ist.
 function geteiltOrdnen(teile) {
   const liste = [].concat(teile).flat(Infinity).filter(Boolean), figurEl = TM.buehne && TM.buehne.el;
   const raus = (test) => { const i = liste.findIndex((x) => x.nodeType === 1 && test(x)); return i >= 0 ? liste.splice(i, 1)[0] : null; };
   if (figurEl) raus((x) => x === figurEl);
   const uhr = raus((x) => x.classList.contains('tm-ring') || x.classList.contains('tm-satzuhr'));
-  const tun = raus((x) => x.classList.contains('tm-aktion')) || raus((x) => x.classList.contains('tm-gross'));
-  const oben = [uhr, tun].filter(Boolean);
-  if (oben.length) liste.unshift(h('div', { class: 'tm-oben' + (uhr && uhr.classList.contains('tm-ring') ? ' mit-ring' : '') }, oben));
-  return liste;
+  const aktion = raus((x) => x.classList.contains('tm-aktion'));
+  const knopf = aktion ? aktion.querySelector('.tm-speichern') : raus((x) => x.classList.contains('tm-gross'));
+  if (aktion && knopf) knopf.remove();
+  const reihe = h('div', { class: 'tm-reihe' + (uhr ? '' : ' ohne-uhr') }, uhr, knopf);
+  return { kern: h('div', { class: 'tm-kern' }, reihe, kernZeile(), aktion), mehr: liste };
 }
-function blattSetzen(voll) {
-  TM.blatt = voll ? 'voll' : 'teil';
+// Die eine Zeile unter Uhr und Knopf: wie viele Sätze noch (Devin). Antippen = Blatt hoch (dort korrigieren, Tipps)
+function kernZeile() {
+  const u = aktUe(); if (!u || !LAUF) return null;
+  const pause = LAUF.phase === 'pause', letzter = LAUF.phase === 'letzter', n = LAUF.uebungen[LAUF.ue + 1];
+  const saetze = (z) => z + ' ' + (z === 1 ? 'Satz' : 'Sätze');
+  let haken = true, text;
+  if (letzter) text = 'Letzter Satz geschafft';
+  else if (pause && LAUF.satz >= u.saetze - 1 && n) text = 'Übung geschafft · gleich ' + saetze(n.saetze) + ' · ' + n.dosis;
+  else if (pause) text = 'Satz ' + u.log.length + ' gespeichert · noch ' + saetze(Math.max(0, u.saetze - u.log.length));
+  else { haken = false; text = 'Satz ' + (LAUF.satz + 1) + ' von ' + u.saetze + ' · ' + (u.sek ? 'Halten ' : 'Ziel ') + u.dosis; }
+  return h('button', { class: 'tm-kern-zeile', type: 'button', 'aria-label': text + '. Alles anzeigen', onclick: () => blattSetzen('voll') },
+    haken ? h('span', { class: 'tm-kern-haken', html: HAKEN }) : null, h('span', { class: 'tm-kern-text', text }),
+    h('span', { class: 'tm-kern-mehr', 'aria-hidden': 'true', text: pause || letzter ? 'Ändern' : 'Mehr' }));
+}
+const BLATT_TEXT = { mini: 'Timer größer', teil: 'Alles anzeigen', voll: 'Timer kleiner, Übung zeigen' };
+// Blatt auf groß, mittel oder klein (voll, teil, mini). true/false wie früher = voll/teil
+function blattSetzen(z) {
+  if (z === true) z = 'voll'; else if (z === false || !BLATT_TEXT[z]) z = 'teil';
+  TM.blatt = z;
   if (!TM.el) return;
-  TM.el.classList.toggle('voll', voll);
+  TM.el.classList.toggle('voll', z === 'voll'); TM.el.classList.toggle('mini', z === 'mini');
   const g = TM.el.querySelector('.tm-griff');
-  if (g) { g.setAttribute('aria-expanded', String(voll)); g.setAttribute('aria-label', voll ? 'Timer kleiner, Übung zeigen' : 'Timer groß'); }
-  const un = TM.el.querySelector('.tm-unten'); if (un) { un.style.height = ''; un.style.transition = ''; }
-  if (TM.buehne) TM.buehne.ruhe(voll);
+  if (g) { g.setAttribute('aria-expanded', String(z === 'voll')); g.setAttribute('aria-label', BLATT_TEXT[z]); }
+  blattLegen('weich');
+  if (TM.buehne) TM.buehne.ruhe(z === 'voll');
 }
-// Griff-Leiste: ziehen (Blatt folgt dem Finger, rastet oben oder unten ein) oder antippen (wechselt); mit der Tastatur Enter/Leertaste
+// Wo das Blatt in jedem Zustand steht (Verschiebung nach unten in px). Das Blatt ist so hoch wie der Bildschirm unter der iPhone-Leiste.
+function blattMasse() {
+  const un = TM.el && TM.el.querySelector('.tm-unten'); if (!un) return null;
+  const H = un.offsetHeight, sicher = (un.querySelector('.tm-sicher') || {}).offsetHeight || 0;
+  const kante = (x) => (x ? x.offsetTop + x.offsetHeight : 0);
+  const teil = Math.max(120, Math.min(H * 0.62, kante(un.querySelector('.tm-kern')) + sicher + 6));
+  const mini = Math.max(90, Math.min(teil, kante(un.querySelector('.tm-reihe')) + sicher + 16));
+  return { H, y: { voll: 0, teil: Math.round(H - teil), mini: Math.round(H - mini) } };
+}
+// Blatt an seinen Platz: weich gleitend vom letzten Platz aus oder sofort. Die Figur bekommt die freie Höhe (wird sie größer sofort, kleiner erst am Ende)
+function blattLegen(art) {
+  const un = TM.el && TM.el.querySelector('.tm-unten'), m = blattMasse(); if (!un || !m) return;
+  const ziel = m.y[TM.blatt] != null ? m.y[TM.blatt] : m.y.teil, alt = TM.blattY, fig = TM.el.querySelector('.tm-figur');
+  const figur = (y) => { if (fig && y > 0) fig.style.height = Math.round(un.offsetTop + y + 22) + 'px'; };
+  clearTimeout(TM.figurWarte);
+  un.classList.remove('gleitet');
+  const weich = art === 'weich' && alt != null && Math.abs(alt - ziel) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (weich) {
+    un.style.transform = 'translate3d(0,' + alt + 'px,0)'; void un.offsetHeight;
+    un.classList.add('gleitet'); un.style.transform = 'translate3d(0,' + ziel + 'px,0)';
+    if (ziel >= alt) figur(ziel); else { figur(alt); TM.figurWarte = setTimeout(() => figur(ziel), 380); }
+  } else { un.style.transform = 'translate3d(0,' + ziel + 'px,0)'; figur(ziel); }
+  TM.blattY = ziel;
+}
+// Bildschirm ändert die Höhe (Adressleiste in Safari, Drehen): Blatt sofort neu legen, sonst stünde es außerhalb
+window.addEventListener('resize', () => { if (TM.el && TM.el.classList.contains('tm-geteilt') && !TM.el.querySelector('.tm-unten.zieht')) blattLegen('sofort'); });
+// Ziehen überall auf dem Blatt (Devin: „musst ganz oben runterziehen, das ist ein bisschen scheiße“): ab 8 px folgt das Blatt dem Finger,
+// beim Loslassen zählt der Schwung. Im großen Blatt scrollt der untere Teil wie gewohnt, gezogen wird dort oben (Leiste, Uhr, Knopf).
+function blattZiehen(un) {
+  let s = null;
+  un.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || (TM.blatt === 'voll' && e.target.closest('.tm-mehr'))) return;
+    s = { id: e.pointerId, y0: e.clientY, b: TM.blattY || 0, ny: TM.blattY || 0, zieht: false, spur: [[e.timeStamp, e.clientY]] };
+    // Bewegung am ganzen Fenster abhören: ein schneller Zug verlässt das Blatt, bevor es den Finger festhält (Maus); am Handy hält der Finger von selbst fest
+    window.addEventListener('pointermove', bewege); window.addEventListener('pointerup', los); window.addEventListener('pointercancel', los);
+  });
+  function bewege(e) {
+    if (!s || e.pointerId !== s.id) return;
+    const dy = e.clientY - s.y0;
+    if (!s.zieht) {
+      if (Math.abs(dy) < 8) return;
+      const m = blattMasse(); if (!m) { s = null; return; }
+      s.zieht = true; s.max = m.y.mini;
+      clearTimeout(TM.figurWarte); un.classList.remove('gleitet'); un.classList.add('zieht'); TM.el.classList.remove('voll');
+      try { un.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
+      if (TM.buehne) TM.buehne.ruhe(false);
+    }
+    let ny = s.b + dy;
+    if (ny < 0) ny /= 3; else if (ny > s.max) ny = s.max + (ny - s.max) / 3;   // über den Rand hinaus: zäh
+    s.ny = ny; s.spur.push([e.timeStamp, e.clientY]); if (s.spur.length > 5) s.spur.shift();
+    if (!s.raf) { const z = s; z.raf = requestAnimationFrame(() => { z.raf = 0; un.style.transform = 'translate3d(0,' + z.ny + 'px,0)'; }); }
+  }
+  function los(e) {
+    if (!s || e.pointerId !== s.id) return;
+    window.removeEventListener('pointermove', bewege); window.removeEventListener('pointerup', los); window.removeEventListener('pointercancel', los);
+    const z = s; s = null;
+    if (z.raf) cancelAnimationFrame(z.raf);
+    if (!z.zieht) return;
+    un.classList.remove('zieht'); TM.ziehEnde = Date.now();
+    const a = z.spur[0], b = z.spur[z.spur.length - 1], v = (b[1] - a[1]) / Math.max(16, b[0] - a[0]);   // px pro ms
+    const m = blattMasse(); if (!m) return;
+    const ziel = z.ny + Math.max(-1.6, Math.min(1.6, v)) * 160;
+    TM.blattY = z.ny;
+    blattSetzen(['voll', 'teil', 'mini'].reduce((best, k) => (Math.abs(m.y[k] - ziel) < Math.abs(m.y[best] - ziel) ? k : best), 'teil'));
+  }
+  un.addEventListener('click', (e) => { if (TM.ziehEnde && Date.now() - TM.ziehEnde < 350) { e.stopPropagation(); e.preventDefault(); } }, true);   // nach dem Ziehen kein Tipp
+}
+// Leiste oben: antippen = klein → mittel → groß → mittel; mit der Tastatur Enter/Leertaste
 function blattGriff() {
-  const voll = TM.blatt === 'voll';
-  let start = null, bewegt = false;
-  const griff = h('button', { class: 'tm-griff', type: 'button', 'aria-expanded': String(voll), 'aria-label': voll ? 'Timer kleiner, Übung zeigen' : 'Timer groß',
-    onpointerdown: (e) => { const un = griff.closest('.tm-unten'); if (!un) return; start = { y: e.clientY, h: un.getBoundingClientRect().height }; bewegt = false; try { griff.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } },
-    onpointermove: (e) => {
-      if (!start) return;
-      const dy = e.clientY - start.y; if (Math.abs(dy) > 6) bewegt = true; if (!bewegt) return;
-      const un = griff.closest('.tm-unten'); if (!un || !TM.el) return;
-      un.style.transition = 'none'; un.style.height = Math.max(140, Math.min(TM.el.clientHeight, start.h - dy)) + 'px';
-    },
-    onpointerup: (e) => { if (!start) return; const dy = e.clientY - start.y, war = TM.blatt === 'voll'; start = null; blattSetzen(!bewegt ? !war : (war ? dy < 60 : dy < -40)); },
-    onpointercancel: () => { if (!start) return; start = null; blattSetzen(TM.blatt === 'voll'); },
-    onclick: (e) => { if (e.detail === 0) blattSetzen(TM.blatt !== 'voll'); } },
-  h('span', { 'aria-hidden': 'true' }));
-  return griff;
+  const z = TM.blatt || 'teil';
+  return h('button', { class: 'tm-griff', type: 'button', 'aria-expanded': String(z === 'voll'), 'aria-label': BLATT_TEXT[z] || BLATT_TEXT.teil,
+    onclick: () => blattSetzen(TM.blatt === 'teil' ? 'voll' : 'teil') }, h('span', { 'aria-hidden': 'true' }));
 }
 function timerLaeuft() {
   const u = aktUe(), pause = LAUF.phase === 'pause', letzter = LAUF.phase === 'letzter';
