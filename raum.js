@@ -54,7 +54,7 @@ export function hallenMass(n, wand = WAND, haus = false) {   // haus (Stufe 2a):
   if (galerie) { const a0 = innen.xMin, c0 = innen.zMin, c1 = c0 + 4.2, d = 0.08, LA = 1.8, liegen = [];
     const nL = klemme(Math.floor((galerie.zMax - 1.0 - 1.3 - 1.8 - c1) / LA) + 1, 1, 3);
     for (let i = 0; i < nL; i++) { const zl = c1 + 1.8 + i * LA; liegen.push({ gelenk: a0 + 1.0, x: a0 + 1.08, z: zl, y: 0.35, lehne: 35, h: Math.PI / 2, x0: a0 + 0.3, x1: a0 + 2.3, b: 0.7, kreis: { x: a0 + 1.55, z: zl + 0.9 } }); }
-    galerie.sauna = { xMin: a0, xMax: a0 + 4.4, zMin: c0, zMax: c1, h: 2.3, d, tuer: [a0 + 2.75, a0 + 4.0], tuerAuf: 2.97,
+    galerie.sauna = { xMin: a0, xMax: a0 + 4.4, zMin: c0, zMax: c1, h: 2.3, d, tuer: [a0 + 2.75, a0 + 4.0], tuerAuf: 0,   // Stufe 2i: zu als Grundstand (tuerAuf ist zur Laufzeit der Winkel der Tür)
       bank: { x0: a0 + d, x1: a0 + 2.9, oben: [c0 + d, c0 + 0.6, 0.9], unten: [c0 + 0.6, c0 + 1.15, 0.45], ux0: a0 + 0.6 },   // hinten (die untere Stufe beginnt erst nach der Ecke)
       bankL: { z0: c0 + 0.6, z1: c0 + 3.3, oben: [a0 + d, a0 + 0.6, 0.9], unten: [a0 + 0.6, a0 + 1.15, 0.45], uz0: c0 + 1.15 },   // links
       ofen: { x0: a0 + 0.2, x1: a0 + 0.72, z0: c1 - 0.72, z1: c1 - 0.2, h: 0.85 },
@@ -105,8 +105,10 @@ export function saunaFest(sa, y0, x, y, z, m, glas) {
   if (box(a0, a0 + d, 0, H, c0, c1) || box(a1 - d, a1, 0, H, c0, c1) || box(a0, a1, H - 0.06, H, c0, c1) || box(t1, a1, 0, H, c1 - d, c1) || box(t0, t1, 2.05, H, c1 - d, c1) || box(o.x0, o.x1, 0, o.h, o.z0, o.z1)) return true;
   if (b && box(b.x0, b.x1, b.y - 0.2, b.y, b.z0, b.z1)) return true;   // Stufe 2h: Brett für die Sanduhr
   if (!glas) return false;
-  const tk = sa.tuerAuf != null ? saunaTuerKiste(sa, 0.03) : null;   // Stufe 2h: die offene Glastür vor der Glasfront
-  return box(a0, t0, 0, H, c1 - 0.05, c1) || (!!tk && box(tk[0], tk[1], 0.04, 2.04, tk[2], tk[3]));
+  if (box(a0, t0, 0, H, c1 - 0.05, c1)) return true;
+  // Stufe 2i: die Tür genau im Rahmen ihres Blatts (u längs ab der Angel, v quer mit Griffen), nicht als Kiste um das schräge Blatt
+  const w = sa.tuerAuf || 0, dx = x - (t1 - 0.01), dz = z - (c1 + 0.01), u = -dx * Math.cos(w) + dz * Math.sin(w), v = dx * Math.sin(w) + dz * Math.cos(w);
+  return u > -m && u < t1 - t0 - 0.03 + m && v > -0.115 - m && v < 0.07 + m && y > y0 + 0.04 - m && y < y0 + 2.04 + m;
 }
 // Stufe 2h: Glastür der Sauna als Kiste um das Blatt (x0, x1, z0, z1) bei ihrem Winkel tuerAuf, Rand r. Angel rechts außen (t1, Vorderkante), Blatt 1,07 m, schwingt nach außen (+z) und nach rechts.
 export function saunaTuerKiste(sa, r = 0) {
@@ -117,14 +119,58 @@ export const imSauna = (sa, p) => !!sa && p.x > sa.xMin && p.x < sa.xMax && p.z 
 // Stufe 2d: Ist die Figur draußen, steht die Kamera nie in der Kabine (sonst sähe sie von innen durch die Glasfront hinaus): dann rückt sie vor die Glasfront. p wird verändert.
 export function saunaHalten(h, F, p) {
   const sa = h.galerie && h.galerie.sauna, Fy = F.y || 0;
-  if (sa && Fy > 0.5 && !imSauna(sa, F) && imSauna(sa, p) && p.y < Fy + sa.h + 0.3) p.z = sa.zMax + 0.5;   // Stufe 2h: 0,5 statt 0,35 (davor steht die offene Glastür)
+  if (sa && Fy > 0.5 && !imSauna(sa, F) && imSauna(sa, p) && p.y < Fy + sa.h + 0.3) { p.z = sa.zMax + 0.5; while (p.z < sa.zMax + 1.6 && saunaFest(sa, h.galerie.oben, p.x, p.y, p.z, 0.12, true)) p.z += 0.1; }   // Stufe 2h: 0,5 statt 0,35; Stufe 2i: steht dort gerade die offene Tür, weiter vor
   return p;
 }
 // Stufe 2d: Kamera, solange die Figur in der Kabine ist: draußen vor der Glasfront (nicht vor der Tür), 2 m über dem Boden, Blick auf die Figur. Reine Rechnung.
+// Stufe 2i (Reparatur): Die Kamera sucht vor der Glasfront (2 m hoch, 1,6 m vor dem Glas) die Stelle, von der aus Kopf, Brust und Sanduhr frei zu sehen sind: kein Pfosten, kein Rahmen,
+// kein Holz dazwischen, und die Figur selbst verdeckt die Sanduhr nicht. Gemerkt je 4 cm Weg der Figur. Beim Umdrehen der Sanduhr (saunaKameraNah) fährt sie nah heran (in der Kabine, links vom Brett).
+let saunaNahK = 0, saunaKamMerk = null;
+export function saunaKameraNah(k) { saunaNahK = klemme(k, 0, 1); }
+export const sanduhrMitte = (sa, y0) => ({ x: (sa.brett.x0 + sa.brett.x1) / 2, y: y0 + sa.brett.y + 0.15, z: (sa.brett.z0 + sa.brett.z1) / 2 });
+// festes Holz der Kabine für die Sicht: Wände, Dach, Holz und Sturz an der Tür, Ofen, Brett (saunaFest), dazu Pfosten und Sockel der Glasfront und der Rahmen der Tür (bei ihrem Winkel)
+export function saunaHolzFest(sa, y0, x, y, z, m) {
+  if (saunaFest(sa, y0, x, y, z, m, false)) return true;
+  const { xMin: a0, zMax: c1, h: H, d } = sa, [t0, t1] = sa.tuer, yy = y - y0;
+  if (z > c1 - d - m && z < c1 + m && yy > -m && yy < H + m) for (const px of [a0 + d, (a0 + t0) / 2, t0, t1]) if (Math.abs(x - px) < 0.03 + m) return true;
+  if (z > c1 - d - m && z < c1 + m && yy < 0.08 + m && x > a0 - m && x < t0 + m) return true;
+  const w = sa.tuerAuf || 0, dx = x - (t1 - 0.01), dz = z - (c1 + 0.01), u = -dx * Math.cos(w) + dz * Math.sin(w), v = dx * Math.sin(w) + dz * Math.cos(w), l = t1 - t0 - 0.03;
+  if (Math.abs(v + 0.0225) < 0.1 + m && u > -m && u < l + m && yy > 0.04 - m && yy < 2.04 + m && (u < 0.06 || u > l - 0.13 || yy < 0.1 || yy > 1.98)) return true;
+  return false;
+}
+// Ist die Sicht von a nach b frei? (alle 4 cm, die letzten 12 cm vor b zählen nicht); koerper = { x, z }: die Figur als Säule (Radius 0,3 m, 1,9 m hoch) darf auch nicht dazwischen sein
+export function saunaSichtFrei(sa, y0, a, b, koerper) {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz), n = Math.max(2, Math.ceil(L / 0.04));
+  for (let i = 1; i < n; i++) {
+    const u = i / n; if ((1 - u) * L < 0.12) break;
+    const x = a.x + dx * u, y = a.y + dy * u, z = a.z + dz * u;
+    if (saunaHolzFest(sa, y0, x, y, z, 0)) return false;
+    if (koerper && y < y0 + 1.9 && Math.hypot(x - koerper.x, z - koerper.z) < 0.3) return false;
+  }
+  return true;
+}
 export function saunaKamera(h, F) {
-  const sa = h.galerie.sauna, Fy = F.y || 0, p = { x: klemme(F.x + 0.5, sa.xMin + 0.45, sa.tuer[0] - 0.2), y: Fy + 1.95, z: sa.zMax + 1.6 };
+  const sa = h.galerie.sauna, Fy = F.y || 0, y0 = h.galerie.oben, hg = sanduhrMitte(sa, y0), key = Math.round(F.x * 25) + ',' + Math.round(F.z * 25) + ',' + (sa.tuerAuf || 0).toFixed(2);
+  let best = saunaKamMerk && saunaKamMerk.key === key && saunaKamMerk.sa === sa ? saunaKamMerk.p : null;
+  if (!best) {
+    const ziele = [[{ x: F.x, y: Fy + 1.62, z: F.z }, null], [{ x: F.x, y: Fy + 1.2, z: F.z }, null], [hg, { x: F.x, z: F.z }]];
+    let bw = Infinity;
+    for (let x = sa.xMin + 0.4; x <= sa.xMax + 0.6 + 1e-9; x += 0.1) {
+      const p = { x, y: Fy + 1.95, z: sa.zMax + 1.6 }; let zu = 0;
+      for (const [z, k] of ziele) if (!saunaSichtFrei(sa, y0, p, z, k)) zu++;
+      const w = zu * 10 + Math.abs(x - (F.x - 0.3));
+      if (w < bw) { bw = w; best = p; }
+    }
+    saunaKamMerk = { key, sa, p: best };
+  }
+  let p = { x: best.x, y: best.y, z: best.z }, blick = { x: (F.x * 2 + hg.x) / 3, y: Fy + 1.0, z: (F.z * 2 + hg.z) / 3 };
   kameraFrei(h, { x: F.x, y: Fy + 1.2, z: F.z }, p, true, false);
-  return { pos: p, blick: { x: F.x, y: Fy + 0.9, z: F.z }, s: 1 };
+  if (saunaNahK > 0) {   // nah an die Sanduhr: links vom Brett in der Kabine, über der Bank, Blick auf die Sanduhr
+    const k = saunaNahK * saunaNahK * (3 - 2 * saunaNahK), n = { x: hg.x - 1.0, y: Fy + 1.75, z: sa.zMin + 1.1 };
+    p = { x: p.x + (n.x - p.x) * k, y: p.y + (n.y - p.y) * k, z: p.z + (n.z - p.z) * k };
+    blick = { x: blick.x + (hg.x - blick.x) * k, y: blick.y + (hg.y - 0.05 - blick.y) * k, z: blick.z + (hg.z - blick.z) * k };
+  }
+  return { pos: p, blick, s: 1 };
 }
 export function treppeFest(h, x, y, z, m, glas, platte = true) {
   const g = h.galerie, t = h.treppe; if (!g) return false;
@@ -1197,7 +1243,15 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // Stufe 2h: Holz (saunaHolzM) und Lichtleisten (saunaLichtM) der Sauna haben eigene Stoffe, der Schein über dem Ofen folgt saunaHell. saunaDimmen(f): 1 = wie gebaut, kleiner = dunkler
   // (für Stufe 2i, ohne neues Licht in der Szene: kein neuer Schattierer). saunaTuer: Gruppe der Glastür, ihr Winkel ist rotation.y
   let saunaHolzM = null, saunaLichtM = null, saunaTuer = null, saunaHell = 1;
-  const saunaDimmen = (f) => { saunaHell = klemme(+f || 0, 0.15, 1); if (saunaHolzM) saunaHolzM.color.setScalar(0.45 + 0.55 * saunaHell); if (saunaLichtM) saunaLichtM.color.setScalar(0.35 + 0.65 * saunaHell); };
+  // Stufe 2i: saunaTuerH = Hindernis der Tür (Kiste folgt dem Winkel), sanduhrTeile = Gruppe der Sanduhr; sanduhrStellen(p, w): p = Anteil des Sandes unten (0 … 1), w = Kippwinkel
+  let saunaTuerH = null, sanduhrTeile = null;
+  const sanduhrStellen = (p, w, laeuft) => { const S = sanduhrTeile; if (!S) return; const o = Math.cbrt(Math.max(0, 1 - p)), u = Math.cbrt(Math.max(0, p));
+    S.sOben.visible = o > 0.02; S.sOben.scale.setScalar(Math.max(0.02, o)); S.sOben.position.y = 0.012 + 0.0375 * o;
+    S.sUnten.visible = u > 0.02; S.sUnten.scale.setScalar(Math.max(0.02, u)); S.sUnten.position.y = -0.12 + 0.0375 * u;
+    S.strahl.visible = !!laeuft && p < 1; S.kipp.rotation.x = w || 0; };
+  const saunaDimmen = (f) => { saunaHell = klemme(+f || 0, 0.1, 1); const k = saunaHell;   // Stufe 2i (Reparatur): dunkel = Holz fast im Schatten und warm, Leisten warm und hell, Ofenschein kräftiger
+    const s = 0.2 + 0.8 * k, L = Math.pow(s, 2.2);   // in angezeigter Helligkeit gerechnet (sRGB): dunkel wirkt rund 28 %, mittel 60 %, hell wie gebaut
+    if (saunaHolzM) saunaHolzM.color.setRGB(L, L * (0.72 + 0.28 * k), L * (0.5 + 0.5 * k)); if (saunaLichtM) saunaLichtM.color.setRGB(1, 0.72 + 0.28 * k, 0.45 + 0.55 * k); };
   const treppeHoehe = (z) => (halle.treppe && z > halle.treppe.zOben - 0.2 && z < halle.treppe.zUnten + 0.2 ? halle.treppe.hoehe : 0);   // Stufe 2c: an der Wand neben der Wendeltreppe erst über ihr
   if (halle.galerie) {
     const G = halle.galerie, T = halle.treppe, gx0 = -BREITE / 2, gx1 = G.xMax, gz0 = zEnde, gz1 = G.zMax, gzM = (gz0 + gz1) / 2, gL = gz1 - gz0;
@@ -1331,6 +1385,16 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         g.position.set(t1 - 0.01, Y0, c1 + 0.01); g.rotation.y = SA.tuerAuf || 0; raum.add(g); saunaTuer = g;
         saunaHolzM = wandM.clone();
         for (const me of [tf.netz(saunaHolzM), tg.netz(glasM)]) { me.layers.set(2); g.add(me); } }
+      // Stufe 2i: Sanduhr auf dem Brett: Holzrahmen (zwei Scheiben, drei Stäbe), Glas (gedrechselt), Sand oben und unten als Kegel, feiner Strahl. Die innere Gruppe kippt beim Umdrehen.
+      { const R = SA.brett, g = new THREE.Group(), kipp = new THREE.Group(), fr = sammel(), gl = sammel(), HU = 0.3, sandM = grund(new THREE.Color(GOLD ? '#C9A46A' : '#E2C08A'));
+        g.position.set((R.x0 + R.x1) / 2, Y0 + R.y, (R.z0 + R.z1) / 2); kipp.position.y = HU / 2; g.add(kipp);
+        for (const y of [-HU / 2 + 0.01, HU / 2 - 0.01]) fr.dazu(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 12), lage(0, y, 0), HOLZ_D);
+        for (let i = 0; i < 3; i++) { const w = i * 2.094; fr.dazu(new THREE.CylinderGeometry(0.007, 0.007, HU - 0.04, 6), lage(Math.sin(w) * 0.062, 0, Math.cos(w) * 0.062), HOLZ_D); }
+        gl.dazu(new THREE.LatheGeometry([[0.004, -0.13], [0.04, -0.125], [0.055, -0.09], [0.045, -0.045], [0.012, -0.008], [0.006, 0], [0.012, 0.008], [0.045, 0.045], [0.055, 0.09], [0.04, 0.125], [0.004, 0.13]].map(([r, y]) => new THREE.Vector2(r, y)), 12), new THREE.Matrix4(), '#ffffff');
+        const kegel = () => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.075, 12), sandM); m.layers.set(2); kipp.add(m); return m; }, sOben = kegel(), sUnten = kegel(); sOben.rotation.x = Math.PI;
+        const strahl = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.11, 5), sandM); strahl.position.y = -0.058; strahl.layers.set(2); kipp.add(strahl);
+        for (const me of [fr.netz(saunaHolzM), gl.netz(glasM)]) { me.layers.set(2); kipp.add(me); }
+        raum.add(g); sanduhrTeile = { g, kipp, sOben, sUnten, strahl }; sanduhrStellen(1, 0, false); }
       // Kreis am Boden in der Kabine: hier setzt sich die Figur (warmer Ring)
       { const ring = new THREE.RingGeometry(0.34, 0.4, 40); ring.rotateX(-Math.PI / 2); hz.dazu(ring, lage(SA.sitz.kreis.x, Y0 + 0.006, SA.sitz.kreis.z), GOLD ? '#C9874A' : '#C27A3E'); }
       // Spa: Holzdeck, Liegen (wie in 2d: Rahmen, Kissen, Lehne 35° zur Wand hin, Füße), je ein Kreis neben der Liege, Pflanzen und Laternen am Kopfende, warme Leiste am Fuß der Wand
@@ -1365,7 +1429,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       // kurz: davor werden die Schritte kürzer (wie vor der Glasfront), damit die Fußspitze nicht hineintritt, wenn man mit dem Knüppel dagegen drückt
       hindernisseOben.push({ box: [a0, a0 + d + RD, c0, c1], kurz: true }, { box: [a1 - d - RD, a1 + RD, c0, c1 + RD], kurz: true }, { box: [a0, t0, c1 - d - RD, c1 + RD], kurz: true }, { box: [t1, a1, c1 - d - RD, c1 + RD], kurz: true },
         { box: [a0, B.x1 + RD, c0, B.unten[1] + RD], kurz: true }, { box: [a0, BL.unten[1] + RD, BL.z0, BL.z1 + RD], kurz: true }, { box: [a0, O.x1 + 0.12 + RD, O.z0 - 0.15 - RD, c1], kurz: true },
-        { box: [SA.brett.x0, SA.brett.x1, c0, SA.brett.z1], kurz: true }, { box: [tk[0], tk[1], tk[2], tk[3]], kurz: true },   // Brett und offene Tür (Körpermitte bleibt 35 cm davor; durch die Tür bleiben 50 cm für die Körpermitte)
+        { box: [SA.brett.x0, SA.brett.x1, c0, SA.brett.z1], kurz: true }, (saunaTuerH = { box: [tk[0], tk[1], tk[2], tk[3]], kurz: true }),   // Brett und Tür (Körpermitte bleibt 35 cm davor; durch die offene Tür bleiben 50 cm für die Körpermitte); Stufe 2i: die Kiste der Tür folgt ihrem Winkel
         ...SA.liegen.map((L) => ({ box: [L.x0 - 0.1, L.x1 + 0.1, L.z - L.b / 2 - 0.1, L.z + L.b / 2 + 0.1], kurz: true })), ...SA.pflanzen.map((p) => ({ x: p.x, z: p.z, r: 0.35 })), ...SA.laternen.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
     }   // große Poster über der Galerie (an der linken Wand)
     // Hindernisse: Stützen und die Wendeltreppe samt Raum darunter (die Figur läuft nicht hinein; Stufe 2c: hinauf geht es nur über den Treppen-Modus)
@@ -1637,6 +1701,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // 17.11. (gleiche Aktion, gleiche Wirkung): Eigene Eingabe (Knüppel, Tasten, Boden antippen) beendet einen Weg, den die Figur von selbst geht (zum Gerät, zur Waage, zum Spiegel, zur Tür).
   // Vorher blieb sie danach im Zustand „läuft“ hängen: Knüppel, großer Knopf und Kreis gingen nicht mehr. Kurz vor dem Ankommen (Kamera fährt schon ans Gerät) zählt die Eingabe nicht.
   function selbstGehen() {
+    if (tuerAni) return false;   // Stufe 2i: während des Tür-Gangs bricht der Knüppel den Weg nicht ab
     if (modus !== 'lauf') return modus === 'gehen';
     if (ankommt || aktiv != null || waageAktiv || spiegelAktiv) return false;
     if (gang && LOOKL) {   // 17.11. abends (Kombitest: Weg zum Gerät mit W abgebrochen, Fuß glitt bis 21 cm): die Figur behält ihr Tempo und ihre Richtung und biegt weich ab, statt auf der Stelle zu stoppen
@@ -2380,7 +2445,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // Stufe 2d: Sauna-Uhr (nur ab 18). uhr.sek zählt die Zeit in der Kabine (nur gerechnete Bilder), Anzeige oben in der Mitte, ruhig (keine Bewegung, keine Farbe, die drängt)
   const saunaLies = (k) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
   let saunaUhrAn = (() => { try { return !!SAUNA && saunaErwachsen(saunaLies); } catch (e) { return false; } })(), saunaEnde = null;
-  const uhr = { drin: false, sek: 0, hinweis15: false, el: null, zeile: null, zeileBis: 0 };
+  const uhr = { drin: false, sek: 0, start: 0, hinweis15: false, el: null, zeile: null, zeileBis: 0 };   // Stufe 2i: start = Date.now() beim Hineingehen
   const saunaTag = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const uhrEl = () => {
     if (uhr.el) return uhr.el;
@@ -2390,8 +2455,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const zeile = document.createElement('div'); zeile.style.cssText = 'background:rgba(20,14,10,0.55);border-radius:12px;padding:6px 12px;font-weight:500;font-size:13px;display:none';
     box.append(zeit, zeile); wurzel.append(box); uhr.el = box; uhr.zeit = zeit; uhr.zeile = zeile; return box;
   };
-  const uhrZeile = (text, sek) => { uhrEl(); uhr.zeile.textContent = text; uhr.zeile.style.display = text ? '' : 'none'; uhr.zeileBis = sek || 0; };
+  const uhrZeile = (text, sek) => { uhrEl(); uhr.zeile.textContent = text; uhr.zeile.style.display = text ? '' : 'none'; uhr.zeileBis = sek || 0; saunaStapel(); };   // Stufe 2i (Reparatur): Stapel sofort neu
   function saunaSpeichern() {   // nur auf dem Handy: Minuten des Tages addieren
+    if (uhr.drin && uhr.start) uhr.sek = (Date.now() - uhr.start) / 1000;   // Stufe 2i: Zeit nach der Uhr der Wand
     if (!saunaUhrAn || uhr.sek < 1) return 0;
     const alle = saunaLies('dk_sauna') || {}, tag = saunaTag();
     alle[tag] = Math.round(((+alle[tag] || 0) + uhr.sek / 60) * 10) / 10;
@@ -2402,20 +2468,20 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     if (!saunaUhrAn) { if (uhr.el && uhr.el.style.display !== 'none') uhr.el.style.display = 'none'; uhr.drin = false; return; }   // unter 18 oder Alter unbekannt: nichts anzeigen
     const drin = saunaDrin();
     if (drin && !uhr.drin) {   // hinein: Uhr startet; einmal am Tag der Hinweis
-      uhr.drin = true; uhr.sek = 0; uhr.hinweis15 = false; uhrEl().style.display = 'flex';
+      uhr.drin = true; uhr.sek = 0; uhr.start = Date.now(); uhr.hinweis15 = false; uhrEl().style.display = 'flex';
       const tag = saunaTag(); if (saunaLies('dk_sauna_hinweis') !== tag) { uhrZeile('Bei Herz-, Kreislauf- oder Blutdruckproblemen nur mit ärztlicher Freigabe.', 9); try { localStorage.setItem('dk_sauna_hinweis', JSON.stringify(tag)); } catch (e) {} } else uhrZeile('', 0);
     } else if (!drin && uhr.drin) {   // hinaus: speichern und den Tag zeigen
       uhr.drin = false; const min = saunaSpeichern();
       uhr.zeit.textContent = 'Sauna heute: ' + (min >= 1 ? Math.round(min) + ' Min' : 'unter 1 Min'); uhrZeile('', 0); uhr.zeileBis = -5;
     }
     if (uhr.drin) {
-      uhr.sek += Math.min(dt, 1);
+      uhr.sek = (Date.now() - uhr.start) / 1000;   // Stufe 2i: nach der Uhr der Wand
       const s = Math.floor(uhr.sek); uhr.zeit.textContent = 'Sauna ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
       if (!uhr.hinweis15 && uhr.sek >= 900) { uhr.hinweis15 = true; uhrZeile('Du bist seit 15 Minuten in der Sauna.', 9); }
       if (uhr.zeileBis > 0) { uhr.zeileBis -= Math.min(dt, 1); if (uhr.zeileBis <= 0) uhrZeile('', 0); }
     } else if (uhr.el && uhr.zeileBis < 0) { uhr.zeileBis += Math.min(dt, 1); if (uhr.zeileBis >= 0) uhr.el.style.display = 'none'; }
   }
-  if (SAUNA) { const weg = () => { if (uhr.drin) saunaSpeichern(); }; window.addEventListener('pagehide', weg); saunaEnde = () => { weg(); window.removeEventListener('pagehide', weg); }; }
+  if (SAUNA) { const weg = () => { if (uhr.drin) saunaSpeichern(); saunaStill(); }; window.addEventListener('pagehide', weg); saunaEnde = () => { weg(); window.removeEventListener('pagehide', weg); saunaAufraeumen(); }; }   // Stufe 2i: dazu Musik, Timer und Wachhalten aus
   const TR = halle.treppe, trAuf = TR ? TR.hoehe / TR.n : 0, trDW = TR ? TR.dreh / TR.n : 0, TR_HOCH = 2.6, TR_RUNTER = 3.0, TR_GANG = 0.3, TR_RAND = 1.25;   // Stufen pro Sekunde; halbe Breite des Gangs zur ersten Stufe
   const trPunkt = (w, r) => ({ x: TR.mx + Math.sin(w) * r, z: TR.mz + Math.cos(w) * r }), SN = TR ? TR.sinn || 1 : 1, trW = (u) => TR.w0 + SN * u * trDW;   // Winkel der Gehlinie bei u
   const trHin = (w) => ({ x: SN * Math.cos(w), z: -SN * Math.sin(w) });   // Richtung hinauf an der Stelle w
@@ -2458,25 +2524,28 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // Stufe 2d: Bank oder Liege angetippt. Oben: Weg über den freien Gang an der Kante (an der Wand stehen Bänke, Ablagen, Palmen), zur Bank durch die Tür; dann setzen bzw. hinlegen.
   // Unten: erst die Treppe hinauf (saunaNach), dann weiter. „Bewegung reduzieren“: direkt in den Kreis, Kamera ohne Fahrt.
   // Stufe 2h: je Liege ein Ziel (nr = welche Liege)
-  const saunaZiele = SAUNA ? [{ istSauna: 'sitzen', pos: V(SAUNA.sitz.x, 0, SAUNA.sitz.z + 0.3), y: GAL_Y + 0.6, r: 1.0 }, ...SAUNA.liegen.map((L, nr) => ({ istSauna: 'liegen', nr, pos: V(L.x + 0.4, 0, L.z), y: GAL_Y + 0.5, r: 1.1 }))] : null;
+  const saunaZiele = SAUNA ? [{ istSauna: 'sitzen', pos: V(SAUNA.sitz.x, 0, SAUNA.sitz.z + 0.3), y: GAL_Y + 0.6, r: 1.0 }, ...SAUNA.liegen.map((L, nr) => ({ istSauna: 'liegen', nr, pos: V(L.x + 0.4, 0, L.z), y: GAL_Y + 0.5, r: 1.1 })),
+    { istSauna: 'sanduhr', pos: V((SAUNA.brett.x0 + SAUNA.brett.x1) / 2, 0, (SAUNA.brett.z0 + SAUNA.brett.z1) / 2), y: GAL_Y + SAUNA.brett.y + 0.15, r: 0.35 }] : null;   // Stufe 2i: die Sanduhr
   let saunaNach = null, saunaNachNr = 0;
   function zurSauna(art, nr = 0) {
-    if (!SAUNA || aktiv != null) return;
+    if (!SAUNA || aktiv != null || tuerAni) return;   // Stufe 2i: nicht mitten im Tür-Gang
+    if (art === 'sanduhr' && !sitzt) return zurSanduhr();
     if (art === 'liegen' && !SAUNA.liegen[nr]) nr = 0;
     if (sitzt) { if (sitzt.art === art && (art === 'sitzen' || sitzt.nr === nr)) return; sitzt.auf = false; return; }   // sitzt schon woanders: erst aufstehen
     const k = (art === 'sitzen' ? SAUNA.sitz : SAUNA.liegen[nr]).kreis;
     if (STILL) { if (ebene !== 'oben') { ebeneWechsel('oben'); trep = null; } F.set(k.x, GAL_Y, k.z); H = zielH = art === 'sitzen' ? 0 : Math.PI / 2; legeHalle(F, 0); ruheBeginnen(art, nr); kameraSofort(); return; }
     if (ebene !== 'oben') { saunaNach = art; saunaNachNr = nr; return zurTreppe(); }
     const G = halle.galerie, xg = G.xMax - 1.3, tm = (SAUNA.tuer[0] + SAUNA.tuer[1]) / 2, c1 = SAUNA.zMax, drin = imSauna(SAUNA, F), pkt = [];
+    const setzen = () => ruheBeginnen(art, nr);
     if (drin && art === 'sitzen') pkt.push(V(k.x, 0, k.z));
+    else if (drin) return zurTuer('raus', () => { gang = { punkte: [V(SAUNA.tuer[0] + 0.25, 0, k.z), V(k.x, 0, k.z)], i: 0, v: 0, dann: setzen }; });   // Stufe 2i: erst durch die Tür hinaus (Tür-Gang)
     else {
       if (F.z > G.zMax - 0.6) pkt.push(V(F.x, 0, G.zMax - 1.0));   // vom Absatz (nach der Treppe) erst geradeaus auf die Galerie
-      if (drin) pkt.push(V(tm, 0, c1 - 0.7), V(tm, 0, c1 + 0.9));   // erst durch die Tür hinaus
-      else if (F.z > c1 + 3.5 || F.x < xg - 0.3) pkt.push(V(Math.max(F.x, xg), 0, Math.min(F.z, G.zMax - 1.0)));   // zum freien Gang
-      if (art === 'sitzen') pkt.push(V(xg, 0, c1 + 1.0), V(tm, 0, c1 + 0.9), V(tm, 0, c1 - 0.7), V(k.x, 0, k.z));
-      else pkt.push(V(xg, 0, k.z), V(k.x, 0, k.z));
+      if (F.z > c1 + 3.5 || F.x < xg - 0.3) pkt.push(V(Math.max(F.x, xg), 0, Math.min(F.z, G.zMax - 1.0)));   // zum freien Gang
+      if (art === 'sitzen') { pkt.push(V(xg, 0, c1 + 1.0)); gang = { punkte: pkt, i: 0, v: gehV || 0, dann: () => zurTuer('rein', () => { gang = { punkte: [V(k.x, 0, k.z)], i: 0, v: 0, dann: setzen }; }) }; return; }   // Stufe 2i: hinein durch die Tür
+      pkt.push(V(xg, 0, k.z), V(k.x, 0, k.z));
     }
-    gang = { punkte: pkt, i: 0, v: gehV || 0, dann: () => ruheBeginnen(art, nr) };
+    gang = { punkte: pkt, i: 0, v: gehV || 0, dann: setzen };
   }
   function treppeVerlassen(neu) {   // am Ende: die Figur steht schon mit beiden Füßen auf dem Boden (oder der Brücke) und geht im selben Tempo weiter
     const vMS = Math.abs(trep.v) * Math.hypot(trDW * TR.rW, trAuf);
@@ -2547,9 +2616,10 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     } else {
       // weiter hinten erst zum freien Gang an der Kante (an der Wand stehen Bänke, Ablagen und Palmen), dann vorn hinüber zum Absatz (vorn auf der Galerie steht nichts)
       const G = halle.galerie, e = V(P1.x + T1.x * 0.4, 0, P1.z + T1.z * 0.4), m = V(P1.x, 0, G.zMax - 0.8), xg = G.xMax - 1.3;
-      const drin = imSauna(SAUNA, F), tmS = SAUNA ? (SAUNA.tuer[0] + SAUNA.tuer[1]) / 2 : 0, raus = drin ? [V(tmS, 0, SAUNA.zMax - 0.7), V(tmS, 0, SAUNA.zMax + 0.9)] : [];   // Stufe 2h: aus der Kabine erst durch die Tür (der Gang an der Kante liegt jetzt neben ihr)
-      const fx = drin ? tmS : F.x, fz = drin ? SAUNA.zMax + 0.9 : F.z;
+      const drin = imSauna(SAUNA, F), raus = [];   // Stufe 2h: aus der Kabine erst durch die Tür; Stufe 2i: als Tür-Gang
+      const fx = drin ? SAUNA.tuer[0] + 0.25 : F.x, fz = drin ? SAUNA.zMax + 1.75 : F.z;
       const punkte = [...raus, ...(fz < G.zMax - 4.5 ? [V(Math.max(fx, xg), 0, fz), V(xg, 0, G.zMax - 1.0), m, e] : fz < G.zMax - 0.5 ? [m, e] : [e])];
+      if (drin) { zurTuer('raus', () => { gang = { punkte, i: 0, v: 0, dann: () => { treppeBetreten(TR.n + klemme(trUBei(F.x, F.z, trW(TR.n)), 0, TR_RAND), -1); if (trep) trep.auto = -1; } }; }); return; }
       gang = { punkte, i: 0, v: gehV || 0, dann: () => { treppeBetreten(TR.n + klemme(trUBei(F.x, F.z, trW(TR.n)), 0, TR_RAND), -1); if (trep) trep.auto = -1; } };
     }
   }
@@ -2650,6 +2720,304 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     p.flach = { l: null, r: null };
     p.kopf = Object.assign({}, st.kopf, { neigung: ((st.kopf && st.kopf.neigung) || 0) * (1 - k) + ((z.kopf && z.kopf.neigung) || 0) * k });
     return p;
+  }
+
+  /* ---------- Stufe 2i (02.12.2026, Devin 01.12.: „… öffnest die Glastür, gehst an den Griff, du greifst da dran, öffnest die, gehst weiter, geradeaus ist eine Sanduhr und dann drehst du die Uhr um
+     … 5, 10 oder 15 Minuten oder maximal 20 Minuten … klingelt dein Handy … chillige Musik … Klaviermusik … schön weiches Licht“) ----------
+     Tür: zu als Grundstand. zurTuer('rein' | 'raus', dann): an die Stelle neben dem Griff gehen, zur Tür drehen, Hand an den Griff (nur der Arm, Sohle flach), aufziehen (22°) bzw. aufdrücken (6°),
+     loslassen, dann schwingt die Tür auf 105°, hindurchgehen. Sie schließt erst, wenn die Figur aus ihrem Schwenkbereich ist (Radius 1,22 m plus 0,4 m). Während des Tür-Gangs gilt der Knüppel nicht.
+     Reichweite gerechnet: Schulter → Griff höchstens 0,65 m (hinein bei 0°: 0,65 m, bei 22°: 0,45 m; hinaus bei 0°: 0,52 m, bei 6°: 0,61 m); das freie Ende der Tür bleibt 0,3 m vor der Körpermitte.
+     Bei „Bewegung reduzieren“ steht die Figur direkt drinnen bzw. draußen, die Tür bleibt zu.
+     Sanduhr: antippen → (draußen: Tür-Gang hinein) → vor das Brett → umdrehen (1,2 s; bei „Bewegung reduzieren“ sofort) → Sauna-Blatt mit Ring-Timer. Nur ab 18 (saunaUhrAn), sonst ein Hinweis.
+     Zeit nach der Uhr der Wand (Date.now). Dauer 5, 10, 15 oder 20 Minuten, Standard 10, nie über 20. Ende: Gong, Vibration (Schalter „Töne und Vibration“), Hinweis; Bildschirm wach, solange sie läuft.
+     Musik: ruhige Klaviermusik, die die App selbst spielt (Web Audio, eigene ruhige Akkordfolge in C-Dur, keine Aufnahme, nichts aus dem Netz), nur in der Kabine, leise, An/Aus gemerkt (dk_sauna_musik),
+     folgt dem Ton-Schalter (dk_ton), aus beim Hinausgehen. Licht: hell, mittel, dunkel (dk_sauna_licht, Standard mittel), drinnen gedimmt, draußen wieder wie gebaut. */
+  const TUER_AUF = 105 * Math.PI / 180, TUER_ZIEH = 22 * Math.PI / 180, TUER_DRUECK = 6 * Math.PI / 180, SAUNA_DAUERN = [5, 10, 15, 20], SAUNA_MAX_MIN = 20;
+  const LICHT_STUFEN = { hell: 1, mittel: 0.5, dunkel: 0.1 };   // Reparatur: dunkel deutlich dunkel (vorher 0,36 sah fast wie mittel aus)
+  let tuerAni = null, tuerW = 0;
+  const sauna = { nah: 0, stapelT: 0, laeuft: false, start: 0, dauer: 600, fertig: false, kipp: null, drin: false, musikSpielt: false, noten: 0, gongs: 0, vibs: 0, wach: null, testDauer: null, blatt: null, knoepfe: null, hinweis: null, hinweisBis: 0, ringZeit: 0 };
+  const lsLies = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSetz = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* voll */ } };
+  const tonErlaubt = () => lsLies('dk_ton') !== '0', vibErlaubt = () => lsLies('dk_vibration') !== '0', musikGewaehlt = () => lsLies('dk_sauna_musik') !== '0';
+  const lichtStufe = () => (LICHT_STUFEN[lsLies('dk_sauna_licht')] ? lsLies('dk_sauna_licht') : 'mittel');
+  const dauerMin = () => { const m = +lsLies('dk_sauna_min'); return SAUNA_DAUERN.includes(m) ? m : 10; };
+  sauna.dauer = Math.min(SAUNA_MAX_MIN, dauerMin()) * 60;
+  const dauerJetzt = () => (test && sauna.testDauer ? sauna.testDauer : Math.min(SAUNA_MAX_MIN * 60, sauna.dauer));   // nur die Prüfseite darf kürzer (Gong prüfen)
+  const tuerScharnier = () => ({ x: SAUNA.tuer[1] - 0.01, z: SAUNA.zMax + 0.01 });
+  const tuerMitte = () => (SAUNA.tuer[0] + SAUNA.tuer[1]) / 2;
+  const standRein = () => ({ x: SAUNA.tuer[0] - 0.18, z: SAUNA.zMax + 0.58 }), standRaus = () => ({ x: SAUNA.tuer[0] + 0.36, z: SAUNA.zMax - 0.45 }), draussenFrei = () => ({ x: SAUNA.tuer[0] + 0.25, z: SAUNA.zMax + 1.75 });   // draußen außerhalb des Schwenkbereichs, links der offenen Tür, rechts der Liegen
+  const sanduhrStelle = () => ({ x: Math.min(SAUNA.xMax - SAUNA.d - 0.2 - 0.36, (SAUNA.brett.x0 + SAUNA.brett.x1) / 2 + 0.375), z: SAUNA.zMin + 0.7 });   // Reparatur: rechts neben der Sanduhr (so sieht die Kamera sie neben der Figur), 35 cm Körper-Rand zur Wand
+  const zurSanduhrBlick = () => { const S = sanduhrStelle(), m = sanduhrMitte(SAUNA, GAL_Y); return Math.atan2(m.x - S.x, m.z - S.z); };
+  // Griff bei Winkel w: Mitte der Stange (Welt), innen = Griff auf der Innenseite; n = Richtung von der Tür weg zu der Seite, auf der der Griff ist
+  const griffPunkt = (w, innen) => { const h = tuerScharnier(), l = SAUNA.tuer[1] - SAUNA.tuer[0] - 0.03 - 0.1, zl = -0.0225 + (innen ? -0.075 : 0.075), s = innen ? -1 : 1;
+    return { x: h.x - l * Math.cos(w) + zl * Math.sin(w), y: 1.05, z: h.z + l * Math.sin(w) + zl * Math.cos(w), nx: s * Math.sin(w), nz: s * Math.cos(w) }; };
+  function tuerStellen(w) {
+    tuerW = w; if (!SAUNA) return; SAUNA.tuerAuf = w; if (saunaTuer) saunaTuer.rotation.y = w;
+    if (saunaTuerH) { const k = saunaTuerKiste(SAUNA, -0.05); for (let i = 0; i < 4; i++) saunaTuerH.box[i] = k[i]; }
+  }
+  const schwenkFrei = () => { const h = tuerScharnier(); return Math.hypot(F.x - h.x, F.z - h.z) > 1.22 + 0.4 || (imSauna(SAUNA, F) && F.z < SAUNA.zMax - 0.45); };
+  function zurTuer(art, dann) {
+    if (!SAUNA) return;
+    if (STILL) {   // „Bewegung reduzieren“: direkt, ohne Tür-Gang; die Tür bleibt zu
+      tuerStellen(0); if (ebene !== 'oben') { ebeneWechsel('oben'); trep = null; }
+      if (art === 'rein') { F.set(sanduhrStelle().x, GAL_Y, SAUNA.zMax - 0.8); H = zielH = Math.PI; } else { const p = draussenFrei(); F.set(p.x, GAL_Y, p.z); H = zielH = 0; }
+      gehV = gehVx = gehVz = 0; legeHalle(F, 0); kameraSofort(); if (dann) dann(); return;
+    }
+    if (tuerW > 0.02 && schwenkFrei()) tuerStellen(0);   // noch offen von eben: zu, bevor es losgeht
+    const A = art === 'rein' ? standRein() : standRaus();
+    tuerAni = { art, phase: 'hin', t: 0, hand: 0, dann };
+    gang = { punkte: [V(A.x, 0, A.z)], i: 0, v: gehV || 0, dann: () => { if (tuerAni) { tuerAni.phase = 'greifen'; tuerAni.t = 0; zielH = art === 'rein' ? Math.PI : 0; } } };
+  }
+  function tuerStehen(dt) {   // an der Tür: stehen, zur Tür drehen (der Knüppel gilt nicht); die Tür bewegt sich hier, vor der Pose (sonst hängt die Hand ein Bild hinter dem Griff)
+    gehX = gehY = 0; gehV = gehVx = gehVz = 0; tuerTakt(dt); sauna.tuerSchon = true;
+    H += klemme(winkelDiff(H, zielH) * Math.min(1, dt * 8), -4 * dt, 4 * dt);
+  }
+  function tuerTakt(dt) {
+    const T = tuerAni;
+    if (T) {
+      gehX = gehY = 0; T.t += dt;
+      const auf = T.art === 'rein' ? TUER_ZIEH : TUER_DRUECK;
+      if (T.phase === 'hin' && !gang) T.phase = 'greifen', T.t = 0;
+      if (T.phase === 'hin' && T.t > 6) { tuerAni = null; gang = null; return; }   // kommt nicht an die Tür (Hindernis): abbrechen
+      if (T.phase === 'greifen') { T.hand = glatt(klemme(T.t / 0.45, 0, 1)); if (T.t >= 0.5) { T.phase = 'ziehen'; T.t = 0; } }
+      else if (T.phase === 'ziehen') { tuerStellen(auf * glatt(klemme(T.t / 0.6, 0, 1))); T.hand = 1; if (T.t >= 0.6) { T.phase = 'los'; T.t = 0; } }
+      else if (T.phase === 'los') { T.hand = 1 - glatt(klemme(T.t / 0.25, 0, 1)); if (T.t >= 0.3) { T.phase = 'schwung'; T.t = 0; T.w0 = tuerW; T.hand = 0; } }   // erst loslassen, dann schwingt die Tür (gemessen: beim Loslassen im Schwung streifte das Blatt die Hand bis 1,4 cm)
+      else if (T.phase === 'schwung') {
+        const k = klemme(T.t / 0.55, 0, 1); tuerStellen(T.w0 + (TUER_AUF - T.w0) * (1 - Math.pow(1 - k, 3))); T.hand = 0;
+        if (k >= 1) {
+          T.phase = 'durch'; T.t = 0; T.hand = 0; const m = tuerMitte(), c1 = SAUNA.zMax;
+          const pk = T.art === 'rein' ? [V(m, 0, c1 + 0.45), V(sanduhrStelle().x, 0, c1 - 0.8)] : [V(m, 0, c1 - 0.35), V(m, 0, c1 + 0.55), V(SAUNA.tuer[0] + 0.25, 0, c1 + 0.95), V(draussenFrei().x, 0, draussenFrei().z)];   // hinaus links an der offenen Tür vorbei
+          gang = { punkte: pk, i: 0, v: 0, dann: () => { const d = tuerAni && tuerAni.dann; tuerAni = null; if (d) d(); } };
+        }
+      } else if (T.phase === 'durch' && (!gang || T.t > 8)) { const d = T.dann; tuerAni = null; if (gang && T.t > 8) gang = null; if (d && T.t <= 8) d(); }
+    } else if (tuerW > 0 && schwenkFrei()) tuerStellen(Math.max(0, tuerW - dt * TUER_AUF / 0.9));   // zu, sobald der Schwenkbereich frei ist
+  }
+  function tuerHandPose(pose) {   // Hand am Griff: hinein die rechte Hand am Außengriff, hinaus die rechte Hand am Innengriff (Mitte der Hand 9,5 cm vor der Stange, Hand geschlossen; gemessen: mit 6 cm steckte die Faust 1,4 cm in der Stange, mit 7,8 cm noch 0,7 bis 1,1 cm)
+    if (!tuerAni || !(tuerAni.hand > 0) || !pose.hand) return;
+    const innen = tuerAni.art === 'raus', g = griffPunkt(tuerW, innen), k = glatt(tuerAni.hand);
+    const ziel = V(g.x + g.nx * 0.095 - F.x, g.y, g.z + g.nz * 0.095 - F.z), fl = V(-g.nx, 0, -g.nz), rechts = V(-Math.cos(H), 0, Math.sin(H));
+    pose.hand = Object.assign({}, pose.hand, { r: pose.hand.r ? pose.hand.r.clone().lerp(ziel, k) : ziel });
+    if (pose.handflaeche) pose.handflaeche = Object.assign({}, pose.handflaeche, { r: pose.handflaeche.r ? pose.handflaeche.r.clone().lerp(fl, k).normalize() : fl });
+    pose.ellbogenPol = Object.assign({}, pose.ellbogenPol || {}, { r: V(rechts.x, -0.6, rechts.z).normalize() });
+    if (pose.flach) pose.flach = Object.assign({}, pose.flach, { r: null });
+    pose.faust = Object.assign({}, pose.faust || {}, { r: true });   // geschlossene Hand dicht am Griff (gemessen: offene Finger reichten bis 2,2 cm ins Glas)
+  }
+  // Sanduhr und Timer
+  function zurSanduhr() {
+    if (!saunaUhrAn) { saunaHinweis('Die Sanduhr gibt es ab 18. Schau dich gern in Ruhe um.'); return; }
+    const S = sanduhrStelle(), drehen = () => { zielH = zurSanduhrBlick(); sanduhrDrehen(); };
+    if (STILL) { if (ebene !== 'oben') { ebeneWechsel('oben'); trep = null; } tuerStellen(0); F.set(S.x, GAL_Y, S.z); H = zielH = zurSanduhrBlick(); gehV = gehVx = gehVz = 0; legeHalle(F, 0); kameraSofort(); return sanduhrDrehen(); }
+    if (ebene !== 'oben') { saunaNach = 'sanduhr'; return zurTreppe(); }
+    if (imSauna(SAUNA, F)) { gang = { punkte: [V(S.x, 0, Math.min(F.z, SAUNA.zMax - 0.7)), V(S.x, 0, S.z)], i: 0, v: gehV || 0, dann: drehen }; return; }
+    const G = halle.galerie, xg = G.xMax - 1.3, pk = [];
+    if (F.z > G.zMax - 0.6) pk.push(V(F.x, 0, G.zMax - 1.0));
+    if (F.z > SAUNA.zMax + 3.5 || F.x < xg - 0.3) pk.push(V(Math.max(F.x, xg), 0, Math.min(F.z, G.zMax - 1.0)));
+    pk.push(V(xg, 0, SAUNA.zMax + 1.0));
+    gang = { punkte: pk, i: 0, v: gehV || 0, dann: () => zurTuer('rein', () => { gang = { punkte: [V(S.x, 0, S.z)], i: 0, v: 0, dann: drehen }; }) };
+  }
+  function sanduhrDrehen() {   // umdrehen: 1,2 s, der Sand fällt mit dem Glas; danach läuft er oben aus
+    if (!saunaUhrAn || sauna.kipp) return;
+    if (STILL) { timerStart(); return; }
+    sanduhrStellen(1, 0, false); sauna.kipp = { t: 0 };
+  }
+  function timerStart() {
+    if (!saunaUhrAn) return;
+    sauna.laeuft = true; sauna.fertig = false; sauna.start = Date.now(); sanduhrStellen(0, 0, true); wachHalten(true); blattZeigen(true); musikPruefen();
+  }
+  function timerStopp(fertig) {
+    if (!sauna.laeuft && !fertig) return;
+    sauna.laeuft = false; sauna.fertig = !!fertig; wachHalten(false);
+    if (fertig) { sanduhrStellen(1, 0, false); if (tonErlaubt() && gong()) sauna.gongs++; if (vibErlaubt() && navigator.vibrate) { try { navigator.vibrate([220, 120, 220, 120, 420]); sauna.vibs++; } catch (e) { /* nicht möglich */ } } blattZeigen(true); }
+    ringZeichnen(true);
+  }
+  function wachHalten(an) {
+    try {
+      if (an && !sauna.wach && navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (!sauna.laeuft) { l.release(); return; } sauna.wach = l; l.addEventListener('release', () => { sauna.wach = null; }); }, () => {});
+      if (!an && sauna.wach) { sauna.wach.release(); sauna.wach = null; }
+    } catch (e) { /* ohne Wachhalten */ }
+  }
+  const wachWieder = () => { if (document.visibilityState === 'visible' && sauna.laeuft) wachHalten(true); };
+  if (SAUNA) document.addEventListener('visibilitychange', wachWieder);
+  // Klang: eigener AudioContext, erst nach einer Berührung frei (iPhone); Musik und Gong nur mit Ton-Schalter an
+  let saunaAudio = null, musikBus = null, musikNaechste = 0, musikSchritt = 0, musikUhr = null;
+  function audioBereit() {
+    try {
+      if (!saunaAudio) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; saunaAudio = new AC(); }
+      if (saunaAudio.state !== 'running') saunaAudio.resume().catch(() => {});
+      return saunaAudio;
+    } catch (e) { return null; }
+  }
+  const audioFreigabe = () => { if ((sauna.drin && musikGewaehlt() && tonErlaubt()) || sauna.laeuft) { audioBereit(); musikPruefen(); } };
+  if (SAUNA) ['touchend', 'pointerup', 'click', 'keydown'].forEach((art) => document.addEventListener(art, audioFreigabe, { capture: true, passive: true }));
+  function gong() {
+    const a = audioBereit(); if (!a) return false;
+    const t = a.currentTime + 0.05;
+    for (const [f, l, d] of [[196, 0.3, 4.5], [392.6, 0.16, 3.2], [589, 0.08, 2.4], [785, 0.05, 1.8]]) {
+      const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(a.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(l, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.start(t); o.stop(t + d + 0.1);
+    }
+    return true;
+  }
+  const mton = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  // ruhige Akkordfolge (C-Dur, 64 Schläge je Minute): Bass, gebrochener Akkord, darüber wenige Melodietöne. Eigene Folge, keine Aufnahme.
+  const MUSIK = [[48, [52, 55, 59, 64], [76, null, 79, null]], [45, [52, 55, 60, 64], [72, null, 76, 74]], [41, [48, 52, 57, 60], [69, null, 72, null]], [43, [50, 55, 59, 62], [71, null, 74, null]],
+    [48, [52, 55, 59, 64], [76, 74, 72, null]], [40, [47, 52, 55, 59], [71, null, 67, null]], [41, [48, 53, 57, 60], [69, null, 72, 71]], [43, [50, 53, 55, 59], [74, null, null, null]]];
+  function klavier(t, f, laut, lang) {
+    const a = saunaAudio, g = a.createGain(), o1 = a.createOscillator(), o2 = a.createOscillator(), g2 = a.createGain();
+    o1.type = 'triangle'; o1.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.002; g2.gain.value = 0.3;
+    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(musikBus);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(laut, t + 0.012); g.gain.exponentialRampToValueAtTime(laut * 0.3, t + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + lang);
+    o1.start(t); o2.start(t); o1.stop(t + lang + 0.05); o2.stop(t + lang + 0.05); sauna.noten++;
+  }
+  function musikPlanen() {   // 1 s voraus planen; ein Takt = 4 Schläge
+    const a = saunaAudio; if (!a || !musikBus) return;
+    const SCHLAG = 60 / 64;
+    if (musikNaechste < a.currentTime) musikNaechste = a.currentTime + 0.1;
+    while (musikNaechste < a.currentTime + 1.0) {
+      const takt = MUSIK[Math.floor(musikSchritt / 8) % MUSIK.length], i = musikSchritt % 8, t = musikNaechste;
+      if (i === 0) klavier(t, mton(takt[0]), 0.16, 3.4);
+      klavier(t, mton(takt[1][[0, 1, 2, 3, 2, 1, 2, 3][i]]), 0.07, 1.6);
+      if (i % 2 === 0 && takt[2][i / 2] != null) klavier(t, mton(takt[2][i / 2]), 0.11, 2.2);
+      musikSchritt++; musikNaechste += SCHLAG / 2;
+    }
+  }
+  function musikPruefen() {   // spielt genau dann, wenn die Figur in der Kabine ist, Musik gewählt ist und der Ton-Schalter an ist
+    const soll = sauna.drin && musikGewaehlt() && tonErlaubt();
+    if (soll && !sauna.musikSpielt) {
+      const a = audioBereit(); if (!a) return;
+      if (!musikBus) { musikBus = a.createGain(); musikBus.gain.value = 0.5; const tief = a.createBiquadFilter(); tief.type = 'lowpass'; tief.frequency.value = 2600; const hall = a.createDelay(1); hall.delayTime.value = 0.29;
+        const rueck = a.createGain(); rueck.gain.value = 0.28; const nass = a.createGain(); nass.gain.value = 0.22; musikBus.connect(tief); tief.connect(a.destination); tief.connect(hall); hall.connect(rueck); rueck.connect(hall); hall.connect(nass); nass.connect(a.destination); }
+      musikBus.gain.cancelScheduledValues(a.currentTime); musikBus.gain.setValueAtTime(0.5, a.currentTime);
+      sauna.musikSpielt = true; musikNaechste = 0; musikPlanen(); musikUhr = setInterval(musikPlanen, 250);
+    } else if (!soll && sauna.musikSpielt) {
+      sauna.musikSpielt = false; clearInterval(musikUhr); musikUhr = null;
+      try { musikBus.gain.setTargetAtTime(0.0001, saunaAudio.currentTime, 0.15); } catch (e) { /* schon still */ }
+    }
+    knoepfeZeichnen();
+  }
+  function saunaStill() { sauna.drin = false; musikPruefen(); timerStopp(false); wachHalten(false); }
+  function saunaAufraeumen() {
+    saunaStill(); document.removeEventListener('visibilitychange', wachWieder);
+    ['touchend', 'pointerup', 'click', 'keydown'].forEach((art) => document.removeEventListener(art, audioFreigabe, { capture: true }));
+    try { if (saunaAudio) saunaAudio.close(); } catch (e) { /* schon zu */ } saunaAudio = null; musikBus = null;
+  }
+  // Blatt und Knöpfe (eigene Elemente im Gym, ruhig, ohne Bewegung)
+  const knopfStil = 'font:600 14px/1.2 system-ui,sans-serif;color:#fff;background:rgba(255,190,120,0.16);border:1px solid rgba(255,190,120,0.45);border-radius:999px;padding:9px 14px;min-height:40px;cursor:pointer';
+  const wahlStil = (an) => knopfStil + (an ? ';background:rgba(255,179,107,0.9);color:#1d140c;border-color:transparent' : '');
+  function saunaHinweis(text) {
+    if (!sauna.hinweis) { const e = document.createElement('div'); e.className = 'raum-sauna-hinweis'; e.setAttribute('role', 'status');
+      e.style.cssText = 'position:absolute;left:max(12px,calc(50% - 220px));right:max(116px,calc(50% - 220px));top:200px;z-index:8;pointer-events:none;background:rgba(20,14,10,0.86);color:#fff;border-radius:14px;padding:10px 14px;font:500 14px/1.35 system-ui,sans-serif;text-align:center';
+      wurzel.append(e); sauna.hinweis = e; }
+    sauna.hinweis.textContent = text; sauna.hinweis.style.display = ''; sauna.hinweisBis = Date.now() + 5000; saunaStapel();
+  }
+  function knoepfeZeichnen() {
+    const k = sauna.knoepfe; if (!k) return;
+    k.style.display = sauna.drin && !(sauna.blatt && sauna.blatt.style.display !== 'none') ? 'flex' : 'none';
+    k.querySelector('[data-k="uhr"]').style.display = saunaUhrAn ? '' : 'none';
+    const m = k.querySelector('[data-k="musik"]'); m.textContent = 'Musik: ' + (musikGewaehlt() ? 'an' : 'aus'); m.setAttribute('aria-pressed', String(musikGewaehlt()));
+    k.querySelector('[data-k="licht"]').textContent = 'Licht: ' + lichtStufe(); saunaStapel();
+  }
+  function knoepfeBauen() {
+    if (sauna.knoepfe) return;
+    const k = document.createElement('div'); k.className = 'raum-sauna-knoepfe';
+    k.style.cssText = 'position:absolute;left:max(12px,calc(50% - 400px));right:max(116px,calc(50% - 400px));top:122px;z-index:6;display:none;justify-content:center;gap:8px;flex-wrap:wrap;pointer-events:none';   // Reparatur: rechts Platz für die Knöpfe am Rand (wie die Sauna-Uhr)
+    const b = (key, text, fn) => { const e = document.createElement('button'); e.type = 'button'; e.dataset.k = key; e.textContent = text; e.style.cssText = knopfStil + ';pointer-events:auto;background:rgba(20,14,10,0.6)'; e.addEventListener('click', (ev) => { ev.stopPropagation(); fn(); }); k.append(e); return e; };
+    b('uhr', 'Sanduhr', () => { if (sauna.laeuft || sauna.fertig) blattZeigen(true); else zurSauna('sanduhr'); });
+    b('musik', 'Musik', () => { lsSetz('dk_sauna_musik', musikGewaehlt() ? '0' : '1'); audioBereit(); musikPruefen(); });
+    b('licht', 'Licht', () => { const n = Object.keys(LICHT_STUFEN), i = n.indexOf(lichtStufe()); lsSetz('dk_sauna_licht', n[(i + 1) % n.length]); lichtAnwenden(); knoepfeZeichnen(); blattWerte(); });
+    wurzel.append(k); sauna.knoepfe = k;
+  }
+  const lichtAnwenden = () => saunaDimmen(sauna.drin ? LICHT_STUFEN[lichtStufe()] : 1);
+  const RING_U = 2 * Math.PI * 52;
+  function blattBauen() {
+    if (sauna.blatt) return;
+    const e = document.createElement('div'); e.className = 'raum-sauna-blatt'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', 'Sanduhr');
+    e.style.cssText = 'position:absolute;left:max(10px,calc(50% - 230px));right:max(10px,calc(50% - 230px));bottom:calc(10px + env(safe-area-inset-bottom));z-index:9;display:none;flex-direction:column;align-items:center;gap:10px;max-height:calc(100% - 140px);overflow:auto;background:rgba(20,14,10,0.9);color:#fff;border:1px solid rgba(255,190,120,0.3);border-radius:22px;padding:14px 14px 12px;font:500 14px/1.35 system-ui,sans-serif;box-sizing:border-box';
+    const kopf = document.createElement('div'); kopf.style.cssText = 'display:flex;width:100%;align-items:center;justify-content:space-between';
+    const titel = document.createElement('strong'); titel.textContent = 'Sanduhr'; titel.style.cssText = 'font:700 17px/1.2 system-ui,sans-serif';
+    const zu = document.createElement('button'); zu.type = 'button'; zu.textContent = 'Schließen'; zu.style.cssText = knopfStil; zu.addEventListener('click', (ev) => { ev.stopPropagation(); blattZeigen(false); });
+    kopf.append(titel, zu);
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 120 120'); svg.setAttribute('width', '128'); svg.setAttribute('height', '128'); svg.setAttribute('aria-hidden', 'true');
+    const kreis = (farbe) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '60'); c.setAttribute('cy', '60'); c.setAttribute('r', '52'); c.setAttribute('fill', 'none'); c.setAttribute('stroke', farbe); c.setAttribute('stroke-width', '8'); svg.append(c); return c; };
+    kreis('rgba(255,255,255,0.14)'); const ring = kreis('#FFB36B'); ring.setAttribute('stroke-linecap', 'round'); ring.setAttribute('transform', 'rotate(-90 60 60)'); ring.setAttribute('stroke-dasharray', String(RING_U));
+    const rmitte = document.createElement('div'); rmitte.style.cssText = 'position:relative;width:128px;height:128px';
+    const zeit = document.createElement('div'); zeit.setAttribute('aria-live', 'polite'); zeit.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 26px/1.1 system-ui,sans-serif';
+    const zeitKlein = document.createElement('small'); zeitKlein.style.cssText = 'font:500 12px/1.2 system-ui,sans-serif;opacity:0.8;margin-top:2px';
+    rmitte.append(svg, zeit);
+    const fertig = document.createElement('p'); fertig.style.cssText = 'margin:0;text-align:center;font:600 15px/1.35 system-ui,sans-serif;color:#FFD3A1;display:none';
+    const dauer = document.createElement('div'); dauer.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;justify-content:center'; dauer.setAttribute('role', 'group'); dauer.setAttribute('aria-label', 'Dauer');
+    for (const m of SAUNA_DAUERN) { const c = document.createElement('button'); c.type = 'button'; c.dataset.min = String(m); c.textContent = m + ' Min'; c.addEventListener('click', (ev) => { ev.stopPropagation(); dauerSetzen(m); }); dauer.append(c); }
+    const reihe = document.createElement('div'); reihe.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;justify-content:center';
+    const los = document.createElement('button'); los.type = 'button'; los.addEventListener('click', (ev) => { ev.stopPropagation(); if (sauna.laeuft) timerStopp(false); else { sauna.fertig = false; if (imSauna(SAUNA, F)) sanduhrDrehen(); else zurSauna('sanduhr'); } blattWerte(); });
+    const musik = document.createElement('button'); musik.type = 'button'; musik.addEventListener('click', (ev) => { ev.stopPropagation(); lsSetz('dk_sauna_musik', musikGewaehlt() ? '0' : '1'); audioBereit(); musikPruefen(); blattWerte(); });
+    const licht = document.createElement('button'); licht.type = 'button'; licht.addEventListener('click', (ev) => { ev.stopPropagation(); const n = Object.keys(LICHT_STUFEN), i = n.indexOf(lichtStufe()); lsSetz('dk_sauna_licht', n[(i + 1) % n.length]); lichtAnwenden(); blattWerte(); knoepfeZeichnen(); });
+    reihe.append(los, musik, licht);
+    const klein = document.createElement('p'); klein.style.cssText = 'margin:0;font:500 12px/1.35 system-ui,sans-serif;opacity:0.8;text-align:center';
+    klein.textContent = 'Bei Herz-, Kreislauf- oder Blutdruckproblemen nur mit ärztlicher Freigabe. Das Handy klingelt nur, solange die App offen ist.';
+    e.append(kopf, rmitte, fertig, dauer, reihe, klein); wurzel.append(e);
+    sauna.blatt = e; sauna.b = { ring, zeit, zeitKlein, fertig, dauer, los, musik, licht };
+  }
+  function dauerSetzen(min) {   // 5, 10, 15 oder 20 Minuten, nie mehr als 20
+    const m = Math.min(SAUNA_MAX_MIN, SAUNA_DAUERN.includes(+min) ? +min : 10); lsSetz('dk_sauna_min', String(m)); sauna.dauer = m * 60; blattWerte(); ringZeichnen(true); return m;
+  }
+  function blattWerte() {
+    const b = sauna.b; if (!b) return;
+    for (const c of b.dauer.children) { const an = +c.dataset.min === Math.round(sauna.dauer / 60); c.style.cssText = wahlStil(an); c.setAttribute('aria-pressed', String(an)); }
+    b.los.textContent = sauna.laeuft ? 'Stopp' : 'Sanduhr umdrehen'; b.los.style.cssText = wahlStil(!sauna.laeuft);
+    b.musik.textContent = 'Musik: ' + (musikGewaehlt() ? 'an' : 'aus'); b.musik.style.cssText = knopfStil; b.musik.setAttribute('aria-pressed', String(musikGewaehlt()));
+    b.licht.textContent = 'Licht: ' + lichtStufe(); b.licht.style.cssText = knopfStil;
+    b.fertig.style.display = sauna.fertig ? '' : 'none'; b.fertig.textContent = 'Fertig! Raus aus der Sauna, langsam abkühlen und trinken.';
+  }
+  function ringZeichnen(sofort) {
+    const b = sauna.b; if (!b || !sauna.blatt || sauna.blatt.style.display === 'none') return;
+    const jetzt = Date.now(); if (!sofort && jetzt - sauna.ringZeit < 250) return; sauna.ringZeit = jetzt;
+    const D = dauerJetzt(), vorbei = sauna.laeuft ? Math.min(D, (jetzt - sauna.start) / 1000) : sauna.fertig ? D : 0, rest = Math.max(0, D - vorbei), s = Math.ceil(rest);
+    b.ring.setAttribute('stroke-dashoffset', String(RING_U * (vorbei / D)));
+    b.zeit.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); b.zeitKlein.textContent = 'von ' + Math.round(sauna.dauer / 60) + ' Min'; b.zeit.append(b.zeitKlein);
+  }
+  function blattZeigen(an) {
+    if (an && !saunaUhrAn) return;
+    blattBauen(); sauna.blatt.style.display = an ? 'flex' : 'none'; if (an) { blattWerte(); ringZeichnen(true); } knoepfeZeichnen(); saunaStapel();
+  }
+  function saunaTakt(dt) {   // jedes Bild: Tür, Hinein/Hinaus, Sanduhr, Timer, Hinweis
+    if (!SAUNA) return;
+    if (!sauna.tuerSchon) tuerTakt(dt); sauna.tuerSchon = false;
+    // Tür von Hand: vor der zugen Tür stehen und zur Tür drücken → Tür-Gang
+    if (!tuerAni && !gang && !sitzt && !trep && modus === 'gehen' && ebene === 'oben' && tuerW < 0.02) {
+      const st = Math.hypot(gehX, gehY), m = tuerMitte(), c1 = SAUNA.zMax;
+      if (st > 0.3 && Math.abs(F.x - m) < 0.7) {
+        const sz = (-gehX * Math.sin(kamW) + gehY * Math.cos(kamW)) / st;
+        if (sz < -0.6 && F.z > c1 + 0.3 && F.z < c1 + 1.0) zurTuer('rein', null);
+        else if (sz > 0.6 && F.z < c1 - 0.3 && F.z > c1 - 1.0) zurTuer('raus', null);
+      }
+    }
+    const drin = ebene === 'oben' && imSauna(SAUNA, F);
+    if (drin !== sauna.drin) {
+      sauna.drin = drin; knoepfeBauen(); lichtAnwenden();
+      if (!drin) { timerStopp(false); blattZeigen(false); sauna.fertig = false; }
+      musikPruefen();
+    }
+    if (sauna.kipp) {   // umdrehen
+      sauna.kipp.t += dt; const k = glatt(klemme(sauna.kipp.t / 1.2, 0, 1)); sanduhrStellen(1, Math.PI * k, false);
+      if (k >= 1) { sauna.kipp = null; timerStart(); }
+    } else if (sauna.laeuft) {
+      const D = dauerJetzt(), p = Math.min(1, (Date.now() - sauna.start) / 1000 / D);
+      sanduhrStellen(STILL ? Math.floor(p * 60) / 60 : p, 0, true); ringZeichnen(false);
+      if (p >= 1) timerStopp(true);
+    }
+    if (sauna.hinweis && sauna.hinweisBis && Date.now() > sauna.hinweisBis) { sauna.hinweis.style.display = 'none'; sauna.hinweisBis = 0; }
+    // Reparatur: Kamera nah an die Sanduhr, solange sie kippt (nicht bei „Bewegung reduzieren“); Stapel oben alle 0,25 s
+    sauna.nah += ((sauna.kipp && !STILL ? 1 : 0) - sauna.nah) * Math.min(1, dt * (sauna.kipp ? 4 : 2.5)); saunaKameraNah(sauna.nah < 0.002 ? 0 : sauna.nah);
+    sauna.stapelT -= dt; if (sauna.stapelT <= 0) { sauna.stapelT = 0.25; saunaStapel(); }
+  }
+  function saunaStapel() {   // oben untereinander: Banner „Nächste Station“, Sauna-Uhr mit Hinweis, Knöpfe, Hinweis; das Blatt endet darunter (nichts überdeckt etwas)
+    const sichtbar = (e) => !!e && e.style.display !== 'none' && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    const wr = wurzel.getBoundingClientRect(); let y = 74;
+    const unter = (e) => { const r = e.getBoundingClientRect(); return r.height ? Math.round(r.bottom - wr.top + 8) : y; };
+    const ban = document.querySelector('.raum-naechste'); if (ban) y = Math.max(y, 74 + Math.max(ban.offsetHeight || 0, wr.width < 400 ? 66 : 44) + 8); if (sichtbar(ban)) y = Math.max(y, unter(ban));   // Platz für das Banner immer frei (es blendet nach dem Hinausgehen erst ein)   // auch beim Ein- und Ausblenden (das Banner hängt nicht in wurzel)
+    for (const e of [uhr.el, sauna.knoepfe, sauna.hinweis]) if (sichtbar(e)) { e.style.top = y + 'px'; if (e === sauna.hinweis) e.style.bottom = 'auto'; y = unter(e); }
+    if (sichtbar(sauna.blatt)) {   // das Blatt endet unter dem Stapel und unter den Knöpfen am oberen Rand (z. B. „?“)
+      let grenze = y; for (const b of wurzel.querySelectorAll('button')) { if (sauna.blatt.contains(b) || (sauna.knoepfe && sauna.knoepfe.contains(b)) || !b.getClientRects().length) continue; const r = b.getBoundingClientRect(); if (r.height && r.top - wr.top < wr.height * 0.45) grenze = Math.max(grenze, Math.round(r.bottom - wr.top + 8)); }
+      sauna.blatt.style.maxHeight = 'calc(100% - ' + (grenze + 10) + 'px)'; }
   }
 
   /* ---------- Glas hält dicht (27.11.2026, Strand-Gym Stufe 1, Devin: „Die Glasscheiben sollen auch realistisch wirken, du kannst da nicht durchlaufen. Du kannst aber nah an die Scheibe
@@ -3154,6 +3522,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           bewegt = gang ? (gang.tempo || TEMPO) / TEMPO : 1;
         } else if (sitzt && modus === 'gehen') {   // Stufe 2d: auf der Bank oder der Liege
           ruheGehen(dt);
+        } else if (tuerAni && modus === 'gehen') {   // Stufe 2i: an der Saunatür (Hand am Griff, Tür schwingt): stehen bleiben, der Knüppel gilt nicht
+          tuerStehen(dt);
         } else if (trep && modus === 'gehen') {   // Stufe 2c: auf der Wendeltreppe
           treppeGehen(dt);
         } else if (modus === 'gehen' && (gehX || gehY || (LOOKL && gehV > 0.02))) {
@@ -3245,6 +3615,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         if (lauft && !LOOKL) ph += (TEMPO * Math.max(0.6, bewegt || 0.6) / Math.max(0.2, schrittL)) * dt;
         const gangVor = STRAFE ? gangX * Math.sin(H) + gangZ * Math.cos(H) : 1;   // seitwärts und rückwärts lehnt sich der Oberkörper nicht nach vorn
         const pose = trep ? treppePose(posi) : sitzt ? ruhePose(posi) : lauft ? stehen(posi, H, { phase: ph, schritt: schrittL, neigung: (2 + 8 * (schrittL / SCHRITT)) * Math.max(0.15, gangVor) }) : stehen(posi, H);
+        if (tuerAni) tuerHandPose(pose);   // Stufe 2i: Hand am Griff der Saunatür
         // 17.11. abends (Devin: „die Füße bleiben fest am Boden, wenn du dich drehen willst … dann bleiben die Füße hintereinander. Können wir machen, dass die Füße wirklich immer mit dem Körper mitbleiben?“):
         // Neue Regel, einfach statt festgeklebt: Die Füße hängen am Körper. Sie zeigen in Körperrichtung, stehen hüftbreit nebeneinander und drehen mit, wenn sich der Körper dreht.
         // Beim Gehen kommen sie direkt aus dem Schritt (der Takt folgt dem Weg, darum steht der Fuß am Boden beim Geradeausgehen trotzdem still). Beim Drehen gleiten sie lieber eine Spur, als sich zu verdrehen.
@@ -3469,8 +3840,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     }
     // Licht und Bewegung im Raum
     wegU.zeit.value = zeit;
-    if (saunaSchein) saunaSchein.material.opacity = (STILL ? 0.5 : 0.5 + 0.06 * Math.sin(zeit * 0.9)) * (0.4 + 0.6 * saunaHell);   // Stufe 2h: dimmbar (saunaDimmen)
-    saunaUhrTakt(dt);   // Stufe 2d: Sauna-Uhr (nur ab 18)   // Stufe 2d: Schein des Ofens atmet langsam (rund 7 s), bei „Bewegung reduzieren“ fest
+    if (saunaSchein) saunaSchein.material.opacity = (STILL ? 0.5 : 0.5 + 0.06 * Math.sin(zeit * 0.9)) * (1.6 - 0.6 * saunaHell);   // Stufe 2h: dimmbar (saunaDimmen); Stufe 2i: im Dunkeln leuchtet der Ofen kräftiger
+    saunaUhrTakt(dt); saunaTakt(dt);   // Stufe 2d: Sauna-Uhr (nur ab 18); Stufe 2i: Tür, Sanduhr, Timer, Musik, Licht   // Stufe 2d: Schein des Ofens atmet langsam (rund 7 s), bei „Bewegung reduzieren“ fest
     strichLegen(dt); naechstTakt(); zsTakt();   // Stufe 2e: Zeile zur nächsten Station
     wegU.bis.value += (bisZiel - wegU.bis.value) * Math.min(1, dt * 1.5);   // der Weg zur nächsten Station leuchtet nach und nach auf
     meerU.zeit.value = STILL ? 0 : zeit;   // das Meer steht still bei „Bewegung reduzieren“
@@ -3596,7 +3967,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const jubel = (klein, gross) => { if (!offen) return; funken(); pop(klein, gross); if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} } };
   const zugang = test ? { test: {   // nur für Prüfseiten (test: true): Figur und Kamera setzen, Stufe und Bildzeiten lesen
     saunaUhr: () => ({ an: saunaUhrAn, drin: uhr.drin, sek: uhr.sek, zeit: uhr.zeit ? uhr.zeit.textContent : null, zeile: uhr.zeile && uhr.zeile.style.display !== 'none' ? uhr.zeile.textContent : null, sichtbar: !!uhr.el && uhr.el.style.display !== 'none' }),
-    saunaUhrNeu: () => { saunaUhrAn = !!SAUNA && saunaErwachsen(saunaLies); return saunaUhrAn; }, saunaUhrSek: (s) => { uhr.sek = s; },
+    saunaUhrNeu: () => { saunaUhrAn = !!SAUNA && saunaErwachsen(saunaLies); return saunaUhrAn; }, saunaUhrSek: (s) => { uhr.sek = s; uhr.start = Date.now() - s * 1000; },
     // Stufe 2d (Prüfseite): echtes Netz gegen die Sauna. tief[Teil] = wie weit ein Hautpunkt höchstens im Teil steckt (m); spalt.bank / spalt.liege / spalt.lehne = kleinster Abstand der Haut
     // über der Sitzfläche der unteren Bank, dem Kissen der Liege und der Lehne (nur Punkte über der Fläche); boden = wie weit ein Punkt unter dem Boden der Galerie liegt
     saunaNetz() {
@@ -3629,8 +4000,31 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       return aus;
     },
     kamW: () => kamW, treppeTippen: () => zurTreppe(), saunaTippen: (art, nr) => zurSauna(art, nr || 0), gangPunkte: () => (gang ? gang.punkte.map((p) => [+p.x.toFixed(2), +p.z.toFixed(2)]) : null), ruhe: (art, nr) => { if (SAUNA) ruheBeginnen(art, nr || 0); }, ruheZustand: () => (sitzt ? { art: sitzt.art, nr: sitzt.nr, t: sitzt.t, auf: sitzt.auf } : null),
-    saunaLicht: (f) => { if (f != null) saunaDimmen(f); return { hell: saunaHell, holz: saunaHolzM ? +saunaHolzM.color.r.toFixed(3) : null, leisten: saunaLichtM ? +saunaLichtM.color.r.toFixed(3) : null, schein: saunaSchein ? +saunaSchein.material.opacity.toFixed(3) : null }; },
-    saunaTuer: () => (saunaTuer ? { winkel: +saunaTuer.rotation.y.toFixed(3), x: saunaTuer.position.x, z: saunaTuer.position.z } : null), hindernisseOben: () => hindernisseOben,
+    saunaLicht: (f) => { if (f != null) saunaDimmen(f); return { hell: saunaHell, holz: saunaHolzM ? +((saunaHolzM.color.r + saunaHolzM.color.g + saunaHolzM.color.b) / 3).toFixed(3) : null, leisten: saunaLichtM ? +((saunaLichtM.color.r + saunaLichtM.color.g + saunaLichtM.color.b) / 3).toFixed(3) : null, schein: saunaSchein ? +saunaSchein.material.opacity.toFixed(3) : null }; },
+    saunaTuer: () => (saunaTuer ? { winkel: +saunaTuer.rotation.y.toFixed(3), x: saunaTuer.position.x, z: saunaTuer.position.z } : null),
+    // Stufe 2i (Prüfseite): Zustand von Tür, Sanduhr, Timer, Musik und Licht; Dauer setzen (wie der Knopf, nie über 20 Minuten), nur hier kürzer zum Prüfen des Gongs
+    sauna2i: () => ({ tuerW: +tuerW.toFixed(3), tuer: tuerAni ? { art: tuerAni.art, phase: tuerAni.phase, hand: +tuerAni.hand.toFixed(2) } : null, drin: sauna.drin, laeuft: sauna.laeuft, fertig: sauna.fertig, kippt: !!sauna.kipp,
+      dauer: sauna.dauer, dauerJetzt: dauerJetzt(), rest: sauna.laeuft ? Math.max(0, dauerJetzt() - (Date.now() - sauna.start) / 1000) : null, musikGewaehlt: musikGewaehlt(), musikSpielt: sauna.musikSpielt, noten: sauna.noten,
+      gongs: sauna.gongs, vibs: sauna.vibs, wachAngefragt: sauna.laeuft && !!navigator.wakeLock, licht: lichtStufe(), hell: saunaHell, blatt: !!sauna.blatt && sauna.blatt.style.display !== 'none', knoepfe: !!sauna.knoepfe && sauna.knoepfe.style.display !== 'none',
+      hinweis: sauna.hinweis && sauna.hinweis.style.display !== 'none' ? sauna.hinweis.textContent : null, sand: sanduhrTeile ? { oben: sanduhrTeile.sOben.visible ? +sanduhrTeile.sOben.scale.x.toFixed(3) : 0, unten: sanduhrTeile.sUnten.visible ? +sanduhrTeile.sUnten.scale.x.toFixed(3) : 0, strahl: sanduhrTeile.strahl.visible, kipp: +sanduhrTeile.kipp.rotation.x.toFixed(3) } : null }),
+    saunaDauer: (m) => dauerSetzen(m), saunaTestDauer: (s) => { sauna.testDauer = s; }, sanduhrTippen: () => zurSauna('sanduhr'), saunaBlatt: (an) => blattZeigen(an),
+    // Stufe 2i (Prüfseite): echtes Netz gegen die Tür im Rahmen der Tür: tief = wie weit ein Hautpunkt in Blatt bzw. Griffstange steckt (m), griffNah = kleinster Abstand eines Hautpunkts zur Stange des Griffs, an dem die Hand ist
+    tuerNetz() {
+      if (!saunaTuer) return null;
+      saunaTuer.updateMatrix(); const inv = new THREE.Matrix4().copy(saunaTuer.matrix).invert(), v = new THREE.Vector3(), tb = SAUNA.tuer[1] - SAUNA.tuer[0] - 0.03, innen = tuerAni ? tuerAni.art === 'raus' : false;
+      const kisten = { blatt: [-tb, 0, 0.04, 2.04, -0.045, 0], griffAussen: [-tb + 0.085, -tb + 0.115, 0.84, 1.26, 0.0375, 0.0675], griffInnen: [-tb + 0.085, -tb + 0.115, 0.84, 1.26, -0.1125, -0.0825] }, aus = { tief: { blatt: 0, griffAussen: 0, griffInnen: 0 }, griffNah: 9, tuerW: +tuerW.toFixed(3), hand: tuerAni ? +tuerAni.hand.toFixed(2) : 0 };
+      const g = kisten[innen ? 'griffInnen' : 'griffAussen']; a.figur.gruppe.updateMatrixWorld(true);
+      a.figur.gruppe.traverse((o) => {
+        if (!o.isMesh || !o.visible || !o.geometry) return;
+        const pp = o.geometry.attributes.position;
+        for (let i = 0; i < pp.count; i++) {
+          v.fromBufferAttribute(pp, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); v.x += F.x; v.y += F.y; v.z += F.z; v.applyMatrix4(inv);
+          for (const k in kisten) { const [x0, x1, y0, y1, z0, z1] = kisten[k]; if (v.x > x0 && v.x < x1 && v.y > y0 && v.y < y1 && v.z > z0 && v.z < z1) aus.tief[k] = Math.max(aus.tief[k], Math.min(v.x - x0, x1 - v.x, v.y - y0, y1 - v.y, v.z - z0, z1 - v.z)); }
+          const dx = Math.max(g[0] - v.x, 0, v.x - g[1]), dy = Math.max(g[2] - v.y, 0, v.y - g[3]), dz = Math.max(g[4] - v.z, 0, v.z - g[5]); aus.griffNah = Math.min(aus.griffNah, Math.hypot(dx, dy, dz));
+        }
+      });
+      return aus;
+    }, hindernisseOben: () => hindernisseOben,
     // Stufe 2c (Prüfseite): das echte Netz der Figur (Halle) gegen die Wendeltreppe. fuss[s].spalt = tiefster Punkt des Schuhs über der Fläche darunter (Stufe, Boden, Brücke, Galerie), in m;
     // tief = wie weit ein Punkt der Figur höchstens in einer Stufen-Platte steckt; saeule / band = kleinster Abstand der Haut zur Säule und zum Glasband außen (nur auf seiner Höhe); kopf = Abstand nach oben
     treppeNetz() {
