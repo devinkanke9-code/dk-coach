@@ -352,7 +352,7 @@ body:has(.tm) .blatt { z-index: 41; }
 .rg-mehr > summary small { font-size: 14px; font-weight: 400; color: var(--text2); }
 .rg-mehr > summary::after { content: "+"; position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 24px; font-weight: 400; line-height: 1; color: var(--akzent-hell); }
 .rg-mehr[open] > summary::after { content: "–"; }
-@supports (corner-shape: squircle) { .rg-mehr > summary { border-radius: calc(var(--e-knopf, 15px) * 1.6); corner-shape: squircle; } }
+@supports (corner-shape: squircle) { .rg-mehr > summary { border-radius: calc(var(--e-knopf, 15px) * var(--e-mal, 1.5287)); corner-shape: var(--e-form, superellipse(1.74)); } }
 @media (min-width: 900px) { .rg-mehr > summary { max-width: 520px; margin-inline: max(48px, calc((100vw - 1280px) / 2 + 24px)); } }
 </style>
 </head>

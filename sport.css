@@ -6,11 +6,11 @@
    · 4. Look 5: Ecken wie bei Apple, Hintergrund, Zustände. „:root:root“ heißt: gilt in jeder Farbwelt, mit dem Gewicht einer Farbwelt-Regel (schlägt die alten Regeln in stil.css).
    Farben nur über Token. Bewegt werden nur transform und opacity, nichts läuft in Dauerschleife. Kontraste: D:/DK-Coach/arbeit-look5/FARBEN.md. ---------- */
 /* LOOK5-TOKEN-ANFANG (erzeugt von arbeit-look5/werkzeug/farben.js, nicht von Hand ändern) */
-/* Für alle Welten: Maske für die Ecken in Safari (Superellipse wie corner-shape: squircle) */
-:root:root { --sq-maske: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath d='M52 0L70.1 0.2L77.4 0.9L82.9 1.9L87.4 3.5L91 5.5L94 8L96.5 11L98.5 14.6L100.1 19.1L101.1 24.6L101.8 31.9L102 50L102 52L101.8 70.1L101.1 77.4L100.1 82.9L98.5 87.4L96.5 91L94 94L91 96.5L87.4 98.5L82.9 100.1L77.4 101.1L70.1 101.8L52 102L50 102L31.9 101.8L24.6 101.1L19.1 100.1L14.6 98.5L11 96.5L8 94L5.5 91L3.5 87.4L1.9 82.9L0.9 77.4L0.2 70.1L0 52L0 50L0.2 31.9L0.9 24.6L1.9 19.1L3.5 14.6L5.5 11L8 8L11 5.5L14.6 3.5L19.1 1.9L24.6 0.9L31.9 0.2L50 0Z'/%3E%3C/svg%3E"); --sq-maske-oben: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath d='M52 0L70.1 0.2L77.4 0.9L82.9 1.9L87.4 3.5L91 5.5L94 8L96.5 11L98.5 14.6L100.1 19.1L101.1 24.6L101.8 31.9L102 50L102 102L0 102L0 50L0.2 31.9L0.9 24.6L1.9 19.1L3.5 14.6L5.5 11L8 8L11 5.5L14.6 3.5L19.1 1.9L24.6 0.9L31.9 0.2L50 0Z'/%3E%3C/svg%3E");
-  --sq-ring-karte: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath fill='none' stroke='%23FFFFFF' stroke-opacity='0.1' stroke-width='1.42' d='M52 0.7L69.8 0.9L77.1 1.6L82.5 2.6L86.9 4.1L90.5 6.1L93.4 8.6L95.9 11.5L97.9 15.1L99.4 19.5L100.4 24.9L101.1 32.2L101.3 50L101.3 52L101.1 69.8L100.4 77.1L99.4 82.5L97.9 86.9L95.9 90.5L93.4 93.4L90.5 95.9L86.9 97.9L82.5 99.4L77.1 100.4L69.8 101.1L52 101.3L50 101.3L32.2 101.1L24.9 100.4L19.5 99.4L15.1 97.9L11.5 95.9L8.6 93.4L6.1 90.5L4.1 86.9L2.6 82.5L1.6 77.1L0.9 69.8L0.7 52L0.7 50L0.9 32.2L1.6 24.9L2.6 19.5L4.1 15.1L6.1 11.5L8.6 8.6L11.5 6.1L15.1 4.1L19.5 2.6L24.9 1.6L32.2 0.9L50 0.7Z'/%3E%3C/svg%3E"); --sq-ring-leiste: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath fill='none' stroke='%23FFFFFF' stroke-opacity='0.12' stroke-width='1.2' d='M52 0.6L69.8 0.8L77.1 1.4L82.6 2.5L86.9 4L90.5 6L93.5 8.5L96 11.5L98 15.1L99.5 19.4L100.6 24.9L101.2 32.2L101.4 50L101.4 52L101.2 69.8L100.6 77.1L99.5 82.6L98 86.9L96 90.5L93.5 93.5L90.5 96L86.9 98L82.6 99.5L77.1 100.6L69.8 101.2L52 101.4L50 101.4L32.2 101.2L24.9 100.6L19.4 99.5L15.1 98L11.5 96L8.5 93.5L6 90.5L4 86.9L2.5 82.6L1.4 77.1L0.8 69.8L0.6 52L0.6 50L0.8 32.2L1.4 24.9L2.5 19.4L4 15.1L6 11.5L8.5 8.5L11.5 6L15.1 4L19.4 2.5L24.9 1.4L32.2 0.8L50 0.6Z'/%3E%3C/svg%3E"); }
+/* Für alle Welten: Maske für die Ecken in Safari (seit 02.12.2026 die Ecke von iOS: drei Bezier-Stücke je Ecke, Eckfeld = 1,5287 × Maß) */
+:root:root { --sq-maske: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath d='M52 0C66.4 0 73.6 0 81.34 2.45C89.81 5.53 96.47 12.19 99.55 20.66C102 28.4 102 35.6 102 50L102 52C102 66.4 102 73.6 99.55 81.34C96.47 89.81 89.81 96.47 81.34 99.55C73.6 102 66.4 102 52 102L50 102C35.6 102 28.4 102 20.66 99.55C12.19 96.47 5.53 89.81 2.45 81.34C0 73.6 0 66.4 0 52L0 50C0 35.6 0 28.4 2.45 20.66C5.53 12.19 12.19 5.53 20.66 2.45C28.4 0 35.6 0 50 0Z'/%3E%3C/svg%3E"); --sq-maske-oben: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath d='M52 0C66.4 0 73.6 0 81.34 2.45C89.81 5.53 96.47 12.19 99.55 20.66C102 28.4 102 35.6 102 50L102 102L0 102L0 50C0 35.6 0 28.4 2.45 20.66C5.53 12.19 12.19 5.53 20.66 2.45C28.4 0 35.6 0 50 0Z'/%3E%3C/svg%3E");
+  --sq-ring-karte: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath fill='none' stroke='%23FFFFFF' stroke-opacity='0.1' stroke-width='1.48' d='M52 0.74C66.4 0.74 73.48 0.74 81.11 3.15C89.4 6.17 95.83 12.6 98.85 20.89C101.26 28.52 101.26 35.6 101.26 50L101.26 52C101.26 66.4 101.26 73.48 98.85 81.11C95.83 89.4 89.4 95.83 81.11 98.85C73.48 101.26 66.4 101.26 52 101.26L50 101.26C35.6 101.26 28.52 101.26 20.89 98.85C12.6 95.83 6.17 89.4 3.15 81.11C0.74 73.48 0.74 66.4 0.74 52L0.74 50C0.74 35.6 0.74 28.52 3.15 20.89C6.17 12.6 12.6 6.17 20.89 3.15C28.52 0.74 35.6 0.74 50 0.74Z'/%3E%3C/svg%3E"); --sq-ring-leiste: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath fill='none' stroke='%23FFFFFF' stroke-opacity='0.12' stroke-width='1.26' d='M52 0.63C66.4 0.63 73.5 0.63 81.14 3.05C89.46 6.07 95.93 12.54 98.95 20.86C101.37 28.5 101.37 35.6 101.37 50L101.37 52C101.37 66.4 101.37 73.5 98.95 81.14C95.93 89.46 89.46 95.93 81.14 98.95C73.5 101.37 66.4 101.37 52 101.37L50 101.37C35.6 101.37 28.5 101.37 20.86 98.95C12.54 95.93 6.07 89.46 3.05 81.14C0.63 73.5 0.63 66.4 0.63 52L0.63 50C0.63 35.6 0.63 28.5 3.05 20.86C6.07 12.54 12.54 6.07 20.86 3.05C28.5 0.63 35.6 0.63 50 0.63Z'/%3E%3C/svg%3E"); }
 /* Helle Welten: dieselbe Haarlinie dunkel */
-:root:root:is([data-look="lagune"], [data-look="klar"]) { --sq-ring-karte: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath fill='none' stroke='%2310201F' stroke-opacity='0.12' stroke-width='1.42' d='M52 0.7L69.8 0.9L77.1 1.6L82.5 2.6L86.9 4.1L90.5 6.1L93.4 8.6L95.9 11.5L97.9 15.1L99.4 19.5L100.4 24.9L101.1 32.2L101.3 50L101.3 52L101.1 69.8L100.4 77.1L99.4 82.5L97.9 86.9L95.9 90.5L93.4 93.4L90.5 95.9L86.9 97.9L82.5 99.4L77.1 100.4L69.8 101.1L52 101.3L50 101.3L32.2 101.1L24.9 100.4L19.5 99.4L15.1 97.9L11.5 95.9L8.6 93.4L6.1 90.5L4.1 86.9L2.6 82.5L1.6 77.1L0.9 69.8L0.7 52L0.7 50L0.9 32.2L1.6 24.9L2.6 19.5L4.1 15.1L6.1 11.5L8.6 8.6L11.5 6.1L15.1 4.1L19.5 2.6L24.9 1.6L32.2 0.9L50 0.7Z'/%3E%3C/svg%3E"); --sq-ring-leiste: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath fill='none' stroke='%2310201F' stroke-opacity='0.14' stroke-width='1.2' d='M52 0.6L69.8 0.8L77.1 1.4L82.6 2.5L86.9 4L90.5 6L93.5 8.5L96 11.5L98 15.1L99.5 19.4L100.6 24.9L101.2 32.2L101.4 50L101.4 52L101.2 69.8L100.6 77.1L99.5 82.6L98 86.9L96 90.5L93.5 93.5L90.5 96L86.9 98L82.6 99.5L77.1 100.6L69.8 101.2L52 101.4L50 101.4L32.2 101.2L24.9 100.6L19.4 99.5L15.1 98L11.5 96L8.5 93.5L6 90.5L4 86.9L2.5 82.6L1.4 77.1L0.8 69.8L0.6 52L0.6 50L0.8 32.2L1.4 24.9L2.5 19.4L4 15.1L6 11.5L8.5 8.5L11.5 6L15.1 4L19.4 2.5L24.9 1.4L32.2 0.8L50 0.6Z'/%3E%3C/svg%3E"); }
+:root:root:is([data-look="lagune"], [data-look="klar"]) { --sq-ring-karte: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath fill='none' stroke='%2310201F' stroke-opacity='0.12' stroke-width='1.48' d='M52 0.74C66.4 0.74 73.48 0.74 81.11 3.15C89.4 6.17 95.83 12.6 98.85 20.89C101.26 28.52 101.26 35.6 101.26 50L101.26 52C101.26 66.4 101.26 73.48 98.85 81.11C95.83 89.4 89.4 95.83 81.11 98.85C73.48 101.26 66.4 101.26 52 101.26L50 101.26C35.6 101.26 28.52 101.26 20.89 98.85C12.6 95.83 6.17 89.4 3.15 81.11C0.74 73.48 0.74 66.4 0.74 52L0.74 50C0.74 35.6 0.74 28.52 3.15 20.89C6.17 12.6 12.6 6.17 20.89 3.15C28.52 0.74 35.6 0.74 50 0.74Z'/%3E%3C/svg%3E"); --sq-ring-leiste: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='102'%3E%3Cpath fill='none' stroke='%2310201F' stroke-opacity='0.14' stroke-width='1.26' d='M52 0.63C66.4 0.63 73.5 0.63 81.14 3.05C89.46 6.07 95.93 12.54 98.95 20.86C101.37 28.5 101.37 35.6 101.37 50L101.37 52C101.37 66.4 101.37 73.5 98.95 81.14C95.93 89.46 89.46 95.93 81.14 98.95C73.5 101.37 66.4 101.37 52 101.37L50 101.37C35.6 101.37 28.5 101.37 20.86 98.95C12.54 95.93 6.07 89.46 3.05 81.14C0.63 73.5 0.63 66.4 0.63 52L0.63 50C0.63 35.6 0.63 28.5 3.05 20.86C6.07 12.54 12.54 6.07 20.86 3.05C28.5 0.63 35.6 0.63 50 0.63Z'/%3E%3C/svg%3E"); }
 /* Ozean (Blau → Türkis, dunkel, Start für alle) */
 :root:root:root:root:not([data-look="gold"], [data-look="sport"], [data-look="lagune"], [data-look="klar"]) {
   --verlauf-a: #5294FF;
@@ -912,23 +912,29 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
 .rg-schnell .knopf { width: 100%; max-width: 440px; justify-content: center; text-decoration: none; }
 
 /* LOOK5-TEIL4-ANFANG */
-/* ========== 4. Look 5 (27.11.2026): Ecken wie bei Apple ==========
-   Devin: „Programmier die Knöpfe wie bei Apple, nicht, dass die einfach rund jede Ecke ist … anders kreisförmig“. Gemeint sind die durchgehenden Ecken
-   (Superellipse, „Squircle“): Die Rundung beginnt früher und läuft weich in die Gerade, ein Kreisbogen knickt am Übergang.
+/* ========== 4. Look 5 (27.11.2026): Ecken wie bei Apple. Seit 02.12.2026 genau die Ecke von iOS ==========
+   Devin (27.11.): „Programmier die Knöpfe wie bei Apple, nicht, dass die einfach rund jede Ecke ist … anders kreisförmig“.
+   Devin (02.12.): „Kannst du das gleiche Design bei den Ecken benutzen wie bei Apple? … Ist ja kein normaler Kreis … Wirklich genauso wie Apple G2 Design.“
+   Gemeint ist die durchgehende Ecke, die iOS zeichnet: drei Bezier-Stücke je Ecke. Die Rundung beginnt 1,5287 × Maß vor der Ecke und löst sich ohne Sprung
+   von der Geraden, ein Kreisbogen knickt am Übergang. Bis 01.12. stand hier eine Superellipse (Exponent 4) mit dem 1,6-fachen Maß.
+   Zahlen, Rechnung und Messung: D:/DK-Coach/arbeit-look5/werkzeug/stufe3 (kurve.js, pruefe-kurve.js, messe-ecke.js).
    Drei Stufen, jede für sich fertig:
    A  Jeder Browser:               normale runde Ecke mit dem Maß --e (Firefox bleibt hier).
-   B  Chrome und Edge ab 139 (PC): corner-shape: squircle. Rahmen, Schatten und Fokusrahmen folgen der Form von selbst. Die Ecke bekommt das 1,6-fache Maß,
-                                   weil eine Superellipse bei gleichem Maß eckiger wirkt als ein Kreis.
-   C  Safari (iPhone, iOS 16+):    kennt corner-shape nicht. Dieselbe Superellipse als Maske in neun Teilen (-webkit-mask-box-image, --sq-maske): Ecken fest, Kanten gedehnt,
+   B  Chrome und Edge ab 139:      corner-shape: superellipse(1.74) (--e-form) mit dem 1,5287-fachen Maß (--e-mal). Chrome kann die iOS-Kurve nicht selbst zeichnen;
+                                   das ist die Kurve, die ihr am nächsten kommt (gemessen höchstens 0,19 px daneben bei Karte und Leiste).
+                                   Rahmen, Schatten und Fokusrahmen folgen der Form von selbst.
+   C  Safari (iPhone, iOS 16+):    kennt corner-shape nicht. Die iOS-Kurve selbst als Maske in neun Teilen (-webkit-mask-box-image, --sq-maske): Ecken fest, Kanten gedehnt,
                                    passt auf jede Größe. Eine Maske schneidet alles außerhalb ab, darum:
                                    · Karten, Leiste unten, Blätter: Die Maske liegt auf einer eigenen Hintergrund-Ebene (::before). Die Karte selbst wird nie beschnitten,
                                      Fokusrahmen und alles, was aus ihr herausragt, bleiben ganz. Die Haarlinie ist eine Zeichnung in derselben Form (::after, --sq-ring-…).
                                    · Knöpfe und Eingabefelder: Maske direkt (sie haben keine freie Ebene). Kein Schatten nach außen, der Rand liegt innen (inset).
                                      Mit Tastatur-Fokus fällt die Maske weg und der normale Fokusrahmen steht außen um eine runde Ecke.
                                    · Lange Listen (Übungen, Kacheln) bleiben rund: Hunderte Masken würden ein iPhone XR beim Scrollen bremsen.
+   Kleine Teile: Passen zwei Ecken nicht nebeneinander in eine Seite, verkleinert der Browser alle vier Ecken im selben Verhältnis (bei border-radius wie bei der Maske).
+   Die Ecke wird kleiner, nie gequetscht oder abgeschnitten.
    Keine Pille und kein Kreis für Knöpfe: auch runde Symbol-Knöpfe (Schließen, Pfeile, Farbwelt) haben die Apple-Form. Rund bleiben nur Dinge, die rund sein müssen
    (Ringe, Medaillen, Haken, Punkte). Tippflächen bleiben mindestens 44 px. */
-:root:root { --e-klein: 11px; --e-feld: 13px; --e-knopf: 15px; --e-kachel: 16px; --e-karte: 22px; --e-leiste: 26px; --e-blatt: 28px; --e-mal: 1.6; }
+:root:root { --e-klein: 11px; --e-feld: 13px; --e-knopf: 15px; --e-kachel: 16px; --e-karte: 22px; --e-leiste: 26px; --e-blatt: 28px; --e-mal: 1.5287; --e-form: superellipse(1.74); }
 
 /* Maß je Gruppe */
 :root:root :is(.knopf, .fs-wahl-knopf, .st-wahl button, .schmerz-wert, .optionen span, .janein span, .raum-intro-los, .raum-weiter, .raum-pose-weiter, .raum-pr-knopf, .raum-start, .es-haken-knopf, .look-eintrag, .rg-weg-knopf, .mehr-zeile, .eb-knopf, .erklaer-knopf, .erklaer-knopf) { --e: var(--e-knopf); }
@@ -956,39 +962,47 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
 /* Runde Symbol-Knöpfe: Apple-Form statt Kreis (Stufe B und C). Stufe A lässt sie rund. */
 :root:root :is(.rund, .blatt-zu, .zu, .zu-rund, .fs-pfeil, .look-wahl, .raum-zu, .rir-i) { border-radius: 50%; }
 
-/* Stufe B: echte Apple-Ecke */
+/* Stufe B: die Kurve, die der Apple-Ecke am nächsten kommt (--e-form). Die Bedingung fragt weiter nach „squircle“: Wer das kann, kann auch superellipse(). */
 @supports (corner-shape: squircle) {
   :root:root :is(.knopf, .fs-wahl-knopf, .st-wahl button, .schmerz-wert, .optionen span, .janein span, .raum-intro-los, .raum-weiter, .raum-pose-weiter, .raum-pr-knopf, .raum-start, .es-haken-knopf, .look-eintrag, .rg-weg-knopf, .mehr-zeile, .eb-knopf, .erklaer-knopf,
     .knopf.klein, .chip, .fs-chip, .raum-pose-chip, .live-schild, .lg-tipp, .eingabe, .an-haken, .nw-wert,
     .block, .kunde, .leer, .fakten, .buehne, .rg-plan, .rg-preis-karte, .rg-kurs, .rg-gym-bild, .st-stufe, .raum-karte, .raum-intro-karte, .raum-kopf, .tm-uhr, .tm-feier, .lg, .st-figur, .update-hinweis, .erklaer-blase, .st-blase,
     .eintrag, .ueb-karte, .naechstes, .fs-kachel, .st-kachel, .st-wert, .st-zahl, .rang-kurz, .meldung, .detail, .tm-werte, .tm-frage, .tm-sum div, .tm-karte, .tm-pr, .lauf-zeile, .rg-schritte li, .rg-beispiel, .farb-eintrag, .pr-karte, .med-fach,
     .wochenleiste .wt, .woche, .mini3d, .liste-ueb details, .statistik div, .fs-wahl, .st-wahl, .rir-satz, .tm-fehler, .fs-hinweis, .netz-hinweis, .toast, .look-schild, .raum-meldung, .raum-status-werte div, .live-plan, .rang-leiter li, .rm-pfad li.jetzt,
-    .es-liste li, .es-weg, .es-lm, .es-ampel-gruppe, .es-scan, .es-foto-bild, .gs-zeile, .gs-wert, .af-fehler, .af-wichtig, .devin-foto, .rg-weg-knopf img, nav.leiste, nav.leiste button) { border-radius: calc(var(--e) * var(--e-mal)); corner-shape: squircle; }
-  :root:root .blatt { border-radius: calc(var(--e) * var(--e-mal)) calc(var(--e) * var(--e-mal)) 0 0; corner-shape: squircle; }
+    .es-liste li, .es-weg, .es-lm, .es-ampel-gruppe, .es-scan, .es-foto-bild, .gs-zeile, .gs-wert, .af-fehler, .af-wichtig, .devin-foto, .rg-weg-knopf img, nav.leiste, nav.leiste button) { border-radius: calc(var(--e) * var(--e-mal)); corner-shape: var(--e-form); }
+  :root:root .blatt { border-radius: calc(var(--e) * var(--e-mal)) calc(var(--e) * var(--e-mal)) 0 0; corner-shape: var(--e-form); }
   :root:root .block.heute .ueb-karte { border-radius: 0; }
-  :root:root :is(.rund, .blatt-zu, .zu, .zu-rund, .fs-pfeil, .look-wahl, .raum-zu, .rir-i) { border-radius: 50%; corner-shape: squircle; }
-  :root:root :is(.dk-rahmen, .kg-licht, .sp-licht, .sp-rand) { corner-shape: squircle; }   /* Licht und Welle im Knopf haben dieselbe Form */
+  :root:root :is(.rund, .blatt-zu, .zu, .zu-rund, .fs-pfeil, .look-wahl, .raum-zu, .rir-i) { border-radius: 50%; corner-shape: var(--e-form); }
+  :root:root :is(.dk-rahmen, .kg-licht, .sp-licht, .sp-rand) { corner-shape: var(--e-form); }   /* Licht und Welle im Knopf haben dieselbe Form */
+  /* Training („Als Nächstes“, Timer-Blatt): Diese Teile stehen weiter unten in eigenen Blöcken und schreiben dort „corner-shape: squircle“ fest hin.
+     Damit sie dieselbe Kurve haben wie alles andere, gilt hier für sie --e-form (ein :root mehr = schwerer als ihre eigene Regel). Maß und Radius bleiben ihre.
+     Steht dort einmal „corner-shape: var(--e-form, squircle)“, kann diese Regel weg. */
+  :root:root:root :is(.tm-als, .tm-geteilt .tm-unten),
+  :root:root:root .tm-als.tm-als .tm-als-bild.tm-als-bild, :root:root:root .tm-als.tm-als .tm-als-knopf.tm-als-knopf, :root:root:root .tm-als.tm-als .tm-tausch .knopf.knopf { corner-shape: var(--e-form); }
 }
 
-/* Stufe C: Safari. Dieselbe Form als Maske. */
+/* Stufe C: Safari. Die Apple-Kurve selbst als Maske. */
 @supports (not (corner-shape: squircle)) and (-webkit-mask-box-image: none) {
   /* Karten: Fläche und Haarlinie auf eigenen Ebenen in der Apple-Form, die Karte selbst bleibt unbeschnitten.
-     Sicherheitsnetz: Die Ebenen haben zusätzlich eine kleine runde Ecke (0,8 × Maß). Sie liegt außerhalb der Apple-Form und ändert nichts, solange die Maske wirkt.
-     Nimmt ein Safari die Maske nicht an, bleibt so eine normale runde Ecke statt einer eckigen Fläche. */
+     Sicherheitsnetz: Die Ebenen haben zusätzlich eine runde Ecke (0,96 × Maß). Sie liegt überall knapp außerhalb der Apple-Form (mindestens 0,013 × Maß) und ändert
+     nichts, solange die Maske wirkt. Nimmt ein Safari die Maske nicht an, bleibt so eine normale runde Ecke statt einer eckigen Fläche.
+     0,96 statt früher 0,8: Die Apple-Kurve schneidet in der Ecke tiefer als die frühere Superellipse. Mit 0,96 liegt die runde Ecke nah an ihr; fällt die Maske
+     einmal aus, sieht die Ecke fast gleich aus. */
   :root:root .block { position: relative; isolation: isolate; background: none; border-color: transparent; }
-  :root:root .block::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: calc(var(--e) * .8); background: var(--block-grund, var(--karte)); -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; }
+  :root:root .block::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: calc(var(--e) * .96); background: var(--block-grund, var(--karte)); -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; }
   :root:root .block::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border: 1px solid transparent; border-image: var(--sq-ring-karte) 50 / calc(var(--e) * var(--e-mal)) stretch; }
   /* Leiste unten: dicht statt weichgezeichnet (eine Maske und Weichzeichnen zusammen sind in Safari nicht sicher) */
   :root:root nav.leiste { isolation: isolate; background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  :root:root nav.leiste::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: calc(var(--e) * .8); background: var(--blatt); -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; }
+  :root:root nav.leiste::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: calc(var(--e) * .96); background: var(--blatt); -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; }
   :root:root nav.leiste::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border: 1px solid transparent; border-image: var(--sq-ring-leiste) 50 / calc(var(--e) * var(--e-mal)) stretch; }
   /* Blatt von unten: nur die oberen Ecken */
   :root:root .blatt { background: none; box-shadow: none; }
-  :root:root .blatt::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: calc(var(--e) * .8) calc(var(--e) * .8) 0 0; background: var(--blatt); -webkit-mask-box-image: var(--sq-maske-oben) 50 / calc(var(--e) * var(--e-mal)) stretch; }
-  /* Knöpfe: Maske direkt. Die runde Ecke darunter ist etwas kleiner als die Maske, damit die Maske die Form bestimmt. Kein Schatten nach außen. */
+  :root:root .blatt::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: calc(var(--e) * .96) calc(var(--e) * .96) 0 0; background: var(--blatt); -webkit-mask-box-image: var(--sq-maske-oben) 50 / calc(var(--e) * var(--e-mal)) stretch; }
+  /* Knöpfe: Maske direkt. Die runde Ecke darunter hat das Maß selbst (die Regel der Stufe A wiegt schwerer als diese und galt hier schon immer): Ein Kreis mit dem Maß
+     liegt bis auf 0,03 px außerhalb der Apple-Kurve, die Maske bestimmt also die Form; ein Rahmen wird höchstens 0,2 px schmaler. Kein Schatten nach außen. */
   :root:root :is(.knopf, .fs-wahl-knopf, .schmerz-wert, .raum-intro-los, .raum-weiter, .raum-pose-weiter, .raum-start, .es-haken-knopf), :root:root .st-wahl button {
-    -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; border-radius: calc(var(--e) * .8); box-shadow: none; }
-  :root:root .optionen span, :root:root .janein span { -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; border-radius: calc(var(--e) * .8); }
+    -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; border-radius: var(--e); box-shadow: none; }
+  :root:root .optionen span, :root:root .janein span { -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; border-radius: var(--e); }
   :root:root :is(.knopf, .fs-wahl-knopf, .st-wahl button, .schmerz-wert, .raum-intro-los, .raum-weiter, .raum-pose-weiter, .raum-start, .es-haken-knopf):focus-visible { -webkit-mask-box-image: none; border-radius: var(--e); }
   :root:root :is(.optionen, .janein) input:focus-visible + span { -webkit-mask-box-image: none; border-radius: var(--e); }
   /* Rand von Auswahl-Knöpfen: innen statt als Rahmen (ein Rahmen franst an der Maske aus).
@@ -996,7 +1010,7 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
   :root:root .optionen span, :root:root .janein span, :root:root .blatt .optionen span { border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--feld-rand); }
   :root:root .optionen input:checked + span, :root:root .janein input:checked + span, :root:root .blatt .optionen input:checked + span { box-shadow: none; }
   /* Eingabefelder: Maske direkt, Rand und Fokus innen */
-  :root:root .eingabe, :root:root .blatt .eingabe { -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; border-radius: calc(var(--e) * .8); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--feld-rand); }
+  :root:root .eingabe, :root:root .blatt .eingabe { -webkit-mask-box-image: var(--sq-maske) 50 / calc(var(--e) * var(--e-mal)) stretch; border-radius: var(--e); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--feld-rand); }
   :root:root .eingabe:focus, :root:root .blatt .eingabe:focus { border-color: transparent; box-shadow: inset 0 0 0 2.5px var(--fokus); }
   :root:root .eingabe[aria-invalid="true"] { border-color: transparent; box-shadow: inset 0 0 0 2.5px var(--stopp); }
   :root:root .eingabe:disabled { box-shadow: none; }
