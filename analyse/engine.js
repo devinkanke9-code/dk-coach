@@ -368,6 +368,9 @@
   // Rumpfübungen ohne Gerät bleiben erlaubt, dafür gibt es kaum Maschinen.
   var MASCHINE = ['maschine', 'kabel', 'smith'];
   function nurMaschinen(k) { return k.geraete === 'maschinen' && (k.ort === 'gym' || k.ort === 'beides'); }
+  // Vorlage „Bodybuilding · freie Gewichte“ (02.12.2026): keine Maschine, kein Kabelzug, keine Multipresse; Hanteln, Bank, Stange und Körpergewicht bleiben
+  function nurFrei(k) { return k.geraete === 'frei' && (k.ort === 'gym' || k.ort === 'beides'); }
+  function geraetUebung(ex) { return arr(ex.ausruestung).some(function (x) { return MASCHINE.indexOf(x) >= 0; }); }
   function maschinenUebung(ex) {
     var a = arr(ex.ausruestung);
     function an(x) { return MASCHINE.indexOf(x) >= 0; }
@@ -381,6 +384,7 @@
     if (ex.level_min > ctx.level) gruende.push('Level');
     if (!arr(ex.ausruestung).every(function (a) { return ctx.ausruestung[a]; })) gruende.push('Ausrüstung');
     if (nurMaschinen(ctx.kunde) && !maschinenUebung(ex)) gruende.push('Nur Maschinen');
+    if (nurFrei(ctx.kunde) && geraetUebung(ex)) gruende.push('Nur freie Gewichte');
     var ort = ctx.kunde.ort === 'beides' ? ['zuhause', 'gym'] : [ctx.kunde.ort];
     if (ex.ort && !ort.some(function (o) { return arr(ex.ort).indexOf(o) >= 0; })) gruende.push('Ort');
     GELENKE.forEach(function (g) {
@@ -1561,7 +1565,7 @@
       bestleistung_min_wdh: bestleistungMinWdh(W, k, grenzen, gruppen, scr),
       kunde: { name: k.name, alter: k.alter, geschlecht: k.geschlecht, ziel: k.ziel, level: k.level,
         level_name: LEVEL_NAME[k.level], tage: k.tage, minuten: k.minuten, ort: k.ort, beschwerden: k.beschwerden,
-        geraete: nurMaschinen(k) ? 'maschinen' : 'alle' },
+        geraete: nurMaschinen(k) ? 'maschinen' : nurFrei(k) ? 'frei' : 'alle' },
       screening: scr,
       zielgruppen: gruppen.map(function (z) { return { id: z.id, name: z.name }; }),
       beschwerde_arten: grenzen.arten,

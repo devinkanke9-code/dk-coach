@@ -370,6 +370,7 @@
     return undefined;
   }
   // wissen = { abschnitte (Anamnese), screening (Fragen), zielgruppen (ids) }
+  var VORLAGEN_KUNDE = { bb_maschinen: 'maschinen', bb_frei: 'frei', bb_gemischt: 'alle' };   // Plan aus Vorlage (02.12.2026): Vorlage → Geräte im Gym
   function analyseUebernehmen(k, antwort, wissen) {
     var r = { felder: 0, gesundheit: 0, strenger: 0 };
     var a = (antwort && antwort.a) || {}, s = (antwort && antwort.s) || {}, hat = Object.prototype.hasOwnProperty;
@@ -403,6 +404,11 @@
       if (bekannt.indexOf(id) >= 0 && [].concat(k.zielgruppen || []).indexOf(id) < 0) k.zielgruppen = [].concat(k.zielgruppen || [], [id]);
     });
     r.offen = checkOffen(k, wissen.screening);
+    // Plan aus Vorlage (02.12.2026): Die App schickt die gewählte Vorlage mit. Gemerkt wird sie beim Kunden (vorlage_kunde), die Geräte nur, wenn Devin noch keine eingetragen hat.
+    if (v11 && hat.call(VORLAGEN_KUNDE, a.vorlage)) {
+      k.vorlage_kunde = a.vorlage; r.felder++;
+      if (!k.geraete && k.ort !== 'zuhause') k.geraete = VORLAGEN_KUNDE[a.vorlage];
+    }
     if (v11) {
       // Grunddaten vollständig: ab jetzt ändert sie keine Nachricht mehr (wie bei allem, was Devin selbst einträgt)
       if (grundFrei && GRUND.every(function (id) { return k[id] != null && k[id] !== ''; })) delete k.grunddaten_offen;

@@ -993,6 +993,7 @@ function startseite() {
           h('p', { class: 'rg-bock', text: START_SATZ })),
         wartelisteBlock(),
         h('div', { class: 'rg-aktionen' }, analyseKnopf(voll ? 'zweit rg-gross' : 'rg-gross'), beispielKnopf('zweit rg-gross', 'Beispieltraining ansehen')),
+        h('p', { class: 'rg-vorlage' }, h('a', { class: 'knopf text', href: 'analyse/?vorlage', text: 'Oder: Plan aus Vorlage wählen' })),   // Plan aus Vorlage (02.12.2026)
         h('p', { class: 'rg-preis' }, 'Unverbindlich: Die kurze Analyse ist keine Buchung und kostet nichts. ', rundeZeile('rg-inline')),
         S.codeLink || S.codeFehler || S.codeOffen ? codeZugang() : null),   // Code-Leiste oben nur noch für den, der über einen kurzen Link kommt; sonst unten bei „Du hast schon einen Plan?“
       h('figure', { class: 'rg-held-figur' }, standBild('held', 'Die 3D-Figur aus DK Coach beim Split Squat, dem Ausfallschritt im Stand', 960, 1200, true))),
@@ -1619,6 +1620,7 @@ function ansichtHeute() {
   if (istBeispiel) teile.push(h('section', { class: 'rg-beispiel', 'aria-label': 'Beispielstatus' },
     h('p', null, h('b', { text: 'Beispiel mit erfundenen Daten. ' }), 'Probier alles aus. Was du hier trainierst, landet nicht in deinem Verlauf.'),
     h('div', { class: 'rg-aktionen' }, eigenerPlanKnopf('knopf haupt klein'),
+      echterPlanId() ? null : h('a', { class: 'knopf klein', href: 'analyse/?vorlage', text: 'Plan aus Vorlage' }),   // Plan aus Vorlage (02.12.2026)
       h('button', { class: 'knopf text klein', type: 'button', onclick: beispielEnde, text: 'Beispiel beenden' }))));
   // Kunden-Test 23.11.2026: Die Code-Karte mitten im Beispiel verwirrte Neue („ich hab doch gar keinen Code“). Wer später Devins Code bekommt, findet sie unter Infos und auf der Startseite.
   const ko = aktivesKonto();

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-R5iDOSeH731keE2u5EsbIg+6mSrbE5sxHAMpt7QkzTU=' 'sha256-9EI/WZt7W3tymQGyq15IrSQDpcg/8yyXTC1Vkxa8VaE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-R5iDOSeH731keE2u5EsbIg+6mSrbE5sxHAMpt7QkzTU=' 'sha256-AZa9tvqDRzzuDwaY6ADuJIHKpJMCD4TABFt5WxX47yI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kurze Analyse · Devin Kanke Coach</title>
 <!-- Nie in einer fremden Seite (13.11.2026, wie app.js): In einem Rahmen (iframe) bleibt die Seite unsichtbar, das Skript unten startet nicht. frame-ancestors geht per <meta> nicht. -->
@@ -174,6 +174,14 @@ nav.leiste button { font-size: 13px; letter-spacing: 0; }
 .fuss .af-ueberspringen { margin-left: auto; }
 .fuss .af-ueberspringen + .knopf.haupt { margin-left: 0; }
 .eingabe[aria-invalid="true"] { border-color: var(--stopp); box-shadow: 0 0 0 1px var(--stopp); }
+/* Plan aus Vorlage (02.12.2026) */
+.vorlagen { display: grid; gap: 10px; margin: 16px 0; }
+.vorlage { display: grid; gap: 4px; width: 100%; min-height: 64px; padding: 14px 16px; text-align: left; border: 1.5px solid var(--feld-rand, rgba(255,255,255,.18)); border-radius: 16px; background: var(--karte); color: var(--text); font: inherit; cursor: pointer; }
+.vorlage b { font-size: 16px; }
+.vorlage span { font-size: 14px; color: var(--text2); line-height: 1.4; }
+.vorlage.an { border-color: var(--akzent); box-shadow: inset 0 0 0 1.5px var(--akzent); }
+.vorlage.bald { opacity: .55; cursor: default; }
+.vorlage:focus-visible { outline: 2px solid var(--fokus, var(--akzent)); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -203,6 +211,18 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
   // Neuer Einstieg (27.11.2026): /analyse/ ist die kurze Coaching-Anfrage. Die ausführliche Analyse mit Gesundheits-Check ist das Onboarding nach dem ersten Kontakt,
   // Devin schickt dafür den Link mit ?onboarding (Trainer-Seite: Analyse-Link kopieren).
   var ONBOARDING = /(^|&)onboarding(=|&|$)/.test(location.search.slice(1));
+  // Plan aus Vorlage (Kundenfeedback 02.12.2026, Devins Wahl „Wahl in App, Plan von dir“): analyse/?vorlage zeigt zuerst die Vorlagen, danach nur Tage, Zeit, Erfahrung,
+  // den Gesundheits-Check und die Einwilligung. Abgeschickt wird wie jede Analyse; Devins Trainer-Seite baut daraus den Plan und schickt Link und Code wie immer.
+  var VORLAGE_LINK = /(^|&)vorlage(=|&|$)/.test(location.search.slice(1));
+  if (VORLAGE_LINK) ONBOARDING = true;
+  var VORLAGEN = [
+    { id: 'bb_maschinen', name: 'Bodybuilding · Maschinen', text: 'Muskeln aufbauen an geführten Maschinen und am Kabelzug. Leicht zu lernen und sicher, gut für den Start.', geraete: 'maschinen' },
+    { id: 'bb_frei', name: 'Bodybuilding · freie Gewichte', text: 'Muskeln aufbauen mit Lang- und Kurzhanteln. Mehr Technik und Stabilität, gut mit etwas Erfahrung.', geraete: 'frei' },
+    { id: 'bb_gemischt', name: 'Bodybuilding · gemischt', text: 'Grundübungen mit Hanteln, dazu Maschinen und Kabelzug. Das Beste aus beidem.', geraete: 'alle' },
+    { id: 'athletik', name: 'Athletik und Explosivität', bald: true },
+    { id: 'beweglichkeit', name: 'Beweglichkeit', bald: true },
+    { id: 'ausdauer', name: 'Ausdauer', bald: true }];
+  var VORLAGE_FRAGEN = ['tage', 'dauer', 'erfahrung'];
   if (!ONBOARDING) {
     if (window.DKAnfrage) window.DKAnfrage.start({ inhalt: document.getElementById('inhalt'), zu: document.getElementById('zu'), anfrage: ANFRAGE || {}, abo: ABO, rechtliches: RECHTLICHES, empfaenger: EMPFAENGER, marke: MARKE, altKey: SPEICHER });
     else document.getElementById('inhalt').textContent = 'Die Seite konnte nicht laden. Bitte lade sie neu.';
@@ -220,7 +240,10 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
     if (S.gesendet && S.t && Date.now() - S.t > 30 * 864e5) { localStorage.removeItem(SPEICHER); S.g = {}; S.a = {}; S.s = {}; S.k = {}; S.e = {}; S.t = null; S.gesendet = false; S.schritt = 0; S.weg = null; S.mail2 = ''; }   // 30 Tage nach dem Senden: Antworten weg vom Handy (19.11.2026)
   } catch (e) {}
   function speichern() { try { localStorage.setItem(SPEICHER, JSON.stringify({ v: 11, g: S.g, a: S.a, s: S.s, k: S.k, e: S.e, t: S.t, schritt: S.schritt, gesendet: S.gesendet, weg: S.weg || null, m2: S.mail2 || '' })); } catch (e) {} }
-  function aendern() { S.t = null; S.gesendet = false; speichern(); }   // neue Antwort = neue Analyse (gleiche Zeit nur für dieselben Antworten, so erkennt Devins Seite doppelt Geschicktes)
+  function aendern() { S.t = null; S.gesendet = false; speichern(); }
+  function vorlageVon(id) { return VORLAGEN.filter(function (v) { return v.id === id && !v.bald; })[0] || null; }
+  function vorlageAktiv() { return VORLAGE_LINK && !!vorlageVon(S.a.vorlage); }
+  function vorlageSetzen(v) { S.a.vorlage = v.id; S.a.geraete = v.geraete; S.a.ziele = ['muskelaufbau']; S.a.ort = 'gym'; aendern(); }   // neue Antwort = neue Analyse (gleiche Zeit nur für dieselben Antworten, so erkennt Devins Seite doppelt Geschicktes)
 
   function h(tag, attr) {
     var el = document.createElement(tag);
@@ -288,10 +311,11 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
   /* ---------- Schritte: Über dich, 10 Fragen, Gesundheits-Check in Gruppen, Einwilligung, Abschicken ---------- */
   function schritte() {
     var l = [{ art: 'bogen', titel: BOGEN.titel || 'Über dich' }];
-    FRAGEN.forEach(function (q) { if (ZUSAMMEN && q === BESCHWERDE_Q) return; l.push({ art: 'frage', titel: q.titel || q.frage, q: q }); });   // Verletzungen: im Check (27.11.2026)
+    var kurz = vorlageAktiv();   // Plan aus Vorlage: Ziel, Ort und Geräte stehen schon fest
+    FRAGEN.forEach(function (q) { if (ZUSAMMEN && q === BESCHWERDE_Q) return; if (kurz && VORLAGE_FRAGEN.indexOf(q.id) < 0) return; l.push({ art: 'frage', titel: q.titel || q.frage, q: q }); });   // Verletzungen: im Check (27.11.2026)
     if (KURZ.some(kurzAktiv)) l.push({ art: 'check', titel: CHECK.titel || 'Gesundheits-Check' });   // Kurz-Check (23.11.2026): eine Seite statt vier
-    if (ESSEN && essenAktiv()) l.push({ art: 'frage', titel: ESSEN.titel, q: ESSEN });   // Ernährungs-Check (23.11.2026): eine Seite vor „Deine Nährwerte“, nicht bei Essstörung
-    if (NW) l.push({ art: 'naehrwerte', titel: NW.titel });   // Deine Nährwerte (07.11.2026): nach dem Check, er entscheidet, ob es Zahlen gibt
+    if (!kurz && ESSEN && essenAktiv()) l.push({ art: 'frage', titel: ESSEN.titel, q: ESSEN });   // Ernährungs-Check (23.11.2026): eine Seite vor „Deine Nährwerte“, nicht bei Essstörung
+    if (!kurz && NW) l.push({ art: 'naehrwerte', titel: NW.titel });   // Deine Nährwerte (07.11.2026): nach dem Check, er entscheidet, ob es Zahlen gibt
     l.push({ art: 'einwilligung', titel: EW.titel || 'Einwilligung' });
     l.push({ art: 'senden', titel: 'Abschicken' });
     return l;
@@ -438,6 +462,7 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
   function start() {
     var angefangen = S.schritt > 0 || [S.g, S.a, S.s].some(function (o) { return Object.keys(o).some(function (k) { return !leer(o[k]); }); });
     var weiter = angefangen && S.schritt > 0 && S.schritt <= schritte().length;
+    if (VORLAGE_LINK) return vorlageStart(angefangen, weiter);
     // 100-Kunden-Test (22.11.2026): ehrliche Zahl der Schritte und Dauer (vorher „10 Fragen“ und „25 Minuten“), Eltern-Hinweis gleich am Anfang, Knöpfe vor dem Angebot (kleine Handys)
     return [h('section', { class: 'block start' },
       h('img', { class: 'logo', src: '../icon.svg', alt: '' }),
@@ -448,6 +473,25 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
       h('p', { class: 'leise klein', text: 'Deine Antworten bleiben auf diesem Handy, bis du sie selbst an Devin schickst. „Neu anfangen“ löscht sie hier.' }),   // Datensparsam (24.11.2026)
       h('button', { class: 'knopf haupt', type: 'button', onclick: function () { geh(weiter ? S.schritt : 1); }, text: weiter ? 'Weitermachen' : 'Los geht\'s' }),
       angefangen ? h('button', { class: 'knopf text', type: 'button', onclick: function () { S.g = {}; S.a = {}; S.s = {}; S.k = {}; S.e = {}; S.t = null; S.gesendet = false; S.gemahnt = {}; S.weg = null; S.mail2 = ''; geh(1); }, text: 'Neu anfangen' }) : null,
+      ABO ? aboPreis() : null),
+      rechtliches()];
+  }
+  // Plan aus Vorlage: Startseite mit den Vorlagen (eine antippen), dann weiter zu den kurzen Fragen
+  function vorlageStart(angefangen, weiter) {
+    var gewaehlt = vorlageVon(S.a.vorlage);
+    return [h('section', { class: 'block start' },
+      h('img', { class: 'logo', src: '../icon.svg', alt: '' }),
+      h('h1', { text: 'Plan aus Vorlage' }),
+      h('p', { class: 'leise', text: 'Such dir aus, wie du trainieren willst. Danach kommen ein paar kurze Fragen und der Gesundheits-Check. Devin baut daraus deinen Plan und schickt dir Link und Code.' }),
+      h('div', { class: 'vorlagen', role: 'group', 'aria-label': 'Vorlagen' }, VORLAGEN.map(function (v) {
+        var an = !!gewaehlt && gewaehlt.id === v.id;
+        return h('button', { type: 'button', class: 'vorlage' + (an ? ' an' : '') + (v.bald ? ' bald' : ''), disabled: !!v.bald, 'aria-pressed': v.bald ? null : String(an),
+          onclick: function () { vorlageSetzen(v); zeichne(true); } },
+          h('b', { text: v.name }), h('span', { text: v.bald ? 'Kommt bald' : v.text }));
+      })),
+      h('p', { class: 'leise klein', text: 'Ab 14 Jahren, unter 18 mit Einwilligung deiner Eltern. Bist du unter 18 oder hast du Beschwerden, baut Devin deinen Plan persönlich mit dir.' }),
+      h('button', { class: 'knopf haupt', type: 'button', disabled: !gewaehlt, onclick: function () { geh(weiter ? S.schritt : 1); }, text: gewaehlt ? (weiter ? 'Weitermachen' : 'Weiter mit dieser Vorlage') : 'Wähl zuerst eine Vorlage' }),
+      angefangen ? h('button', { class: 'knopf text', type: 'button', onclick: function () { S.g = {}; S.a = {}; S.s = {}; S.k = {}; S.e = {}; S.t = null; S.gesendet = false; S.gemahnt = {}; S.weg = null; S.mail2 = ''; speichern(); zeichne(); }, text: 'Neu anfangen' }) : null,
       ABO ? aboPreis() : null),
       rechtliches()];
   }
@@ -715,6 +759,7 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
         if (f.id === 'ausruestung' && S.a.ort === 'gym') a.ausruestung = gymGeraete(f);
       });
     });
+    if (vorlageAktiv()) { a.vorlage = S.a.vorlage; a.geraete = S.a.geraete; }   // Plan aus Vorlage (02.12.2026)
     return a;
   }
   function daten() {
