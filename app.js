@@ -1676,7 +1676,7 @@ function offenesTraining(p) {
   if (!LAUF || LAUF.phase === 'fertig' || LAUF.plan !== p.id) return null;
   const erfasst = LAUF.uebungen.reduce((s, u) => s + u.log.length, 0), gesamt = LAUF.uebungen.reduce((s, u) => s + u.saetze, 0);
   const min = Math.max(1, Math.round((Date.now() - LAUF.start) / 60000)), planMin = (p.t[LAUF.tagNr - 1] || {}).m;
-  const beenden = h('button', { class: 'knopf text', type: 'button', text: 'Einheit beenden', onclick: (e) => {
+  const beenden = h('button', { class: 'knopf stopp', type: 'button', text: 'Einheit beenden', onclick: (e) => {   // rot (02.12.2026)
     const b = e.currentTarget;
     if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich beenden? Nochmal tippen'; return; }
     laufBeenden('abgebrochen');
@@ -3159,12 +3159,15 @@ function timerZeigen() {
   el.classList.toggle('tm-geteilt', !!fig); el.classList.toggle('voll', !!fig && TM.blatt === 'voll'); el.classList.toggle('mini', !!fig && TM.blatt === 'mini');
   let scroller = el;
   if (fig) {
-    const { kern, mehr } = geteiltOrdnen(teile), mehrEl = h('div', { class: 'tm-mehr' }, h('div', { class: 'tm-in' }, mehr));
+    const { kern, mehr, frage } = geteiltOrdnen(teile), mehrEl = h('div', { class: 'tm-mehr' }, h('div', { class: 'tm-in' }, mehr));
     const unten = h('div', { class: 'tm-unten' }, blattGriff(), kern, mehrEl, h('i', { class: 'tm-sicher', 'aria-hidden': 'true' }));
     unten.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input, textarea') && TM.blatt !== 'voll') blattSetzen('voll'); });   // Tastatur: Blatt ganz hoch, die Felder bleiben sichtbar
     blattZiehen(unten);
     el.append(h('div', { class: 'tm-figur' }, h('div', { class: 'tm-figur-kopf' }, h('small', { text: fig.naechste ? 'Als Nächstes' : 'Jetzt' }), h('b', { text: fig.u.name })),
-      h('button', { class: 'tm-figur-zu', type: 'button', 'aria-label': 'Training ausblenden. Es läuft weiter, Fortsetzen steht auf Heute.', onclick: trainingAusblenden, text: 'Ausblenden' }), trainingsBuehne(fig.u)), unten);
+      h('div', { class: 'tm-figur-rechts' },
+        h('button', { class: 'tm-figur-zu', type: 'button', 'aria-label': 'Training ausblenden. Es läuft weiter, Fortsetzen steht auf Heute.', onclick: trainingAusblenden, text: 'Ausblenden' }),
+        h('button', { class: 'tm-figur-stopp', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen, text: 'Beenden' })), trainingsBuehne(fig.u)), unten);
+    if (frage) { el.append(h('div', { class: 'tm-frage-schicht' }, frage)); const w = frage.querySelector('button'); if (w) setTimeout(() => { try { w.focus({ preventScroll: true }); } catch (e) { /* egal */ } }, 0); }
     scroller = mehrEl;
     blattLegen(neueStelle && TM.blattY == null ? 'sofort' : 'weich');
     if (TM.buehne) TM.buehne.ruhe(TM.blatt === 'voll');
@@ -3202,12 +3205,13 @@ function geteiltOrdnen(teile) {
   const liste = [].concat(teile).flat(Infinity).filter(Boolean), figurEl = TM.buehne && TM.buehne.el;
   const raus = (test) => { const i = liste.findIndex((x) => x.nodeType === 1 && test(x)); return i >= 0 ? liste.splice(i, 1)[0] : null; };
   if (figurEl) raus((x) => x === figurEl);
+  const frage = raus((x) => x.classList.contains('tm-frage'));   // „Training jetzt beenden?“ liegt als Schicht obendrauf, nicht unten im Blatt (02.12.2026)
   const uhr = raus((x) => x.classList.contains('tm-ring') || x.classList.contains('tm-satzuhr'));
   const aktion = raus((x) => x.classList.contains('tm-aktion'));
   const knopf = aktion ? aktion.querySelector('.tm-speichern') : raus((x) => x.classList.contains('tm-gross'));
   if (aktion && knopf) knopf.remove();
   const reihe = h('div', { class: 'tm-reihe' + (uhr ? '' : ' ohne-uhr') }, uhr, knopf);
-  return { kern: h('div', { class: 'tm-kern' }, reihe, kernZeile(), aktion), mehr: liste };
+  return { kern: h('div', { class: 'tm-kern' }, reihe, kernZeile(), aktion), mehr: liste, frage };
 }
 // Die eine Zeile unter Uhr und Knopf: wie viele Sätze noch (Devin). Antippen = Blatt hoch (dort korrigieren, Tipps)
 function kernZeile() {
@@ -3225,6 +3229,13 @@ function kernZeile() {
 }
 const BLATT_TEXT = { mini: 'Timer größer', teil: 'Alles anzeigen', voll: 'Timer kleiner, Übung zeigen' };
 // Blatt auf groß, mittel oder klein (voll, teil, mini). true/false wie früher = voll/teil
+// Roter Knopf „Beenden“ (02.12.2026): erst die kurze Frage, dann laufBeenden('abgebrochen'); die fertigen Sätze bleiben gespeichert
+function tmBeendenFragen() {
+  if (!LAUF || LAUF.phase === 'fertig') return;
+  TM.frage = true; timerZeigen();
+  const x = TM.el && TM.el.querySelector('.tm-frage');
+  if (x && !x.closest('.tm-frage-schicht')) { const sc = TM.gym && x.closest('.raum-inhalt'); if (sc) sc.scrollTop += x.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; else x.scrollIntoView({ block: 'center' }); }
+}
 function blattSetzen(z) {
   if (z === true) z = 'voll'; else if (z === false || !BLATT_TEXT[z]) z = 'teil';
   TM.blatt = z;
@@ -3315,7 +3326,8 @@ function timerLaeuft() {
   const fort = []; for (let i = 0; i < gesamt; i++) fort.push(h('i', { class: i < erledigt ? 'an' : (i === erledigt && !pause && !letzter ? 'jetzt' : null) }));
   const teile = [
     h('div', { class: 'tm-kopf' }, h('div', { class: 'marke', text: 'Training ' + LAUF.tagNr + ' · ' + LAUF.tagName }), h('div', { class: 'tm-gesamt' }, h('span', { id: 'tm-gesamt', text: mmss((Date.now() - LAUF.start) / 1000) })),
-      TM.gym ? null : h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': 'Training ausblenden. Es läuft weiter, Fortsetzen steht auf Heute.', onclick: trainingAusblenden, text: 'Ausblenden' })),
+      TM.gym ? null : h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': 'Training ausblenden. Es läuft weiter, Fortsetzen steht auf Heute.', onclick: trainingAusblenden, text: 'Ausblenden' }),
+      TM.gym ? null : h('button', { class: 'knopf stopp klein tm-stopp', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen, text: 'Beenden' })),
     h('div', { class: 'tm-fort', 'aria-label': erledigt + ' von ' + gesamt + ' Sätzen' }, fort)
   ];
   teile.push(schrittLeiste());
@@ -3411,8 +3423,8 @@ function timerLaeuft() {
   }
   if (TM.frage) teile.push(h('div', { class: 'tm-frage' }, h('p', { text: 'Training jetzt beenden? Die fertigen Sätze bleiben gespeichert.' }),
     h('div', { class: 'tm-zwei' }, h('button', { class: 'knopf', type: 'button', onclick: () => { TM.frage = false; timerZeigen(); }, text: 'Weitermachen' }),
-      h('button', { class: 'knopf', type: 'button', style: 'border-color:var(--stopp);color:var(--stopp)', onclick: () => laufBeenden('abgebrochen'), text: 'Beenden' }))));
-  else teile.push(h('button', { class: 'knopf text tm-ende', type: 'button', onclick: () => { TM.frage = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-frage'), sc = x && TM.gym && x.closest('.raum-inhalt'); if (sc) sc.scrollTop += x.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; else if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Training vorzeitig beenden' }));
+      h('button', { class: 'knopf stopp', type: 'button', onclick: () => laufBeenden('abgebrochen'), text: 'Beenden' }))));
+  else teile.push(h('button', { class: 'knopf stopp tm-ende', type: 'button', onclick: () => { TM.frage = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-frage'), sc = x && TM.gym && x.closest('.raum-inhalt'); if (sc) sc.scrollTop += x.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; else if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Training vorzeitig beenden' }));
   teile.push(Schutz.trainingKnopf(schutzOpt()));   // A-Lizenz (B37): Erste Hilfe auch mitten im Training
   return teile;
 }

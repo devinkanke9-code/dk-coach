@@ -1169,3 +1169,21 @@ body:has(.tm) .toast { z-index: 60; }
 :root:root .tour-punkte i { width: 7px; height: 7px; border-radius: 50%; background: var(--text2); opacity: .45; }
 :root:root .tour-punkte i.an { background: var(--akzent); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { :root:root .tour-licht, :root:root .heute-mehr > summary::after { transition: none; } }
+
+/* ---------- Training beenden, groß und rot (Kundenwunsch 02.12.2026) ---------- */
+:root:root { --stopp-voll: #C62F28; }
+:root:root .knopf.stopp { background: var(--stopp-voll); border-color: var(--stopp-voll); color: #fff; }
+:root:root .knopf.stopp:hover { filter: brightness(1.08); }
+:root:root .knopf.stopp:focus-visible { outline: 2px solid var(--fokus, #fff); outline-offset: 2px; }
+:root:root .tm-ende.stopp { width: 100%; min-height: 52px; font-weight: 700; }
+:root:root .tm-stopp { flex: 0 0 auto; margin-left: 8px; }
+:root:root .tm-figur-rechts { position: absolute; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
+:root:root .tm-geteilt .tm-figur-rechts .tm-figur-zu { position: static; }
+:root:root .tm-figur-stopp { min-height: 44px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--stopp-voll); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+:root:root .tm-figur-stopp:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:root:root .tm-figur-kopf { max-width: calc(100% - 220px); }
+@media (max-width: 379px) { :root:root .tm-figur-kopf { top: calc(env(safe-area-inset-top, 0px) + 62px); max-width: calc(100% - 24px); } }
+:root:root .tm-geteilt .tm-figur:has(.buehne.erklaert) .tm-figur-rechts { display: none; }
+:root:root .tm-frage-schicht { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .55); }
+:root:root .tm-frage-schicht .tm-frage { width: min(100%, 420px); margin: 0; padding: 20px; border-radius: 20px; background: var(--tm-grund, var(--seite)); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+:root:root .tm-frage-schicht .tm-frage p { margin: 0 0 14px; font-size: 17px; line-height: 1.4; }
