@@ -141,6 +141,10 @@ table.ueb td.z { font-family: var(--f-zahl); font-variant-numeric: tabular-nums;
 .detail { background: var(--schwarz); border-radius: 8px; padding: 12px; display: grid; gap: 8px; font-size: 14px; }
 .detail ul { margin: 0; padding-left: 18px; }
 .notiz { font-size: 13px; color: var(--text2); margin-top: 4px; }
+/* Ausdauer am Gerät (Plan-Vorlage Ausdauer, 02.12.2026): eigener Block vor den Übungen, ohne 3D-Figur */
+.ausdauer-block { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--linie); border-left: 3px solid var(--akzent); border-radius: 10px; }
+.ausdauer-block > summary { font-weight: 600; cursor: pointer; }
+.ausdauer-block p { margin: 6px 0 0; }
 .wochen { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
 .woche { border-radius: 8px; padding: 8px; background: var(--anthrazit); display: grid; gap: 2px; text-align: center; }
 .woche b { font-family: var(--f-zahl); }

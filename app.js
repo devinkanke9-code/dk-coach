@@ -1773,6 +1773,7 @@ function trainingsKarte(p, ti, istHeute) {
     h('div', { class: 'tag-kopf' }, h('span', { class: 'nr', text: 'Training ' + (ti + 1) }), h('h3', { text: t.n })),
     !istHeute ? h('p', { class: 'leise klein', text: WOCHENTAGE[S.tagWahl] + ' · Vorschau' }) : null,
     h('p', { class: 'heute-dauer klein', text: (istHeute ? 'Heute dran: ' : 'An diesem Tag: ') + t.u.length + (t.u.length === 1 ? ' Übung' : ' Übungen') + (t.m ? ', etwa ' + t.m + ' Minuten' : '') }),
+    ausdauerBlock(p, t),   // Ausdauer-Vorlage: zuerst Ausdauer am Gerät, dann die Übungen
     offenesTraining(p) ? null : startWahl(p, ti),   // läuft schon ein Training, steht „Fortsetzen“ in der Karte darüber
     aufwaermen(t),
     istHeute ? fortschritt(p, t, erledigt.length, alle) : null,
@@ -1788,6 +1789,20 @@ function trainingsKarte(p, ti, istHeute) {
         angepasstBlock(angepasst(p, u), true), fuerDichBlock(u, true),
         mini3d(u));
     })));
+}
+/* Ausdauer am Gerät (Plan-Vorlage Ausdauer, 02.12.2026, Devin „Ja, mit Ausdauer-Block“): kommt zuerst, darum oben und offen. Ohne 3D-Figur: Minuten, Gerät, Tempo.
+   Am harten Tag gibt es die Intervalle erst ab der Woche, die im Plan steht (au.hw); davor steht dort „locker wie an den anderen Tagen“. */
+function ausdauerBlock(p, t) {
+  const c = t.c, au = p && p.au;
+  if (!c || !c.m || !au) return null;
+  const hart = !!(c.h && au.hn && aktuelleWoche(p) + 1 >= (au.hw || 1));
+  return h('details', { class: 'ausdauer-block', open: true },
+    h('summary', { class: 'klein', text: 'Zuerst Ausdauer · ' + bereich(hart ? c.h : c.m) + ' min' }),
+    h('p', { class: 'klein', text: (hart ? au.hn : au.n) + (au.x ? ': ' + au.x : '') }),
+    (hart ? au.hi : au.i) ? h('p', { class: 'klein leise', text: hart ? au.hi : au.i }) : null,
+    hart && au.hp ? h('p', { class: 'klein', text: au.hp }) : null,
+    !hart && c.h && au.hv ? h('p', { class: 'klein leise', text: au.hv }) : null,
+    !hart && au.s ? h('p', { class: 'klein leise', text: au.s }) : null);
 }
 function aufwaermen(t) {
   return t.a && t.a.u && t.a.u.length ? h('details', null, h('summary', { class: 'klein', text: 'Aufwärmen' + (t.a.d ? ' · ' + t.a.d + ' min' : '') }),
@@ -1927,6 +1942,7 @@ function tagBlock(p, t, ti) {
   return h('section', { class: 'block', id: 'tag-' + (ti + 1) },
     h('div', { class: 'tag-kopf mit-start' }, h('span', { class: 'nr', text: 'Training ' + (ti + 1) }), h('h3', { text: t.n }), t.m ? h('span', { class: 'leise klein zahl', text: '~' + t.m + ' min · ' + t.u.length + ' Übungen' }) : null,
       h('div', { class: 'tag-start' }, startKnopf(p, ti, 'Diese Einheit starten'))),
+    ausdauerBlock(p, t),
     aufwaermen(t),
     h('div', { class: 'tabelle-wrap' }, h('table', { class: 'ueb' },
       h('thead', null, h('tr', null, h('th', { text: 'Übung' }), h('th', { text: 'Sätze' }), h('th', { text: sek ? 'Wdh / Zeit' : 'Wdh' }), h('th', null, mitRir ? rirKnopf(rirId) : 'Reserve'), h('th', { text: 'Pause' }))),

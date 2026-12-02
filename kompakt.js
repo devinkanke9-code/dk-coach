@@ -6,6 +6,8 @@
  * wofür der Generator die Übung wegen einer Beschwerde angepasst hat („Angepasst wegen …“). Ist bs da, fragt die App nach dem Training nach den Schmerzen.
  * Seit 14.11.2026 (Vorlieben): u.y = [Grund, …] „Angepasst an dich“ (Lieblingsübung, statt einer Übung, die er nicht mag). Nur Text, ändert an der Übung nichts,
  * fragt nicht nach Schmerzen (dafür ist bs da). Ältere Apps lassen das Feld weg.
+ * Seit 02.12.2026 (Plan-Vorlage Ausdauer): t.c = {m:[von,bis], h?:[von,bis]} Ausdauer am Gerät vor den Übungen (h = Minuten am harten Tag), au = {n, x Art, i Tempo, s Steigern,
+ *   hn/hp/hi/hw/hv = harter Tag: Name, Ablauf, Tempo, ab Woche, vorher}. Ältere Apps lassen beides weg.
  * Seit 29.10.2026 dazu der App-Zugang (Link + Code, verschlüsselt) und die Analyse, die der Kunde zurückschickt (unten).
  */
 (function (root) {
@@ -27,7 +29,7 @@
       z: p.kunde && p.kunde.ziel,
       l: p.kunde && p.kunde.level,
       m: p.bestleistung_min_wdh,
-      s: p.split && (p.split.name || p.split.id),
+      s: p.vorlage_plan && p.vorlage_plan.name && p.vorlage_plan.id !== (p.kunde && p.kunde.ziel) ? p.vorlage_plan.name + (p.split ? ' · ' + (p.split.name || p.split.id) : '') : p.split && (p.split.name || p.split.id),   // Plan-Vorlage (02.12.2026): Name der Vorlage vorn
       d: (p.erstellt || new Date().toISOString()).slice(0, 10),
       w: (p.wochen || []).map(function (w) { return phase[w.phase] || 'a'; }),
       ft: [].concat(kunde.feste_tage || []).map(function (x) { return TAGE.indexOf(x); }).filter(function (i) { return i >= 0; }),
@@ -35,6 +37,7 @@
         var aw = t.aufwaermen;
         return { n: t.name, m: t.dauer_min || undefined,
           a: aw && (aw.uebungen || []).length ? { d: aw.dauer_min, u: aw.uebungen.map(function (x) { return [x.name, x.dosis || '']; }) } : undefined,
+          c: t.ausdauer && t.ausdauer.minuten ? { m: t.ausdauer.minuten, h: t.ausdauer.hart && t.ausdauer.hart.minuten || undefined } : undefined,   // Plan-Vorlage Ausdauer (02.12.2026): Minuten, harter Tag
           u: (t.uebungen || []).map(function (u) {
           var o = { i: u.id, s: u.saetze, w: u.wdh, r: u.rir, p: u.pause };
           if (u.einheit === 'sek') o.e = 'sek';
@@ -57,6 +60,12 @@
       ki: p.ki_text && p.ki_text.einleitung || ''
     };
     if (bs.length) aus.bs = bs;
+    // Plan-Vorlage Ausdauer (02.12.2026): Art, Tempo und Steigern sind an allen Tagen gleich, darum nur einmal; der harte Tag (Intervalle) mit Ablauf und ab welcher Woche
+    var auT = (p.tage || []).filter(function (t) { return t && t.ausdauer; }), auL = auT[0] && auT[0].ausdauer, auH = auT.map(function (t) { return t.ausdauer.hart; }).filter(Boolean)[0];
+    if (auL) {
+      aus.au = { n: auL.name || '', x: auL.art || '', i: auL.intensitaet || '', s: auL.steigern || '' };
+      if (auH) { aus.au.hn = auH.name || ''; aus.au.hp = auH.protokoll || ''; aus.au.hi = auH.intensitaet || ''; aus.au.hw = auH.ab_woche || 1; aus.au.hv = auH.vorher || ''; }
+    }
     var nw = ernaehrungKompakt(p.ernaehrung, kunde); if (nw) aus.e = nw;   // Nährwerte für App und Status (23.11.2026)
     if (Array.isArray(p.wenn_es_hakt) && p.wenn_es_hakt.length) aus.wh = p.wenn_es_hakt.slice(0, 3).map(function (x) { return String(x || ''); }).filter(Boolean);   // „Wenn es hakt“ (A-Lizenz B46)
     if (Array.isArray(p.ziel_zeilen) && p.ziel_zeilen.length) aus.zl = p.ziel_zeilen.slice(0, 2).map(function (x) { return String(x || ''); }).filter(Boolean);   // „Dein Ziel“ mit Verhaltens- und Übungsziel (A-Lizenz B45/B47b)
@@ -310,6 +319,7 @@
           return o;
         }) };
         if (t.a && typeof t.a === 'object') tag.a = { d: zahl(t.a.d, 0, 120), u: liste(t.a.u, 30).filter(Array.isArray).map(function (x) { return [text(x[0], 200), text(x[1], 120)]; }) };
+        if (t.c && typeof t.c === 'object') { var cm = zahlen(t.c.m, 0, 180), ch = zahlen(t.c.h, 0, 180); if (cm) { tag.c = { m: cm }; if (ch) tag.c.h = ch; } }   // Ausdauer-Block (02.12.2026): nur Minuten
         return tag;
       }),
       pr: text(p.pr, 6000), dl: text(p.dl, 6000), h: texte(p.h, 60, 1500), ab: texte(p.ab, 40, 600),
@@ -321,6 +331,10 @@
     if (Array.isArray(p.wf)) { var wf = texte(p.wf, 8, 200); if (wf.length) aus.wf = wf; }
     if (Array.isArray(p.bs)) { var bs = liste(p.bs, 8).map(function (x) { return typeof x === 'string' ? x.slice(0, 120) : ''; }); if (bs.some(Boolean)) aus.bs = bs; }
     var nw = ernaehrungSauber(p.e); if (nw) aus.e = nw;   // Nährwerte (23.11.2026)
+    if (p.au && typeof p.au === 'object') {   // Ausdauer-Block (02.12.2026): nur Texte und die Woche, ab der es Intervalle gibt
+      aus.au = { n: text(p.au.n, 80), x: text(p.au.x, 300), i: text(p.au.i, 600), s: text(p.au.s, 300) };
+      if (p.au.hn) { aus.au.hn = text(p.au.hn, 80); aus.au.hp = text(p.au.hp, 900); aus.au.hi = text(p.au.hi, 600); aus.au.hw = Math.round(zahl(p.au.hw, 1, 52) || 1); aus.au.hv = text(p.au.hv, 400); }
+    }
     if (p.tc && typeof p.tc === 'object') aus.tc = { b: p.tc.b === 1 ? 1 : 0, z: p.tc.z === 1 ? 1 : 0 };   // Tages-Check (A-Lizenz 01.12.2026): nur 0 oder 1
     if (Array.isArray(p.wh)) { var wh = p.wh.slice(0, 3).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return text(x, 300); }).filter(Boolean); if (wh.length) aus.wh = wh; }   // „Wenn es hakt“: nur Texte
     if (Array.isArray(p.zl)) { var zl = p.zl.slice(0, 2).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return text(x, 200); }).filter(Boolean); if (zl.length) aus.zl = zl; }   // „Dein Ziel“: Verhaltens- und Übungsziel, nur Texte
@@ -370,7 +384,7 @@
     return undefined;
   }
   // wissen = { abschnitte (Anamnese), screening (Fragen), zielgruppen (ids) }
-  var VORLAGEN_KUNDE = { bb_maschinen: 'maschinen', bb_frei: 'frei', bb_gemischt: 'alle' };   // Plan aus Vorlage (02.12.2026): Vorlage → Geräte im Gym
+  var VORLAGEN_KUNDE = { bb_maschinen: 'maschinen', bb_frei: 'frei', bb_gemischt: 'alle', athletik: 'alle', beweglichkeit: 'alle', ausdauer: 'alle' };   // seit 02.12.2026 auch die drei Vorlagen mit eigenem Aufbau (Generator: vorlage_kunde)   // Plan aus Vorlage (02.12.2026): Vorlage → Geräte im Gym
   function analyseUebernehmen(k, antwort, wissen) {
     var r = { felder: 0, gesundheit: 0, strenger: 0 };
     var a = (antwort && antwort.a) || {}, s = (antwort && antwort.s) || {}, hat = Object.prototype.hasOwnProperty;

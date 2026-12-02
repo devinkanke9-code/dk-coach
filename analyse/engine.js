@@ -199,7 +199,7 @@
       if (tag.leicht || tag.typ === LEICHTER_TAG) return;
       arr(tag.uebungen).forEach(function (u) {
         var ex = u.eigen ? null : W.index[u.id];
-        if (ex && !bewegungsform(W, ex)) liste.push({ u: u, ex: ex, fest: /^(Schwerpunkt|Extra)/.test(u.notiz || ''), klein: ex.rolle === 'isolation' || /^rumpf|^isolation|^wade|^tragen/.test(ex.muster) });
+        if (ex && !bewegungsform(W, ex)) liste.push({ u: u, ex: ex, fest: (/^(Schwerpunkt|Extra)/.test(u.notiz || '') || vorlageFest(u)), klein: ex.rolle === 'isolation' || /^rumpf|^isolation|^wade|^tragen/.test(ex.muster) });
       });
     });
     // Gleichgewicht Ziehen/Drücken (Plan-Prüfung druecken_ziehen) darf durch das Kürzen nicht kippen
@@ -633,7 +633,7 @@
     var c = W.regeln.volumen_regeln && W.regeln.volumen_regeln.max_saetze_pro_muskel_pro_einheit;
     var cap = c && c[String(k.level)];
     if (!(cap > 0)) return;
-    var schutz = 0, muskelVon = function (u) { return arr(W.index[u.id].muskel_primaer); };
+    var schutz = 0, muskelVon = function (u) { var ex = W.index[u.id]; return tag.vorlage && bewegungsform(W, ex) ? [] : arr(ex.muskel_primaer); };   // Plan-Vorlage: Dehnen/Mobilität zählen nicht
     while (schutz++ < 60) {
       var summe = {};
       tag.uebungen.forEach(function (u) { muskelVon(u).forEach(function (m) { summe[m] = (summe[m] || 0) + u.saetze; }); });
@@ -648,7 +648,206 @@
     for (var i = liste.length - 1; i >= 0; i--) if (!geschuetzt(liste[i])) return liste.splice(i, 1)[0];
     return liste.pop();
   }
-  function geschuetzt(u) { return !!(u.slot && (u.slot.schwerpunkt || u.slot.art)); }
+  // Plan-Vorlage Athletik (02.12.2026): Schnellkraft und Athletik-Grundlage sind wie eine Schwerpunkt-Übung fest (eigene Dosis, nicht tauschen, bleibt vorn)
+  function vorlageFest(u) { return !!u && (u.vorlage_teil === 'schnell' || u.vorlage_teil === 'grundlage'); }
+  function geschuetzt(u) { return !!(u.slot && (u.slot.schwerpunkt || u.slot.art || u.slot.vorlage)); }
+
+  /* ---------- Plan-Vorlagen aus der App (Devin 02.12.2026, regeln_training.json → vorlagen_plan) ----------
+   * Hat der Kunde in der App „Athletik und Explosivität“, „Beweglichkeit“ oder „Ausdauer“ gewählt (Feld vorlage_kunde), baut der Generator den Inhalt
+   * der Vorlage selbst ein: Schnellkraft (sonst Athletik-Grundlage), Mobilität und Dehnblock, Ausdauer am Gerät. Nur in diesen drei Vorlagen kommen
+   * Dehnen und Cardio automatisch in den Plan. Gewählt wird nur, was uebungErlaubt durchlässt (Alter, Level, Beschwerden, Gesundheits-Check,
+   * Wiedereinstieg, Sprünge erst ab 18); Schnellkraft zusätzlich nur ohne die Sperren des Schwerpunkts beine_schnellkraft. Alle anderen Pläne bleiben gleich. */
+  var VORLAGE_IDS = ['athletik', 'beweglichkeit', 'ausdauer'];
+  var VORLAGE_RANG = { mobil: 0, schnell: 1, grundlage: 1, cardio: 3, dehnen: 4 };   // Reihenfolge am Tag: Mobilität, Schnellkraft, Kraft, Puls zum Schluss, Dehnblock
+  function vorlagePlanVon(W, k) {
+    var V = W.regeln && W.regeln.vorlagen_plan, id = k && k.vorlage_kunde;
+    if (!V || typeof id !== 'string' || VORLAGE_IDS.indexOf(id) < 0 || !V[id] || typeof V[id] !== 'object') return null;
+    return { id: id, def: V[id] };
+  }
+  // Grund, warum ein Schwerpunkt für diesen Kunden gesperrt ist (nicht_bei), sonst ''. Fehlt der Schwerpunkt in der Wissensbasis: gesperrt (strenger).
+  function nichtBeiGrund(W, k, gruppen, scr, spId) {
+    var s = arr(W.regeln.schwerpunkte && W.regeln.schwerpunkte.liste).filter(function (x) { return x.id === spId; })[0];
+    if (!s) return 'Regel fehlt';
+    var nb = s.nicht_bei || {}, zg = arr(gruppen).map(function (z) { return z.id || z; }), zus = arr(scr && scr.zusatz), bes = arr(k.beschwerden).concat(arr(scr && scr.beschwerden));
+    var trifft = function (liste, hat) { return arr(liste).some(function (x) { return hat.indexOf(x) >= 0; }); };
+    return trifft(nb.beschwerden, bes) ? 'Beschwerden' : trifft(nb.zusatz, zus) ? 'Gesundheits-Check' : trifft(nb.zielgruppen, zg) ? 'Zielgruppe' : '';
+  }
+  // Minuten, die der Ausdauer-Block einer Einheit höchstens dauert (harter Tag: das Längere von locker und Intervallen)
+  function ausdauerMin(a) {
+    if (!a || !Array.isArray(a.minuten)) return 0;
+    return Math.max(+a.minuten[1] || 0, a.hart && Array.isArray(a.hart.minuten) ? +a.hart.minuten[1] || 0 : 0);
+  }
+  // Zeit für einen Satz in Sekunden. In Vorlagen-Tagen zählen Dehnen und Mobilität mit ihrer Haltezeit (einseitig: beide Seiten), sonst wie bisher.
+  function satzSek(W, zs, u, ex, vorlageTag) {
+    if (vorlageTag && ex && bewegungsform(W, ex)) {
+      var halt = u.einheit === 'sek' && Array.isArray(u.wdh) ? mitte(u.wdh) * (ex.einseitig ? 2 : 1) : zs.isolation;
+      return halt + mitte(u.pause || [15, 30]);
+    }
+    return ((ex || {}).rolle === 'grund' ? zs.grund : zs.isolation) + mitte(u.pause || [60, 120]);
+  }
+  // Dehnblock der Vorlage Beweglichkeit: n Dehnungen für einen Tag. Zuerst die Kern-Dehnungen (bis je kern_pro_woche pro Woche), lieber Muskeln, die heute
+  // gearbeitet haben, nicht dieselbe wie am Tag davor, sonst Abwechslung (nutz = wie oft schon gewählt). Nur, was uebungErlaubt durchlässt.
+  function dehnAuswahl(W, ctx, B, t0, vorher, n, kernZahl, nutz) {
+    var kern = arr(B.dehnen_kern), alleD = kern.concat(arr(B.dehnen_weitere)), kpw = +B.kern_pro_woche || 2;
+    var trainiert = {}, gestern = {}, gewaehlt = [], da = {};
+    arr(t0.uebungen).forEach(function (u) { var ex = W.index[u.id]; da[u.id] = true; if (ex && !bewegungsform(W, ex)) arr(ex.muskel_primaer).forEach(function (m) { trainiert[m] = true; }); });
+    if (vorher) arr(vorher.uebungen).forEach(function (u) { if (u.slot && u.slot.vorlage === 'dehnen') gestern[u.id] = true; });
+    for (var j = 0; j < n; j++) {
+      var best = null, bestW = -1e9;
+      alleD.forEach(function (id, li) {
+        var ex = W.index[id];
+        if (!ex || da[id] || gewaehlt.indexOf(id) >= 0 || uebungErlaubt(ex, ctx).length) return;
+        var w = (kern.indexOf(id) >= 0 && (kernZahl[id] || 0) < kpw ? 10 : 0) + (arr(ex.muskel_primaer).some(function (m) { return trainiert[m]; }) ? 3 : 0) - (gestern[id] ? 5 : 0) - (nutz[id] || 0) * 2 - li * 0.01;
+        if (w > bestW) { bestW = w; best = ex; }
+      });
+      if (!best) break;
+      gewaehlt.push(best.id);
+    }
+    return gewaehlt;
+  }
+  function vorlageEinbauen(W, ctx, k, VP, tage, scr, gruppen, warnungen) {
+    var D = VP.def, info = { id: VP.id, name: D.name || VP.id };
+    tage.forEach(function (t) { t.vorlage = VP.id; });
+    var typen = []; tage.forEach(function (t) { if (typen.indexOf(t.typ) < 0) typen.push(t.typ); });   // in der Reihenfolge, in der sie zuerst vorkommen
+    var tageVon = function (typ) { return tage.filter(function (t) { return t.typ === typ; }); };
+    var idx = function (t) { return tage.indexOf(t); };
+    var erlaubt = function (id, t) {
+      var ex = W.index[id];
+      return ex && !t.uebungen.some(function (u) { return u.id === id; }) && uebungErlaubt(ex, ctx).length === 0 ? ex : null;
+    };
+    var rang = function (ids) { return function (a, b) { return (ctx.benutzt[a] || 0) - (ctx.benutzt[b] || 0) || ids.indexOf(a) - ids.indexOf(b); }; };
+    var dazu = function (typ, ex, slot) {   // gleicher Tagestyp = gleiche Übungen
+      tageVon(typ).forEach(function (t) {
+        var u = { id: ex.id, slot: Object.assign({ muster: ex.muster }, slot) };
+        if (slot.index < 0) t.uebungen.unshift(u); else t.uebungen.push(u);
+        ctx.benutzt[ex.id] = (ctx.benutzt[ex.id] || 0) + 1;
+        if (!bewegungsform(W, ex)) arr(ex.muskel_primaer).forEach(function (m) { ctx.abdeckung[m] = (ctx.abdeckung[m] || 0) + 1; });
+      });
+    };
+
+    if (VP.id === 'athletik') {
+      var S = D.schnellkraft || {}, G = D.grundlage || {};
+      var sperre = nichtBeiGrund(W, k, gruppen, scr, S.nicht_bei_wie || 'beine_schnellkraft');
+      var jung = !(+k.alter >= 18), dosis = jung && S.unter_18 ? S.unter_18 : S, gw = ctx.grenzen.wdh;
+      var wdhFuer = function (id) { return (!jung && S.wdh_je_uebung && S.wdh_je_uebung[id]) || dosis.wdh || S.wdh || [3, 5]; };
+      // Dosis der Schnellkraft muss in die Wiederholungs-Grenze der Zielgruppe passen (z. B. unter 18: 8–15), sonst keine Schnellkraft
+      var schnellOk = function (id, t) {
+        if (sperre) return null;
+        var ex = erlaubt(id, t), w = wdhFuer(id);
+        return ex && (!gw || (w[0] >= gw[0] && w[1] <= gw[1])) ? ex : null;
+      };
+      var schnellSlot = function (ex) {
+        var s = +dosis.saetze || 3;
+        return { index: -1, vorlage: 'schnell', saetze: [s, s], wdh: wdhFuer(ex.id).slice(), pause: (S.pause || [120, 180]).slice(), rir: (S.rir || [3, 4]).slice(), vnotiz: S.notiz || '' };
+      };
+      var maxT = +S.sprung_tage_max || 2, sprungTage = [], plyoTage = [];
+      var nebenan = function (liste, typ) { return tageVon(typ).some(function (t) { return liste.some(function (i) { return Math.abs(i - idx(t)) <= 1; }); }); };
+      var leer = { uebungen: [] };
+      info.schnell_moeglich = arr(S.unten).concat(arr(S.oben), arr(S.huefte)).some(function (id) { return !!schnellOk(id, leer); });
+      info.sperre = sperre;
+      info.sprung_tage_max = maxT;
+      typen.forEach(function (typ) {
+        if (typ === LEICHTER_TAG) return;
+        var tt = tageVon(typ), t0 = tt[0], mu = t0.uebungen.map(function (u) { return W.index[u.id].muster; }), n = tt.length;
+        var beine = mu.some(function (m) { return /^(kniedominant|hueftdominant|ausfallschritt)$/.test(m); }), drueck = mu.some(function (m) { return /_druecken$/.test(m); });
+        var wahl = function (ids) { return arr(ids).slice().sort(rang(arr(ids))).filter(function (id) { return schnellOk(id, t0); })[0]; };
+        var id = null;
+        // je Tag eine Schnellkraft-Übung: Sprung (höchstens an maxT Tagen, nie an zwei Tagen hintereinander) → Kettlebell Swing → explosiver Liegestütz → sonst Athletik-Grundlage
+        if (beine && sprungTage.length + n <= maxT && !nebenan(sprungTage, typ) && (id = wahl(S.unten))) tt.forEach(function (t) { sprungTage.push(idx(t)); });
+        else if (beine && (id = wahl(S.huefte))) { /* Swing */ }
+        else if (drueck && plyoTage.length + n <= maxT && !nebenan(plyoTage, typ) && (id = wahl(S.oben))) tt.forEach(function (t) { plyoTage.push(idx(t)); });
+        else id = null;
+        if (id) { dazu(typ, W.index[id], schnellSlot(W.index[id])); return; }
+        if (!beine) return;
+        var muDa = {}; mu.forEach(function (m) { muDa[m] = true; });
+        var g = arr(G.uebungen).slice().sort(function (a, b) {
+          var ea = W.index[a] || {}, eb = W.index[b] || {};
+          return (muDa[ea.muster] ? 1 : 0) - (muDa[eb.muster] ? 1 : 0) || rang(arr(G.uebungen))(a, b);
+        }).map(function (x) { return erlaubt(x, t0); }).filter(Boolean)[0];
+        if (g) dazu(typ, g, { index: -1, vorlage: 'grundlage', saetze: [2, 3], vnotiz: G.notiz || '' });
+        else warnungen.push('Vorlage Athletik: ' + t0.name + ' ohne Schnellkraft und ohne Athletik-Grundlage (Level, Beschwerden oder Ausrüstung).');
+      });
+      if (sperre && !jung) warnungen.push('Vorlage Athletik: keine Sprünge und keine Schnellkraft (' + sperre + '), stattdessen Athletik-Grundlage.');
+    }
+
+    if (VP.id === 'beweglichkeit') {
+      var B = D, kern = arr(B.dehnen_kern), kpw = +B.kern_pro_woche || 2, kernZahl = {};
+      var halten = +k.alter >= 65 && B.halten_sek_ab_65 ? B.halten_sek_ab_65 : (B.halten_sek || [30, 30]);
+      var nProTag = 5, grenzen = Object.keys(B.dehnungen_pro_tag || {}).map(Number).filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; });
+      for (var gi = 0; gi < grenzen.length; gi++) if (k.minuten <= grenzen[gi]) { nProTag = +B.dehnungen_pro_tag[String(grenzen[gi])] || 5; break; }
+      var sB = +B.saetze || 2;
+      typen.forEach(function (typ) {
+        var tt = tageVon(typ), t0 = tt[0], i0 = idx(t0), vorher = i0 > 0 ? tage[i0 - 1] : null;
+        // 1 Mobilitätsübung zum Start (Abwechslung zwischen den Tagen)
+        var mob = arr(B.mobil).slice().sort(rang(arr(B.mobil))).map(function (id) { return erlaubt(id, t0); }).filter(Boolean)[0];
+        if (mob) dazu(typ, mob, { index: -2, vorlage: 'mobil', saetze: [2, 2], vnotiz: B.mobil_notiz || '' });
+        // Dehnblock am Ende (Auswahl in dehnAuswahl; nach dem Einpassen in die Zeit wählt dehnblockNeu mit der dann festen Zahl noch einmal)
+        var gewaehlt = dehnAuswahl(W, ctx, B, t0, vorher, nProTag, kernZahl, ctx.benutzt);
+        gewaehlt.forEach(function (id, j2) {
+          dazu(typ, W.index[id], { index: 100 + j2, vorlage: 'dehnen', saetze: [sB, sB], wdh: halten.slice(), vnotiz: B.dehnen_notiz || '' });
+          kernZahl[id] = (kernZahl[id] || 0) + tt.length;
+        });
+        if (gewaehlt.length < Math.min(2, nProTag)) warnungen.push('Vorlage Beweglichkeit: ' + t0.name + ' mit nur ' + gewaehlt.length + ' Dehnung(en) (Beschwerden oder Gesundheits-Check).');
+      });
+      info.kern = kern.filter(function (id) { return W.index[id] && uebungErlaubt(W.index[id], ctx).length === 0; });
+      info.kern_pro_woche = kpw;
+      info.kern_zahl = kernZahl;   // Stand vor dem Einpassen in die Zeit (fürs Kürzen)
+    }
+
+    if (VP.id === 'ausdauer' && ctx.grenzen.we && !(ctx.grenzen.we.stufe && ctx.grenzen.we.stufe.id === 'aufbau')) {
+      // Wiedereinstieg (strenger, wie im normalen Generator): Ausdauer und Puls-Übungen belasten die Stelle oft mit, darum nur nach Vorgabe. Devin trägt sie selbst ein.
+      warnungen.push('Wiedereinstieg: Ausdauer am Gerät nur nach Vorgabe von Arzt oder Physio. Der Ausdauer-Block fehlt darum, bitte selbst eintragen.');
+      info.hart_tage_max = 0;
+    } else if (VP.id === 'ausdauer') {
+      var A = D, L = A.locker || {}, Z = A.zuegig || {}, cI = {};
+      arr(W.aufwaermen_cardio && W.aufwaermen_cardio.cardio).forEach(function (c) { cI[c.id] = c; });
+      var CW = W.aufwaermen_cardio && W.aufwaermen_cardio.cardio_wahl, gs = CW && CW.gelenkschonend;
+      var bes = arr(k.beschwerden).filter(function (b) { return b && b !== 'keine'; }), bm = bmi(k);
+      var lockerId = +k.level >= 3 && L.cardio_id_ab_level_3 ? L.cardio_id_ab_level_3 : L.cardio_id, lc = cI[lockerId] || {};
+      var art = k.ort === 'zuhause' ? (lc.art || A.art) : A.art;
+      // Gelenkschonend (strenger als cardio_wahl): Rücken → nur Rad; Knie, Hüfte oder BMI ab 30 → Rad oder Rudern
+      if (gs && bes.indexOf('ruecken') >= 0) art = gs.art_ruecken || gs.art;
+      else if (gs && (bes.some(function (b) { return b === 'huefte' || arr(gs.beschwerden).indexOf(b) >= 0; }) || (bm != null && bm >= gs.bmi_ab))) art = gs.art;
+      var mm = (L.minuten_nach_level || {})[String(k.level)] || lc.dauer_min || [20, 30];
+      var aufwR = A.aufwaermen_rest_min != null ? +A.aufwaermen_rest_min : 4, kraftMin = +A.kraft_min || 15, minMin = +L.minuten_min || 10;
+      var platz = Math.max(minMin, Math.floor((k.minuten - aufwR - kraftMin) / 5) * 5);
+      var lo = clamp(+mm[0], minMin, platz);
+      info.minuten_min = minMin;
+      // Einmal pro Woche zügig: ab Level 2, ohne Beschwerden und Auffälligkeiten im Gesundheits-Check, nur erlaubte Zielgruppen, nicht im Wiedereinstieg
+      var zg = arr(gruppen).map(function (z) { return z.id; }), hart = null;
+      var hartOk = +k.level >= (+Z.level_min || 2) && !arr(scr.anpassen).length && !bes.length && !ctx.grenzen.we &&
+        zg.every(function (id) { return arr(Z.zielgruppen_erlaubt).indexOf(id) >= 0; });
+      if (hartOk) {
+        var hId = +k.alter >= 18 && +k.level >= 4 && Z.cardio_id_ab_level_4 && cI[Z.cardio_id_ab_level_4] ? Z.cardio_id_ab_level_4 : Z.cardio_id;
+        var hm = hId === Z.cardio_id ? (Z.minuten || (cI[hId] || {}).dauer_min) : cI[hId].dauer_min;
+        if (hId !== Z.cardio_id && !(hm && hm[1] <= k.minuten - aufwR - kraftMin)) { hId = Z.cardio_id; hm = Z.minuten || (cI[hId] || {}).dauer_min; }
+        if (cI[hId] && hm && hm[1] <= k.minuten - aufwR - kraftMin) hart = { id: hId, minuten: hm.slice() };
+      }
+      var hartIdx = hart ? Math.floor((tage.length - 1) / 2) : -1;
+      tage.forEach(function (t, i) {
+        t.aufw_min = aufwR;
+        var a = { name: L.name || 'Ausdauer locker', art: art, cardio_id: lockerId, minuten: [lo, lo], minuten_max: Math.max(lo, +mm[1] || lo),
+          intensitaet: lc.intensitaet || '', steigern: L.steigern || '' };
+        if (i === hartIdx) {
+          var hc = cI[hart.id];
+          a.hart = { name: Z.name || 'Ausdauer zügig', cardio_id: hart.id, minuten: hart.minuten.slice(), protokoll: hc.protokoll || '', intensitaet: hc.intensitaet || '',
+            ab_woche: +Z.ab_woche || 4, vorher: Z.vorher || '' };
+        }
+        t.ausdauer = a;
+      });
+      info.hart_tage_max = +Z.pro_woche || 1;
+      // Zum Schluss Puls noch einmal hoch: Hampelmann oder Hohe Knie nur für Erwachsene ohne Sperren für Sprünge und BMI unter 30, sonst Seitschritte mit Armheben
+      var F = A.finisher || {};
+      var ohneSprung = !(+k.alter >= 18) || (bm != null && bm >= 30) || !!nichtBeiGrund(W, k, gruppen, scr, 'beine_schnellkraft');
+      var fIds = (ohneSprung ? [] : arr(F.uebungen)).concat(F.ohne_sprung ? [F.ohne_sprung] : []);
+      typen.forEach(function (typ) {
+        var t0 = tageVon(typ)[0], sF = +F.saetze || 2;
+        var ex = fIds.slice().sort(function (a, b) { return (a === F.ohne_sprung ? 1 : 0) - (b === F.ohne_sprung ? 1 : 0) || rang(fIds)(a, b); }).map(function (id) { return erlaubt(id, t0); }).filter(Boolean)[0];
+        if (ex) dazu(typ, ex, { index: 90, vorlage: 'cardio', saetze: [sF, sF], vnotiz: F.notiz || '' });
+      });
+    }
+    return info;
+  }
 
   /* ---------- Beschwerde-Art: plan_regeln (seit 13.11.2026, beschwerden_arten.json) ----------
    * Was ein Hinweis der Art dem Kunden zusagt („Außenrotation gehört in jeden Oberkörpertag“, „mindestens 3 Mal pro Woche Oberschenkel“,
@@ -834,6 +1033,8 @@
     // A-Lizenz 01.12.2026 (B01): 0 Reserve (Versagen) nur ab Level 5 und nur an Maschine oder Isolation; freie Grundübungen behalten mindestens 1
     if (rir[0] < 1 && (+k.level < 5 || (ex.rolle === 'grund' && !maschinenUebung(ex)))) rir = [1, Math.max(rir[1], 1)];
     var pause = (R.pause_sek && (R.pause_sek[ex.rolle === 'grund' ? 'grund' : 'isolation'])) || [60, 120];
+    var vpI = vorlagePlanVon(W, k), pk = vpI && vpI.def.pause_kraft;   // Plan-Vorlage Athletik: Kraft-Grundübungen mit 2–3 Minuten Pause (vorlagen_plan.athletik.pause_kraft)
+    if (pk && ex.rolle === 'grund' && Array.isArray(pk.grund)) pause = pk.grund.slice();
     var form = bewegungsform(W, ex);
     if (form && ex.wdh_bereich) return { wdh: ex.wdh_bereich.slice(), einheit: ex.einheit || 'wdh', rir: form.ohne_rir ? null : rir, pause: (form.pause_sek || pause).slice() };   // Reha, Dehnen, Cardio: Dosis aus der Übung
     return { wdh: [lo, hi], einheit: ex.einheit || 'wdh', rir: rir, pause: pause };
@@ -1233,6 +1434,8 @@
     k.minuten = +k.minuten_pro_einheit || +k.minuten || 60;
     k.gewicht_kg = +k.gewicht_kg || null; k.groesse_cm = +k.groesse_cm || null;
     var warnungen = [];
+    var VP = vorlagePlanVon(W, k);   // Plan-Vorlage aus der App (02.12.2026): Ziel aus der Vorlage, wenn keins eingetragen ist
+    if (VP && !k.ziel && VP.def.ziel) k.ziel = VP.def.ziel;
     var fehlt = ['ziel', 'ort'].filter(function (f) { return !k[f]; });
     if (fehlt.length) throw new Error('Angaben fehlen: ' + fehlt.join(', '));
 
@@ -1273,6 +1476,10 @@
     // Dieselbe Wahl, nur ohne „Nicht einplanen“: zeigt, welche Übung sonst dran wäre (für „statt …“ und die Warnung ohne Ersatz). Alle anderen Regeln gelten.
     var ctxOhneAbneigung = Object.keys(ctx.ausschluss).length ? Object.assign({}, ctx, { ausschluss: {} }) : null;
     var sp = schwerpunkteFuer(W, k, gruppen, scr);
+    if (VP && VP.id === 'athletik' && sp.some(function (x) { return x.def.id === 'beine_schnellkraft'; })) {   // steckt schon in der Vorlage, sonst doppelt
+      sp = sp.filter(function (x) { return x.def.id !== 'beine_schnellkraft'; });
+      warnungen.push('Schwerpunkt Schnellkraft Beine steckt schon in der Vorlage Athletik, darum nicht doppelt.');
+    }
 
     var ag = alterGrenzen(W, k.alter);
     var weSplit = grenzen.we ? wiedereinstiegSplit(W, k, ctx, warnungen) : null;
@@ -1356,27 +1563,53 @@
     });
 
     artMuskelTageEinbauen(W, ctx, tage, warnungen);
+    var vpInfo = VP ? vorlageEinbauen(W, ctx, k, VP, tage, scr, gruppen, warnungen) : null;
+    var istVForm = function (u) { return !!VP && !!bewegungsform(W, W.index[u.id]); };   // Vorlage: Dehnen, Mobilität, Cardio zählen nicht als Kraftübung
 
     // Frequenz je Muskel zählen (primär)
     var freq = {};
     tage.forEach(function (tag) {
       var gesehen = {};
       tag.uebungen.forEach(function (u) {
+        if (istVForm(u)) return;
         arr(W.index[u.id].muskel_primaer).forEach(function (m) { gesehen[m] = true; });
       });
       Object.keys(gesehen).forEach(function (m) { freq[m] = (freq[m] || 0) + 1; });
     });
 
     function dauerVon(tag) {
+      if (tag.vorlage) return (tag.aufw_min != null ? +tag.aufw_min : aufwMin) + ausdauerMin(tag.ausdauer) + tag.uebungen.reduce(function (t, u) {
+        return t + u.saetze * satzSek(W, zeitSatz, u, W.index[u.id], true) / 60;
+      }, 0);
       return aufwMin + tag.uebungen.reduce(function (t, u) {
         var ex = W.index[u.id];
         return t + u.saetze * ((ex.rolle === 'grund' ? zeitSatz.grund : zeitSatz.isolation) + mitte(u.pause)) / 60;
       }, 0);
     }
+    var kraftZahl = function (tag) { return tag.uebungen.filter(function (u) { return !istVForm(u); }).length; };
+    // Plan-Vorlage passt nicht in die Minuten: die Vorlage einen Schritt kleiner machen, nie ganz weg (mindestens 2 Dehnungen, 1 Satz Mobilität, Ausdauer ab minuten_min)
+    function vorlageKuerzen(tag) {
+      var dehn = tag.uebungen.filter(function (u) { return u.slot.vorlage === 'dehnen'; });
+      if (dehn.length > 2) {   // zuerst eine weitere Dehnung, dann eine Kern-Dehnung, die öfter als nötig dran ist
+        var kz = (vpInfo && vpInfo.kern_zahl) || {}, kern = (vpInfo && vpInfo.kern) || [], kpw = (vpInfo && vpInfo.kern_pro_woche) || 2;
+        var wegD = dehn.filter(function (u) { return kern.indexOf(u.id) < 0; }).pop() || dehn.filter(function (u) { return (kz[u.id] || 0) > kpw; }).pop();
+        if (wegD) { tag.uebungen.splice(tag.uebungen.indexOf(wegD), 1); return true; }
+      }
+      var fin = tag.uebungen.filter(function (u) { return u.slot.vorlage === 'cardio'; })[0];
+      if (fin) { tag.uebungen.splice(tag.uebungen.indexOf(fin), 1); return true; }
+      var schnell = tag.uebungen.filter(function (u) { return u.slot.vorlage === 'schnell' && u.saetze > 2; })[0];
+      if (schnell) { schnell.saetze--; return true; }
+      var mob = tag.uebungen.filter(function (u) { return u.slot.vorlage === 'mobil' && u.saetze > 1; })[0];
+      if (mob) { mob.saetze--; return true; }
+      var a = tag.ausdauer, minA = (vpInfo && vpInfo.minuten_min) || 10;
+      if (a && a.minuten[0] > minA) { a.minuten[0] = Math.max(minA, a.minuten[0] - 5); a.minuten[1] = a.minuten[0]; return true; }
+      return false;
+    }
     // Sätze verteilen
     tage.forEach(function (tag) {
       var proMuskel = {};
       tag.uebungen.forEach(function (u) {
+        if (istVForm(u)) return;
         arr(W.index[u.id].muskel_primaer).forEach(function (m) { proMuskel[m] = (proMuskel[m] || 0) + 1; });
       });
       var spMax = (R.saetze_pro_uebung && R.saetze_pro_uebung.max) || 4;
@@ -1386,7 +1619,8 @@
         var ex = W.index[u.id];
         var klein = ex.rolle === 'isolation' || /^rumpf|^isolation|^wade|^tragen/.test(ex.muster);
         var saetze;
-        if (u.slot.schwerpunkt && u.slot.saetze) saetze = u.slot.saetze[k.level <= 2 ? 0 : 1];   // Schwerpunkt: Sätze aus der Wissensbasis
+        if (u.slot.vorlage && u.slot.saetze) saetze = u.slot.saetze[k.level <= 2 ? 0 : 1];   // Plan-Vorlage: Sätze aus vorlagen_plan
+        else if (u.slot.schwerpunkt && u.slot.saetze) saetze = u.slot.saetze[k.level <= 2 ? 0 : 1];   // Schwerpunkt: Sätze aus der Wissensbasis
         else if (tag.typ === LEICHTER_TAG) saetze = spMin;   // leichter Tag: Mindestzahl Sätze
         else if (klein) saetze = k.level <= 2 ? 2 : 3;   // Ergänzung: kleine Muskeln bekommen indirektes Volumen mit
         else {
@@ -1394,10 +1628,12 @@
           saetze = Math.round(Math.min.apply(null, s.length ? s : [3]));
         }
         var obergrenze = k.level <= 1 ? Math.min(3, spMax) : spMax;
-        saetze = clamp(saetze, Math.min(!klein && k.level >= 3 ? 3 : 2, obergrenze), obergrenze);
+        if (u.slot.vorlage) saetze = Math.min(saetze, obergrenze);   // Vorlage: feste Dosis, nur nach oben begrenzt (z. B. unter 18: 2 Sätze Swing bleiben 2)
+        else saetze = clamp(saetze, Math.min(!klein && k.level >= 3 ? 3 : 2, obergrenze), obergrenze);
         if (+k.saetze_max >= 2) saetze = Math.min(saetze, +k.saetze_max);   // Kundenwunsch (setzt Devin), nie unter 2 (ACSM)
         var it = intensitaet(W, k, grenzen, ex);
-        if (u.slot.wdh) {   // z. B. Sprünge: wenige Wiederholungen, volle Pausen, viel Reserve
+        if (u.slot.wdh && u.slot.vorlage) it.wdh = u.slot.wdh.slice();   // Vorlage: Dosis aus vorlagen_plan (Schnellkraft, Haltezeit beim Dehnen)
+        else if (u.slot.wdh) {   // z. B. Sprünge: wenige Wiederholungen, volle Pausen, viel Reserve
           var exw = ex.wdh_bereich || u.slot.wdh, wlo = Math.max(u.slot.wdh[0], exw[0]), whi = Math.min(u.slot.wdh[1], exw[1]);
           it.wdh = wlo <= whi ? [wlo, whi] : u.slot.wdh.slice();
         }
@@ -1434,7 +1670,7 @@
           (tag.gestrichen = tag.gestrichen || []).push(W.index[raus.id].name);
           continue;
         }
-        var kandidat = tag.uebungen.filter(function (u) { return u.saetze > 2; }).sort(function (a, b) {
+        var kandidat = tag.uebungen.filter(function (u) { return u.saetze > 2 && !(tag.vorlage && u.slot.vorlage); }).sort(function (a, b) {
           var ga = W.index[a.id].rolle === 'grund' ? 1 : 0, gb = W.index[b.id].rolle === 'grund' ? 1 : 0;
           return (b.saetze - a.saetze) || (ga - gb) || (b.slot.index - a.slot.index);
         })[0];
@@ -1444,10 +1680,24 @@
           (tag.gestrichen = tag.gestrichen || []).push(W.index[weg.id].name);
           continue;
         }
+        if (tag.vorlage) {   // Plan-Vorlage: erst bis auf 3 Kraftübungen kürzen, dann die Vorlage selbst etwas kleiner (nie ganz weg)
+          if (tag.uebungen.length - spAnz > 3) {
+            var weg3 = letzteOhneSchwerpunkt(tag.uebungen);
+            (tag.gestrichen = tag.gestrichen || []).push(W.index[weg3.id].name);
+            continue;
+          }
+          if (vorlageKuerzen(tag)) { tag.gekuerzt = true; continue; }
+          if (tag.uebungen.length - spAnz > 2) {   // kurze Einheit (z. B. 30 Minuten): lieber 2 Kraftübungen als über die Zeit
+            var weg2 = letzteOhneSchwerpunkt(tag.uebungen);
+            (tag.gestrichen = tag.gestrichen || []).push(W.index[weg2.id].name);
+            continue;
+          }
+        }
         warnungen.push(tag.name + ': passt nicht ganz in ' + k.minuten + ' Minuten (ca. ' + Math.round(dauer()) + ').');
         break;
       }
-      while (tag.uebungen.length > maxUeb) letzteOhneSchwerpunkt(tag.uebungen);
+      if (tag.vorlage) while (kraftZahl(tag) > maxUeb) letzteOhneSchwerpunkt(tag.uebungen);
+      else while (tag.uebungen.length > maxUeb) letzteOhneSchwerpunkt(tag.uebungen);
       // Höchstens 2–3 Sätze, aber viel Volumen (seit 01.11.2026, Kunde: „viel Volumen, maximal 2 Sätze“): die freie Zeit mit einer
       // zweiten Übung für die Hauptbewegungen des Tages füllen. Gleicher Tagestyp = gleiche Zusatzübungen. Nur erlaubte Übungen.
       if (+k.saetze_max >= 2 && tag.typ !== LEICHTER_TAG) {
@@ -1462,7 +1712,7 @@
           var neuZ = [], haupt = arr(tag.def.muster_reihenfolge).map(function (m) { return typeof m === 'string' ? m : m.muster; })
             .filter(function (m) { return !/^isolation|^rumpf|^wade|^tragen/.test(m); });
           haupt.forEach(function (m) {
-            if (tag.uebungen.length >= maxUeb) return;
+            if ((tag.vorlage ? kraftZahl(tag) : tag.uebungen.length) >= maxUeb) return;
             var ex = waehleUebung(W, ctx, { muster: m, index: 50 }, imTagZ);
             if (!ex || dauer() + dauerMit(ex, Math.min(2, +k.saetze_max)) > k.minuten) return;
             var z = mitSaetzen(ex, { muster: m, index: 50, zusatz: true });
@@ -1472,8 +1722,51 @@
           zusatzProTyp[tag.typ] = neuZ;
         }
       }
+      if (tag.vorlage) {
+        // Ausdauer: freie Minuten gehen an die lockere Ausdauer (in 5-Minuten-Schritten, höchstens bis zum oberen Wert der Vorlage). So passt die Einheit auch in der letzten Woche.
+        var aT = tag.ausdauer;
+        if (aT) {
+          var frei = k.minuten - dauer(), jetzt = ausdauerMin(aT);
+          var hiNeu = Math.min(aT.minuten_max || aT.minuten[1], Math.floor((jetzt + Math.max(0, frei)) / 5) * 5);
+          if (hiNeu > aT.minuten[1]) aT.minuten[1] = hiNeu;
+          delete aT.minuten_max;
+        }
+        var rangV = function (u) { var r = VORLAGE_RANG[u.slot && u.slot.vorlage]; return r == null ? 2 : r; };
+        tag.uebungen = tag.uebungen.map(function (u, i) { return { u: u, i: i }; }).sort(function (a, b) { return rangV(a.u) - rangV(b.u) || a.i - b.i; }).map(function (x) { return x.u; });
+      }
       tag.dauer_min = Math.round(dauer());
     });
+    // Vorlage Beweglichkeit: Hat das Einpassen in die Zeit Dehnungen gestrichen, den Dehnblock mit der jetzt festen Zahl je Tag neu wählen,
+    // damit die Kern-Dehnungen trotzdem je zweimal pro Woche drankommen. Passt ein Tag danach nicht mehr in die Minuten, bleibt die alte Wahl.
+    if (VP && VP.id === 'beweglichkeit') (function () {
+      var B = VP.def, kz = {}, nutz = {}, typenB = [];
+      tage.forEach(function (t) { if (typenB.indexOf(t.typ) < 0) typenB.push(t.typ); });
+      typenB.forEach(function (typ) {
+        var tt = tage.filter(function (t) { return t.typ === typ; }), t0 = tt[0], i0 = tage.indexOf(t0), vorher = i0 > 0 ? tage[i0 - 1] : null;
+        var alt = t0.uebungen.filter(function (u) { return u.slot.vorlage === 'dehnen'; });
+        if (!alt.length) return;
+        var ids = dehnAuswahl(W, ctx, B, { uebungen: t0.uebungen.filter(function (u) { return u.slot.vorlage !== 'dehnen'; }) }, vorher, alt.length, kz, nutz);
+        var sicher = tt.map(function (t) { return t.uebungen.slice(); }), muster = alt[0];
+        if (ids.length === alt.length) tt.forEach(function (t) {
+          var rest = t.uebungen.filter(function (u) { return u.slot.vorlage !== 'dehnen'; });
+          ids.forEach(function (id, j) {
+            var ex = W.index[id];
+            rest.push({ id: id, slot: Object.assign({}, muster.slot, { muster: ex.muster, index: 100 + j }), saetze: muster.saetze, wdh: muster.wdh.slice(),
+              einheit: ex.einheit || muster.einheit, rir: null, pause: muster.pause.slice() });
+          });
+          t.uebungen = rest;
+        });
+        // Zu lang (einseitige Dehnungen dauern länger)? Der Dehnblock ist der Kern der Vorlage: lieber eine dritte Kraftübung weglassen (nie unter 2)
+        var gestrichenB = [];
+        while (ids.length === alt.length && tt.some(function (t) { return dauerVon(t) > k.minuten; }) && tt.every(function (t) { return t.uebungen.filter(function (u) { return !geschuetzt(u); }).length > 2; })) {
+          tt.forEach(function (t) { var w = letzteOhneSchwerpunkt(t.uebungen); if (w && gestrichenB.indexOf(t) < 0) gestrichenB.push({ t: t, name: W.index[w.id].name }); });
+        }
+        if (ids.length !== alt.length || tt.some(function (t) { return dauerVon(t) > k.minuten; })) { tt.forEach(function (t, i) { t.uebungen = sicher[i]; }); ids = alt.map(function (u) { return u.id; }); }
+        else gestrichenB.forEach(function (x) { (x.t.gestrichen = x.t.gestrichen || []).push(x.name); });
+        ids.forEach(function (id) { kz[id] = (kz[id] || 0) + tt.length; nutz[id] = (nutz[id] || 0) + tt.length; });
+        tt.forEach(function (t) { t.dauer_min = Math.round(dauerVon(t)); });
+      });
+    })();
     // Beschwerde-Art „mehr ziehen als drücken“ (plan_regeln.ziehen_mind_druecken): Satzgrenzen wie oben beim Verteilen
     var zdGeaendert = {};
     if (grenzen.ziehenMind.length) {
@@ -1572,16 +1865,27 @@
       split: { id: split.id, name: split.name, beschreibung: split.beschreibung, eigen: !!split.eigen },
       volumen: { ziel_pro_muskel: vol.ziel, bereich: vol.bereich, ist: ist },
       tage: tage.map(function (t) {
-        return { nr: t.nr, typ: t.typ, name: t.name, dauer_min: t.dauer_min,
+        var o = { nr: t.nr, typ: t.typ, name: t.name, dauer_min: t.dauer_min,
           leicht: t.typ === LEICHTER_TAG, hinweis: t.typ === LEICHTER_TAG ? t.def.hinweis || '' : '',
           aufwaermen: t.aufwaermen,
           uebungen: t.uebungen.map(function (u) {
             var ex = W.index[u.id];
-            return { id: u.id, name: ex.name, saetze: u.saetze, wdh: u.wdh, einheit: u.einheit, rir: u.rir,
+            var x = { id: u.id, name: ex.name, saetze: u.saetze, wdh: u.wdh, einheit: u.einheit, rir: u.rir,
               pause: u.pause, technik: ex.technik, vorsicht: vorsichtFuer(ex, grenzen), einseitig: ex.einseitig,
-              muskeln: ex.muskel_primaer, notiz: u.slot.extra ? 'Extra: ' + u.slot.extra : u.slot.schwerpunkt ? 'Schwerpunkt ' + spName[u.slot.schwerpunkt] : '',
+              muskeln: ex.muskel_primaer, notiz: u.slot.vnotiz ? u.slot.vnotiz : u.slot.extra ? 'Extra: ' + u.slot.extra : u.slot.schwerpunkt ? 'Schwerpunkt ' + spName[u.slot.schwerpunkt] : '',
               angepasst: angepasstFuer(W, ex, u, grenzen, zdGeaendert), fuer_dich: fuerDich(W, ctx, u) };
+            if (u.slot.vorlage) x.vorlage_teil = u.slot.vorlage;   // Plan-Vorlage: schnell, grundlage, mobil, dehnen, cardio
+            if (u.slot.vorlage === 'dehnen' && t.uebungen.some(function (v) { return v !== u && v.slot && v.slot.vorlage === 'dehnen' && t.uebungen.indexOf(v) < t.uebungen.indexOf(u); })) x.notiz = '';   // Hinweis zum Dehnblock nur bei der ersten Dehnung
+            return x;
           }) };
+        if (t.vorlage) {
+          o.vorlage = t.vorlage; if (t.aufw_min != null) o.aufw_min = t.aufw_min; if (t.ausdauer) o.ausdauer = t.ausdauer;
+          if (t.ausdauer && t.aufwaermen && t.aufw_min != null) {   // Nach der Ausdauer ist der Körper warm: nur noch Gelenke und Bewegung vorbereiten
+            var awU = arr(t.aufwaermen.uebungen).filter(function (x) { return !/Marschieren|Hampelmann|Seilspring|Ergometer|Crosstrainer|Laufband|Rudergerät/i.test(x && x.name || ''); });
+            o.aufwaermen = Object.assign({}, t.aufwaermen, { dauer_min: t.aufw_min, uebungen: awU.length ? awU : arr(t.aufwaermen.uebungen), nach_ausdauer: true });
+          }
+        }
+        return o;
       }),
       wochen: wochen,
       progression: prog ? { name: prog.name, regel: prog.regel, wann: R.progression.wann_steigern } : null,
@@ -1603,6 +1907,17 @@
       ernaehrung: ernaehrung(W, k, scr, gruppen),
       ki_text: null
     };
+    // Plan-Vorlage aus der App (02.12.2026): Name, Hinweise und was der Passungs-Check braucht (Kern-Dehnungen, Sprungtage, ob Schnellkraft möglich ist)
+    if (vpInfo) {
+      var vpP = { id: vpInfo.id, name: vpInfo.name };
+      ['schnell_moeglich', 'sperre', 'sprung_tage_max', 'kern', 'kern_pro_woche', 'hart_tage_max'].forEach(function (f) { if (vpInfo[f] != null) vpP[f] = vpInfo[f]; });
+      if (vpInfo.kern) {   // so viele Kern-Dehnungen pro Woche, wie Tage und Plätze im Dehnblock erlauben
+        var plaetze = 0; plan.tage.forEach(function (t) { plaetze += arr(t.uebungen).filter(function (u) { return u.vorlage_teil === 'dehnen'; }).length; });
+        vpP.kern_soll = Math.min(vpInfo.kern.length * Math.min(vpInfo.kern_pro_woche, plan.tage.length), plaetze);
+      }
+      plan.vorlage_plan = vpP;
+      plan.hinweise = uniq(arr(plan.hinweise).concat(arr(VP.def.hinweise)));
+    }
     // A-Lizenz 01.12.2026: B34c nur Devin plant (nie Autopilot); B18/B21a Tages-Check vor dem Training fragt Blutdruck/Zucker nur, wer es braucht
     if (scr.nurDevin && scr.nurDevin.length) plan.nur_devin = scr.nurDevin.slice();
     // A-Lizenz Paket 8 (Devin 01.12.2026): B45/B47b „Dein Ziel“ mit Verhaltens- und Übungsziel; B06 Level 1: Kraft kommt zuerst vom Lernen
@@ -1663,7 +1978,7 @@
     tage.forEach(function (t) { liste_(t.uebungen).forEach(function (u) { alle.push({ u: u, tag: t, ex: u.eigen ? null : (W.index[u.id] || null) }); }); });
     try { ctx = E.kontext(W, k); erlaubt = {}; liste_(E.erlaubteUebungen(W, k)).forEach(function (x) { erlaubt[x.id || x] = true; }); } catch (e) { erlaubt = null; }
     var name = function (id) { var x = W.index[id]; return x ? x.name : id; };
-    var slotUebung = function (x) { return /^(Schwerpunkt|Extra)/.test(x.u.notiz || ''); };   // Sätze und Wiederholungen kommen aus der Regel des Schwerpunkts oder Extras
+    var slotUebung = function (x) { return (/^(Schwerpunkt|Extra)/.test(x.u.notiz || '') || vorlageFest(x.u)); };   // Sätze und Wiederholungen kommen aus der Regel des Schwerpunkts oder Extras
 
     // 1. Tage
     var soll = +k.tage || +k.tage_pro_woche || null;
@@ -1751,6 +2066,53 @@
       punkt('Schlaf', sagtEs, sagtEs ? 'Du schläfst etwa ' + String(plan.schlaf.stunden).replace('.', ',') + ' Stunden (Stufe „' + plan.schlaf.name + '“): ' + (sw ? sw + (sw === 1 ? ' Satz' : ' Sätze') + ' pro Woche weniger und ' : '') + 'mehr Reserve bei freien Grundübungen.' : 'Die Schlaf-Stufe steht im Plan, aber der Hinweis für den Kunden fehlt.');
     } else if (!plan.schlaf && +k.schlaf_stunden && +k.schlaf_stunden < 6) nicht.push('Wenig Schlaf: ' + k.schlaf_stunden + ' Stunden');
 
+    // 13. Plan-Vorlage aus der App (02.12.2026): Steckt der Inhalt der Vorlage im Plan? Fehlt er, passt der Plan nicht (der Autopilot sendet nicht).
+    var vpIds = ['athletik', 'beweglichkeit', 'ausdauer'], vpId = (plan.vorlage_plan && plan.vorlage_plan.id) || (vpIds.indexOf(k.vorlage_kunde) >= 0 ? k.vorlage_kunde : null);
+    if (vpId) {
+      var VPD = W.regeln && W.regeln.vorlagen_plan && W.regeln.vorlagen_plan[vpId], vi = plan.vorlage_plan || {}, vName = (VPD && VPD.name) || vpId, vf = [], vg = [];
+      var teil = function (t, was) { return liste_(t.uebungen).filter(function (u) { return u.vorlage_teil === was; }); };
+      if (!VPD) vf.push('Die Vorlage fehlt in der Wissensbasis');
+      else if (!plan.vorlage_plan || plan.vorlage_plan.id !== vpId) vf.push('Der Plan ist nicht nach dieser Vorlage gebaut, bitte neu erstellen');
+      else if (vpId === 'athletik') {
+        var SPR = { sprung_kniebeuge: 1, box_sprung: 1, sprung_ausfallschritt: 1, plyo_liegestuetz: 1 };
+        var istSprung = function (u) { var ex = W.index[u.id]; return !!(ex && (ex.sprung || SPR[ex.id])); };
+        var beinSprung = function (u) { var ex = W.index[u.id]; return istSprung(u) && !/_druecken$/.test((ex || {}).muster || ''); };
+        var sTage = [], schnellZahl = 0, ohne = [];
+        tage.forEach(function (t, i) {
+          if (liste_(t.uebungen).some(beinSprung)) sTage.push(i);
+          schnellZahl += teil(t, 'schnell').length;
+          var beine = liste_(t.uebungen).some(function (u) { var ex = W.index[u.id]; return ex && !bewegungsform(W, ex) && /^(kniedominant|hueftdominant|ausfallschritt)$/.test(ex.muster); });
+          if (!t.leicht && beine && !teil(t, 'schnell').length && !teil(t, 'grundlage').length) ohne.push(t.name);
+        });
+        var springt = tage.some(function (t) { return liste_(t.uebungen).some(istSprung); });
+        if (springt && !(+k.alter >= 18)) vf.push('Sprünge im Plan, aber Sprünge erst ab 18');
+        if (springt && vi.sperre) vf.push('Sprünge im Plan, obwohl sie gesperrt sind (' + vi.sperre + ')');
+        if (sTage.length > (+vi.sprung_tage_max || 2)) vf.push('Sprünge an ' + sTage.length + ' Tagen, höchstens ' + (+vi.sprung_tage_max || 2));
+        if (sTage.some(function (i, j) { return j > 0 && i - sTage[j - 1] === 1; })) vf.push('Sprünge an zwei Tagen hintereinander');
+        if (vi.schnell_moeglich && !schnellZahl) vf.push('Kein Schnellkraft-Platz, obwohl er erlaubt wäre');
+        if (ohne.length) vf.push(liste(ohne) + ' ohne Schnellkraft und ohne Athletik-Grundlage');
+        vg.push(schnellZahl ? 'Schnellkraft zuerst an ' + tage.filter(function (t) { return teil(t, 'schnell').length; }).length + ' Tag(en)' + (sTage.length ? ', Sprünge an ' + sTage.length : '') : 'Athletik-Grundlage ohne Sprünge');
+      } else if (vpId === 'beweglichkeit') {
+        var wenigD = tage.filter(function (t) { return teil(t, 'dehnen').length < 2; }).map(function (t) { return t.name; });
+        var kz = {}, kpw = +vi.kern_pro_woche || 2;
+        tage.forEach(function (t) { teil(t, 'dehnen').forEach(function (u) { kz[u.id] = (kz[u.id] || 0) + 1; }); });
+        var kernIst = liste_(vi.kern).reduce(function (s, id) { return s + Math.min(kz[id] || 0, kpw); }, 0);
+        if (wenigD.length) vf.push(liste(wenigD) + ' ohne Dehnblock (mindestens 2 Dehnungen)');
+        if (vi.kern_soll != null && kernIst < vi.kern_soll) vf.push('Hüftbeuger, Beinbeuger, Gesäß, Brust und Waden zu selten gedehnt (' + kernIst + ' von ' + vi.kern_soll + ')');
+        if (tage.some(function (t) { return !teil(t, 'mobil').length; })) vg.push('nicht jeder Tag mit Mobilität');
+        vg.unshift('Dehnblock an allen ' + tage.length + ' Tagen');
+      } else if (vpId === 'ausdauer') {
+        var ohneA = tage.filter(function (t) { return !(t.ausdauer && liste_(t.ausdauer.minuten).length === 2); }).map(function (t) { return t.name; });
+        var hartI = []; tage.forEach(function (t, i) { if (t.ausdauer && t.ausdauer.hart) hartI.push(i); });
+        if (ohneA.length) vf.push(liste(ohneA) + ' ohne Ausdauer-Block');
+        if (hartI.length > (+vi.hart_tage_max || 1)) vf.push(hartI.length + ' harte Ausdauer-Tage, höchstens ' + (+vi.hart_tage_max || 1));
+        if (hartI.some(function (i, j) { return j > 0 && i - hartI[j - 1] === 1; })) vf.push('zwei harte Ausdauer-Tage hintereinander');
+        if (!(+k.alter >= 18) && tage.some(function (t) { return t.ausdauer && t.ausdauer.hart && t.ausdauer.hart.cardio_id !== 'hiit_einsteiger'; })) vf.push('Unter 18 nur Intervalle für Einsteiger');
+        vg.push('Ausdauer zuerst an allen ' + tage.length + ' Tagen' + (hartI.length ? ', davon 1 Tag zügig ab Woche ' + ((tage[hartI[0]].ausdauer.hart || {}).ab_woche || 4) : ', alles locker'));
+      }
+      punkt('Vorlage', vf.length ? false : true, vf.length ? 'Vorlage „' + vName + '“: ' + vf.join('; ') + '.' : 'Vorlage „' + vName + '“: ' + vg.join(', ') + '.');
+    }
+
     // Was der Kunde gesagt hat, der Generator aber (noch) nicht benutzt: ehrlich aufzählen, damit Devin es sieht
     var sagt = function (feld, text) { var v = k[feld]; if (v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== 'keins' && v !== 'egal' && v !== false) nicht.push(text + ': ' + (Array.isArray(v) ? v.join(', ') : String(v)).slice(0, 90)); };
     sagt('nebenziel', 'Nebenziel'); sagt('ziele_weitere', 'Weitere Ziele'); sagt('andere_sportarten', 'Anderer Sport'); sagt('trainingspause', 'Trainingspause');
@@ -1792,9 +2154,10 @@
   function muskelnVonU(W, u) { var ex = W.index[u.id]; return ex ? arr(ex.muskel_primaer) : arr(u.muskeln); }
   // An wie vielen Krafttagen trifft der Plan einen der Muskeln (Hauptmuskel)?
   function muskelTage(W, plan, muskeln) {
-    var ms = arr(muskeln);
-    return kraftTageVon(plan).filter(function (t) { return arr(t.uebungen).some(function (u) { return muskelnVonU(W, u).some(function (m) { return ms.indexOf(m) >= 0; }); }); }).length;
+    var ms = arr(muskeln), vp = !!(plan && plan.vorlage_plan);   // Plan-Vorlage: Dehnen, Mobilität und Cardio zählen nicht als Training des Muskels
+    return kraftTageVon(plan).filter(function (t) { return arr(t.uebungen).some(function (u) { return !(vp && vorlageForm(W, u)) && muskelnVonU(W, u).some(function (m) { return ms.indexOf(m) >= 0; }); }); }).length;
   }
+  function vorlageForm(W, u) { var ex = u && !u.eigen ? W.index[u.id] : null; return !!(ex && bewegungsform(W, ex)); }
   // Sätze pro Woche mit Zug- bzw. Druckmuster (alle Tage)
   function zugDruck(W, plan) {
     var z = 0, d = 0;
@@ -2022,8 +2385,9 @@
 
     // 16. Übungen pro Einheit
     var ue = R.uebungen_pro_einheit || {}, uMin = ue.min || 4, uMax = ue.max || 8;
-    var uWenig = kraft.filter(function (t) { return !plan.wiedereinstieg && arr(t.uebungen).length < uMin; }).map(function (t) { return t.name + ' ' + arr(t.uebungen).length; });
-    var uViel = kraft.filter(function (t) { return arr(t.uebungen).length > uMax; }).map(function (t) { return t.name + ' ' + arr(t.uebungen).length; });
+    var uZahl = function (t) { return arr(t.uebungen).filter(function (u) { return !(plan.vorlage_plan && vorlageForm(W, u)); }).length; };   // Plan-Vorlage: Dehnblock, Mobilität und Cardio zählen nicht mit
+    var uWenig = kraft.filter(function (t) { return !plan.wiedereinstieg && uZahl(t) < uMin; }).map(function (t) { return t.name + ' ' + uZahl(t); });
+    var uViel = kraft.filter(function (t) { return uZahl(t) > uMax; }).map(function (t) { return t.name + ' ' + uZahl(t); });
     if (uWenig.length || uViel.length) punkt('uebungen_pro_tag', 'gelb', [uWenig.length ? 'Weniger als ' + uMin + ' Übungen: ' + kurzListe(uWenig) + '.' : '', uViel.length ? 'Mehr als ' + uMax + ' Übungen: ' + kurzListe(uViel) + '.' : ''].filter(Boolean).join(' '));
     else punkt('uebungen_pro_tag', 'gruen', 'Jeder Krafttag ' + (plan.wiedereinstieg ? 'höchstens ' + uMax : uMin + ' bis ' + uMax) + ' Übungen.');
 
@@ -2040,7 +2404,7 @@
       });
       if (rumpf.length && beine.length && rumpf[0] < beine[beine.length - 1]) rf.push(t.name + ': Rumpf vor ' + l[beine[beine.length - 1]].ex.name);
       var e0 = l[0];
-      if (e0 && e0.ex && /^isolation/.test(e0.ex.muster) && grund.length && !/^Schwerpunkt/.test(e0.u.notiz || '')) rf.push(t.name + ': beginnt mit ' + e0.ex.name);
+      if (e0 && e0.ex && /^isolation/.test(e0.ex.muster) && grund.length && !/^Schwerpunkt/.test(e0.u.notiz || '') && !vorlageFest(e0.u)) rf.push(t.name + ': beginnt mit ' + e0.ex.name);
     });
     if (rf.length) punkt('reihenfolge', 'gelb', kurzListe(rf) + '. Mehrgelenkige Übungen zuerst, Rumpf ans Ende.');
     else punkt('reihenfolge', 'gruen', 'Mehrgelenkige Übungen zuerst, Rumpf am Ende.');
@@ -2140,13 +2504,15 @@
     }
     function saetzeAendern(t, id, um) { gruppe(t, id).forEach(function (x) { x.u.saetze = (+x.u.saetze || 0) + um; }); return NUR_SATZ; }
     // Neue Übung an allen Tagen desselben Typs, vor dem Rumpf, nur wenn Platz, Zeit und Sätze je Muskel reichen
+    var vpPlan = !!plan.vorlage_plan;   // Plan-Vorlage: Dehnblock, Mobilität und Cardio zählen nicht als Übung und bleiben am Ende
+    var uZahl = function (t) { return arr(t.uebungen).filter(function (u) { return !(vpPlan && istForm(u)); }).length; };
     function uebungDazu(t, ex, saetze) {
       if (!mehrErlaubt) return false;
       var ziel = gleiche(t);
-      if (!ziel.every(function (x) { return arr(x.uebungen).length < uMax && !finde(x, ex.id); })) return false;
+      if (!ziel.every(function (x) { return uZahl(x) < uMax && !finde(x, ex.id); })) return false;
       ziel.forEach(function (x) {
         var nu = planUebung(W, ctx, { id: ex.id, saetze: saetze }); delete nu.hinweis;
-        var r = -1; arr(x.uebungen).forEach(function (u, i) { if (r < 0 && /^rumpf/.test(muster(u))) r = i; });
+        var r = -1; arr(x.uebungen).forEach(function (u, i) { if (r < 0 && (/^rumpf/.test(muster(u)) || (vpPlan && (u.vorlage_teil === 'dehnen' || u.vorlage_teil === 'cardio')))) r = i; });
         if (r < 0) x.uebungen.push(nu); else x.uebungen.splice(r, 0, nu);
       });
       return ziel.every(function (x) { return tagDauer(W, x) <= minuten && arr(ex.muskel_primaer).every(function (m) { return proMuskel(x, m) <= cap; }); }) ? NUR_SATZ : false;
@@ -2305,9 +2671,9 @@
 
     // 8. Höchstens so viele Übungen pro Einheit, wie die Regel erlaubt (zuerst Ergänzungen ohne Schwerpunkt)
     for (var s8 = 0; s8 < 20 && offen('uebungen_pro_tag'); s8++) {
-      var t8 = kraft().filter(function (t) { return arr(t.uebungen).length > uMax; })[0];
+      var t8 = kraft().filter(function (t) { return uZahl(t) > uMax; })[0];
       if (!t8) break;
-      var raus8 = arr(t8.uebungen).filter(function (u) { return (exVon(u) || {}).rolle !== 'grund' && !/^Schwerpunkt/.test(u.notiz || ''); }).pop();
+      var raus8 = arr(t8.uebungen).filter(function (u) { return (exVon(u) || {}).rolle !== 'grund' && !/^Schwerpunkt/.test(u.notiz || '') && !u.vorlage_teil && !(vpPlan && istForm(u)); }).pop();
       if (!raus8 || !versuche(function () { var t = plan.tage[tagIndex(t8)] || t8; gleiche(t).forEach(function (x) { x.uebungen = arr(x.uebungen).filter(function (u) { return u.id !== raus8.id; }); }); return NUR_SATZ; })) break;
     }
 
@@ -2343,7 +2709,7 @@
       var genug = Math.max(vol.ziel, vol.bereich[0]);
       // Bleibt jeder große Hauptmuskel dieser Übung auch mit weniger Sätzen im Zielbereich? (minus = Sätze, die wegfallen)
       var gebenKann = function (t, u, minus, m) {
-        if (!u || istForm(u) || u.eigen || schonen(u) || prim(u).indexOf(m) >= 0 || /^Schwerpunkt/.test(u.notiz || '')) return false;
+        if (!u || istForm(u) || u.eigen || schonen(u) || prim(u).indexOf(m) >= 0 || /^Schwerpunkt/.test(u.notiz || '') || vorlageFest(u)) return false;
         var ist = volumenIst(W, plan.tage), n = gruppe(t, u.id).length * minus;
         return prim(u).every(function (mm) { return gross.indexOf(mm) < 0 || (ist[mm] || 0) - n >= genug; });
       };
@@ -2386,7 +2752,7 @@
         kraft().forEach(function (t) {
           if (seen[t.typ]) return; seen[t.typ] = true;
           arr(t.uebungen).forEach(function (u) {
-            if (istForm(u) || u.eigen || prim(u).indexOf(m) < 0 || /^Schwerpunkt/.test(u.notiz || '')) return;
+            if (istForm(u) || u.eigen || prim(u).indexOf(m) < 0 || /^Schwerpunkt/.test(u.notiz || '') || vorlageFest(u)) return;
             var n = gruppe(t, u.id).length * (+u.saetze || 0), andere = prim(u).filter(function (mm) { return mm !== m; });
             if (andere.some(function (mm) { return gross.indexOf(mm) >= 0 && (ist[mm] || 0) - n < genug; })) return;
             kand.push({ ti: tagIndex(t), id: u.id, andere: andere.length, grund: (exVon(u) || {}).rolle === 'grund' ? 1 : 0 });
@@ -2451,7 +2817,12 @@
     if (offen('reihenfolge')) versuche(function () {
       var n = [];
       kraft().forEach(function (t) {
-        var wert = function (u, i) { var ex = exVon(u) || {}; if (i === 0 && /^Schwerpunkt/.test(u.notiz || '')) return -1; if (/^rumpf/.test(ex.muster || '')) return 2; return ex.rolle === 'grund' ? 0 : 1; };
+        var wert = function (u, i) {
+          var vw = { mobil: -2, schnell: -1, grundlage: -1, cardio: 3, dehnen: 4 }[u.vorlage_teil];
+          if (vw != null) return vw;   // Plan-Vorlage bleibt an ihrem Platz: Mobilität und Schnellkraft vorn, Puls und Dehnblock nach dem Rumpf
+
+          var ex = exVon(u) || {}; if (i === 0 && (/^Schwerpunkt/.test(u.notiz || '') || vorlageFest(u))) return -1; if (/^rumpf/.test(ex.muster || '')) return 2; return ex.rolle === 'grund' ? 0 : 1;
+        };
         var l = arr(t.uebungen).map(function (u, i) { return { u: u, i: i, w: wert(u, i) }; });
         var s = l.slice().sort(function (a, b) { return a.w - b.w || a.i - b.i; });
         if (s.some(function (x, i) { return x.u !== l[i].u; })) { t.uebungen = s.map(function (x) { return x.u; }); n.push(t.name); }
@@ -2509,6 +2880,11 @@
   function tagDauer(W, tag) {
     var R = W.regeln || {}, zs = R.zeit_pro_satz_sek || { grund: 45, isolation: 35 };
     var aufw = W.aufwaermen_cardio && W.aufwaermen_cardio.aufwaermen;
+    if (tag && tag.vorlage) {   // Plan-Vorlage (02.12.2026): eigenes Aufwärmen, Ausdauer-Block und Haltezeit beim Dehnen zählen mit (wie im Generator)
+      return Math.round((tag.aufw_min != null ? +tag.aufw_min : (aufw && aufw.allgemein ? mitte(aufw.allgemein.dauer_min) : 8)) + ausdauerMin(tag.ausdauer) + arr(tag.uebungen).reduce(function (t, u) {
+        return t + (+u.saetze || 0) * satzSek(W, zs, u, u.eigen ? null : W.index[u.id], true) / 60;
+      }, 0));
+    }
     return Math.round((aufw && aufw.allgemein ? mitte(aufw.allgemein.dauer_min) : 8) + arr(tag.uebungen).reduce(function (t, u) {
       var ex = W.index[u.id] || {};
       return t + u.saetze * ((ex.rolle === 'grund' ? zs.grund : zs.isolation) + mitte(u.pause || [60, 120])) / 60;
@@ -2521,8 +2897,8 @@
   // Übungen und Übungen, die schon einen Muskel in der Dehnung belasten. Gibt es keine erlaubte Alternative, bleibt der Plan und die Qualität meldet es.
   function dehnungFehlt(W, plan) {
     var D = W.muskellaenge; if (!D || !D.uebungen) return [];
-    var alle = [];
-    arr(plan.tage).forEach(function (t) { if (t.leicht) return; arr(t.uebungen).forEach(function (u) { var ex = !u.eigen && W.index[u.id]; if (ex) alle.push(ex); }); });
+    var alle = [], vp = !!plan.vorlage_plan;   // Plan-Vorlage: Dehnen, Mobilität und Cardio sind keine Kraftübungen (B07 gilt für die Kraftübungen)
+    arr(plan.tage).forEach(function (t) { if (t.leicht) return; arr(t.uebungen).forEach(function (u) { var ex = !u.eigen && W.index[u.id]; if (ex && !(vp && bewegungsform(W, ex))) alle.push(ex); }); });
     return arr(D.muskeln_regel).filter(function (m) {
       return alle.some(function (ex) { return arr(ex.muskel_primaer).indexOf(m) >= 0; }) && !alle.some(function (ex) { return arr(D.uebungen[ex.id]).indexOf(m) >= 0; });
     });
@@ -2537,7 +2913,8 @@
       var kandidaten = [];
       arr(plan.tage).forEach(function (t) { if (t.leicht) return; arr(t.uebungen).forEach(function (u) {
         var ex = !u.eigen && W.index[u.id];
-        if (!ex || arr(ex.muskel_primaer).indexOf(m) < 0 || arr(D.uebungen[ex.id]).length || /^(Schwerpunkt|Extra)/.test(u.notiz || '') || arr(u.angepasst).length || (ctx.liebling && ctx.liebling[ex.id])) return;
+        if (!ex || arr(ex.muskel_primaer).indexOf(m) < 0 || arr(D.uebungen[ex.id]).length || (/^(Schwerpunkt|Extra)/.test(u.notiz || '') || vorlageFest(u)) || arr(u.angepasst).length || (ctx.liebling && ctx.liebling[ex.id])) return;
+        if (u.vorlage_teil || (plan.vorlage_plan && bewegungsform(W, ex))) return;   // Plan-Vorlage: ihre Teile bleiben
         if (arr(u.fuer_dich).some(function (f) { return f && (f.art === 'liebling' || f.art === 'statt'); })) return;
         if (kandidaten.indexOf(ex) < 0) kandidaten.push(ex);
       }); });
@@ -2758,7 +3135,7 @@
   function planAusVorlage(W, kundeIn, vorlage) {
     var tageV = arr(vorlage && vorlage.tage);
     if (!tageV.length) throw new Error('Die Vorlage hat keine Trainingstage.');
-    var plan = erstellePlan(W, Object.assign({}, kundeIn, { tage: Math.min(tageV.length, 6), split_wunsch: null }));
+    var plan = erstellePlan(W, Object.assign({}, kundeIn, { tage: Math.min(tageV.length, 6), split_wunsch: null, vorlage_kunde: null }));   // Devins eigene Vorlage ersetzt die Tage: Plan-Vorlage aus der App gilt dann nicht (02.12.2026), der Passungs-Check meldet das
     if (plan.status === 'stopp') return plan;
     var ctx = kontext(W, kundeIn), warn = [];
     if ((+kundeIn.level || 1) > ctx.level) warn.push('Level von ' + kundeIn.level + ' auf ' + ctx.level + ' gesenkt (Zielgruppe).');
@@ -2843,6 +3220,8 @@
   function kontext(W, kundeIn) {
     var k = JSON.parse(JSON.stringify(kundeIn));
     k.level = +k.level || 1;
+    var vpK = vorlagePlanVon(W, k);   // Plan-Vorlage: Ziel aus der Vorlage, wenn keins eingetragen ist (wie im Generator)
+    if (vpK && !k.ziel && vpK.def.ziel) k.ziel = vpK.def.ziel;
     var scr = pruefeScreening(W, k);
     var gruppen = ermittleZielgruppen(W, k, scr.zielgruppen);
     var grenzen = einschraenkungen(W, k, gruppen, scr);
