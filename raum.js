@@ -67,6 +67,8 @@ export function hallenMass(n, wand = WAND, haus = false) {   // haus (Stufe 2a):
       laternen: liegen.map((L) => ({ x: a0 + 0.14, z: L.z + 0.9 })),
       spaEnde: liegen[nL - 1].z + 1.35 };
   }
+  // Stufe 2j: Rekord-Wand an der linken Wand vorn auf der Galerie (Tafel 3,2 × 2,2 m, Unterkante 0,9 m über dem Boden der Galerie), davor der Platz zum Lesen (Kreis)
+  if (galerie) { const zW = GAL_VORN - 3.0; if (!galerie.sauna || galerie.sauna.spaEnde <= zW - 1.6) galerie.rekord = { x: innen.xMin, z: zW, b: 3.2, h: 2.2, y: 0.9, stand: { x: innen.xMin + 1.35, z: zW } }; }
   if (galerie) galerie.gelaender = [[gkx, innen.zMin, gkx, GAL_VORN], [bx1, gkz, gx1, gkz], [bx1 - 0.04, GAL_VORN, bx1 - 0.04, tmz - 0.18], [innen.xMin, tmz - 0.04, tmx - tra + 0.05, tmz - 0.04]];
   return { n, breite: BREITE, wand, fach: FACH, seiteX: SEITE_X, stationR: STATION_R, rand: RAND, orbitY: [ORBIT_Y_MIN, ORBIT_Y_MAX], tuerB: TUER_B, tuerH: TUER_H, figurRand: FIGUR_RAND, terrasse: TERRASSE, waage: { x: WAAGE_X, z: WAAGE_Z, r: WAAGE_R }, spiegel: { x: SPIEGEL_X, z: SPIEGEL_Z, r: SPIEGEL_R, laenge: SPIEGEL_LAENGE, w: SPIEGEL_W },
     zStart, zAnfang, zEnde, zStation, laenge: zAnfang - zEnde, zMitte: (zAnfang + zEnde) / 2,
@@ -98,6 +100,31 @@ export function saunaErwachsen(lies) {
   if (da.some((x) => x < 18)) return false;   // Stufe 2g: irgendwo unter 18 = keine Uhr (das Strengere gilt, auch gegen das Zeichen im Plan)
   if (pl && pl.e && pl.e.vj === 1) return true;   // Stufe 2g: Zeichen „volljährig“ im Plan (kompakt.js setzt e.vj nur bei bekanntem Alter ab 18)
   return da.length > 0;
+}
+// Stufe 2j: Weltrekorde (nur Zahlen, ohne Namen, ohne Länder, ohne Logos). Stand und Quelle je Zahl; voller Name der Quelle und Link:
+//   Kniebeuge: International Powerlifting Federation (IPF), World Records, Classic, Open (Männer: Squat 491,0 kg, 120+; Frauen: Squat 330,5 kg, 84+), abgerufen 02.12.2026 — https://ipf.powerlifting.sport/record/data/MSYmMSYmMS4wJiZDbGFzc2lj und https://ipf.powerlifting.sport/record/data/MSYmMiYmMS4wJiZDbGFzc2lj (Seite: https://www.powerlifting.sport/championships/records)
+//   Bankdrücken: International Powerlifting Federation (IPF), World Records, Classic, Open, Abschnitt „Bench Press“ im Kraftdreikampf (Männer 291,5 kg, 120+; Frauen 167,0 kg, 84+), abgerufen 02.12.2026 — https://ipf.powerlifting.sport/record/data/MSYmMSYmMS4wJiZDbGFzc2lj und https://ipf.powerlifting.sport/record/data/MSYmMiYmMS4wJiZDbGFzc2lj
+//   Kreuzheben: International Powerlifting Federation (IPF), World Records, Classic, Open (Männer: Deadlift 411,5 kg, 120+; Frauen: Deadlift 298,5 kg, 84+), abgerufen 02.12.2026 — https://ipf.powerlifting.sport/record/data/MSYmMSYmMS4wJiZDbGFzc2lj und https://ipf.powerlifting.sport/record/data/MSYmMiYmMS4wJiZDbGFzc2lj
+export const REKORDE = Object.freeze([{"id":"kniebeuge","bl":"kniebeuge","name":"Kniebeuge","art":"ohne Ausrüstung, offene Altersklasse","m":{"kg":491,"klasse":"Klasse über 120 kg"},"f":{"kg":330.5,"klasse":"Klasse über 84 kg"},"stand":"12/2026","quelle":"offizielle Rekordliste des Weltverbands für Kraftdreikampf"},{"id":"bankdruecken","bl":"langhantel_bankdruecken","name":"Bankdrücken","art":"ohne Ausrüstung, im Kraftdreikampf, offene Altersklasse","m":{"kg":291.5,"klasse":"Klasse über 120 kg"},"f":{"kg":167,"klasse":"Klasse über 84 kg"},"stand":"12/2026","quelle":"offizielle Rekordliste des Weltverbands für Kraftdreikampf"},{"id":"kreuzheben","bl":"kreuzheben","name":"Kreuzheben","art":"ohne Ausrüstung, offene Altersklasse","m":{"kg":411.5,"klasse":"Klasse über 120 kg"},"f":{"kg":298.5,"klasse":"Klasse über 84 kg"},"stand":"12/2026","quelle":"offizielle Rekordliste des Weltverbands für Kraftdreikampf"}]);
+// Darf der beste 1er neben dem Weltrekord stehen? Nur ab 18 (wie die Sauna-Uhr: Alter ab 18 bekannt, nirgends unter 18, nicht „unter 18“ im Plan) UND der Plan erlaubt Maximalversuche
+// (Feld m = 1: Devins Regel, nur Erwachsene ab Level 3 ohne Beschwerden) UND ein Level im Plan, falls vorhanden, ist mindestens 3. Sonst nur Wiederholungen und Info.
+export const kgText = (kg) => String(kg).replace('.', ',') + ' kg';   // deutsche Schreibweise (330,5 kg)
+export function rekordVergleichErlaubt(lies) {
+  try {
+    if (!saunaErwachsen(lies)) return false;
+    const pid = lies('dk_aktiv'), pl = pid && (lies('dk_plaene') || {})[pid];
+    if (!pl || pl.m !== 1) return false;
+    if (typeof pl.l === 'number' && pl.l < 3) return false;
+    return true;
+  } catch (e) { return false; }
+}
+// Bester 1er aus den Bestleistungen (dk_bestleistung, Format von bestleistung.js): der schwerste Eintrag mit genau 1 Wiederholung, sonst null. Dein Rekord (beste) wie im PR-Raum.
+export function rekordEigene(lies, bl) {
+  const s = lies('dk_bestleistung'), ok = (e) => e && isFinite(e.kg) && e.kg > 0 && e.kg <= 500 && Number.isInteger(e.w) && e.w >= 1 && e.w <= 30;
+  if (!bl || !s || s.v !== 1) return { beste: null, einer: null };
+  const beste = s.l && ok(s.l[bl]) ? { kg: s.l[bl].kg, w: s.l[bl].w } : null, alle = [...(beste ? [beste] : []), ...((s.h && Array.isArray(s.h[bl]) ? s.h[bl] : []).filter(ok))];
+  const einer = alle.filter((e) => e.w === 1).reduce((m, e) => (!m || e.kg > m.kg ? { kg: e.kg, w: 1 } : m), null);
+  return { beste, einer };
 }
 export function saunaFest(sa, y0, x, y, z, m, glas) {
   const box = (x0, x1, y1a, y1b, z0, z1) => x > x0 - m && x < x1 + m && y > y0 + y1a - m && y < y0 + y1b + m && z > z0 - m && z < z1 + m;
@@ -1244,7 +1271,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // (für Stufe 2i, ohne neues Licht in der Szene: kein neuer Schattierer). saunaTuer: Gruppe der Glastür, ihr Winkel ist rotation.y
   let saunaHolzM = null, saunaLichtM = null, saunaTuer = null, saunaHell = 1;
   // Stufe 2i: saunaTuerH = Hindernis der Tür (Kiste folgt dem Winkel), sanduhrTeile = Gruppe der Sanduhr; sanduhrStellen(p, w): p = Anteil des Sandes unten (0 … 1), w = Kippwinkel
-  let saunaTuerH = null, sanduhrTeile = null;
+  let saunaTuerH = null, sanduhrTeile = null, rekordWand = null;   // Stufe 2j: rekordWand = Lage aus hallenMass (galerie.rekord)
   const sanduhrStellen = (p, w, laeuft) => { const S = sanduhrTeile; if (!S) return; const o = Math.cbrt(Math.max(0, 1 - p)), u = Math.cbrt(Math.max(0, p));
     S.sOben.visible = o > 0.02; S.sOben.scale.setScalar(Math.max(0.02, o)); S.sOben.position.y = 0.012 + 0.0375 * o;
     S.sUnten.visible = u > 0.02; S.sUnten.scale.setScalar(Math.max(0.02, u)); S.sUnten.position.y = -0.12 + 0.0375 * u;
@@ -1331,7 +1358,25 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         for (let i = 0; i < 6; i++) for (const dx of [-0.13, 0.13]) { const r = 0.05 + i * 0.008; ein.dazu(new THREE.CylinderGeometry(r, r, 0.07, 10), lage(-13.45 + dx, HG + 0.65 + r, z0 - 0.9 + i * 0.36, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)), GOLD ? '#1A1B1F' : '#2B2D32'); }
       }
       const einNetz = ein.netz(wandM); einNetz.layers.set(2); raum.add(einNetz); }
-    for (let z = gz1 - 3; z > (G.sauna ? G.sauna.spaEnde + 1.2 : gz0 + 7.2); z -= 9) GROSS_Z.push(z);   // Stufe 2c: nicht an der Wand der Sauna-Fläche (hinten 6 m)   // Stufe 2h: nicht über Sauna und Spa
+    for (let z = gz1 - 3 - (G.rekord ? 9 : 0); z > (G.sauna ? G.sauna.spaEnde + 1.2 : gz0 + 7.2); z -= 9) GROSS_Z.push(z);   // Stufe 2j: das erste große Poster weicht der Rekord-Wand
+    if (G.rekord) {   // Stufe 2j: Rekord-Wand: dunkle Tafel mit Leuchtschrift (einmal auf eine Leinwand gemalt), davor ein Kreis am Boden. 2 Zeichenaufrufe, keine Bewegung
+      const RW = G.rekord, xw = -BREITE / 2 + WAND_D / 2 + 0.03; rekordWand = RW;
+      const bild = zeichne(1024, 704, (c, b, h) => {
+        c.fillStyle = 'rgba(10,11,14,0.96)'; c.fillRect(0, 0, b, h);
+        c.shadowColor = WHELL; c.shadowBlur = 18; c.strokeStyle = WHELL; c.lineWidth = 6; c.strokeRect(14, 14, b - 28, h - 28); c.shadowBlur = 0;
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#FFFFFF'; c.font = '800 74px ' + SCHRIFT; c.shadowColor = WHELL; c.shadowBlur = 22; c.fillText('WELTREKORDE', b / 2, 84); c.shadowBlur = 0;
+        c.fillStyle = '#B9BEC8'; c.font = '600 26px ' + SCHRIFT; c.fillText("Kraftdreikampf ohne Ausrüstung · offene Klasse · Stand 12/2026", b / 2, 140);
+        const n = REKORDE.length, y0 = 196, dy = Math.min(118, (h - 70 - y0) / n);
+        REKORDE.forEach((r, i) => { const y = y0 + i * dy + dy / 2;
+          c.textAlign = 'left'; c.fillStyle = '#FFFFFF'; c.font = '700 40px ' + SCHRIFT; c.fillText(r.name, 70, y - 14); c.fillStyle = '#9AA0AB'; c.font = '500 20px ' + SCHRIFT; c.fillText(r.art, 70, y + 22, 400);   // schmal halten: rechts stehen die Zahlen
+          c.textAlign = 'right'; c.shadowColor = WHELL; c.shadowBlur = 16; c.fillStyle = WHELL; c.font = '800 46px ' + SCHRIFT;
+          c.fillText((r.m ? 'M ' + kgText(r.m.kg) : '') + (r.m && r.f ? '   ' : '') + (r.f ? 'F ' + kgText(r.f.kg) : ''), b - 70, y); c.shadowBlur = 0; });
+        c.textAlign = 'center'; c.fillStyle = '#9AA0AB'; c.font = '500 22px ' + SCHRIFT; c.fillText('M = Männer · F = Frauen · Antippen für Quelle und Vergleich', b / 2, h - 44); });
+      const tafel = new THREE.Mesh(new THREE.PlaneGeometry(RW.b, RW.h), grund(0xffffff, { map: tex(bild) }));
+      tafel.position.set(xw, GAL_Y + RW.y + RW.h / 2, RW.z); tafel.rotation.y = Math.PI / 2; tafel.layers.set(2); raum.add(tafel);
+      const ring = new THREE.RingGeometry(0.34, 0.4, 40); ring.rotateX(-Math.PI / 2); const rm = new THREE.Mesh(ring, grund(new THREE.Color(WHELL))); rm.position.set(RW.stand.x, GAL_Y + 0.006, RW.stand.z); rm.layers.set(2); raum.add(rm);
+      hindernisseOben.push({ box: [xw - 0.05, xw + 0.06, RW.z - RW.b / 2, RW.z + RW.b / 2], kurz: true });
+    }   // Stufe 2c: nicht an der Wand der Sauna-Fläche (hinten 6 m)   // Stufe 2h: nicht über Sauna und Spa
     // Stufe 2d (30.11.2026, Devin: „einen Saunaraum rein … so einen chilligen Vibe, hast dann so ein Feuer … so ein Relax-Area … kannst dich hinlegen oder hinsetzen“):
     // Kabine aus Holz (innen hell und warm), Glasfront, Bänke, Ofen mit glühenden Steinen und einem ruhigen Schein (ein Bild, atmet langsam, bei „Bewegung reduzieren“ fest), warme Lichtleisten.
     // Stufe 2h (Maße in hallenMass): Sauna für 7 mit Bank über Eck und 7 Handtüchern, Ofen vorn links (von außen sieht man das Feuer), Glastür mit Griff als eigene Gruppe mit Angel rechts,
@@ -2525,11 +2570,13 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // Unten: erst die Treppe hinauf (saunaNach), dann weiter. „Bewegung reduzieren“: direkt in den Kreis, Kamera ohne Fahrt.
   // Stufe 2h: je Liege ein Ziel (nr = welche Liege)
   const saunaZiele = SAUNA ? [{ istSauna: 'sitzen', pos: V(SAUNA.sitz.x, 0, SAUNA.sitz.z + 0.3), y: GAL_Y + 0.6, r: 1.0 }, ...SAUNA.liegen.map((L, nr) => ({ istSauna: 'liegen', nr, pos: V(L.x + 0.4, 0, L.z), y: GAL_Y + 0.5, r: 1.1 })),
+    ...(halle.galerie.rekord ? [{ istSauna: 'rekord', pos: V(halle.galerie.rekord.x + 0.3, 0, halle.galerie.rekord.z), y: GAL_Y + halle.galerie.rekord.y + halle.galerie.rekord.h / 2, r: 1.6 }] : []),   // Stufe 2j: die Rekord-Wand
     { istSauna: 'sanduhr', pos: V((SAUNA.brett.x0 + SAUNA.brett.x1) / 2, 0, (SAUNA.brett.z0 + SAUNA.brett.z1) / 2), y: GAL_Y + SAUNA.brett.y + 0.15, r: 0.35 }] : null;   // Stufe 2i: die Sanduhr
   let saunaNach = null, saunaNachNr = 0;
   function zurSauna(art, nr = 0) {
     if (!SAUNA || aktiv != null || tuerAni) return;   // Stufe 2i: nicht mitten im Tür-Gang
     if (art === 'sanduhr' && !sitzt) return zurSanduhr();
+    if (art === 'rekord' && !sitzt) return zurRekord();   // Stufe 2j
     if (art === 'liegen' && !SAUNA.liegen[nr]) nr = 0;
     if (sitzt) { if (sitzt.art === art && (art === 'sitzen' || sitzt.nr === nr)) return; sitzt.auf = false; return; }   // sitzt schon woanders: erst aufstehen
     const k = (art === 'sitzen' ? SAUNA.sitz : SAUNA.liegen[nr]).kreis;
@@ -3020,6 +3067,76 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       sauna.blatt.style.maxHeight = 'calc(100% - ' + (grenze + 10) + 'px)'; }
   }
 
+  /* ---------- Stufe 2j: Rekord-Wand (Devin 30.11./02.12.). Antippen oder im Kreis davor stehen bleiben → Blatt mit den Weltrekorden (Zahl, Art, Stand, Quelle beschrieben).
+     Vergleich mit dem besten 1er nur, wenn rekordVergleichErlaubt (ab 18, Plan erlaubt Maximalversuche, Level ab 3); sonst dein Rekord in Wiederholungen und ein ruhiger Satz.
+     Kein Aufruf zu einem Versuch, keine Namen. Das Gym pausiert, solange das Blatt offen ist. Bei „Bewegung reduzieren“ direkt vor der Wand. ---------- */
+  const rekord = { blatt: null, offenIn: 0, sperre: false, zeit: 0 };
+  const rekordLies = (k) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+  function zurRekord() {
+    const RW = rekordWand; if (!RW || aktiv != null) return;
+    const S = RW.stand;
+    if (STILL) { if (ebene !== 'oben') { ebeneWechsel('oben'); trep = null; } F.set(S.x, GAL_Y, S.z); H = zielH = -Math.PI / 2; kamW = Math.PI / 2; gehV = gehVx = gehVz = 0; legeHalle(F, 0); kameraSofort(); return rekordBlatt(true); }
+    if (ebene !== 'oben') { saunaNach = 'rekord'; return zurTreppe(); }
+    const G = halle.galerie, xg = G.xMax - 1.3, weiter = () => { gang = { punkte: pk, i: 0, v: gehV || 0, dann: () => { zielH = -Math.PI / 2; rekord.offenIn = 0.6; } }; }, pk = [];
+    if (F.z > G.zMax - 0.6) pk.push(V(F.x, 0, G.zMax - 1.0));
+    if (F.z < S.z - 2.5) pk.push(V(Math.max(F.x, xg), 0, F.z), V(xg, 0, S.z));
+    pk.push(V(S.x, 0, S.z));
+    if (SAUNA && imSauna(SAUNA, F)) return zurTuer('raus', () => { pk.length = 0; pk.push(V(xg, 0, F.z), V(xg, 0, S.z), V(S.x, 0, S.z)); weiter(); });
+    weiter();
+  }
+  function rekordTakt(dt) {
+    const RW = rekordWand; if (!RW) return;
+    if (rekord.offenIn > 0) { if (performance.now() - kamHand > 1500) kamW += winkelDiff(kamW, Math.PI / 2) * Math.min(1, dt * 6); rekord.offenIn -= dt; if (rekord.offenIn <= 0) rekordBlatt(true); return; }
+    if (modus !== 'gehen' || ebene !== 'oben' || gang || sitzt || tuerAni) { rekord.zeit = 0; return; }
+    const im = Math.hypot(F.x - RW.stand.x, F.z - RW.stand.z) < 0.4;
+    if (!im) { rekord.sperre = false; rekord.zeit = 0; return; }
+    if (rekord.sperre || gehX || gehY || gehV > 0.05) { rekord.zeit = 0; return; }
+    rekord.zeit += dt; if (rekord.zeit > 0.45) { rekord.zeit = 0; zielH = -Math.PI / 2; rekord.offenIn = 0.6; }
+  }
+  function rekordBlattBauen() {
+    const hell = !GOLD, fg = hell ? '#1A1C20' : '#FFFFFF', leise = hell ? '#555B66' : '#B9BEC8', bg = hell ? 'rgba(250,250,252,0.97)' : 'rgba(14,15,19,0.94)', akz = hell ? hexMisch(WA, '#000000', 0.25) : WHELL, linie = hell ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.12)';
+    const e = document.createElement('div'); e.className = 'raum-rekord-blatt'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', 'Weltrekorde');
+    e.style.cssText = 'position:absolute;left:max(10px,calc(50% - 240px));right:max(10px,calc(50% - 240px));bottom:calc(10px + env(safe-area-inset-bottom));z-index:9;display:none;flex-direction:column;gap:10px;overflow:auto;background:' + bg + ';color:' + fg + ';border-radius:22px;padding:14px 16px 12px;font:500 14px/1.4 system-ui,sans-serif;box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,0.35)';
+    const el2 = (tag, css, text) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (text != null) x.textContent = text; return x; };
+    const kopf = el2('div', 'display:flex;align-items:center;justify-content:space-between;gap:10px');
+    const zu = el2('button', 'font:600 14px/1.2 system-ui,sans-serif;color:' + fg + ';background:transparent;border:1px solid ' + linie + ';border-radius:999px;padding:9px 14px;min-height:40px;cursor:pointer', 'Schließen'); zu.type = 'button';
+    zu.addEventListener('click', (ev) => { ev.stopPropagation(); rekordBlatt(false); });
+    kopf.append(el2('strong', 'font:700 18px/1.2 system-ui,sans-serif', 'Weltrekorde'), zu); e.append(kopf);
+    const vergleich = rekordVergleichErlaubt(rekordLies);
+    e.append(el2('p', 'margin:0;color:' + leise, "Offizielle Weltrekorde im Kraftdreikampf ohne Ausrüstung (Classic), offene Altersklasse. Gezeigt ist jeweils der höchste Rekord über alle Gewichtsklassen."));
+    for (const r of REKORDE) {
+      const box = el2('section', 'border-top:1px solid ' + linie + ';padding-top:10px;display:flex;flex-direction:column;gap:6px'); box.dataset.rekord = r.id;
+      box.append(el2('strong', 'font:700 16px/1.2 system-ui,sans-serif', r.name), el2('small', 'color:' + leise, r.art + ' · Stand ' + r.stand));
+      for (const [k, wer] of [['m', 'Männer'], ['f', 'Frauen']]) if (r[k]) { const z = el2('div', 'display:flex;justify-content:space-between;gap:8px;align-items:baseline');
+        z.append(el2('span', '', wer + ', ' + r[k].klasse), el2('strong', 'font:800 20px/1.1 system-ui,sans-serif;color:' + akz + ';white-space:nowrap', kgText(r[k].kg))); box.append(z); }
+      const eig = rekordEigene(rekordLies, r.bl);
+      if (r.bl && vergleich && eig.einer) {
+        box.dataset.vergleich = 'balken';
+        box.append(el2('span', 'margin-top:2px', 'Dein bester 1er: ' + String(eig.einer.kg).replace('.', ',') + ' kg'));
+        for (const [k, wer] of [['m', 'Männer'], ['f', 'Frauen']]) if (r[k]) { const p = Math.min(100, Math.round(eig.einer.kg / r[k].kg * 100));
+          const zeile = el2('div', 'display:flex;align-items:center;gap:8px'), bahn = el2('div', 'flex:1;height:8px;border-radius:99px;background:' + linie + ';overflow:hidden'), fuell = el2('div', 'height:100%;width:' + p + '%;background:' + akz + ';border-radius:99px');
+          bahn.append(fuell); zeile.append(el2('small', 'min-width:4.5em;color:' + leise, wer), bahn, el2('small', 'min-width:3.2em;text-align:right', p + ' %')); zeile.setAttribute('aria-label', p + ' Prozent vom Weltrekord der ' + wer); box.append(zeile); }
+      } else if (r.bl) {
+        box.dataset.vergleich = 'info';
+        box.append(el2('span', 'margin-top:2px', eig.beste ? 'Dein Rekord: ' + String(eig.beste.kg).replace('.', ',') + ' kg × ' + eig.beste.w + (eig.beste.w === 1 ? ' Wiederholung' : ' Wiederholungen') : (vergleich ? 'Noch kein 1er eingetragen.' : 'Noch kein Rekord eingetragen.')));
+      }
+      box.append(el2('small', 'color:' + leise, 'Quelle: ' + r.quelle + ', Stand ' + r.stand));
+      e.append(box);
+    }
+    if (!vergleich) e.append(el2('p', 'margin:0;border-top:1px solid ' + linie + ';padding-top:10px', 'Weltrekorde stellen Profis unter Wettkampfregeln auf. Dein Ziel ist sauberes Training.'));
+    e.append(el2('small', 'color:' + leise, 'Keine Namen, nur Zahlen. Alles bleibt auf diesem Handy.'));
+    wurzel.append(e); rekord.blatt = e; rekord.vergleich = vergleich;
+  }
+  function rekordBlatt(an) {
+    if (an) {
+      if (rekord.blatt) { rekord.blatt.remove(); rekord.blatt = null; }   // jedes Mal neu: Alter, Plan und Bestleistungen können sich geändert haben
+      rekordBlattBauen(); const b = rekord.blatt, wr = wurzel.getBoundingClientRect(); let grenze = 74;
+      for (const k of wurzel.querySelectorAll('button')) { if (b.contains(k) || !k.getClientRects().length) continue; const r = k.getBoundingClientRect(); if (r.height && r.top - wr.top < wr.height * 0.45) grenze = Math.max(grenze, Math.round(r.bottom - wr.top + 8)); }
+      const ban = document.querySelector('.raum-naechste'); if (ban && ban.getClientRects().length) grenze = Math.max(grenze, Math.round(ban.getBoundingClientRect().bottom - wr.top + 8));
+      b.style.maxHeight = 'calc(100% - ' + (grenze + 10) + 'px)'; b.style.display = 'flex'; b.classList.add('offen'); rekord.sperre = true;
+    } else if (rekord.blatt) { rekord.blatt.classList.remove('offen'); rekord.blatt.style.display = 'none'; }
+  }
+
   /* ---------- Glas hält dicht (27.11.2026, Strand-Gym Stufe 1, Devin: „Die Glasscheiben sollen auch realistisch wirken, du kannst da nicht durchlaufen. Du kannst aber nah an die Scheibe
      gehen, aber nicht durch die Scheibe, und kein Körperteil kann durch die Scheibe gehen.“) ----------
      Eine Scheibe ist eine Ebene in der Halle: nx·x + nz·z ≤ d gilt für alles vom Körper (die Normale zeigt aus der Halle hinaus), von und bis begrenzen sie längs. Stufe 2 und 3 hängen weitere an.
@@ -3165,7 +3282,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       for (const sx of [-1, 1]) { strich(sx * xr, YD, z0, sx * SCHIENEN_X[1], YD, z); strich(sx * xr, YD, z1, sx * SCHIENEN_X[1], YD, z - FACH); }
     }
     for (const sx of [-1, 1]) strich(sx * (BREITE / 2 - 0.4), YD - 0.03, zAnfang - 0.6, sx * (BREITE / 2 - 0.4), YD - 0.03, zEnde + 0.6, 0.06);   // Lichtbänder an den Längsseiten
-    const belegt = [...GROSS_Z.map((z) => [z, 1.4]), [halle.spiegel.z, halle.spiegel.laenge / 2 + 0.6], [WAAGE_Z, 1.6], [LOUNGE_Z, 3.2]];   // linke Wand: hier hängen schon Spiegel, Tafeln, Poster, Leuchtschrift
+    const belegt = [...GROSS_Z.map((z) => [z, 1.4]), ...(rekordWand ? [[rekordWand.z, rekordWand.b / 2 + 0.3]] : []), [halle.spiegel.z, halle.spiegel.laenge / 2 + 0.6], [WAAGE_Z, 1.6], [LOUNGE_Z, 3.2]];   // linke Wand: hier hängen schon Spiegel, Tafeln, Poster, Leuchtschrift
     for (let z = halle.spiegel.z - halle.spiegel.laenge / 2 - 3.2; z > zEnde + 3; z -= FACH) belegt.push([z, 1.6]);
     const xl = -BREITE / 2 + WAND_D / 2 + 0.04;
     for (let z = zAnfang - 1.2; z > zEnde + 1; z -= 1.55) if (!belegt.some(([m, r]) => Math.abs(z - m) < r)) {
@@ -3484,7 +3601,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // Stufe 2d (Bitte von LOOK, 30.11.2026): Ist ein Blatt der App offen, laufen keine zwei 3D-Bilder gleichzeitig: das Gym rechnet und zeichnet nichts (sparBild), die Zeit steht.
   // Nach dem Schließen geht es mit dem nächsten Bild weiter, ohne die Pause nachzuholen; die Grafik-Messung lässt die ersten 5 Bilder aus.
   let blattWar = false, blattNach = 0;
-  const blattOffen = () => !!document.querySelector('.blatt.offen');
+  const blattOffen = () => !!document.querySelector('.blatt.offen, .raum-rekord-blatt.offen');   // Stufe 2j: auch das Blatt der Rekord-Wand pausiert das Gym
   a.kameraFolgt = (dtRoh) => {
     if (blattOffen()) { sparBild = true; spar = 0; blattWar = true; zaehler.blatt = (zaehler.blatt || 0) + 1; return; }
     if (blattWar) { blattWar = false; sparBild = false; spar = 0; ruhigT = 0; blattNach = 5; }
@@ -3841,7 +3958,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     // Licht und Bewegung im Raum
     wegU.zeit.value = zeit;
     if (saunaSchein) saunaSchein.material.opacity = (STILL ? 0.5 : 0.5 + 0.06 * Math.sin(zeit * 0.9)) * (1.6 - 0.6 * saunaHell);   // Stufe 2h: dimmbar (saunaDimmen); Stufe 2i: im Dunkeln leuchtet der Ofen kräftiger
-    saunaUhrTakt(dt); saunaTakt(dt);   // Stufe 2d: Sauna-Uhr (nur ab 18); Stufe 2i: Tür, Sanduhr, Timer, Musik, Licht   // Stufe 2d: Schein des Ofens atmet langsam (rund 7 s), bei „Bewegung reduzieren“ fest
+    saunaUhrTakt(dt); saunaTakt(dt); rekordTakt(dt);   // Stufe 2j: Rekord-Wand   // Stufe 2d: Sauna-Uhr (nur ab 18); Stufe 2i: Tür, Sanduhr, Timer, Musik, Licht   // Stufe 2d: Schein des Ofens atmet langsam (rund 7 s), bei „Bewegung reduzieren“ fest
     strichLegen(dt); naechstTakt(); zsTakt();   // Stufe 2e: Zeile zur nächsten Station
     wegU.bis.value += (bisZiel - wegU.bis.value) * Math.min(1, dt * 1.5);   // der Weg zur nächsten Station leuchtet nach und nach auf
     meerU.zeit.value = STILL ? 0 : zeit;   // das Meer steht still bei „Bewegung reduzieren“
@@ -4007,6 +4124,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       dauer: sauna.dauer, dauerJetzt: dauerJetzt(), rest: sauna.laeuft ? Math.max(0, dauerJetzt() - (Date.now() - sauna.start) / 1000) : null, musikGewaehlt: musikGewaehlt(), musikSpielt: sauna.musikSpielt, noten: sauna.noten,
       gongs: sauna.gongs, vibs: sauna.vibs, wachAngefragt: sauna.laeuft && !!navigator.wakeLock, licht: lichtStufe(), hell: saunaHell, blatt: !!sauna.blatt && sauna.blatt.style.display !== 'none', knoepfe: !!sauna.knoepfe && sauna.knoepfe.style.display !== 'none',
       hinweis: sauna.hinweis && sauna.hinweis.style.display !== 'none' ? sauna.hinweis.textContent : null, sand: sanduhrTeile ? { oben: sanduhrTeile.sOben.visible ? +sanduhrTeile.sOben.scale.x.toFixed(3) : 0, unten: sanduhrTeile.sUnten.visible ? +sanduhrTeile.sUnten.scale.x.toFixed(3) : 0, strahl: sanduhrTeile.strahl.visible, kipp: +sanduhrTeile.kipp.rotation.x.toFixed(3) } : null }),
+    rekord2j: () => ({ wand: rekordWand, offen: !!rekord.blatt && rekord.blatt.classList.contains('offen'), vergleich: rekord.blatt ? rekord.vergleich : null, offenIn: rekord.offenIn, sperre: rekord.sperre,
+      boxen: rekord.blatt ? [...rekord.blatt.querySelectorAll('[data-rekord]')].map((x) => ({ id: x.dataset.rekord, art: x.dataset.vergleich || null, text: x.innerText })) : [], text: rekord.blatt && rekord.blatt.classList.contains('offen') ? rekord.blatt.innerText : null }),
+    rekordTippen: () => zurSauna('rekord'), rekordBlatt: (an) => rekordBlatt(an),
     saunaDauer: (m) => dauerSetzen(m), saunaTestDauer: (s) => { sauna.testDauer = s; }, sanduhrTippen: () => zurSauna('sanduhr'), saunaBlatt: (an) => blattZeigen(an),
     // Stufe 2i (Prüfseite): echtes Netz gegen die Tür im Rahmen der Tür: tief = wie weit ein Hautpunkt in Blatt bzw. Griffstange steckt (m), griffNah = kleinster Abstand eines Hautpunkts zur Stange des Griffs, an dem die Hand ist
     tuerNetz() {
