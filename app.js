@@ -14,6 +14,7 @@ import * as Gesund from './gesund.js';   // Gesundheits-Scan (26.11.2026): Ampel
 import * as Schutz from './schutz.js';   // A-Lizenz (Devin 01.12.2026): Tages-Check vor dem Training, Notfallkarte, Erste Hilfe mit Pause, Wächter Essstörung
 import * as PrRaum from './pr-raum.js';
 import * as Spiel from './spiel.js';   // Punkte, Level und Serie fürs Gym (09.11.2026): nur Zahlen, nur auf diesem Handy
+import * as LaufAnsicht from './lauf-ansicht.js';   // Lauf einschicken (04.12.2026): Screenshot der Lauf-App, 20 Punkte je km im Tagesdeckel, nur auf diesem Handy
 import * as Statistik from './statistik.js';   // Dein Fortschritt (17.11.2026): Statistik aus den eigenen Trainings, nur auf diesem Handy
 import * as Grafik from './statistik-grafik.js';   // Statistik (21.11.2026): Leucht-Graph, auch in der Trainer-Seite
 const K = window.DKKompakt;   // kompakt.js: Code, Verschlüsselung, Analyse-Format (gleich wie in der Trainer-Seite)
@@ -1676,7 +1677,13 @@ function gesundTraining(p) {
   for (const r of verlaufListe()) if (r && r.s >= ab && schmerzOk(r.sz) && (schmerz === null || r.sz > schmerz)) schmerz = r.sz;
   return { geschafft: tage.size, geplant: planTage(p), jemals: liste.length > 0 || tage.size > 0, schmerz };
 }
-function ansichtRang() { return Rang.ansicht({ h, kopf: () => kopf('', 'Dein Rang'), lade3d, UEBUNGEN, plan: S.plan, toast, datum: datumHeute, neu: zeichne, prRaum: () => prRaumOeffnen(null), ohne3d: () => OHNE_3D }); }
+function ansichtRang() { return Rang.ansicht({ h, kopf: () => kopf('', 'Dein Rang'), lade3d, UEBUNGEN, plan: S.plan, toast, datum: datumHeute, neu: zeichne, prRaum: () => prRaumOeffnen(null), ohne3d: () => OHNE_3D,
+  lauf: () => LaufAnsicht.rangBlock({ h, oeffnen: S.plan && S.plan.id !== 'beispiel' ? laufEinschicken : null }) }); }
+// Lauf einschicken (04.12.2026, Devins Fragekarte): nie im Beispiel. Unter 18 oder Alter unbekannt: Hinweis bei mehr als 10 % mehr Lauf-km als letzte Woche
+function laufEinschicken() {
+  if (!S.plan || S.plan.id === 'beispiel') return;
+  LaufAnsicht.blatt({ h, oeffneBlatt, schliesseBlatt, toast, jung: Essen.istJung(S.plan.e), frage: (t) => frageBlatt(t), aufstieg: (a) => Rang.aufstiegZeigen(h, a, lade3d), neu: zeichne });
+}
 function ansichtHeute() {
   let p = S.plan;
   const heute = heuteIndex();
@@ -1723,6 +1730,7 @@ function ansichtHeute() {
   teile.push(heuteMehr([zielKarte(p),   // Geführter Einstieg (30.11.2026): Ziel mit Startwert, letztem Wert und Etappenziel
     ko && ko.id === p.id && ko.c ? charakterLink() : null,
     istBeispiel ? null : Rang.kurzKarte({ h, oeffnen: () => geh('rang') }),
+    istBeispiel ? null : LaufAnsicht.kurzKarte({ h, oeffnen: laufEinschicken }),
     fortschrittKarte(p),
     checkFaellig ? null : gesund,
     tippKarte(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti),
@@ -1730,10 +1738,10 @@ function ansichtHeute() {
     installKompakt()]));
   return teile;
 }
-// „Mehr für dich“ auf Heute: Ziel, Fortschritt, Rang, Tipp des Tages, Verlauf und „Als App aufs Handy“ in einem zugeklappten Block
+// „Mehr für dich“ auf Heute: Ziel, Fortschritt, Rang, Lauf einschicken, Tipp des Tages, Verlauf und „Als App aufs Handy“ in einem zugeklappten Block
 function heuteMehr(liste) {
   const teile = liste.flat().filter(Boolean); if (!teile.length) return null;
-  const d = h('details', { class: 'block heute-mehr' }, h('summary', null, h('span', null, h('b', { text: 'Mehr für dich' }), h('small', { text: 'Ziel, Fortschritt, Tipp des Tages' }))),
+  const d = h('details', { class: 'block heute-mehr' }, h('summary', null, h('span', null, h('b', { text: 'Mehr für dich' }), h('small', { text: 'Ziel, Fortschritt, Laufen, Tipp des Tages' }))),
     h('div', { class: 'heute-mehr-inhalt' }, teile));
   try { d.open = localStorage.getItem('dk_heute_mehr') === 'auf'; } catch (e) { /* privates Fenster: zu */ }
   d.addEventListener('toggle', () => { try { localStorage.setItem('dk_heute_mehr', d.open ? 'auf' : 'zu'); } catch (e) { /* egal */ } });
@@ -3646,7 +3654,7 @@ const ALTE_ADRESSE = /\.github\.io$/.test(location.hostname) && location.origin 
 // Look 5 (27.11.2026): fünf Farbwelten, technische Namen wie bisher (champagner = Ozean, gold = Abendrot, sport = Dämmerung, lagune = Lagune, klar = Morgenrot). Farben in sport.css.
 const LOOKS = ['champagner', 'gold', 'sport', 'lagune', 'klar'];
 const LOOK_LEISTE = { champagner: '#060A12', gold: '#0E0909', sport: '#0A0812', lagune: '#EEF8F6', klar: '#FFF6F0' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
-const UMZUG_JE = /^dk_(?:(?:tage|analyse)_[A-Za-z][A-Za-z0-9_-]{0,40}|spiel_stand|bestleistung)$/;   // seit 09.11.2026 auch der Spielstand (genau dieser eine Schlüssel, spiel.js), sonst nichts
+const UMZUG_JE = /^dk_(?:(?:tage|analyse)_[A-Za-z][A-Za-z0-9_-]{0,40}|laeufe|spiel_stand|bestleistung)$/;   // seit 09.11.2026 auch der Spielstand (genau dieser eine Schlüssel, spiel.js), seit 04.12.2026 die Läufe (lauf-daten.js), sonst nichts
 async function umzugPruefen() {
   if (!ALTE_ADRESSE || S.umzug || navigator.onLine === false) return;
   try {

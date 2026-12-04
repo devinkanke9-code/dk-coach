@@ -1259,3 +1259,36 @@ body:has(.tm) .toast { z-index: 60; }
 .vorzeitig { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rand-weich); }
 .vorzeitig p { margin: 0; }
 /* KLARER-ENDE */
+/* LAUFPUNKTE-ANFANG: Lauf einschicken (04.12.2026) — Karte auf Heute, Blatt, Abschnitt auf der Rang-Seite */
+.lp-kurz { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; text-align: left; color: inherit; font: inherit; cursor: pointer;
+  background: var(--flaeche); border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 16px; }
+.lp-symbol { font-size: 26px; line-height: 1; flex: none; }
+.lp-kurz-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.lp-kurz-text small { color: var(--text2); }
+.lp-pfeil { font-size: 24px; color: var(--text2); flex: none; }
+.lp-rang .rang-zahlen { grid-template-columns: repeat(2, 1fr); margin-bottom: 8px; }
+.lp-blatt { display: grid; gap: 12px; }
+.lp-schritte { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.lp-datei { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.lp-waehlen { text-align: center; }
+.lp-status { margin: 0; font-weight: 600; }
+.lp-balken { height: 8px; border-radius: 999px; background: var(--feld); overflow: hidden; }
+.lp-balken i { display: block; height: 100%; width: 0; background: var(--akzent); border-radius: inherit; transition: width .2s linear; }
+.lp-pruefen { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
+.lp-vorschau { width: 96px; max-height: 200px; object-fit: cover; object-position: top; border-radius: 12px; border: 1px solid var(--rand-weich); }
+.lp-felder { display: grid; gap: 10px; min-width: 0; }
+.lp-feld { display: grid; gap: 4px; }
+.lp-feld span { font-size: 14px; color: var(--text2); }
+.lp-feld .eingabe { width: 100%; font-variant-numeric: tabular-nums; }
+.lp-pace { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lp-weh { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.lp-haken { width: 22px; height: 22px; flex: none; accent-color: var(--akzent); }
+.lp-knoepfe { display: grid; gap: 8px; }
+.lp-ergebnis { display: grid; gap: 10px; text-align: left; }
+.lp-plus { display: flex; align-items: baseline; gap: 8px; }
+.lp-plus b { font-size: 44px; line-height: 1; color: var(--akzent); font-variant-numeric: tabular-nums; }
+.lp-kopf { margin: 0; font-weight: 700; }
+.lp-zeilen { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+@media (max-width: 340px) { .lp-pruefen { grid-template-columns: 1fr; } .lp-vorschau { width: 72px; } }
+@media (prefers-reduced-motion: reduce) { .lp-balken i { transition: none; } }
+/* LAUFPUNKTE-ENDE */

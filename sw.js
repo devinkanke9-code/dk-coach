@@ -1,9 +1,9 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = '97cf5c57cc';
+const VERSION = '2883819a6a';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
-const KERN = ['./', 'index.html', 'app.js', 'daten.js', 'kompakt.js', 'coach.js', 'buehne.js', 'buehne.css', 'antippen.js', 'status.js', 'figurwahl.js', 'essen.js', 'essen-daten.js', 'essen.css', 'gesund.js', 'gesund-daten.js', 'gesund.css', 'schutz.js', 'schutz-daten.js', 'schutz.css', 'strichcode.js', 'qrcode.js', 'ki-foto.js', 'gefuehl.js',
+const KERN = ['./', 'index.html', 'app.js', 'daten.js', 'kompakt.js', 'coach.js', 'buehne.js', 'buehne.css', 'antippen.js', 'status.js', 'figurwahl.js', 'essen.js', 'essen-daten.js', 'essen.css', 'gesund.js', 'gesund-daten.js', 'gesund.css', 'schutz.js', 'schutz-daten.js', 'schutz.css', 'strichcode.js', 'qrcode.js', 'ki-foto.js', 'lauf-text.js', 'lauf-daten.js', 'lauf-lesen.js', 'lauf-ansicht.js', 'gefuehl.js',
   'spiel.js', 'bestleistung.js', 'statistik.js', 'statistik-grafik.js', 'rang.js', 'medaille.js', 'pr-raum.js', 'stil.css', 'sport.css', 'sport.js',
   'schriften/schriften.css', 'schriften/figtree.woff2', 'schriften/archivo.woff2', 'schriften/plex-sans.woff2', 'schriften/plex-mono-500.woff2', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const OPTIONAL = ['skin-standard.jpg', 'skin-athlet.jpg', 'skin-kraftpaket.jpg', 'skin-laeufer.jpg', 'skin-gold.jpg', 'hintergrund-hoch.jpg', 'hintergrund-breit.jpg', 'hintergrund-hoch-hell.jpg', 'hintergrund-breit-hell.jpg',
@@ -50,7 +50,7 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.indexOf('/stimme/') >= 0) return;   // Stimme von Coach DK (01.12.2026): immer direkt vom Server (Safari holt Ton stückweise), ohne Netz bleibt die Erklärung still
   if (/\/(analyse|impressum|datenschutz|widerruf|kuendigen)\//.test(url.pathname)) return;   // eigene Seiten (Analyse seit 31.10.2026, Impressum und Datenschutz seit 06.11.2026, Widerruf und Kündigen seit 20.11.2026): nie die App ausliefern
   if (url.searchParams.has('umzug')) return;
-  if (url.pathname.indexOf('/ki/') >= 0) {   // Foto vom Essen: eigener Speicher (siehe KI oben)
+  if (url.pathname.indexOf('/ki/') >= 0) {   // Foto vom Essen und Lauf einschicken (ki/lauf/, 04.12.2026): eigener Speicher (siehe KI oben)
     e.respondWith(caches.open(KI).then((c) => c.match(req).then((r) => r || fetch(req).then((antwort) => { if (antwort.ok) c.put(req, antwort.clone()); return antwort; }))));
     return;
   }   // Umzug-Probe (06.11.2026, app.js): immer beim Server fragen, nie aus dem Speicher, eine Umleitung bleibt sichtbar

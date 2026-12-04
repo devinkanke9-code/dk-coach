@@ -118,7 +118,8 @@ export function ansicht(c) {
       ['+' + P.station, 'je fertige Übung, wenn sie mindestens ' + P.mindestSekunden + ' Sekunden gelaufen ist'],
       ['+' + P.einheit, 'für das ganze Training'],
       ['+' + P.alleSaetze, 'wenn du jeden Satz gemacht hast'],
-      ['+' + P.wochenZiel, 'wenn dein Wochenziel geschafft ist']
+      ['+' + P.wochenZiel, 'wenn dein Wochenziel geschafft ist'],
+      ['+' + P.proKm, 'je km, wenn du einen Lauf einschickst (pro Tag zählen höchstens ' + P.proTag + ' Punkte insgesamt)']
     ].map(([z, t]) => h('li', null, h('b', { text: z }), h('span', { text: t })))),
     h('p', { class: 'klein leise', text: 'Punkte gehen nie verloren. Mehr Gewicht bringt keine Extrapunkte: Dein Körper geht vor.' }));
   const medaillen = h('section', { class: 'block' }, h('h2', { text: 'Deine Medaillen' }),
@@ -142,5 +143,6 @@ export function ansicht(c) {
     h('button', { class: 'knopf haupt', type: 'button', onclick: c.prRaum, text: 'In den PR-Raum' }),
     h('div', { class: 'stapel' }, B.stand().map((x) => karte(c, x, min))),
     h('p', { class: 'klein leise pr-hinweis', text: (min === 1 ? 'Auch ein einzelner Maximalversuch zählt, wenn du willst. Das ist deine Entscheidung.' : 'Es zählt dein bester sauberer Satz ab ' + min + ' Wiederholungen. Einzelne Maximalversuche sind in deinem Plan nicht freigegeben.') + ' Sätze aus dem Training trägt die App selbst ein. Schwere Sätze nur mit Sicherung oder jemandem, der aufpasst. PRs bringen keine Punkte.' }));
-  return [c.kopf('Rang'), held, leiter, medaillen, pr, regeln];
+  const lauf = c.lauf ? c.lauf() : null;   // Lauf einschicken (04.12.2026): Lauf-Punkte, km, Läufe, diese Woche (lauf-ansicht.js)
+  return [c.kopf('Rang'), held, lauf, leiter, medaillen, pr, regeln];
 }

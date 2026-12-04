@@ -18,6 +18,7 @@ export const PUNKTE = Object.freeze({
   einheit: 50,      // für die ganze Einheit (die Tür); fest, egal wie viele Übungen der Plan hat
   alleSaetze: 25,   // dazu, wenn jeder Satz der Einheit gemacht ist
   wochenZiel: 20,   // einmal je Woche, sobald das Wochenziel erreicht ist
+  proKm: 20,        // Lauf einschicken (Devin 04.12.2026): je km, abgerundet auf ganze Punkte (5,02 km = 100); zählt im Tagesdeckel mit, kein eigener Deckel
   proTag: 250       // mehr zählt an einem Tag nicht, damit Wiederholen nichts bringt (der Wochen-Bonus ist davon ausgenommen, sonst ginge er an einem vollen Tag verloren)
 });
 // Zehn Level mit wachsenden Abständen (100, 150, 250, 400, 500, 600, 800, 1000, 1200). Bei drei vollen Einheiten pro Woche ist Level 10 nach gut zehn Wochen da.
@@ -209,6 +210,23 @@ export function einheitGeschafft(e, jetzt = Date.now(), speicher) {
     s.punkte = Math.min(GRENZEN.punkte, s.punkte + plus);
     if (!schreiben(sp, s)) return antwort(0, null, alt, zeit, mehr);
     return antwort(s.punkte - alt.punkte, aufstieg(vorher, s.punkte), s, zeit, { wocheGeschafft });
+  } catch (err) { return nichts(jetzt, speicher, mehr); }
+}
+
+// Ein Lauf ist eingeschickt (Lauf einschicken, 04.12.2026). e: { km } als Zahl, 0 < km ≤ 50. Ob der Lauf zählt (Plausibilität, derselbe Screenshot),
+// prüft lauf-daten.js vorher und merkt ihn sich, bevor diese Funktion läuft: So gibt es für einen Lauf nie zweimal Punkte. Der Spielstand bekommt kein neues Feld.
+// Gibt { plus, wunsch, gekappt, levelAuf, status } zurück; gekappt = der Tagesdeckel hat etwas abgeschnitten (plus < wunsch).
+export function laufGeschafft(e, jetzt = Date.now(), speicher) {
+  const mehr = { wunsch: 0, gekappt: false };
+  try {
+    const sp = speicherWahl(speicher), zeit = zeitVon(jetzt), gelesen = lesen(sp), alt = gelesen || leererStand();
+    const km = e && typeof e.km === 'number' && Number.isFinite(e.km) && e.km > 0 && e.km <= 50 ? e.km : null;
+    if (gelesen === undefined || km === null) return antwort(0, null, alt, zeit, mehr);
+    const s = kopie(alt), vorher = levelFuer(s.punkte), wunsch = Math.floor(km * PUNKTE.proKm + 1e-9);
+    const plus = tagesPlus(s, wunsch, zeit.tag);
+    s.punkte = Math.min(GRENZEN.punkte, s.punkte + plus);
+    if (!schreiben(sp, s)) return antwort(0, null, alt, zeit, mehr);
+    return antwort(s.punkte - alt.punkte, aufstieg(vorher, s.punkte), s, zeit, { wunsch, gekappt: s.punkte - alt.punkte < wunsch });
   } catch (err) { return nichts(jetzt, speicher, mehr); }
 }
 
