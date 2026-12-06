@@ -556,3 +556,31 @@ html:has(.raum), html:has(.raum) body { overflow: hidden; }
 :root:root .erklaer-blase.oben .eb-griff { order: 9; margin: -2px 0 -8px; }
 :root:root .erklaer-blase.zu .eb-text, :root:root .erklaer-blase.zu .eb-nav { display: none; }
 :root:root .erklaer-blase.zu { gap: 4px; padding-top: 10px; padding-bottom: 8px; }
+
+/* Frag DK (06.12.2026): Karte mit Fragen zum Antippen über der Figur, große Knöpfe, kurze Texte. Eigene Frage an die kleine KI im Handy. */
+.buehne.fragt .steuer, .buehne.fragt .tipp, .buehne.fragt .devin-foto, .buehne.fragt .erklaer-knopf { display: none; }
+.fd-karte { position: absolute; z-index: 6; left: 10px; right: 10px; bottom: 10px; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain;
+  display: grid; gap: 10px; padding: 12px 14px 14px; border-radius: 20px; color: #fff; background: rgba(12, 14, 20, .9);
+  border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 12px 32px rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.fd-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fd-kopf b { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #35c6d4; }
+.fd-inhalt { display: grid; gap: 10px; }
+.fd-inhalt p { margin: 0; font-size: 16px; line-height: 1.4; }
+.fd-frage { font-weight: 600; }
+.fd-wahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fd-knopf { min-height: 56px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .07); color: #fff;
+  font: inherit; font-size: 15px; font-weight: 600; line-height: 1.25; text-align: left; cursor: pointer; }
+.fd-knopf:active { transform: scale(.97); }
+.fd-karte .knopf { width: 100%; justify-content: center; }
+.fd-karte .knopf.text { width: auto; justify-self: start; }
+.fd-zeile { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.fd-feld { width: 100%; font-size: 16px; min-height: 64px; color: #111; background: #fff; border-radius: 12px; }
+.fd-du { justify-self: end; max-width: 85%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: rgba(53, 198, 212, .18); font-size: 15px !important; }
+.fd-antwort { padding: 10px 12px; border-radius: 14px 14px 14px 4px; background: rgba(255, 255, 255, .07); font-weight: 600; }
+.fd-hinweis { font-size: 12px !important; opacity: .7; }
+.fd-balken { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.fd-balken i { display: block; height: 100%; width: 0; background: #35c6d4; transition: width .3s ease; }
+.ek-winkel { position: absolute; z-index: 5; transform: translate(14px, -130%); padding: 3px 8px; border-radius: 99px; font-size: 14px; font-weight: 800; color: #0b0f17;
+  background: #35c6d4; box-shadow: 0 0 12px rgba(53, 198, 212, .6); pointer-events: none; opacity: 0; transition: opacity .2s ease; }
+.ek-winkel.an { opacity: 1; }
+@media (max-width: 360px) { .fd-wahl { grid-template-columns: 1fr; } }

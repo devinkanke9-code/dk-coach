@@ -2,7 +2,7 @@
 // Gemeinsam für Kunden-App (app.js) und Trainer-Seite (app/src/index.html lädt es aus 3d/). Aussehen: buehne.css.
 // d = Übung wie in daten.js: { n: Name, m: Muskeln, a: 3D-Eintrag, t/f/v: Technik/Fehler/Vorsicht, k: eigene Erklärpunkte, b: Foto }
 // lade3d() liefert die 3D-Module zusammen ({ Ansicht, animation, … }).
-import { erklaerPunkte, lesezeit, ART_NAME } from './coach.js';
+import { erklaerPunkte, lesezeit, ART_NAME, winkelAus } from './coach.js';
 
 function h(tag, attrs, ...kinder) {
   const el = document.createElement(tag);
@@ -29,7 +29,8 @@ function klarerBoden(a) {
 }
 
 // Bühne: dreht per Finger oder Knopf, die Übung läuft dabei weiter. fotoGross(src) zeigt das Foto groß (optional).
-export function buehne({ lade3d, fotoGross }) {
+// frag(api) (nur Kunden-App, 06.12.2026): liefert die Karte „Frag DK“. Ohne frag bleibt „Coach DK erklärt“ wie bisher (Trainer-Seite).
+export function buehne({ lade3d, fotoGross, frag }) {
   const canvas = h('canvas', { 'aria-label': '3D-Figur, mit dem Finger drehen' });
   const knopf = (text, label, fn, extra) => h('button', Object.assign({ class: 'rund', type: 'button', 'aria-label': label, onclick: fn, text }, extra || {}));
   let ansicht = null, ruht = false;
@@ -43,12 +44,32 @@ export function buehne({ lade3d, fotoGross }) {
   const foto = h('button', { class: 'devin-foto', type: 'button', hidden: true, 'aria-label': 'Foto vergrößern: So macht’s Devin', onclick: () => fotoGross && fotoGross(fotoBild.src) },
     fotoBild, h('span', { text: 'So macht’s Devin' }));
   // Coach DK erklärt: Figur hält an, Körperteil leuchtet, Pfeil und Text; mit Stimme, wenn es zur Übung Sprachdateien gibt (d.s, nur Kunden-App)
-  let gezeigt = null, erk = null, zuletzt = null;
+  let gezeigt = null, erk = null, zuletzt = null, karte = null;
+  // Frag DK (06.12.2026): Nach einer Antwort kommt die Karte mit den Fragen wieder, wie in einem Gespräch
+  const erklaeren = (dx, danachKarte) => {
+    if (!ansicht || !dx) return;
+    if (erk) erk.ende();
+    karteZu();
+    erk = erklaerung(ansicht, dx, el, () => { erk = null; ansicht.autoDrehen(auto.getAttribute('aria-pressed') === 'true'); if (danachKarte && dx === gezeigtMit) karteAuf(); });
+  };
+  let gezeigtMit = null;
+  function karteZu() { if (karte) { karte.remove(); karte = null; } el.classList.remove('fragt'); }
+  function karteAuf() {
+    if (!frag || !gezeigt || !el.isConnected) return;
+    karteZu();
+    const d = gezeigt;
+    karte = frag({ d,
+      zeigen: (k, s) => { gezeigtMit = Object.assign({}, d, { k, s: s || 0 }); erklaeren(gezeigtMit, true); },
+      langsam: ansicht ? () => { ansicht.tempo = 0.4; langsam.setAttribute('aria-pressed', 'true'); if (!ansicht.laeuft) pause.click(); } : null,
+      zu: karteZu });
+    if (!karte) return;
+    el.append(karte); el.classList.add('fragt');
+    const erstes = karte.querySelector('.fd-knopf, button'); if (erstes) setTimeout(() => { try { erstes.focus({ preventScroll: true }); } catch (e) { /* alt */ } }, 30);
+  }
   const erklaerKnopf = h('button', { class: 'erklaer-knopf', type: 'button', hidden: true, onclick: () => {
     if (!ansicht || !gezeigt) return;
-    if (erk) erk.ende();
-    erk = erklaerung(ansicht, gezeigt, el, () => { erk = null; ansicht.autoDrehen(auto.getAttribute('aria-pressed') === 'true'); });
-  } }, h('span', { class: 'ek-welle', 'aria-hidden': 'true' }), 'Coach DK erklärt');
+    if (frag) karteAuf(); else erklaeren(gezeigt, false);
+  } }, h('span', { class: 'ek-welle', 'aria-hidden': 'true' }), frag ? 'Frag DK' : 'Coach DK erklärt');
   const el = h('div', { class: 'buehne' }, h('div', { class: 'glanz' }), canvas, foto, erklaerKnopf,
     h('div', { class: 'steuer' }, links, auto, pause, langsam, rechts),
     h('p', { class: 'tipp', text: 'Wischen zum Drehen · zwei Finger zum Zoomen' }));
@@ -59,6 +80,7 @@ export function buehne({ lade3d, fotoGross }) {
     el,
     async zeige(d, o) {
       if (erk) erk.ende();
+      karteZu();
       gezeigt = d;
       foto.hidden = !d.b;
       if (d.b) fotoBild.src = d.b;
@@ -93,7 +115,7 @@ export function buehne({ lade3d, fotoGross }) {
       ansicht.autoDrehen(auto.getAttribute('aria-pressed') === 'true');
     },
     ruhe(an) { if (ansicht && an !== ruht) { ruht = an; if (an) ansicht.stopp(); else ansicht.start(); } },
-    weg() { if (erk) erk.ende(); if (ansicht) ansicht.entsorgen(); ansicht = null; if (beobachter) beobachter.disconnect(); if (sicht) sicht.disconnect(); window.removeEventListener('resize', passe); }
+    weg() { if (erk) erk.ende(); karteZu(); if (ansicht) ansicht.entsorgen(); ansicht = null; if (beobachter) beobachter.disconnect(); if (sicht) sicht.disconnect(); window.removeEventListener('resize', passe); }
   };
 }
 
@@ -120,6 +142,7 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
   const linie = svg('path', { class: 'ek-linie', 'marker-end': 'url(#ek-spitze)' });
   const kern = svg('circle', { class: 'ek-kern', r: '7' });
   pfeil.append(defs, linie, kern);
+  const winkel = h('span', { class: 'ek-winkel', 'aria-hidden': 'true' });   // „90°“ am Pfeil, wenn der Punkt einen Winkel nennt (06.12.2026)
   const art = h('span', { class: 'eb-art' });
   const text = h('p', { class: 'eb-text' });
   const leiste = h('div', { class: 'eb-punkte' });
@@ -160,7 +183,7 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
       leiste, pauseKnopf,
       h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Nächster Punkt', text: '▶', onclick: () => gehe(i + 1) })),
     zeit);
-  buehneEl.append(pfeil, blase);
+  buehneEl.append(pfeil, winkel, blase);
   buehneEl.classList.add('erklaert');
   ansicht.autoDrehen(false);
   let i = -1, pausiert = false, warte = null, vorbei = false, oben = false;
@@ -168,7 +191,8 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
   // Pfeil von der Blase zum leuchtenden Körperteil, jedes Bild neu; die Blase weicht nach oben aus, wenn das Teil dahinter wäre
   ansicht.beiBild = () => {
     const pos = ansicht.hinweisBildschirm();
-    if (!pos || !pos.sichtbar) { pfeil.classList.remove('an'); return; }
+    if (!pos || !pos.sichtbar) { pfeil.classList.remove('an'); winkel.classList.remove('an'); return; }
+    if (winkel.textContent) { winkel.style.left = pos.x.toFixed(1) + 'px'; winkel.style.top = pos.y.toFixed(1) + 'px'; winkel.classList.add('an'); } else winkel.classList.remove('an');
     const H = buehneEl.clientHeight, bh = blase.offsetHeight;
     if (!oben && pos.y > H - bh - 40) oben = true; else if (oben && pos.y < H - bh - 120) oben = false;
     blase.classList.toggle('oben', oben);
@@ -241,12 +265,13 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
     i = n;
     const p = punkte[i];
     ansicht.hinweis(p.teil ? p : null);
+    winkel.textContent = p.teil ? winkelAus(p.text) : '';
     zeigeBlase(ART_NAME[p.art] + ' · ' + (i + 1) + '/' + punkte.length, p.text, p.art);
     if (!pausiert) sprich(i + 1, lesezeit(p.text), () => gehe(i + 1));
   }
   function schluss() {
     i = punkte.length;
-    ansicht.hinweis(null);
+    ansicht.hinweis(null); winkel.textContent = '';
     zeigeBlase('Coach DK', 'Jetzt bist du dran. Achte auf diese Punkte!', 'technik');
     sprich(punkte.length + 1, 2600, ende);
   }
@@ -255,7 +280,7 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
     vorbei = true; stoppen();
     if (ton) { try { ton.removeAttribute('src'); ton.load(); } catch (e) { /* schon frei */ } ton = null; }
     ansicht.beiBild = null; ansicht.hinweis(null);
-    pfeil.remove(); blase.remove(); buehneEl.classList.remove('erklaert');
+    pfeil.remove(); winkel.remove(); blase.remove(); buehneEl.classList.remove('erklaert');
     fertig();
   }
   // Start: Name der Übung, dann Punkt für Punkt

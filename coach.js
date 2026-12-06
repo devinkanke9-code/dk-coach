@@ -92,3 +92,39 @@ export function sprechTexte(d, punkte) {
   }
   return aus;
 }
+
+// ---------- Frag DK (06.12.2026, Devin: „du drückst auf die Erklärung … dann kannst du ihm Fragen stellen … und dann zeigt er das“) ----------
+// Fragen zum Antippen statt einer langen Erklärung am Stück. Jede Frage nimmt nur ihren Teil der Erklärpunkte, die Figur zeigt und der Pfeil zeigt hin.
+// j = Nummer des Punkts in erklaerPunkte(d): damit passt die vorab gesprochene Stimme (d.s) auch zu einem Teil der Punkte.
+export const FRAGEN = [
+  { id: 'wie', text: 'Wie geht das?', arten: ['technik'] },
+  { id: 'fehler', text: 'Was mache ich oft falsch?', arten: ['fehler'] },
+  { id: 'vorsicht', text: 'Worauf muss ich aufpassen?', arten: ['vorsicht'] },
+  { id: 'muskel', text: 'Welche Muskeln arbeiten?' }
+];
+const MUSKEL_NAME = { brust: 'die Brust', lat: 'der breite Rückenmuskel', oberer_ruecken: 'der obere Rücken', trapez: 'der Nacken', schulter_vorne: 'die vordere Schulter',
+  schulter_seite: 'die seitliche Schulter', schulter_hinten: 'die hintere Schulter', bizeps: 'der Bizeps', trizeps: 'der Trizeps', unterarme: 'die Unterarme',
+  quadrizeps: 'der vordere Oberschenkel', beinbeuger: 'der hintere Oberschenkel', gesaess: 'der Po', adduktoren: 'die Innenseite der Beine', abduktoren: 'die Außenseite der Hüfte',
+  waden: 'die Waden', bauch: 'der Bauch', seitlicher_rumpf: 'die seitliche Bauchmuskulatur', unterer_ruecken: 'der untere Rücken' };
+// Liefert { k, s } für die Bühne: k = Punkte (mit Körperteil und Stelle), s = passende Sprachdateien oder 0
+export function fragePunkte(d, id) {
+  const alle = erklaerPunkte(d), f = FRAGEN.find((x) => x.id === id);
+  if (!f) return { k: [], s: 0 };
+  if (id === 'muskel') {
+    const m = (d.m || []).filter((x) => MUSKEL_NAME[x]).slice(0, 3);
+    const k = m.map((x, i) => ({ art: 'technik', text: (i === 0 ? 'Am meisten arbeitet ' : 'Mit dabei: ') + MUSKEL_NAME[x] + '.', teil: MUSKEL_TEIL[x] || null, t: 0.5 }));
+    return { k, s: 0 };   // dafür gibt es noch keine gesprochenen Sätze
+  }
+  const nr = [];
+  alle.forEach((p, j) => { if (f.arten.indexOf(p.art) >= 0) nr.push(j); });
+  const k = nr.map((j) => ({ art: alle[j].art, text: alle[j].text, teil: alle[j].teil, t: alle[j].t }));
+  const s = Array.isArray(d.s) && d.s.length === alle.length + 2 ? [d.s[0]].concat(nr.map((j) => d.s[j + 1]), [d.s[d.s.length - 1]]) : 0;
+  return { k, s };
+}
+// Antwort der kleinen KI → Punkte für die Figur: jeder Satz ein Punkt, Körperteil und Stelle wie bei den festen Texten (teilAus, stelleAus)
+export function kiPunkte(text, d) {
+  const saetze = String(text || '').replace(/\s+/g, ' ').match(/[^.!?]+[.!?]?/g) || [];
+  return saetze.map((x) => x.trim()).filter((x) => x.length > 3).slice(0, 5).map((t) => ({ art: 'technik', text: t, teil: teilAus(t, d && d.m), t: stelleAus(t) }));
+}
+// Winkel im Text („90 Grad“, „90°“) → kleines Schild am Pfeil
+export function winkelAus(text) { const m = /(\d{2,3})\s?(?:°|grad\b)/i.exec(String(text || '')); return m && +m[1] <= 180 ? m[1] + '°' : ''; }

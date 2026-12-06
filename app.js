@@ -3,7 +3,8 @@
 // Seit 29.10.2026: Link + Code (#z=…, verschlüsselt, mit Laufzeit), ohne Plan zuerst die Analyse. Alte Links (#p=…) gehen weiter.
 // Aussehen und Abläufe wie die Kunden-Ansicht der Trainer-Seite (stil.css, gleiche Bausteine), dazu die 3D-Figur (buehne.js).
 import { UEBUNGEN, STAND, ANALYSE, KONTAKT, SCHMERZ } from './daten.js';
-import { buehne, standbilder } from './buehne.js';
+import { buehne as buehneRoh, standbilder } from './buehne.js';
+import { fragKarte } from './frag-dk.js';   // Frag DK auf der Figur (06.12.2026)
 import { erklaerPunkte, ART_NAME } from './coach.js';
 import * as Bestleistung from './bestleistung.js';
 import * as Rang from './rang.js';
@@ -17,6 +18,8 @@ import * as Spiel from './spiel.js';   // Punkte, Level und Serie fürs Gym (09.
 import * as LaufAnsicht from './lauf-ansicht.js';   // Lauf einschicken (04.12.2026): Screenshot der Lauf-App, 20 Punkte je km im Tagesdeckel, nur auf diesem Handy
 import * as Statistik from './statistik.js';   // Dein Fortschritt (17.11.2026): Statistik aus den eigenen Trainings, nur auf diesem Handy
 import * as Grafik from './statistik-grafik.js';   // Statistik (21.11.2026): Leucht-Graph, auch in der Trainer-Seite
+// Jede 3D-Bühne der Kunden-App bekommt „Frag DK“: Fragen zum Antippen, eigene Frage an die kleine KI im Handy, „Devin fragen“ als Nachricht
+const buehne = (o) => buehneRoh(Object.assign({ frag: (api) => fragKarte(api, { h, frage: (t) => frageBlatt(t), textPruefen: (t) => Schutz.textPruefen(t, S.plan) }) }, o));
 const K = window.DKKompakt;   // kompakt.js: Code, Verschlüsselung, Analyse-Format (gleich wie in der Trainer-Seite)
 // Nie in einer fremden Seite (13.11.2026): Steckt die App in einem Rahmen (iframe), zeigt sie nichts und startet nicht.
 // Sonst könnte eine fremde Seite sie unsichtbar überdecken und den Kunden Knöpfe tippen lassen. Per <meta> lässt sich frame-ancestors nicht setzen.
