@@ -1716,7 +1716,11 @@ function ansichtHeute() {
   // Zuerst, was jetzt dran ist (Redesign 24.11.2026): ein offenes Training mit Stand, sonst die Einheit des gewählten Tages oder der Ruhetag mit dem nächsten Training
   const offen = offenesTraining(p), ti = tagFuer(p, S.tagWahl);
   if (offen) teile.push(offen);
-  teile.push(ti >= 0 ? trainingsKarte(p, ti, S.tagWahl === heute) : ruhetagKarte(p, S.tagWahl, heute));
+  // Fit oder krank (06.12.2026, wie in der DK Akademie): an einem Trainingstag zuerst die Frage. Krank ersetzt heute die Trainingskarte durch „Gute Besserung“.
+  const fk = !offen && !istBeispiel && tagFuer(p, heute) >= 0 ? Schutz.heuteFrage(Object.assign(schutzOpt(p), { neu: () => { const y = window.scrollY; zeichne(); window.scrollTo(0, y); } })) : null;
+  const krankHeute = !!fk && Schutz.checkStand(p) === 'krank';
+  if (fk && (S.tagWahl === heute || krankHeute)) teile.push(fk);
+  if (!(krankHeute && S.tagWahl === heute)) teile.push(ti >= 0 ? trainingsKarte(p, ti, S.tagWahl === heute) : ruhetagKarte(p, S.tagWahl, heute));
   teile.push(wochenKarte(p, heute));
   // Einfacher (Kundenfeedback 02.12.2026, Devin: „übersichtlicher aufteilen … idiotensicher“): Sichtbar bleibt, was jetzt zählt. Sicherheits-Hinweise
   // und ein fälliger Wochen-Check stehen immer offen, alles Weitere liegt aufgeräumt unter „Mehr für dich“ (zugeklappt, das Handy merkt sich offen/zu).
@@ -2798,7 +2802,25 @@ function alsNaechstes(i) {
     w.wahl.length && TM.tauschNaechste ? tauschAuswahl(i, w, () => { TM.tauschNaechste = false; timerZeigen(); }) : null);
 }
 // A-Lizenz (Devin 01.12.2026): vorher der Tages-Check (B18), verletzte Stelle pausiert (B37). pl = Platz im Plan (für Tausch und Haken, wenn eine Übung wegfällt)
-const schutzOpt = (p) => ({ h, plan: p || S.plan, toast, neu: zeichne, frage: (start) => frageBlatt(start), beenden: LAUF && LAUF.phase !== 'fertig' ? () => laufBeenden('abgebrochen') : null });
+const schutzOpt = (p) => ({ h, plan: p || S.plan, toast, neu: zeichne, frage: (start) => frageBlatt(start), beenden: LAUF && LAUF.phase !== 'fertig' ? () => laufBeenden('abgebrochen') : null,
+  krankMelden, krankLink: krankMailLink, eingang: !!KONTAKT.eingang });   // Fit oder krank (06.12.2026): Krank geht sofort an Devin
+/* Krank gemeldet (06.12.2026, Devin: „… dann sehe ich das als Coach … der Kunde konnte das nicht. Weil er krank war.“): geht wie ein Training über den Kunden-Eingang
+   in Devins Gmail, als DK-Lauf mit st: 'krank' und ohne Sätze. Die Trainer-Seite zeigt es als „Krank gemeldet“ und zählt es nicht als Training. s = Zeitpunkt der Meldung. */
+function krankEintrag(p, s) {
+  const ti = tagFuer(p, heuteIndex()), t = ti >= 0 ? p.t[ti] : null, wann = typeof s === 'number' ? s : Date.now();
+  return { v: 1, k: p.n || '', p: p.id, t: ti >= 0 ? ti + 1 : 0, tn: t ? t.n : '', s: wann, e: wann, st: 'krank', u: [] };
+}
+function krankBetreff(r) { return 'Krank gemeldet für ' + KONTAKT.marke + ': ' + (String(r.k || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 120) || 'Kunde') + ', ' + new Date(r.s).toLocaleDateString('de-DE'); }
+function krankText(r) {
+  return ['DK Krankmeldung · ' + (r.k || 'Kunde'), datumZeit(r.s), 'Heute krank, kein Training' + (r.t ? ' (geplant: T' + r.t + ' ' + r.tn + ')' : '') + '.', '',
+    'Code für ' + KONTAKT.marke + ' (nicht ändern):', 'DK-Lauf:' + zuB64(new TextEncoder().encode(JSON.stringify(r))) + ':Ende'].join('\n');
+}
+async function krankMelden(p, s) {
+  if (!p || p.id === 'beispiel' || !KONTAKT.eingang) return false;
+  const r = krankEintrag(p, s);
+  return !!(await eingangSenden({ art: 'training', betreff: krankBetreff(r), text: krankText(r) })).ok;
+}
+function krankMailLink(p, s) { const r = krankEintrag(p, s); return 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent(krankBetreff(r)) + '&body=' + encodeURIComponent(krankText(r).replace(/\n/g, '\r\n')); }
 function laufStarten(p, ti, gym) {
   if (!gym && !Schutz.vorTraining(p, () => laufStarten(p, ti, gym), schutzOpt(p))) return;
   const jetzt = Date.now(), t = p.t[ti], ues = Schutz.ohnePause(t.u.map((roh, i) => Object.assign(laufEintrag(p, roh), { pl: i })), p);

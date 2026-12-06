@@ -33,6 +33,20 @@
 .sz-einsteiger p { margin: 0; }
 .pr-bremse { margin: 0; }
 .sz-im-training { justify-self: center; }
+/* Fit oder krank (06.12.2026, wie in der DK Akademie): zwei große Knöpfe, auf Heute und vor dem Start. Krank ist ruhig, nicht rot. */
+.sz-fk-wahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sz-fk-wahl .knopf { display: grid; justify-items: start; align-content: center; gap: 2px; width: 100%; min-height: 76px; padding: 14px 16px; border-radius: 18px; text-align: left; }
+.sz-fk-wahl .knopf b { font-size: 20px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; line-height: 1.1; }
+.sz-fk-wahl .knopf span { font-size: 13px; font-weight: 500; opacity: .85; }
+.sz-fk-krank { background: var(--flaeche, rgba(255, 255, 255, .04)); }
+.sz-fk-karte, .sz-krank-karte { display: grid; gap: 10px; }
+.sz-fk-karte h2, .sz-krank-karte h2, .sz-fk-karte p, .sz-krank-karte p { margin: 0; }
+.sz-krank-karte { box-shadow: inset 3px 0 0 var(--gut, #5FE3A1); }
+.sz-fk-marke { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gut, #5FE3A1); }
+.sz-fk-status { font-weight: 600; }
+.sz-fk-status.gut { color: var(--gut, #5FE3A1); }
+.sz-krank-karte .knopf { justify-self: start; }
+@media (max-width: 340px) { .sz-fk-wahl { grid-template-columns: 1fr; } }
 /* Über 20 Wdh (Paket 5): kleine Karte unten, über Training und Gym, unter dem Toast; geht nach 9 s von selbst */
 .sz-tipp { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 56; max-width: 520px; margin: 0 auto; display: grid; gap: 4px;
   padding: 12px 14px; border-radius: 18px; background: var(--seite, #0b0f17); color: var(--text, #fff); border: 1px solid var(--rand-weich, rgba(255, 255, 255, .14));
