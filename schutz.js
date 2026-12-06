@@ -1,5 +1,7 @@
 // DK Coach — Schutz (Devins Entscheidungen zu den A-Lizenz-Befunden, 01.12.2026, D:\DK-Coach\arbeit-a-lizenz\ENTSCHEIDUNGEN-DEVIN-0112.md):
 //  - Tages-Check vor jedem Training (B18, B21a): Fieber, Ruhepuls, Brust/Atem/Schwindel, Blutdruck, Zucker. Rot = heute gesperrt.
+//    Seit 06.12.2026 (Devin: „6 Fragen … ein bisschen schlecht … wie bei der DK-Akademie … fit oder krank“): nur noch „Fit oder krank?“.
+//    Krank = heute Pause, Devin bekommt es sofort (o.krankMelden). Blutdruck und Zucker fragt die App nur noch, wenn der Plan es weiß (tc.b / tc.z = 1).
 //  - Notfallkarte in jedem Plan (B20): 112, Herzdruckmassage, Defi, „Wo hängt der Defi?“ (nur auf diesem Handy).
 //  - Erste Hilfe bei frischer Verletzung (B37): Notfall- und Arztzeichen, erste Tage, die Stelle im Plan pausiert automatisch.
 //  - Wächter Essstörung (B43): Warnwort in einer Nachricht an Devin → Kalorien und Gewicht aus, Hilfetelefon.
@@ -112,34 +114,105 @@ export function bremsTipp(p, o = {}) {
 }
 
 /* ---------- Tages-Check (B18, B21a) ---------- */
+// Fit oder krank (06.12.2026): Texte hier statt in sicherheit.json, damit nur schutz.js sich ändert. Brustdruck & Co. stehen beim Krank-Knopf und auf „Gute Besserung“.
+const FK = {
+  frage: 'Wie geht’s dir heute?',
+  unter: 'Bist du krank, ist heute Pause. Devin sieht es, und es geht nichts verloren.',
+  fit: ['Fit', 'Los geht’s'],
+  krank: ['Krank', 'Heute Pause'],
+  titel: 'Gute Besserung',
+  text: 'Heute ist Pause, ohne schlechtes Gewissen. Erst wenn du wieder gesund und fieberfrei bist, locker einsteigen.',
+  herz: 'Brustdruck, ungewohnte Atemnot, Schwindel oder Herzstolpern? Lass das ärztlich abklären. Ist es stark oder geht es in Ruhe nicht weg: sofort 112.',
+  gemeldet: 'Devin weiß Bescheid.',
+  offen: 'Devin weiß es noch nicht.',
+  melden: 'Devin Bescheid sagen',
+  dochFit: 'Doch fit – heute trainieren'
+};
 function checkHeute(p) {
   const c = lies(K_CHECK, null);
   if (!c || typeof c !== 'object' || c.d !== heuteText() || c.p !== planId(p)) return null;
-  if (c.r === 'gruen' || c.r === 'rot') return c;
+  if (c.r === 'gruen' || c.r === 'rot' || c.r === 'fit' || c.r === 'krank') return c;
   if (c.r === 'warte' && typeof c.bis === 'number') return c;
   return null;
 }
-// Welche Fragen: Fieber, Ruhepuls, Herz immer. Blutdruck und Zucker, wenn der Plan es weiß (tc.b / tc.z = 1), sonst mit „Hab ich nicht“; weiß der Plan „nein“ (0), fehlen sie.
+// Nach „Fit“ nur noch, was der Plan sicher weiß: Blutdruck (tc.b = 1) und Zucker (tc.z = 1), ohne „Hab ich nicht“. Weiß der Plan es nicht, fragt die App nicht mehr.
 function checkFragen(p) {
   const tc = p && p.tc && typeof p.tc === 'object' ? p.tc : null;
-  return TC.fragen.map((f) => {
-    if (!f.nur) return { f, ohne: false };
-    const flag = f.nur === 'bluthochdruck' ? (tc ? tc.b : null) : (tc ? tc.z : null);
-    if (flag === 0) return null;
-    return { f, ohne: flag !== 1 };
-  }).filter(Boolean);
+  return TC.fragen.filter((f) => f.nur && tc && (f.nur === 'bluthochdruck' ? tc.b : tc.z) === 1).map((f) => ({ f, ohne: false }));
 }
-// true = darf gleich starten. Sonst zeigt die App den Check (oder die Sperre) und ruft weiter() erst, wenn alles grün ist.
+// true = darf gleich starten. Sonst zeigt die App die Frage (oder die Sperre) und ruft weiter() erst, wenn alles gut ist.
 export function vorTraining(p, weiter, o = {}) {
   if (!p || p.id === 'beispiel') return true;   // Beispielplan (Vorschau ohne eigenen Plan): kein Check
   if (o.h) H = o.h;
   if (!H) return true;
   const c = checkHeute(p);
-  if (c && c.r === 'gruen') return true;
+  if (c && (c.r === 'gruen' || c.r === 'fit')) return true;
+  if (c && c.r === 'krank') { krankSchicht(p, weiter, o); return false; }
   if (c && c.r === 'rot') { gesperrt(p, c, o); return false; }
   if (c && c.r === 'warte' && Date.now() < c.bis) { warten(p, c, o); return false; }
-  checkZeigen(p, weiter, o);
+  if (c && c.r === 'warte') { checkZeigen(p, weiter, o); return false; }   // Zucker neu messen: nur die Fragen, nicht nochmal fit oder krank
+  fitFrage(p, weiter, o);
   return false;
+}
+// Zwei große Knöpfe wie in der DK Akademie
+function fitKnoepfe(p, weiter, o, schicht) {
+  const knopf = (klasse, [b, s], onclick) => H('button', { class: 'knopf ' + klasse, type: 'button', onclick }, H('b', { text: b }), H('span', { text: s }));
+  return H('div', { class: 'sz-fk-wahl' },
+    knopf('haupt sz-fk-fit', FK.fit, () => fitGewaehlt(p, weiter, o, schicht)),
+    knopf('sz-fk-krank', FK.krank, () => { krankSetzen(p, o); if (schicht) krankSchicht(p, weiter, o); else if (o.neu) o.neu(); }));
+}
+function fitFrage(p, weiter, o) { schicht(FK.frage, FK.unter, [fitKnoepfe(p, weiter, o, true)]); }
+function fitGewaehlt(p, weiter, o, inSchicht) {
+  if (checkFragen(p).length) { checkZeigen(p, weiter, o); return; }   // Bluthochdruck oder Zucker im Plan: diese eine oder zwei Fragen noch
+  schreib(K_CHECK, { d: heuteText(), p: planId(p), r: 'fit' });
+  if (inSchicht) schichtZu();
+  weiter();
+}
+// Krank: merken und Devin sofort Bescheid sagen. s = Zeitpunkt der Meldung, damit ein zweiter Versuch bei Devin nicht doppelt ankommt.
+function krankSetzen(p, o) {
+  const c = { d: heuteText(), p: planId(p), r: 'krank', s: Date.now(), g: 0 };
+  schreib(K_CHECK, c);
+  if (o.toast) o.toast('Gute Besserung. Heute ist Pause.');
+  krankSenden(p, c, o);
+}
+function krankSenden(p, c, o) {
+  if (typeof o.krankMelden !== 'function' || o.eingang === false || c.g === 1 || c.sendet) return;   // ohne Kunden-Eingang: Knopf „Per E-Mail an Devin“
+  c.sendet = 1;
+  Promise.resolve(o.krankMelden(p, c.s)).then((ok) => ok, () => false).then((ok) => {
+    delete c.sendet;
+    const jetzt = checkHeute(p);
+    if (ok && jetzt && jetzt.r === 'krank' && jetzt.s === c.s) { jetzt.g = 1; schreib(K_CHECK, jetzt); }
+    if (!ok && o.toast) o.toast('Senden hat gerade nicht geklappt. Tipp auf „' + FK.melden + '“.');
+    if (SCHICHT && SCHICHT.querySelector('.sz-krank')) krankSchicht(p, null, o);
+    if (o.neu) o.neu();
+  });
+}
+// Inhalt von „Gute Besserung“: auf Heute als Karte und vor dem Start als Ebene
+function krankInhalt(p, weiter, o) {
+  const c = checkHeute(p) || {}, gemeldet = c.g === 1;
+  const melden = gemeldet ? null : typeof o.krankMelden === 'function' && o.eingang !== false
+    ? H('button', { class: 'knopf', type: 'button', onclick: (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Sende …'; krankSenden(p, c, o); }, text: FK.melden })
+    : o.krankLink ? H('a', { class: 'knopf', href: o.krankLink(p, c.s), text: 'Per E-Mail an Devin' }) : null;
+  return [
+    H('p', { text: FK.text }),
+    H('p', { class: 'sz-fk-status' + (gemeldet ? ' gut' : ''), role: 'status', text: gemeldet ? '✓ ' + FK.gemeldet : FK.offen }),
+    melden,
+    H('p', { class: 'leise klein', text: FK.herz }),
+    H('button', { class: 'knopf text', type: 'button', onclick: () => { schreib(K_CHECK, null); schichtZu(); fitGewaehlt(p, weiter || o.neu || (() => {}), o, false); }, text: FK.dochFit })
+  ];
+}
+function krankSchicht(p, weiter, o) { const k = schicht(FK.titel, null, krankInhalt(p, weiter, o)); k.classList.add('sz-krank'); }
+// Karte auf „Heute“ (nur an einem Trainingstag, app.js entscheidet): erst „Fit oder krank?“, nach „Krank“ die Karte „Gute Besserung“, nach „Fit“ nichts
+export function heuteFrage(o = {}) {
+  if (o.h) H = o.h;
+  const p = o.plan;
+  if (!p || p.id === 'beispiel' || !H) return null;
+  const c = checkHeute(p);
+  if (c && c.r === 'krank') return H('section', { class: 'block sz-krank-karte', 'aria-label': FK.titel },
+    H('span', { class: 'sz-fk-marke', text: 'Heute · Pause' }), H('h2', { text: FK.titel }), ...krankInhalt(p, null, o));
+  if (c) return null;
+  return H('section', { class: 'block sz-fk-karte', 'aria-label': FK.frage },
+    H('h2', { text: FK.frage }), H('p', { class: 'leise klein', text: FK.unter }), fitKnoepfe(p, o.neu || (() => {}), o, false));
 }
 function checkZeigen(p, weiter, o) {
   const liste = checkFragen(p), antwort = {};
@@ -163,7 +236,7 @@ function checkZeigen(p, weiter, o) {
     const c = { d: heuteText(), p: planId(p), r: 'rot', w: rot.map((f) => f.id) };
     schreib(K_CHECK, c); gesperrt(p, c, o);
   });
-  schicht(TC.titel, 'Dauert 20 Sekunden. Ehrlich antworten schützt dich.', [...liste.map(zeile), fertig]);
+  schicht(TC.titel, 'Wegen deines Plans noch ' + (liste.length === 1 ? 'eine Frage' : liste.length + ' Fragen') + '. Ehrlich antworten schützt dich.', [...liste.map(zeile), fertig]);
 }
 function rotTexte(c) { return (c.w || []).map((id) => (TC.fragen.find((f) => f.id === id) || {}).rot).filter(Boolean); }
 function gesperrt(p, c, o) {
