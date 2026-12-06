@@ -1292,3 +1292,14 @@ body:has(.tm) .toast { z-index: 60; }
 @media (max-width: 340px) { .lp-pruefen { grid-template-columns: 1fr; } .lp-vorschau { width: 72px; } }
 @media (prefers-reduced-motion: reduce) { .lp-balken i { transition: none; } }
 /* LAUFPUNKTE-ENDE */
+
+/* Tour mit kleinen Bildern (06.12.2026): Bild links, ein kurzer Satz rechts, etwas größere Schrift */
+:root:root .tour-mitte { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; }
+:root:root .tour-bild svg { display: block; fill: none; stroke: var(--akzent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+:root:root .tour-bild .tb-voll { fill: color-mix(in srgb, var(--akzent) 22%, transparent); }
+:root:root .tour-bild .tb-auf { stroke: var(--text); }
+:root:root .tour-bild .tb-tipp { fill: color-mix(in srgb, var(--akzent) 35%, transparent); }
+:root:root .tour-bild .tb-boden { opacity: .5; }
+:root:root .tour-text { font-size: 16px; }
+:root:root .hilfe-zeile { display: flex; justify-content: center; margin: 4px 0 8px; }
+:root:root .hilfe-zeichen { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid currentColor; font-weight: 800; font-size: 14px; line-height: 1; }
