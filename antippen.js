@@ -225,6 +225,7 @@
     }
   }
   document.addEventListener('pointerdown', function (e) {
+    if (!e.isPrimary && e.pointerType === 'touch') { ende(false); return; }   // zweiter Finger: Reinzoomen (06.12.2026), kein Halten
     if (e.button > 0 || !e.isPrimary) return;
     var el = knopfVon(e.target);
     if (!el) return;
@@ -254,21 +255,19 @@
     setzeBald(kg.el, e.clientX, e.clientY, kg.kx, kg.ky, 1 + s * Math.abs(dx) / (d || 1), 1 + s * Math.abs(dy) / (d || 1));
   }, { passive: true });
   // Während des Haltens nicht scrollen, sonst bricht der Browser das Ziehen ab
-  document.addEventListener('touchmove', function (e) { if (kg && kg.halten && e.cancelable) e.preventDefault(); }, { passive: false });
+  // Reinzoomen mit zwei Fingern (06.12.2026, Devin: „mit 2 Fingern … in die Webseite reinzoomen“): Mehr als ein Finger beendet das Halten und wird nie blockiert
+  document.addEventListener('touchstart', function (e) { if (kg && e.touches && e.touches.length > 1) ende(false); }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches.length > 1) { if (kg) ende(false); return; }
+    if (kg && kg.halten && e.cancelable) e.preventDefault();
+  }, { passive: false });
   document.addEventListener('pointerup', function (e) { if (kg && e.pointerId === kg.id) ende(true); }, { passive: true });
   document.addEventListener('pointercancel', function (e) { if (kg && e.pointerId === kg.id) ende(false); }, { passive: true });
   window.addEventListener('scroll', function () { if (kg && !kg.halten) ende(false); }, { passive: true, capture: true });
 })();
 
-/* Kein Reinzoomen (07.11.2026, Devin: „dass man nicht reinzoomen kann in der Webseite“), nur auf Seiten mit <meta name="dk-kein-zoom">.
- * Das iPhone beachtet user-scalable=no im viewport nicht, darum Zwei-Finger-Gesten hier abfangen. Den Doppeltipp-Zoom verhindert touch-action: manipulation.
- * Die 3D-Figur dreht und zoomt weiter: OrbitControls arbeitet mit Pointer-Events auf ihrer eigenen Fläche (touch-action: none). */
-(function () {
-  'use strict';
-  if (!document.querySelector('meta[name="dk-kein-zoom"]')) return;
-  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
-  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
-})();
+/* Reinzoomen ist erlaubt (06.12.2026, Devin: „mit 2 Fingern drauf … in die Webseite reinzoomen“). Die frühere Sperre (07.11.2026, <meta name="dk-kein-zoom">) ist entfernt.
+ * Die 3D-Figur dreht und zoomt weiter auf ihrer eigenen Fläche (OrbitControls, touch-action: none). */
 
 /* Wellen im Hintergrund (09.11.2026, Devin: „Wellen … so einen Strand … sehr realistisch“, Video von Pexels, frei nutzbar): nur auf Seiten mit <meta name="dk-wellen-video">.
  * Lagune hell, Schwarz-Gold dieselben Wellen dunkel, Klar ohne. Es lädt nur die Fassung der aktiven Farbwelt. Bei „weniger Bewegung“ oder Datensparen bleibt ein Standbild.
