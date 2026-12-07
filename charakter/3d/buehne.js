@@ -153,6 +153,9 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
     onpointercancel: () => { griffY = null; },
     onclick: (e) => { if (e.detail === 0) einklappen(!zu); } }, h('span', { 'aria-hidden': 'true' }));
   function einklappen(an) { zu = an; blase.classList.toggle('zu', zu); ebGriff.setAttribute('aria-expanded', String(!zu)); ebGriff.setAttribute('aria-label', zu ? 'Text zeigen' : 'Text einklappen'); }
+  // KI-Hinweis (07.12.2026): Die Stimme ist Devins Stimme, mit KI erzeugt (Devins Ja zur Hörprobe). Nur wenn wirklich gesprochen wird (d.s gibt es nur in der Kunden-App,
+  // die Trainer-Seite bleibt ohne). Eigene Zeile, damit er auch eingeklappt (.zu blendet Text und Knöpfe aus) sichtbar bleibt.
+  const kiHinweis = sDateien && ton ? h('p', { class: 'eb-ki' }, h('span', { class: 'eb-ki-zeichen', text: 'KI', 'aria-hidden': 'true' }), 'Stimme mit KI aus Devins Stimme erzeugt') : null;
   const blase = h('div', { class: 'erklaer-blase', role: 'status', 'aria-live': 'polite' },
     ebGriff,
     h('div', { class: 'eb-kopf' }, art, tonKnopf, h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Erklärung beenden', text: '✕', onclick: () => ende() })),
@@ -161,7 +164,7 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
       h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Vorheriger Punkt', text: '◀', onclick: () => gehe(Math.max(0, i - 1)) }),
       leiste, pauseKnopf,
       h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Nächster Punkt', text: '▶', onclick: () => gehe(i + 1) })),
-    zeit);
+    zeit, kiHinweis);
   buehneEl.append(pfeil, blase);
   buehneEl.classList.add('erklaert');
   ansicht.autoDrehen(false);

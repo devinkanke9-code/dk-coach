@@ -556,3 +556,6 @@ html:has(.raum), html:has(.raum) body { overflow: hidden; }
 :root:root .erklaer-blase.oben .eb-griff { order: 9; margin: -2px 0 -8px; }
 :root:root .erklaer-blase.zu .eb-text, :root:root .erklaer-blase.zu .eb-nav { display: none; }
 :root:root .erklaer-blase.zu { gap: 4px; padding-top: 10px; padding-bottom: 8px; }
+/* KI-Hinweis unter der Erklärung (07.12.2026): Devins Stimme, mit KI erzeugt. Klein, aber immer lesbar, auch eingeklappt. Die Blase ist in jeder Farbwelt dunkel. */
+.eb-ki { display: flex; align-items: center; gap: 6px; margin: -2px 0 0; font-size: 11.5px; line-height: 1.3; font-weight: 500; color: rgba(255, 255, 255, .72); }
+.eb-ki-zeichen { flex: none; padding: 0 5px; border-radius: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; border: 1px solid currentColor; }
