@@ -378,11 +378,11 @@ const FARBEN_LIVE = Object.assign({}, FARBEN_GOLD, {
 });
 FARBEN_LIVE.sprosse = '#1E1C19'; FARBEN_LIVE.ringAus = 0x4a4130; FARBEN_LIVE.teller = 0x09090b; FARBEN_LIVE.tellerSicht = 0.35; FARBEN_LIVE.tellerFertig = 0.45;   // die runden Platten unter den Geräten nur angedeutet, der Marmor bleibt sichtbar
 // Fünf Farbwelten (28.11.2026, Look 5 der Sitzung LOOK): Licht und Akzente des Gyms folgen der gewählten Welt. Die Werte stehen in D:/DK-Coach/arbeit-look5/farben.json unter welten.<name>.gym
-// und sind hier fest eingetragen, weil die App diese Datei nicht ausliefert (ändert LOOK die Farben, hier nachziehen). Technische Namen: champagner = Ozean (Start), gold = Abendrot,
+// und sind hier fest eingetragen, weil die App diese Datei nicht ausliefert (ändert LOOK die Farben, hier nachziehen). Technische Namen: champagner = Ozean (Start), gold = Sherry (seit 07.12.2026, vorher Abendrot),
 // sport = Dämmerung, lagune = Lagune, klar = Morgenrot. Die drei dunklen Welten bauen auf dem Look der Vorlage auf (schwarzer Marmor), die zwei hellen auf dem hellen Stein.
 const GYM_WELT = {
   champagner: { himmelOben: '#14233D', himmelUnten: '#0E4654', licht: '#9CEBF7', lichtStaerke: 0.75, schein: '#5294FF', akzent: '#5294FF', akzent2: '#22D3EE', led: '#22D3EE', nacht: true },
-  gold: { himmelOben: '#392515', himmelUnten: '#562230', licht: '#FFB6CA', lichtStaerke: 0.75, schein: '#FFA24A', akzent: '#FFA24A', akzent2: '#FF5C8A', led: '#FF5C8A', nacht: true },
+  gold: { himmelOben: '#3A1F18', himmelUnten: '#52212C', licht: '#F4B5C5', lichtStaerke: 0.75, schein: '#F08A5D', akzent: '#F08A5D', akzent2: '#E65A7E', led: '#E65A7E', nacht: true },
   sport: { himmelOben: '#24203D', himmelUnten: '#4E2B55', licht: '#F7C4F9', lichtStaerke: 0.75, schein: '#9B8CFF', akzent: '#9B8CFF', akzent2: '#EE7BF2', led: '#EE7BF2', nacht: true },
   lagune: { himmelOben: '#98E6EC', himmelUnten: '#BBF3DB', licht: '#E8FBF3', lichtStaerke: 1.15, schein: '#19C7D4', akzent: '#19C7D4', akzent2: '#3DDC97', led: '#3DDC97', nacht: false },
   klar: { himmelOben: '#FFDDC3', himmelUnten: '#FFD0DE', licht: '#FFEFF4', lichtStaerke: 1.15, schein: '#FFB37A', akzent: '#FFB37A', akzent2: '#FF7AA2', led: '#FF7AA2', nacht: false }

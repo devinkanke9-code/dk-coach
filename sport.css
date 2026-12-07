@@ -1072,6 +1072,22 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
 @media (prefers-reduced-motion: reduce) { :root:root .weg { transition: none; } }
 /* Tippfläche: Der Übungsname im Plan war 26 px hoch */
 :root:root .ueb-name { min-height: 44px; }
+/* Startseite, nicht eingeloggt (Stufe 5, 07.12.2026, Devin: „Wer die Seite öffnet, muss sofort wissen, was er tun soll“, für ein Kind von 7 wie für jemanden mit 80):
+   Am Handy steht der eine Hauptknopf jetzt direkt unter der Überschrift und der Frage, vor der 3D-Übung. Die drei Punkte folgen unter der Übung.
+   Es ändern sich nur Reihenfolge und Größe, kein Wort. Am PC (ab 900 px) bleibt der Aufbau: Dort steht der Knopf schon im ersten Bild neben der Übung. */
+@media (max-width: 899px) {
+  :root:root .rg-held.rg-held-klar { grid-template-areas: "titel" "unter" "aktion" "demo" "punkte"; row-gap: 0; }
+  :root:root .rg-held-klar .rg-held-text { display: contents; }   /* Überschrift, Frage und Punkte werden einzeln angeordnet */
+  :root:root .rg-held-klar h1 { grid-area: titel; margin: 0; padding: var(--rg-2) var(--rg-2) 0; }
+  :root:root .rg-held-klar .rg-unter { grid-area: unter; padding: 12px var(--rg-2) 0; }
+  :root:root .rg-held-klar .rg-held-aktion { grid-area: aktion; padding: 20px var(--rg-2) 22px; }
+  :root:root .rg-held-klar .rg-demo { grid-area: demo; }
+  :root:root .rg-held-klar .rg-punkte { grid-area: punkte; margin: 0; padding: 22px var(--rg-2) var(--rg-4); }
+  :root:root .rg-held-klar .rg-held-aktion .rg-aktionen .knopf.rg-gross { min-height: 56px; font-size: 18px; max-width: none; }
+}
+/* „Schon Kunde? Einloggen“: als Knopf erkennbar und 44 px hoch (vorher eine unterstrichene Textzeile) */
+:root:root .rg-login .rg-login-knopf.rg-login-knopf { min-height: 44px; padding-inline: 16px; border: 1px solid var(--hauch2); background: var(--knopf-grund); }
+:root:root .rg-login .rg-login-knopf.rg-login-knopf b { text-decoration: none; }
 /* LOOK5-TEIL5-ENDE */
 
 /* ---------- Training: „Als Nächstes“ und „Nur heute getauscht“ (Kundenfeedback 30.11.2026) ----------

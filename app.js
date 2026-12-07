@@ -3686,7 +3686,7 @@ const NEUE_ADRESSE = KONTAKT.adresse;
 const ALTE_ADRESSE = /\.github\.io$/.test(location.hostname) && location.origin !== new URL(NEUE_ADRESSE).origin;
 // Look 5 (27.11.2026): fünf Farbwelten, technische Namen wie bisher (champagner = Ozean, gold = Abendrot, sport = Dämmerung, lagune = Lagune, klar = Morgenrot). Farben in sport.css.
 const LOOKS = ['champagner', 'gold', 'sport', 'lagune', 'klar'];
-const LOOK_LEISTE = { champagner: '#060A12', gold: '#0E0909', sport: '#0A0812', lagune: '#EEF8F6', klar: '#FFF6F0' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
+const LOOK_LEISTE = { champagner: '#060A12', gold: '#120809', sport: '#060A12', lagune: '#DFEAE7', klar: '#F1E5DC' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
 const UMZUG_JE = /^dk_(?:(?:tage|analyse)_[A-Za-z][A-Za-z0-9_-]{0,40}|laeufe|spiel_stand|bestleistung)$/;   // seit 09.11.2026 auch der Spielstand (genau dieser eine Schlüssel, spiel.js), seit 04.12.2026 die Läufe (lauf-daten.js), sonst nichts
 async function umzugPruefen() {
   if (!ALTE_ADRESSE || S.umzug || navigator.onLine === false) return;
