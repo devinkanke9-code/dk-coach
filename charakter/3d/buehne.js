@@ -92,6 +92,8 @@ export function buehne({ lade3d, fotoGross }) {
       ansicht.zeige(M.animation(d.a), d.m);
       ansicht.autoDrehen(auto.getAttribute('aria-pressed') === 'true');
     },
+    // Coach DK fragen (07.12.2026): die Figur zeigt eine Antwort (Grün, Rot, Linie, Anhalten; figur.js zeigeAntwort), null = wieder normal. false, wenn es (noch) nicht geht
+    zeigeAntwort(z) { if (erk && z) erk.ende(); return !!(ansicht && typeof ansicht.zeigeAntwort === 'function' && (ansicht.zeigeAntwort(z || null), z)); },
     ruhe(an) { if (ansicht && an !== ruht) { ruht = an; if (an) ansicht.stopp(); else ansicht.start(); } },
     weg() { if (erk) erk.ende(); if (ansicht) ansicht.entsorgen(); ansicht = null; if (beobachter) beobachter.disconnect(); if (sicht) sicht.disconnect(); window.removeEventListener('resize', passe); }
   };

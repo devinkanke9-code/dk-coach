@@ -1737,6 +1737,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     modus = m; if (m !== 'gehen') kamDreh = null;
     wurzel.classList.toggle('an-station', m === 'station');
     wurzel.classList.toggle('faehrt', m === 'draussen' || m === 'lauf');
+    if (m !== 'station' && a && a.zeigenAn) a.zeigeAntwort(null);   // ZEIGEN (Coach KI): weg von der Station, Figur wieder normal
     if (m !== 'station' && erkAn) { erkKnopf.hidden = true; drehHinweis.style.opacity = '0'; orbitZiel = null; if (erkLauf) erkLauf.ende(); }   // weg von der Übung: Erklärung und Knopf weg
   }
   function pop(klein, gross) {
@@ -1868,6 +1869,17 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const L = erkLaden(); if (!L) return;
     L.then((m) => { if (!m || !offen || modus !== 'station' || aktiv !== i || erkLauf || !s.d || !s.d.a || !m.punkte(s.d).length) return; erkKnopf.dataset.station = i; erkHoehe(); erkKnopf.hidden = false; });
   }
+  // ZEIGEN (Coach KI „frag mich“, 07.12.2026): an der Station zeigt die Figur eine Antwort (Grün, Rot, Rückenlinie, Anhalten an phase; figur.js zeigeAntwort).
+  // Die Kamera führt der Raum: der gute Blickwinkel der Ansicht wird wie beim Coach-Hinweis in die Kamerabahn der Halle umgerechnet. z = null: zurück. Nur an einer Station (aktiv)
+  function zeigeAntwortStation(z) {
+    if (!a || !a.zeigeAntwort) return false;
+    if (modus !== 'station' || aktiv == null) { if (a.zeigenAn) a.zeigeAntwort(null); return false; }
+    const st = a.steuerung, wJetzt = () => { const d = a.kamera.position.clone().sub(a.ziel); return Math.atan2(d.x, d.z); };
+    const alt = st.getAzimuthalAngle; st.getAzimuthalAngle = wJetzt;
+    a.drehZiel = null; const r = a.zeigeAntwort(z); const w = a.drehZiel; a.drehZiel = null; a.fokus = null; st.getAzimuthalAngle = alt;
+    if (r && w != null && orbit) { const zz = a.ziel.clone(), lz = raum.worldToLocal(zz.clone()), lr = raum.worldToLocal(zz.clone().add(V(Math.sin(w), 0, Math.cos(w)))); orbitZiel = Math.atan2(lr.x - lz.x, lr.z - lz.z); }
+    return r;
+  }
   erkKnopf.addEventListener('click', () => {
     const i = +erkKnopf.dataset.station, s = stationen[i];
     if (!erkMod || erkLauf || modus !== 'station' || aktiv !== i) return;
@@ -1887,6 +1899,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           }
         },
         hinweisBildschirm() { return a.hinweisBildschirm(); },
+        zeigeAntwort: (z) => zeigeAntwortStation(z),   // ZEIGEN (Coach KI)
         get beiBild() { return erkBild; }, set beiBild(f) { erkBild = f; }
       };
       erkLauf = m.erklaerung(vertreter, s.d, erkFlaeche, () => { erkLauf = null; erkBild = null; orbitZiel = null; if (offen && modus === 'station' && aktiv === i) { karteUnten(warUnten); erkHoehe(); erkKnopf.hidden = false; } });
@@ -3601,7 +3614,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // Stufe 2d (Bitte von LOOK, 30.11.2026): Ist ein Blatt der App offen, laufen keine zwei 3D-Bilder gleichzeitig: das Gym rechnet und zeichnet nichts (sparBild), die Zeit steht.
   // Nach dem Schließen geht es mit dem nächsten Bild weiter, ohne die Pause nachzuholen; die Grafik-Messung lässt die ersten 5 Bilder aus.
   let blattWar = false, blattNach = 0;
-  const blattOffen = () => !!document.querySelector('.blatt.offen, .raum-rekord-blatt.offen');   // Stufe 2j: auch das Blatt der Rekord-Wand pausiert das Gym
+  const blattOffen = () => !!document.querySelector('.blatt.offen:not(.cf-zeigt), .raum-rekord-blatt.offen');   // Stufe 2j: auch das Blatt der Rekord-Wand pausiert das Gym. Coach DK fragen (07.12.): das kleine durchsichtige Antwort-Blatt (.cf-zeigt) hat kein eigenes 3D, das Gym zeigt darüber die Antwort an der Figur
   a.kameraFolgt = (dtRoh) => {
     if (blattOffen()) { sparBild = true; spar = 0; blattWar = true; zaehler.blatt = (zaehler.blatt || 0) + 1; return; }
     if (blattWar) { blattWar = false; sparBild = false; spar = 0; ruhigT = 0; blattNach = 5; }
@@ -4203,5 +4216,5 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     zaehler: () => ({ ...zaehler }),
     zustand: () => ({ sL: +schrittL.toFixed(3), vG: +vGlatt.toFixed(2), gv: +gehV.toFixed(2), fa: +fussAusT.toFixed(2), ss: standSchritt ? standSchritt.sd + standSchritt.t.toFixed(2) : '', wl: warLauf, st: +standT.toFixed(2), kw: +kamW.toFixed(4), ow: orbit ? +orbit.w.toFixed(4) : null, or: orbit ? +orbit.r.toFixed(3) : null, erk: !erkKnopf.hidden, erkLauf: !!erkLauf, tipp: letzterTipp }),
     tippe(x, z) { if (selbstGehen()) lauf([V(x, 0, z)], null); }, zur: (i) => zurStation(i), direkt: (i) => direktZur(i), zurueck: () => zurueckZurKarte(false), knueppel(x, y) { if (x || y) { if (selbstGehen()) gang = null; } gehX = x; gehY = y; } } } : {};
-  return { schliessen, stationFertig, stationTauschen, zumSpiegel, scheibenSetzen, jubel, karteRunter: () => karteUnten(true), zurKarte: () => (waageAktiv ? statusZu() : spiegelAktiv ? spiegelZu() : zurueckZurKarte(false)), ...zugang };
+  return { zeigeAntwort: (z) => zeigeAntwortStation(z), schliessen, stationFertig, stationTauschen, zumSpiegel, scheibenSetzen, jubel, karteRunter: () => karteUnten(true), zurKarte: () => (waageAktiv ? statusZu() : spiegelAktiv ? spiegelZu() : zurueckZurKarte(false)), ...zugang };
 }

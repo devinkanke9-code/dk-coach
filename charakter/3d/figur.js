@@ -1684,6 +1684,49 @@ export const HINWEIS = {
 const rgba = (c, a) => { const x = c.getHex(); return 'rgba(' + (x >> 16 & 255) + ',' + (x >> 8 & 255) + ',' + (x & 255) + ',' + a + ')'; };
 const HINWEIS_FARBE = { technik: 0x35c6d4, fehler: 0xff4b3a, vorsicht: 0xffa53a };
 
+/* ---------- ZEIGEN (Coach KI „frag mich“, 07.12.2026) ----------
+   Devin: „… direkt mit dem 3D-Modell das erklären … genau dieser Muskel darf man jetzt nicht anspannen … dass du kein Hohlkreuz machst, dass du einen geraden Rücken hast“.
+   Eine Antwort der Antwortbank hat zeigen: { gruen: [...], rot: [...], linie: 'ruecken-gerade', phase: 0…1, zeitlupe: true }.
+   Namen: Körperteile wie HINWEIS (knie, fuss, huefte, ruecken, bauch, schulter, kopf, brust, ellbogen, hand, arme, bein) oder feiner die Muskeln aus daten.js
+   (ZEIGEN_MUSKELN, weich um den Muskelbauch wie das goldene Leuchten). Unbekannte Namen werden übergangen. */
+export const ZEIGEN_MUSKELN = ['brust', 'lat', 'oberer_ruecken', 'trapez', 'schulter_vorne', 'schulter_seite', 'schulter_hinten', 'bizeps', 'trizeps', 'unterarme',
+  'quadrizeps', 'beinbeuger', 'gesaess', 'adduktoren', 'abduktoren', 'waden', 'bauch_muskel', 'seitlicher_rumpf', 'unterer_ruecken'];
+const ZEIGEN_NAMEN = { po: 'gesaess', nacken: 'kopf', oberschenkel: 'bein', unterschenkel: 'knie', wade: 'waden', rumpf: 'bauch', bauchmuskeln: 'bauch_muskel', oberarm: 'ellbogen', unterarm: 'hand', schultern: 'schulter', fuesse: 'fuss', beine: 'bein', 'ruecken-unten': 'unterer_ruecken', 'ruecken-oben': 'oberer_ruecken' };
+export const ZEIGEN_GRUEN = 0x34c759, ZEIGEN_ROT = 0xff3b30;
+// Liste von Namen → { teile: Figur-Teile mit Seite, muskeln: Muskel-Namen für figur-modell.js }
+export function zeigeTeileAus(liste, figurTeile) {
+  const teile = [], muskeln = [];
+  for (const roh of liste || []) {
+    const n = ZEIGEN_NAMEN[roh] || roh, def = HINWEIS[n];
+    if (def) { for (const t of def.teile) { if (figurTeile && figurTeile[t]) teile.push(t); else teile.push(t + '_l', t + '_r'); } }
+    else if (ZEIGEN_MUSKELN.includes(n)) muskeln.push(n === 'bauch_muskel' ? 'bauch' : n);
+  }
+  return { teile, muskeln };
+}
+// Linien als gerade Stäbe: Liste von [a, b] in Koordinaten der Szene. Sie liegen neben bzw. hinter dem Körper, nie in ihm (geprüft mit zeigen/werkzeug/linien-mess.mjs).
+//  ruecken-gerade: hinter dem Rücken vom Kreuzbein bis zwischen die Schulterblätter (wie der Stab-Test: liegt der Rücken gerade, berührt er beide Enden)
+//  koerper-gerade: Schulter – Hüfte – Knöchel als eine Gerade, seitlich neben dem Körper auf der Seite der Kamera (Plank, Liegestütz)
+//  knie-fuss: je Bein vom Mittelfuß zum Knie, etwas davor (das Knie zeigt in Richtung der Zehen)
+//  unterarm-senkrecht: je Arm senkrecht durch den Ellbogen nach oben, etwas außen (der Unterarm steht senkrecht unter der Last)
+export const ZEIGEN_LINIEN = ['ruecken-gerade', 'koerper-gerade', 'knie-fuss', 'unterarm-senkrecht'];
+export function zeigenLinien(art, g, kamera) {
+  const R = g.R, mitte = (a, b) => a.clone().add(b).multiplyScalar(0.5), quer = (p) => Math.abs(p.clone().sub(g.becken).dot(R.links));
+  if (art === 'ruecken-gerade' || art === 'ruecken') return [[g.becken.clone().addScaledVector(R.vor, -0.12).addScaledVector(R.oben, 0.03), g.brust.clone().addScaledVector(R.oben, -0.07).addScaledVector(R.vor, -0.14)]];
+  if (art === 'koerper-gerade') {
+    // Knie gebeugt (Hüftbrücke, Hip Thrust, Beincurl im Liegen): Schulter – Hüfte – Knie; sonst bis zum Knöchel. Seitlich so weit, dass Hände, Ellbogen, Knie und Füße innen bleiben
+    const sm = mitte(g.schulter.l, g.schulter.r), km = mitte(g.knie.l, g.knie.r), fm = mitte(g.knoechel.l, g.knoechel.r), hm = mitte(g.huefte.l, g.huefte.r);
+    const beuge = km.clone().sub(hm).normalize().dot(fm.clone().sub(km).normalize()) < 0.85, ende = beuge ? km : fm;
+    let breit = 0.2; for (const k of ['hand', 'ellbogen', 'schulter', 'knie', 'knoechel', 'zehe']) for (const x of ['l', 'r']) breit = Math.max(breit, quer(g[k][x]));
+    const seite = kamera && kamera.clone().sub(g.becken).dot(R.links) < 0 ? -1 : 1, versatz = R.links.clone().multiplyScalar((breit + 0.1) * seite);
+    return [[sm.add(versatz), ende.clone().add(versatz)]];
+  }
+  if (art === 'knie-fuss') return ['l', 'r'].filter((x) => g.knoechel[x].y < 0.2 && g.knie[x].y - g.knoechel[x].y > 0.25).map((x) => {
+    const vor = g.zehe[x].clone().sub(g.ferse[x]).setY(0).normalize(), fuss = mitte(g.knoechel[x], g.zehe[x]).addScaledVector(vor, 0.03).setY(Math.max(0.05, g.zehe[x].y + 0.04));
+    return [fuss, g.knie[x].clone().addScaledVector(vor, 0.08)];
+  });
+  if (art === 'unterarm-senkrecht') return ['l', 'r'].map((x) => { const aus = R.links.clone().multiplyScalar(x === 'l' ? 0.11 : -0.11), e = g.ellbogen[x].clone().add(aus); return [e, e.clone().add(new THREE.Vector3(0, 0.38, 0))]; });
+  return [];
+}
 export class Ansicht {
   // opt: standbild (Vorschaubild, ohne Steuerung), hintergrund (Farbe), effekte (Leuchtboden, Partikel, Farblichter; Hintergrund kommt dann aus dem CSS)
   constructor(canvas, opt = {}) {
@@ -1791,6 +1834,66 @@ export class Ansicht {
   hinweisPunkte(g) {
     const h = this.hinweisAktiv;
     return h ? h.def.punkte(g).filter((x) => !x.s || h.seiten.includes(x.s)).map((x) => x.v) : [];
+  }
+  // ZEIGEN: z aus der Antwortbank (siehe zeigeTeileAus); null = zurück zum normalen Ablauf. Rückgabe: true, wenn etwas gezeigt wird.
+  // phase: die Figur gleitet dorthin und hält an (Zeitlupe: langsam, rund 3 s); Zeitlupe ohne phase: die Übung läuft mit 35 % Tempo.
+  // Kamera wie beim Coach-Hinweis: beste Seite für das erste rote Teil (sonst das erste grüne, bei der Rückenlinie von der Seite), etwas heran.
+  zeigeAntwort(z) {
+    const an = z && this.uebung && ((z.gruen && z.gruen.length) || (z.rot && z.rot.length) || z.linie || z.phase != null || z.zeitlupe);
+    if (!an) {
+      if (!this.zeigenAn) return false;
+      if (this.festT != null) this.zeit = ((this.uebung && this.uebung.dauer) || [1])[0] * this.tJetzt;
+      this.festT = null; this.tempo = this.zeigenAn.tempoVorher; this.zeigenAn = null;
+      if (this.figur.zeigeTeile) this.figur.zeigeTeile(null); else if (this.figur.hebeHervor) this.figur.hebeHervor(null);
+      for (const st of this.staebe || []) st.visible = false;
+      if (this.fokus) this.fokus = { ziel: this.ziel.clone(), abstand: this.basisAbstand, zurueck: true };
+      return false;
+    }
+    if (this.hinweisAktiv) this.hinweis(null);
+    const gr = zeigeTeileAus(z.gruen, this.figur.teile), ro = zeigeTeileAus(z.rot, this.figur.teile);
+    const tempoVorher = this.zeigenAn ? this.zeigenAn.tempoVorher : this.tempo;
+    if (this.figur.zeigeTeile) {
+      this.figur.matHinweis.color.set(ZEIGEN_GRUEN); this.figur.matHinweis.emissive.set(ZEIGEN_GRUEN); this.figur.matHinweis.emissiveIntensity = 0.75;
+      if (this.figur.u && this.figur.u.uRotFarbe) this.figur.u.uRotFarbe.value.set(ZEIGEN_ROT);
+      this.figur.zeigeTeile(gr, ro);
+    } else if (this.figur.hebeHervor) this.figur.hebeHervor(gr.teile.length ? gr.teile : ro.teile, gr.teile.length ? ZEIGEN_GRUEN : ZEIGEN_ROT);   // alte gebaute Figur: nur eine Farbe
+    const linie = z.linie === 'ruecken' ? 'ruecken-gerade' : ZEIGEN_LINIEN.includes(z.linie) ? z.linie : null;
+    this.zeigenAn = { z, linie, tempoVorher, langsam: !!z.zeitlupe && z.phase != null, zeit: 0 };
+    this.tempo = z.zeitlupe && z.phase == null ? tempoVorher * 0.35 : tempoVorher;
+    if (z.phase != null) this.festT = Math.max(0, Math.min(1, +z.phase)); else this.festT = null;
+    if (linie && !this.staebe) {   // zwei Stäbe (je Seite), beim ersten Mal gebaut; weiß gerändert, damit sie auf hellem und dunklem Grund zu sehen sind
+      const m = new THREE.MeshBasicMaterial({ color: ZEIGEN_GRUEN, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
+      const rohrG = new THREE.CylinderGeometry(0.009, 0.009, 1, 12), kugelG = new THREE.SphereGeometry(0.019, 14, 10);
+      this.staebe = [0, 1].map(() => { const st = new THREE.Group(); st.add(new THREE.Mesh(rohrG, m), new THREE.Mesh(kugelG, m), new THREE.Mesh(kugelG, m)); st.renderOrder = 9; st.visible = false; this.szene.add(st); return st; });
+    }
+    for (const st of this.staebe || []) st.visible = false;
+    // Kamera
+    const erst = (ro.teile.length || ro.muskeln.length ? z.rot : z.gruen) || [], name = ZEIGEN_NAMEN[erst[0]] || erst[0], def = HINWEIS[name];
+    const tZ = this.festT != null ? this.festT : this.tJetzt, g = gelenke(this.uebung.pose(tZ, this.zustand).pose);
+    const w = this.blickWinkel(linie === 'ruecken-gerade' || linie === 'koerper-gerade' ? 'seite' : linie === 'knie-fuss' ? 'vorn' : def ? def.blick : 'schraeg', g);
+    let wz = w;
+    if (wz != null && linie === 'ruecken-gerade') { const hinten = Math.atan2(-g.R.vor.x, -g.R.vor.z), d = Math.atan2(Math.sin(hinten - wz), Math.cos(hinten - wz)); wz += Math.sign(d) * Math.min(Math.abs(d), 0.75); }   // schräg von hinten: Scheiben und Arme verdecken den Rücken von der Seite
+    if (wz != null && this.steuerung) { this.steuerung.autoRotate = false; this.drehZiel = wz; }
+    const pkt = def ? def.punkte(g).map((x) => x.v) : [g.becken.clone().lerp(g.brust, 0.5)];
+    const mitte = pkt.reduce((a, v) => a.add(v), V()).divideScalar(Math.max(pkt.length, 1));
+    this.fokus = { ziel: this.ziel.clone().lerp(mitte, 0.3), abstand: this.basisAbstand * 0.86 };
+    return true;
+  }
+  // Jedes Bild, nur solange gezeigt wird: rote Streifen wandern, Rot pulsiert, die Rückenlinie folgt dem Rücken (sonst rechnet hier nichts)
+  zeigenZeit(dt) {
+    const za = this.zeigenAn; if (!za) return;
+    za.zeit += dt;
+    const u = this.figur.u;
+    if (u && u.uRotZeit) { u.uRotZeit.value = za.zeit; u.uRotPuls.value = 0.55 + 0.3 * Math.sin(za.zeit * 4.2); }
+    if (this.staebe) {
+      const L = za.linie && this.gAktuell ? zeigenLinien(za.linie, this.gAktuell, this.kamera.position) : [];
+      this.staebe.forEach((st, i) => {
+        st.visible = i < L.length; if (!st.visible) return;
+        const [p0, p1] = L[i], d = p1.clone().sub(p0), l = Math.max(1e-4, d.length()), [rohr, k0, k1] = st.children;
+        rohr.position.copy(p0).addScaledVector(d, 0.5); rohr.quaternion.setFromUnitVectors(V(0, 1, 0), d.multiplyScalar(1 / l)); rohr.scale.set(1, l, 1);
+        k0.position.copy(p0); k1.position.copy(p1);
+      });
+    }
   }
   // Blickwinkel (Azimut) für seite/schraeg/vorn, aus der Ausrichtung der Figur; nimmt die Möglichkeit, die am nächsten liegt
   blickWinkel(art, g) {
@@ -2227,13 +2330,14 @@ export class Ansicht {
           else { this.zeit = this.intro.tStart > 0.5 ? (this.uebung.dauer || [1.0, 0.4, 2.0, 0.5])[0] : 0; this.intro = null; }
         }
         if (!this.intro) {
-          if (this.festT != null) { this.tJetzt += (this.festT - this.tJetzt) * Math.min(1, dt * 3); t = this.tJetzt; }
+          if (this.festT != null) { this.tJetzt += (this.festT - this.tJetzt) * Math.min(1, dt * (this.zeigenAn && this.zeigenAn.langsam ? 0.75 : 3)); t = this.tJetzt; }   // ZEIGEN mit Zeitlupe: langsam hin
           else { t = this.phase(this.zeit); this.tJetzt = t; }
           this.bild(t);
         }
       }
       this.effekteZeit(dt, t);
       this.hinweisZeit(dt);
+      this.zeigenZeit(dt);
       this.fokusZeit(dt);
       if (this.steuerung && this.drehZiel != null) {
         const jetzt = this.steuerung.getAzimuthalAngle();

@@ -14,6 +14,7 @@ import * as Gesund from './gesund.js';   // Gesundheits-Scan (26.11.2026): Ampel
 import * as Schutz from './schutz.js';   // A-Lizenz (Devin 01.12.2026): Tages-Check vor dem Training, Notfallkarte, Erste Hilfe mit Pause, Wächter Essstörung
 import * as PrRaum from './pr-raum.js';
 import * as Spiel from './spiel.js';   // Punkte, Level und Serie fürs Gym (09.11.2026): nur Zahlen, nur auf diesem Handy
+import * as CoachFrage from './coach-frage.js';   // Coach DK fragen (Pilot 07.12.2026): Schnellfragen und Tippen, Antwort mit Stimme und an der Figur, Gesundheit immer an Devin
 import * as LaufAnsicht from './lauf-ansicht.js';   // Lauf einschicken (04.12.2026): Screenshot der Lauf-App, 20 Punkte je km im Tagesdeckel, nur auf diesem Handy
 import * as Statistik from './statistik.js';   // Dein Fortschritt (17.11.2026): Statistik aus den eigenen Trainings, nur auf diesem Handy
 import * as Grafik from './statistik-grafik.js';   // Statistik (21.11.2026): Leucht-Graph, auch in der Trainer-Seite
@@ -2457,7 +2458,7 @@ function frageText(frage, mail) {
   return z.join('\n');
 }
 const frageMailLink = (frage) => 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent(frageBetreff()) + '&body=' + encodeURIComponent(frageText(frage, '').replace(/\n/g, '\r\n'));
-function frageBlatt(start) {   // start: Anfang der Nachricht (Gesundheits-Scan, 26.11.2026: „Ich habe gerade Beschwerden …“), sonst leer
+function frageBlatt(start, fertig) {   // start: Anfang der Nachricht (Gesundheits-Scan, 26.11.2026: „Ich habe gerade Beschwerden …“), sonst leer; fertig: start ist schon die ganze Frage (Coach DK fragen, 07.12.2026)
   const direkt = !!KONTAKT.eingang, gemerkt = direkt ? String(speicher.lies(FRAGE_MAIL_KEY, '') || '') : '';
   const feld = h('textarea', { class: 'eingabe', rows: '5', maxlength: '1000', 'aria-label': 'Deine Frage an Devin', placeholder: 'Zum Beispiel: Wie schwer soll ich bei der Kniebeuge anfangen?' });
   if (typeof start === 'string') feld.value = start.slice(0, 200);
@@ -2471,7 +2472,7 @@ function frageBlatt(start) {   // start: Anfang der Nachricht (Gesundheits-Scan,
   if (adresse) adresse.addEventListener('input', () => zeige(''));
   senden.addEventListener('click', async (e) => {
     if (frage().length < 5) { e.preventDefault(); zeige('Schreib zuerst deine Frage.', feld); return; }
-    if (typeof start === 'string' && frage() === start.trim()) { e.preventDefault(); zeige('Schreib kurz dazu, was los ist.', feld); return; }
+    if (typeof start === 'string' && !fertig && frage() === start.trim()) { e.preventDefault(); zeige('Schreib kurz dazu, was los ist.', feld); return; }
     if (!direkt) { setTimeout(() => { schliesseBlatt(); toast('Deine Mail-App ist offen. Tippe dort auf Senden.'); }, 400); return; }
     const mail = adresse.value.trim().toLowerCase();
     if (mail.length > 120 || !FRAGE_MAIL_RE.test(mail)) { zeige('Bitte trag deine E-Mail-Adresse ein, damit Devin dir antworten kann.', adresse); return; }
@@ -2485,12 +2486,32 @@ function frageBlatt(start) {   // start: Anfang der Nachricht (Gesundheits-Scan,
   });
   oeffneBlatt('Frage an Devin', 'Er antwortet dir per E-Mail.', [
     h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Deine Frage' }), feld),
+    // Das freie Feld geht nur an Devin (nicht durch Coach DKs Erkennen). Darunter immer der feste Satz aus dem Krisen-Text mit Anruf-Knopf (Hauptsitzung 07.12.)
+    h('p', { class: 'fr-gefahr klein' }, 'Wenn du in Gefahr bist, ruf sofort 112. ', h('a', { class: 'fr-112', href: 'tel:112', text: '112 anrufen' })),
     adresse ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Deine E-Mail für die Antwort' }), adresse) : null,
     meldung,
     senden,
     h('p', { class: 'leise klein', text: direkt ? 'Geht direkt an Devin (' + KONTAKT.mail + ').' + (feedbackWer() ? ' Dein Name aus dem Plan steht dabei.' : '') + ' Deine Adresse merkt sich nur dieses Handy.'
       : 'Deine Mail-App öffnet sich fertig ausgefüllt. Tippe dort nur noch auf Senden.' })
   ]);
+}
+/* Coach DK fragen (Pilot 07.12.2026, arbeit-coach-ki/PLAN.md): im Training (Knopf auf der Figur, ohne Figur oben im Blatt) und an der Gym-Station.
+   Fragt zur Übung, die gerade gezeigt wird. Die Figur zeigt die Antwort (Bühne bzw. Gym-Station: zeigeAntwort), Senden geht über das Blatt „Frage an Devin“. */
+function coachFragen() {
+  if (!LAUF || LAUF.phase === 'fertig') return;
+  const f = figurImTraining(), u = f ? f.u : aktUe();
+  CoachFrage.blatt({ h, oeffneBlatt, schliesseBlatt, toast, uebung: u ? { id: u.id, name: anzeigeName(u) } : null,
+    zeige: (z) => {   // Figur zeigt die Antwort; im Training geht das Timer-Blatt dafür ganz nach unten, die Figur wird größer
+      if (TM.gym) {   // Gym-Station: Karte nach unten wie bei „Coach DK erklärt“, damit die Figur groß zu sehen ist
+        const ok = !!(GYM && GYM.raum && GYM.raum.zeigeAntwort && GYM.raum.zeigeAntwort(z));
+        if (ok && z && GYM.raum.karteRunter) GYM.raum.karteRunter();
+        return ok;
+      }
+      const ok = !!(TM.buehne && TM.buehne.zeigeAntwort(z));
+      if (ok && z && TM.blatt !== 'mini') blattSetzen('mini');
+      return ok;
+    },
+    anDevin: (text, fertig) => frageBlatt(text, fertig) });
 }
 /* Nachricht an Devin (28.11.2026, Devin: „überall, wo die an mich schreiben können … nur meine E-Mail … wenn die draufklicken … direkt die Nachricht geschickt“, „keine Fake-Knöpfe“):
    „Interesse“, „Warteliste“, „Code verloren“ und „Weitermachen“ gehen mit einem Tipp über den Kunden-Eingang (Art „nachricht“) in Devins Gmail, ohne Mail-App.
@@ -3327,7 +3348,7 @@ function timerZeigen() {
     const unten = h('div', { class: 'tm-unten' }, blattGriff(), kern, mehrEl, h('i', { class: 'tm-sicher', 'aria-hidden': 'true' }));
     unten.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input, textarea') && TM.blatt !== 'voll') blattSetzen('voll'); });   // Tastatur: Blatt ganz hoch, die Felder bleiben sichtbar
     blattZiehen(unten);
-    el.append(h('div', { class: 'tm-figur' }, h('div', { class: 'tm-figur-kopf' }, h('small', { text: fig.naechste ? 'Als Nächstes' : 'Jetzt' }), h('b', { text: fig.u.name })),
+    el.append(h('div', { class: 'tm-figur' }, h('div', { class: 'tm-figur-kopf' }, h('small', { text: fig.naechste ? 'Als Nächstes' : 'Jetzt' }), h('b', { text: fig.u.name }), CoachFrage.knopf({ h, oeffnen: coachFragen })),
       h('div', { class: 'tm-figur-rechts' },
         h('button', { class: 'tm-figur-zu', type: 'button', 'aria-label': 'Training ausblenden. Es läuft weiter, Fortsetzen steht auf Heute.', onclick: trainingAusblenden, text: 'Ausblenden' }),
         h('button', { class: 'tm-figur-stopp', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen, text: 'Beenden' })), trainingsBuehne(fig.u)), unten);
@@ -3491,7 +3512,8 @@ function timerLaeuft() {
   const teile = [
     h('div', { class: 'tm-kopf' }, h('div', { class: 'marke', text: 'Training ' + LAUF.tagNr + ' · ' + LAUF.tagName }), h('div', { class: 'tm-gesamt' }, h('span', { id: 'tm-gesamt', text: mmss((Date.now() - LAUF.start) / 1000) })),
       TM.gym ? null : h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': 'Training ausblenden. Es läuft weiter, Fortsetzen steht auf Heute.', onclick: trainingAusblenden, text: 'Ausblenden' }),
-      TM.gym ? null : h('button', { class: 'knopf stopp klein tm-stopp', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen, text: 'Beenden' })),
+      TM.gym ? null : h('button', { class: 'knopf stopp klein tm-stopp', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen, text: 'Beenden' }),
+      !TM.gym && !figurImTraining() ? CoachFrage.knopf({ h, oeffnen: coachFragen }) : null),   // Coach DK fragen: ohne 3D-Figur hier oben (mit Figur unter dem Namen auf der Figur, im Gym neben „Übung ansehen“)
     h('div', { class: 'tm-fort', 'aria-label': erledigt + ' von ' + gesamt + ' Sätzen' }, fort)
   ];
   teile.push(schrittLeiste());
@@ -3512,7 +3534,9 @@ function timerLaeuft() {
     teile.push(h('div', { class: 'tm-titel' }, h('p', { class: 'leise klein', text: 'Übung ' + (LAUF.ue + 1) + ' von ' + LAUF.uebungen.length }),
       h('h1', { class: 'tm-name', text: u.name }), satzPunkte(u, pause || letzter ? -1 : LAUF.satz)));
     // Geführter Einstieg (30.11.2026): die 3D-Erklärung der aktuellen Übung, „Zurück zum Satz“ führt an dieselbe Stelle. Seit Stufe 2e auch an der Station im Gym: Das Blatt liegt über dem Gym, das so lange nicht rechnet (raum.js)
-    if ((UEBUNGEN[u.id] || {}).a) teile.push(h('button', { class: 'knopf klein tm-ansehen', type: 'button', 'aria-haspopup': 'dialog', onclick: uebungAnsehen, text: 'Übung ansehen' }));
+    const ansehen = (UEBUNGEN[u.id] || {}).a ? h('button', { class: 'knopf klein tm-ansehen', type: 'button', 'aria-haspopup': 'dialog', onclick: uebungAnsehen, text: 'Übung ansehen' }) : null;
+    if (TM.gym) teile.push(h('div', { class: 'cf-reihe' }, ansehen, CoachFrage.knopf({ h, oeffnen: coachFragen })));   // Coach DK fragen an der Gym-Station: neben „Übung ansehen“, denn den Kopf blendet der Raum aus (buehne.css)
+    else if (ansehen) teile.push(ansehen);
     teile.push(h('div', { class: 'tm-werte' },
       h('div', null, h('small', { text: 'Satz' }), h('b', { text: Math.min(LAUF.satz + 1, u.saetze) + ' / ' + u.saetze })),
       h('div', null, h('small', { text: u.sek ? 'Halten' : 'Ziel' }), h('b', { text: u.dosis })),

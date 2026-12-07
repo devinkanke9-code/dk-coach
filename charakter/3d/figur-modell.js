@@ -1412,6 +1412,11 @@ function buendelNetz(farbe) {
   m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; m.name = 'ShirtBuendel';
   return m;
 }
+// ZEIGEN (Coach KI, 07.12.2026): Anteile grün (+leucht.y) und rot (−leucht.y); Streifen schräg über die Ruhelage, sie wandern langsam (uRotZeit), 2,5 cm breit
+const ZEIGEN_GLSL = `
+float dkGrW = max(vLeucht.y, 0.0), dkRoW = max(-vLeucht.y, 0.0);
+float dkStreif = dkRoW > 0.0 ? smoothstep(0.42, 0.5, abs(fract((vRuhe.x * 0.6 + vRuhe.y + vRuhe.z * 0.4) * 20.0 - uRotZeit * 0.5) - 0.5) * 2.0) : 0.0;
+`;
 export class FigurModell {
   constructor(k = geladen) {
     if (!k) throw new Error('Körper noch nicht geladen (ladeKoerper())');
@@ -1429,6 +1434,7 @@ export class FigurModell {
     this.u = {
       uGlut: { value: 0.5 }, uGlutFarbe: { value: new THREE.Color(FARBEN.glut) }, uMuskelFarbe: { value: new THREE.Color(FARBEN.gold) },
       uHinweisFarbe: { value: mh.color }, uHinweis: { get value() { return mh.emissiveIntensity; } },
+      uRotFarbe: { value: new THREE.Color(0xff3b30) }, uRotPuls: { value: 0.8 }, uRotZeit: { value: 0 },   // ZEIGEN: rot = locker lassen (Streifen wandern mit uRotZeit, nur solange gezeigt wird)
       uHose: { value: new THREE.Color(FARBEN.hose) }, uSchuh: { value: new THREE.Color(FARBEN.schuh) },
       uOberteil: { value: new THREE.Color(FARBEN.oberteil) }, uSocke: { value: new THREE.Color(FARBEN.socke) },
       uWelle: { value: new THREE.Vector3() }, uStoffZeit: { value: 0 }, uDetail: { value: detailTextur() }, uLogo: { value: logoTextur() }, uLogoAn: { value: logoTextur() ? 1 : 0 }, uSchweiss: { value: 0 },
@@ -1501,12 +1507,12 @@ export class FigurModell {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeucht = leucht;\nvKleid = kleid;\nfloat dkPec = uPec.x * pec.x + uPec.y * pec.y;\nvec3 dkPecV = normal * dkPec * (dkPec > 0.0 ? 0.018 : 0.009);\ndkPecV.x -= (uPec.x * pec.x - uPec.y * pec.y) * 0.009;\ndkPecV += normal * (spann.w * uSpann + dkMH + (pec.x + pec.y) * 0.012 * uMasse);\n' + ATEM_GLSL + MIMIK_GLSL + 'transformed += dkPecV;\n' +
         'vRN = normal;\n#ifdef DK_SCHUH\nvSchuh = schuh;\n#endif\n#ifdef DK_STOFF\nvRuhe = ruhe;\nvH = position;\nvec3 dkEng = eng + dkPecV;\n#if DK_STOFF == 1\ntransformed += normal * dkWulst(ruhe);\n#endif\n#else\nvRuhe = position;\n#endif')
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + STOFF_FALL_GLSL);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'varying float vSpiel;\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nuniform vec4 uMimik;\nuniform float uGlut;\nuniform float uHinweis;\nuniform vec3 uGlutFarbe;\nuniform vec3 uMuskelFarbe;\nuniform vec3 uHinweisFarbe;\nuniform vec3 uHose;\nuniform vec3 uSchuh;\nuniform vec3 uOberteil;\nuniform vec3 uSocke;\n' + KLEIDUNG_GLSL + STOFF_PARS_GLSL)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + STOFF_FARBE_GLSL.replace('__SCHUH__', SCHUH_FARBE_GLSL) + MIMIK_FARBE + 'float dkMuskel = vLeucht.x * (1.0 - vLeucht.y);\n#if defined(DK_STOFF) && DK_STOFF == 1\ndkMuskel *= 0.16 + 0.34 * vSpiel;\n#elif defined(DK_STOFF)\ndkMuskel *= 0.012;\n#elif defined(USE_NORMALMAP_TANGENTSPACE)\ndkMuskel *= (1.0 - 0.78 * dkTop) * (1.0 - 0.99 * dkHose);\ndiffuseColor.rgb *= vec3(1.0) + vec3(0.05, -0.012, -0.025) * vSpiel;\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, uMuskelFarbe * (0.32 + 1.0 * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), dkMuskel * (0.24 + 0.24 * vSpiel));\ndiffuseColor.rgb = mix(diffuseColor.rgb, uHinweisFarbe, vLeucht.y);')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'uniform vec3 uRotFarbe;\nuniform float uRotPuls;\nuniform float uRotZeit;\nvarying float vSpiel;\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nuniform vec4 uMimik;\nuniform float uGlut;\nuniform float uHinweis;\nuniform vec3 uGlutFarbe;\nuniform vec3 uMuskelFarbe;\nuniform vec3 uHinweisFarbe;\nuniform vec3 uHose;\nuniform vec3 uSchuh;\nuniform vec3 uOberteil;\nuniform vec3 uSocke;\n' + KLEIDUNG_GLSL + STOFF_PARS_GLSL)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + ZEIGEN_GLSL + STOFF_FARBE_GLSL.replace('__SCHUH__', SCHUH_FARBE_GLSL) + MIMIK_FARBE + 'float dkMuskel = vLeucht.x * (1.0 - dkGrW - dkRoW);\n#if defined(DK_STOFF) && DK_STOFF == 1\ndkMuskel *= 0.16 + 0.34 * vSpiel;\n#elif defined(DK_STOFF)\ndkMuskel *= 0.012;\n#elif defined(USE_NORMALMAP_TANGENTSPACE)\ndkMuskel *= (1.0 - 0.78 * dkTop) * (1.0 - 0.99 * dkHose);\ndiffuseColor.rgb *= vec3(1.0) + vec3(0.05, -0.012, -0.025) * vSpiel;\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, uMuskelFarbe * (0.32 + 1.0 * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), dkMuskel * (0.24 + 0.24 * vSpiel));\ndiffuseColor.rgb = mix(diffuseColor.rgb, uHinweisFarbe, dkGrW);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uRotFarbe * mix(1.0, 0.42, dkStreif), dkRoW);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor *= mix(1.45, 0.55, texture2D(normalMap, vNormalMapUv).b);\n#endif\nroughnessFactor = mix(roughnessFactor, 0.92, dkStoff);\n#ifdef DK_SCHUH\nroughnessFactor = dkSchuhRau;\n#endif\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor *= (1.0 + 0.3 * dkHautA * (dkMi.g - 0.6)) * (1.0 - 0.16 * vSpiel);\n#endif')
       .replace('#include <normal_fragment_maps>', '#ifdef USE_NORMALMAP_TANGENTSPACE\nvec3 mapN = vec3(texture2D(normalMap, vNormalMapUv).rg * 2.0 - 1.0, 0.0);\nmapN.xy *= normalScale * (1.0 + 1.1 * vSpiel);\nmapN.z = sqrt(max(0.02, 1.0 - dot(mapN.xy, mapN.xy)));\nnormal = normalize(tbn * mapN);\n#else\n#include <normal_fragment_maps>\n#endif\nnormal = normalize(mix(normal, nonPerturbedNormal, dkStoff * 0.75 + dkHoseAuf * 0.17));\n' + STOFF_FALTEN_GLSL)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#if defined(USE_SHEEN) && defined(USE_NORMALMAP_TANGENTSPACE)\nmaterial.sheenColor *= 1.0 - dkHose;\nmaterial.sheenColor += dkHose * (uHose * 0.8 + vec3(0.2)) * 0.6;\nmaterial.sheenRoughness = mix(material.sheenRoughness, 0.65, dkHose);\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - dkStoff;\n#endif\n#endif')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGlutFarbe * (uGlut * dkMuskel * (0.025 + 0.11 * vSpiel) * (0.3 + 0.7 * max(normal.z, 0.0))) + uHinweisFarbe * (uHinweis * vLeucht.y);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGlutFarbe * (uGlut * dkMuskel * (0.025 + 0.11 * vSpiel) * (0.3 + 0.7 * max(normal.z, 0.0))) + uHinweisFarbe * (uHinweis * dkGrW) + uRotFarbe * (dkRoW * uRotPuls * (1.0 - 0.6 * dkStreif));');
   }
   // T-Shirt ausziehen (Stufe 3 B): Stoff aus figur.js ausziehPose() bzw. ausziehEnde() auf diese Figur; g = gelenke() desselben Bilds (Hände). stoff = null: Shirt wieder ganz an.
   // Die Rolllinie gilt nur für diese Figur (uAusZ in this.u). Ist das Shirt ganz weg, wird die Hülle nicht mehr gezeichnet (ein Aufruf weniger). Das Bündel ist ein kleines eigenes Netz (1280 Dreiecke).
@@ -1765,6 +1771,25 @@ export class FigurModell {
     }
     return beste;
   }
+  // ZEIGEN (Coach KI): gruen/rot = Figur-Teile (wie hebeHervor, mit Seite) und Muskel-Namen aus MUSKEL_BAUCH (weich um den Muskelbauch). Beides null = aus.
+  // Rot gewinnt, wo beides wäre (lieber einmal zu deutlich „locker lassen“). Schreibt leucht.y mit Vorzeichen; der Coach-Hinweis (hebeHervor) ist solange aus.
+  zeigeTeile(gruen, rot) {
+    const leer = (x) => !x || (!x.teile.length && !x.muskeln.length);
+    if (leer(gruen) && leer(rot)) { this.zeigen = null; this.leuchten(); return; }
+    this.zeigen = { gruen, rot }; this.hervor = null;
+    const satz = (x) => new Set(x ? x.teile : []), gT = satz(gruen), rT = satz(rot);
+    const teilW = (S) => this.k.teile.map((t) => (S.has(t) || S.has(LEUCHTET_MIT[t]) ? 1 : 0)), gW = teilW(gT), rW = teilW(rT);
+    const baeuche = (x) => { const l = []; for (const m of (x && x.muskeln) || []) for (const b of MUSKEL_BAUCH[m] || []) l.push(b); return l; }, gB = baeuche(gruen), rB = baeuche(rot);
+    const weich = (B, p, i) => { let w = 0; for (const b of B) { const dx = (Math.abs(p[i * 3]) - b.c[0]) / b.s[0], dy = (p[i * 3 + 1] - b.c[1]) / b.s[1], dz = (p[i * 3 + 2] - b.c[2]) / b.s[2], q = dx * dx + dy * dy + dz * dz; if (q < 12) w = Math.max(w, Math.exp(-0.5 * q)); } return Math.min(1, 1.4 * w); };
+    for (const mesh of this.meshes) {
+      const a = mesh.geometry.attributes.leucht, teil = mesh.userData.teil, p = mesh.userData.netz;
+      for (let i = 0; i < teil.length; i++) {
+        const g = Math.max(gW[teil[i]], gB.length ? weich(gB, p, i) : 0), r = Math.max(rW[teil[i]], rB.length ? weich(rB, p, i) : 0);
+        a.array[i * 2 + 1] = r >= 0.05 && r >= g * 0.8 ? -r : g;
+      }
+      a.needsUpdate = true;
+    }
+  }
   markiere(muskeln) {
     this.muskeln = muskeln || []; this.hervor = null;
     const arbeit = this.arbeit = {};
@@ -1796,6 +1821,7 @@ export class FigurModell {
     }
   }
   leuchten() {
+    if (this.zeigen) return;   // ZEIGEN läuft: dort stehen Grün und Rot
     const h = this.hervor, hin = this.k.teile.map((t) => (h && (h.has(t) || h.has(LEUCHTET_MIT[t])) ? 1 : 0));
     for (const mesh of this.meshes) {
       const a = mesh.geometry.attributes.leucht, teil = mesh.userData.teil;
