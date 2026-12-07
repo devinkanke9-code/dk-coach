@@ -1709,7 +1709,7 @@ function ansichtHeute() {
   if (kundenTage(p).length < planTage(p)) {
     const offen = offenesTraining(p);
     if (offen) teile.push(offen);
-    teile.push(h('p', { class: 'meldung', text: 'Dein Plan hat ' + planTage(p) + ' Trainingstag' + (planTage(p) === 1 ? '' : 'e') + '. Wähle deine Tage, dann siehst du hier deine ganze Woche.' }), trainingstageBlock(p), installKompakt());
+    teile.push(trainingstageBlock(p), wegeKarte(p, 0, istBeispiel), installKompakt());   // Stufe 4 (07.12.2026): ein Schritt, ein Hauptknopf; der doppelte Hinweis darüber ist weg
     return teile;
   }
   if (S.tagWahl == null) S.tagWahl = heute;
@@ -1717,6 +1717,7 @@ function ansichtHeute() {
   const offen = offenesTraining(p), ti = tagFuer(p, S.tagWahl);
   if (offen) teile.push(offen);
   teile.push(ti >= 0 ? trainingsKarte(p, ti, S.tagWahl === heute) : ruhetagKarte(p, S.tagWahl, heute));
+  teile.push(wegeKarte(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti, istBeispiel));   // Stufe 4 (07.12.2026): die Wege als Kacheln
   teile.push(wochenKarte(p, heute));
   // Einfacher (Kundenfeedback 02.12.2026, Devin: „übersichtlicher aufteilen … idiotensicher“): Sichtbar bleibt, was jetzt zählt. Sicherheits-Hinweise
   // und ein fälliger Wochen-Check stehen immer offen, alles Weitere liegt aufgeräumt unter „Mehr für dich“ (zugeklappt, das Handy merkt sich offen/zu).
@@ -1737,6 +1738,38 @@ function ansichtHeute() {
     istBeispiel ? null : verlaufBlock(),
     installKompakt()]));
   return teile;
+}
+/* Wege (Stufe 4, 07.12.2026, Devin: „Wer die App öffnet, weiß noch immer nicht, was er tun soll … ich habe keinen Bock auf Lesen“):
+   Was sonst unter „Mehr“ liegt, steht auf „Heute“ als große Kachel mit Symbol und einem Wort. Dahinter ist nichts Neues: Jede Kachel ruft, was es schon gibt
+   (Gym = derselbe Start wie „Im 3D-Gym trainieren“, Essen und Rang = die Seiten, Laufen = „Lauf einschicken“). Im Beispiel gibt es Rang und Laufen nicht, wie bisher. */
+// Die Symbole sind hier Daten (Form und Maße), kein HTML-Text: Sie werden Stück für Stück als SVG-Elemente gebaut. So kommt keine neue Stelle dazu,
+// an der Text als HTML in die Seite gesetzt wird (die Sicherheitsprüfung zählt diese Stellen). Essen und Rang sind dieselben Formen wie unter „Mehr“.
+const WEG_ICON = {
+  gym: [['path', { d: 'M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13' }]],
+  essen: [['circle', { cx: 12, cy: 12.5, r: 5.5 }], ['path', { d: 'M3 3.5v4a1.5 1.5 0 0 0 3 0v-4M4.5 3.5V21M19.5 21V3.5c-1.6.9-2.5 2.8-2.5 5.5v3.5h2.5' }]],
+  rang: [['path', { d: 'M12 3l7 3v5.5c0 4.4-2.9 7.7-7 9.5-4.1-1.8-7-5.1-7-9.5V6z' }], ['path', { d: 'M12 8l1.3 2.6 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z' }]],
+  lauf: [['circle', { cx: 14.5, cy: 4.6, r: 1.9 }], ['path', { d: 'M6 21l3.2-4.6-1.2-3.6 3.4-4 3.4 2.6 3.2.6M11.4 8.8 8 9.6l-1.8 2.8M13.4 14.2l1.6 2.6V21' }]],
+};
+function wegSymbol(id) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  for (const [art, werte] of WEG_ICON[id] || []) { const e = document.createElementNS(NS, art); for (const k of Object.keys(werte)) e.setAttribute(k, String(werte[k])); s.append(e); }
+  return s;
+}
+function wegeKarte(p, ti, istBeispiel) {
+  const kachel = (id, wort, ansage, tun) => {
+    const b = h('button', { class: 'weg', type: 'button', 'aria-label': ansage, onclick: tun });
+    b.append(wegSymbol(id), h('span', { text: wort }));
+    return b;
+  };
+  const offen = LAUF && LAUF.phase !== 'fertig';   // läuft schon ein Training, hat dessen Karte den Gym-Knopf
+  const liste = [
+    ti >= 0 && !offen && !gymGeraet() ? kachel('gym', 'Gym', 'Im 3D-Gym trainieren', () => { speicher.schreib(ART_KEY, 'gym'); raumStarten(p, ti); }) : null,
+    kachel('essen', 'Essen', 'Essen', () => geh('essen')),
+    istBeispiel ? null : kachel('rang', 'Rang', 'Rang', () => geh('rang')),
+    istBeispiel ? null : kachel('lauf', 'Laufen', 'Lauf einschicken', laufEinschicken),
+  ].filter(Boolean);
+  return liste.length ? h('nav', { class: 'wege', 'aria-label': 'Schnell zu' }, liste) : null;
 }
 // „Mehr für dich“ auf Heute: Ziel, Fortschritt, Rang, Lauf einschicken, Tipp des Tages, Verlauf und „Als App aufs Handy“ in einem zugeklappten Block
 function heuteMehr(liste) {
@@ -1997,12 +2030,12 @@ function trainingstageBlock(p) {
   }
   const vorschlag = tage.length < n ? vorschlagTage(p) : null;
   return h('section', { class: 'block', id: 'trainingstage' }, h('h2', { text: 'Deine Trainingstage' }),
-    h('p', { class: 'leise klein', text: 'Dein Plan hat ' + n + ' Trainingstag' + (n === 1 ? '' : 'e') + ' pro Woche. Wähle, an welchen Tagen du trainierst. Das merkt sich nur dein Handy.' }),
+    h('p', { class: 'leise klein', text: 'Wähle ' + n + (n === 1 ? ' Tag' : ' Tage') + ' für dein Training.' }),   // Stufe 4 (07.12.2026): eine Zeile statt drei Sätze
     // Sind alle Tage vergeben, erst einen abwählen, dann einen anderen wählen
     h('div', { class: 'optionen' }, WOCHENTAGE.map((w, i) => h('label', null,
       h('input', { type: 'checkbox', checked: tage.includes(i), disabled: voll && !tage.includes(i), 'aria-label': w, onchange: (e) => setze(i, e.target.checked) }), h('span', { text: w.slice(0, 2) })))),
     tage.length && tage.length < n ? h('p', { class: 'klein', text: 'Noch ' + (n - tage.length) + (n - tage.length === 1 ? ' Tag' : ' Tage') + ' wählen, dann hat jeder Trainingstag seinen Platz.' }) : null,
-    vorschlag && vorschlag.length ? h('button', { class: 'knopf', type: 'button', onclick: () => { speicher.schreib('dk_tage_' + p.id, vorschlag); toast('Deine Woche steht'); zeichne(); },
+    vorschlag && vorschlag.length ? h('button', { class: tage.length ? 'knopf' : 'knopf haupt', type: 'button', onclick: () => { speicher.schreib('dk_tage_' + p.id, vorschlag); toast('Deine Woche steht'); zeichne(); },   // Stufe 4: solange noch kein Tag gewählt ist, ist das der eine Hauptknopf
       text: 'Vorschlag nehmen: ' + vorschlag.map((i) => WOCHENTAGE[i].slice(0, 2)).join(', ') }) : null,
     tage.length > n ? h('p', { class: 'klein', text: 'Du hast mehr Tage gewählt, als dein Plan hat. Die letzten bleiben frei.' }) : null,
     nah.length ? h('p', { class: 'klein', text: 'Tipp: ' + nah.join(', ') + ' trainieren dieselben großen Muskeln. Besser einen Tag Pause dazwischen.' }) : null,

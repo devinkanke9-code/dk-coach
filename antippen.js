@@ -92,13 +92,19 @@
 (function () {
   var SCHLUESSEL = 'dk_look';
   var NEU = !!document.querySelector('link[href$="sport.css"], meta[name="dk-look5"]');   // Look 5: in der Kunden-App über sport.css, in der Trainer-Seite über die Marke dk-look5 im Kopf (ihre Farben stehen dort im ersten <style>). Andere Seiten behalten die alten drei
-  var WELTEN = NEU ? [['champagner', 'Ozean'], ['gold', 'Abendrot'], ['sport', 'Dämmerung'], ['lagune', 'Lagune'], ['klar', 'Morgenrot']] : [['gold', 'Schwarz-Gold'], ['lagune', 'Lagune'], ['klar', 'Lounge-Weiß']];
-  var LEISTE = NEU ? { champagner: '#060A12', gold: '#0E0909', sport: '#0A0812', lagune: '#EEF8F6', klar: '#FFF6F0' } : { klar: '#F5F5F7', gold: '#060608', lagune: '#86CBEE' };   // Farbe der Handy-Leiste, wie im frühen Skript in index.html
+  /* Stufe 4 (07.12.2026, Devin: „Auf der Startseite gibt es nur 2 Farben zum Wechseln, also hell und dunkel“, eingeloggt „vielleicht 4 Farboptionen“):
+     Eingeloggt vier Welten: Ozean und Sherry (dunkel), Lagune und Morgenrot (hell, gedämpft). Auf der Startseite (body.start) zeigt und wechselt der Knopf nur
+     Dunkel (Ozean) und Hell (Lagune). Dämmerung (sport) steht nicht mehr zur Wahl: Wer sie gemerkt hatte, sieht Ozean. */
+  var WELTEN = NEU ? [['champagner', 'Ozean'], ['gold', 'Sherry'], ['lagune', 'Lagune'], ['klar', 'Morgenrot']] : [['gold', 'Schwarz-Gold'], ['lagune', 'Lagune'], ['klar', 'Lounge-Weiß']];
+  var LEISTE = NEU ? { champagner: '#060A12', gold: '#120809', lagune: '#DFEAE7', klar: '#F1E5DC' } : { klar: '#F5F5F7', gold: '#060608', lagune: '#86CBEE' };   // Farbe der Handy-Leiste, wie im frühen Skript in index.html
   var root = document.documentElement, schild = null, schildUhr = 0, bald = 0;
-  function lies() { try { return localStorage.getItem(SCHLUESSEL) || ''; } catch (e) { return ''; } }
+  function gilt(w) { return WELTEN.some(function (x) { return x[0] === w; }); }
+  function lies() { var w = ''; try { w = localStorage.getItem(SCHLUESSEL) || ''; } catch (e) {} return NEU && w === 'sport' ? 'champagner' : w; }
   function jetzt() { return root.dataset.look || (NEU ? 'champagner' : 'lagune'); }
-  function name(w) { for (var i = 0; i < WELTEN.length; i++) if (WELTEN[i][0] === w) return WELTEN[i][1]; return w; }
-  function hinweis(w) { return 'Farbwelt: ' + name(w) + '. Tippen zeigt die nächste'; }
+  function istHell(w) { return w === 'lagune' || w === 'klar'; }
+  function aufStart() { return NEU && !!document.body && document.body.classList.contains('start'); }
+  function name(w) { if (aufStart()) return istHell(w) ? 'Hell' : 'Dunkel'; for (var i = 0; i < WELTEN.length; i++) if (WELTEN[i][0] === w) return WELTEN[i][1]; return w; }
+  function hinweis(w) { return aufStart() ? (istHell(w) ? 'Hell. Tippen zeigt Dunkel' : 'Dunkel. Tippen zeigt Hell') : 'Farbwelt: ' + name(w) + '. Tippen zeigt die nächste'; }
   function zeigeSchild(text) {
     if (!schild) {
       schild = document.createElement('div'); schild.className = 'look-schild'; schild.setAttribute('role', 'status'); schild.setAttribute('aria-live', 'polite');
@@ -109,20 +115,32 @@
     schild.textContent = text; schild.style.opacity = '1';
     clearTimeout(schildUhr); schildUhr = setTimeout(function () { schild.style.opacity = '0'; }, 1500);
   }
-  function setzen(w) {
-    if (!WELTEN.some(function (x) { return x[0] === w; })) return;
+  function zeigen(w) {   // Farben zeigen, Handy-Leiste und Knopf-Text nachziehen, die Seite neu zeichnen lassen (ohne zu merken)
     root.dataset.look = w;
     var m = document.querySelector('meta[name=theme-color]'); if (m && LEISTE[w]) m.content = LEISTE[w];
-    try { localStorage.setItem(SCHLUESSEL, w); } catch (e) {}   // ohne Speicher gilt die Wahl bis zum Schließen
     var b = document.querySelector('.look-wahl'); if (b) { b.setAttribute('aria-label', hinweis(w)); b.title = hinweis(w); }
-    zeigeSchild(name(w));
     // Erst die neuen Farben zeigen, dann neu zeichnen: Das Neuzeichnen (Vorschaubilder) braucht auf langen Seiten etwas Zeit. Schnelles Weitertippen zeichnet nur einmal
     if (bald) return;
     var melden = function () { bald = 0; try { window.dispatchEvent(new CustomEvent('dk-look', { detail: root.dataset.look })); } catch (e) {} };
     bald = 1;
     if (window.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(melden, 30); }); else setTimeout(melden, 30);
   }
-  function naechste() { var i = 0; while (i < WELTEN.length && WELTEN[i][0] !== jetzt()) i++; return WELTEN[(i + 1) % WELTEN.length][0]; }
+  function setzen(w) {
+    if (!gilt(w)) return;
+    try { localStorage.setItem(SCHLUESSEL, w); } catch (e) {}   // ohne Speicher gilt die Wahl bis zum Schließen
+    zeigen(w); zeigeSchild(name(w));
+  }
+  function naechste() {
+    if (aufStart()) return istHell(jetzt()) ? 'champagner' : 'lagune';   // Startseite: nur Hell und Dunkel
+    var i = 0; while (i < WELTEN.length && WELTEN[i][0] !== jetzt()) i++; return WELTEN[(i + 1) % WELTEN.length][0];
+  }
+  // Startseite: nur Ozean (dunkel) oder Lagune (hell), je nachdem ob die gemerkte Welt dunkel oder hell ist. Eingeloggt: die gemerkte Welt.
+  function angleichen() {
+    var gemerkt = lies(); if (!gilt(gemerkt)) gemerkt = 'champagner';
+    var soll = aufStart() ? (istHell(gemerkt) ? 'lagune' : 'champagner') : gemerkt;
+    if (soll !== root.dataset.look) zeigen(soll);
+    else { var b = document.querySelector('.look-wahl'); if (b) { b.setAttribute('aria-label', hinweis(soll)); b.title = hinweis(soll); } }
+  }
   window.dkFarbe = { welten: WELTEN.slice(), jetzt: jetzt, name: name, setzen: setzen };
   function knopf() {
     var kopf = document.querySelector('.kopf-innen');
@@ -134,6 +152,13 @@
     rahmen.appendChild(b); kopf.appendChild(rahmen);
   }
   if (lies()) root.dataset.look = lies();
+  if (NEU) {   // Stufe 4: beim Laden und immer, wenn die Seite zwischen Startseite und App wechselt (app.js setzt body.start), die Farbwelt angleichen
+    var bereit = function () {
+      angleichen();
+      try { new MutationObserver(angleichen).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* ohne Beobachter gilt der Stand beim Laden */ }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bereit); else bereit();
+  }
   if (document.querySelector('meta[name="dk-ohne-farbwahl"]')) return;   // Seiten ohne Knopf für die Farbwelt (Analyse für dich)
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', knopf); else knopf();
 })();
