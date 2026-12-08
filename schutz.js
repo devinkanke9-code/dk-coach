@@ -132,7 +132,7 @@ export function vorTraining(p, weiter, o = {}) {
   return false;
 }
 // Ein Tipp statt Fragen (Devin 08.12.2026: „Ich bin heute fit“ auswählen; die Ja/Nein-Fragen „komplett weg“, „viel zu aufwendig“).
-// Die Warnzeichen stehen als ein Satz dabei. Weiß der Plan von Bluthochdruck oder Insulin (tc.b / tc.z = 1), steht je eine Zeile mehr da. Nichts wird abgefragt, nichts gesperrt.
+// Die Warnzeichen stehen als ein Satz dabei (seit 08.12.2026 abends auch Herzstolpern, 180/110 und 24 h nach schwerer Unterzuckerung, Devin: „Ja, als Text“). Weiß der Plan von Bluthochdruck oder Insulin (tc.b / tc.z = 1), steht je eine Zeile mehr da. Nichts wird abgefragt, nichts gesperrt.
 // Die alten Fragen bleiben in den Daten (TC.fragen): Ein Check von heute, der vor dieser Fassung rot war, sperrt heute noch.
 function checkZeigen(p, weiter, o) {
   const tc = p && p.tc && typeof p.tc === 'object' ? p.tc : {};
@@ -146,9 +146,9 @@ function checkZeigen(p, weiter, o) {
   });
   nicht.addEventListener('click', () => nichtFit(o));
   schicht('Bist du heute fit?', null, [
-    H('p', { text: 'Fit heißt: kein Fieber, kein Druck auf der Brust, keine Atemnot, kein Schwindel.' }),
-    tc.b === 1 ? H('p', { class: 'leise klein', text: 'Du hast Bluthochdruck: Trainiere nur, wenn dein Blutdruck heute in Ruhe unter 160/90 liegt.' }) : null,
-    tc.z === 1 ? H('p', { class: 'leise klein', text: 'Du nimmst Insulin oder Zucker-Tabletten: Miss vorher deinen Zucker. Unter 90 mg/dl erst 15 g schnellen Zucker nehmen.' }) : null,
+    H('p', { text: 'Fit heißt: kein Fieber, kein Druck auf der Brust, keine Atemnot, kein Schwindel, kein Herzstolpern.' }),
+    tc.b === 1 ? H('p', { class: 'leise klein', text: 'Du hast Bluthochdruck: Trainiere nur, wenn dein Blutdruck heute in Ruhe unter 160/90 liegt. Ab 180/110 heute noch beim Arzt melden.' }) : null,
+    tc.z === 1 ? H('p', { class: 'leise klein', text: 'Du nimmst Insulin oder Zucker-Tabletten: Miss vorher deinen Zucker. Unter 90 mg/dl erst 15 g schnellen Zucker nehmen. Nach einer schweren Unterzuckerung 24 Stunden Pause.' }) : null,
     fit, nicht
   ]);
 }
@@ -156,7 +156,7 @@ function nichtFit(o) {
   schicht('Heute lieber Pause', null, [
     H('div', { class: 'meldung' },
       H('p', { text: 'Kein Problem. Mit Fieber oder einem Infekt erst wieder gesund werden, dann locker einsteigen.' }),
-      H('p', { text: 'Brustdruck, Atemnot oder Schwindel, die stark sind oder in Ruhe nicht weggehen: sofort 112.' })),
+      H('p', { text: 'Brustdruck, Atemnot, Schwindel oder Herzstolpern, die stark sind oder in Ruhe nicht weggehen: sofort 112.' })),
     H('a', { class: 'knopf', href: 'tel:112', text: 'Notruf 112' }),
     o.frage ? H('button', { class: 'knopf', type: 'button', onclick: () => { schichtZu(); o.frage('Ich bin heute nicht fit: '); }, text: 'Devin Bescheid sagen' }) : null
   ]);
