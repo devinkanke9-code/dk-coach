@@ -183,7 +183,7 @@
     var el = ziel && ziel.closest ? ziel.closest(KNOPF) : null;
     // nur echte Knöpfe und Links: Chips und Kästen, die nur etwas anzeigen, bleiben ruhig (sonst blockiert Halten dort das Scrollen)
     if (el && !el.matches('button, a[href], [role=button], label, summary')) return el.parentElement ? knopfVon(el.parentElement) : null;
-    return el && !el.disabled && el.getAttribute('aria-disabled') !== 'true' ? el : null;
+    return el && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest('[data-kn-eigen]') ? el : null;   // data-kn-eigen (08.12.2026): Knöpfe aus knoepfe.js bewegen sich selbst
   }
   function licht(el) {
     if (el.querySelector(':scope > .kg-licht')) return;

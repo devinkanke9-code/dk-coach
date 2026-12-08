@@ -28,13 +28,24 @@ function klarerBoden(a) {
   for (const o of a.szene.children) if (o.isMesh && o.geometry.type === 'CircleGeometry') { o.material.color.set(0xffffff); o.material.emissive.set(0xe8e8ed); }
 }
 
+// Zeichen für den Glasknopf (08.12.2026): als SVG-Element gebaut, kein HTML-Text
+function zeichen(klasse, d) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', klasse); p.setAttribute('d', d); s.append(p);
+  return s;
+}
+
 // Bühne: dreht per Finger oder Knopf, die Übung läuft dabei weiter. fotoGross(src) zeigt das Foto groß (optional).
 export function buehne({ lade3d, fotoGross }) {
   const canvas = h('canvas', { 'aria-label': '3D-Figur, mit dem Finger drehen' });
   const knopf = (text, label, fn, extra) => h('button', Object.assign({ class: 'rund', type: 'button', 'aria-label': label, onclick: fn, text }, extra || {}));
   let ansicht = null, ruht = false;
   const auto = knopf('360°', 'Automatisch drehen', () => { if (!ansicht) return; const an = !ansicht.steuerung.autoRotate; ansicht.autoDrehen(an); auto.setAttribute('aria-pressed', String(an)); }, { 'aria-pressed': matchMedia('(prefers-reduced-motion: reduce)').matches ? 'false' : 'true' });   // QA 25.11.2026: bei weniger Bewegung nicht von selbst drehen
-  const pause = knopf('❚❚', 'Pause', () => { if (!ansicht) return; ansicht.laeuft = !ansicht.laeuft; pause.setAttribute('aria-pressed', String(!ansicht.laeuft)); pause.textContent = ansicht.laeuft ? '❚❚' : '▶'; }, { 'aria-pressed': 'false' });
+  // Abspielen/Pause als Glasknopf über der Figur (08.12.2026): zwei Zeichen, welches zu sehen ist, entscheidet aria-pressed (buehne.css). spielStand liest immer den echten Stand der Figur.
+  const spielStand = () => pause.setAttribute('aria-pressed', String(!!ansicht && !ansicht.laeuft));
+  const pause = knopf('', 'Pause', () => { if (!ansicht) return; ansicht.laeuft = !ansicht.laeuft; spielStand(); }, { 'aria-pressed': 'false' });
+  pause.classList.add('spiel-glas');
+  pause.append(zeichen('sg-pause', 'M7.4 5h3.3v14H7.4zM13.3 5h3.3v14h-3.3z'), zeichen('sg-spiel', 'M8.6 4.9v14.2c0 .5.5.8.9.5l10.8-7.1c.4-.2.4-.8 0-1L9.5 4.4c-.4-.3-.9 0-.9.5z'));
   const langsam = knopf('½×', 'Langsam', () => { if (!ansicht) return; ansicht.tempo = ansicht.tempo === 1 ? 0.4 : 1; langsam.setAttribute('aria-pressed', String(ansicht.tempo !== 1)); }, { 'aria-pressed': 'false' });
   const links = knopf('⟲', 'Nach links drehen', () => { if (!ansicht) return; ansicht.drehe(-45); auto.setAttribute('aria-pressed', 'false'); });
   const rechts = knopf('⟳', 'Nach rechts drehen', () => { if (!ansicht) return; ansicht.drehe(45); auto.setAttribute('aria-pressed', 'false'); });
@@ -47,7 +58,7 @@ export function buehne({ lade3d, fotoGross }) {
   const erklaerKnopf = h('button', { class: 'erklaer-knopf', type: 'button', hidden: true, onclick: () => {
     if (!ansicht || !gezeigt) return;
     if (erk) erk.ende();
-    erk = erklaerung(ansicht, gezeigt, el, () => { erk = null; ansicht.autoDrehen(auto.getAttribute('aria-pressed') === 'true'); });
+    erk = erklaerung(ansicht, gezeigt, el, () => { erk = null; ansicht.autoDrehen(auto.getAttribute('aria-pressed') === 'true'); spielStand(); });
   } }, h('span', { class: 'ek-welle', 'aria-hidden': 'true' }), 'Coach DK erklärt');
   const el = h('div', { class: 'buehne' }, h('div', { class: 'glanz' }), canvas, foto, erklaerKnopf,
     h('div', { class: 'steuer' }, links, auto, pause, langsam, rechts),
@@ -91,6 +102,7 @@ export function buehne({ lade3d, fotoGross }) {
       ansicht.geraete.scheiben = o && o.scheiben ? o.scheiben : null;   // Bestleistung: echte Scheiben auf der Stange
       ansicht.zeige(M.animation(d.a), d.m);
       ansicht.autoDrehen(auto.getAttribute('aria-pressed') === 'true');
+      spielStand();
     },
     // Coach DK fragen (07.12.2026): die Figur zeigt eine Antwort (Grün, Rot, Linie, Anhalten; figur.js zeigeAntwort), null = wieder normal. false, wenn es (noch) nicht geht
     zeigeAntwort(z) { if (erk && z) erk.ende(); return !!(ansicht && typeof ansicht.zeigeAntwort === 'function' && (ansicht.zeigeAntwort(z || null), z)); },

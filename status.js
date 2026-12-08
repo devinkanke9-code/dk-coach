@@ -112,7 +112,11 @@ function essenKarte(o) {
   const eingabe = h('input', { class: 'eingabe', id: 'st-gewicht', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: jetztKg ? zahlText(jetztKg) : '', 'aria-describedby': 'st-gewicht-hilfe' });
   const rechnen = () => {
     const kg = Number(String(eingabe.value).trim().replace(',', '.'));
-    if (!(kg >= 30 && kg <= 250)) { o.toast('Bitte dein Gewicht in kg eintragen, zum Beispiel 78,5.'); eingabe.focus(); return; }
+    if (!(kg >= 30 && kg <= 250)) {   // Ungültig (08.12.2026, knoepfe.js): nur das Feld wackelt kurz, der Grund steht darunter, die Eingabe bleibt stehen
+      const grund = String(eingabe.value).trim() === '' || isNaN(kg) ? 'Trag dein Gewicht als Zahl in kg ein, zum Beispiel 78,5.' : 'Das Gewicht muss zwischen 30 und 250 kg liegen.';
+      if (window.DKKnopf) window.DKKnopf.schuettel(eingabe, grund, { nach: eingabe.parentNode }); else { o.toast(grund); eingabe.focus(); }
+      return;
+    }
     const jetzt = Date.now(), neuKg = Math.round(kg * 10) / 10;
     o.schreib(gewichtSchluessel(o.plan), { kg: neuKg, t: jetzt });
     const alt = o.lies(verlaufSchluessel(o.plan), []), tag = (t) => new Date(t).toDateString();

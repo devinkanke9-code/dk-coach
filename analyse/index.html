@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-esFcjuSqNyyR67kyf6nsEr9+sxQvECGspBRM2Gz9lMY=' 'sha256-ltJdqasggmDRUAGAo42Nr1ozXHJUvYVEnvqgF0Wi0OY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-esFcjuSqNyyR67kyf6nsEr9+sxQvECGspBRM2Gz9lMY=' 'sha256-0c8hKKrCK08/PDd++cDqYIraBryEVXKI0qzJTJRe8kU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kurze Analyse · Devin Kanke Coach</title>
 <!-- Nie in einer fremden Seite (13.11.2026, wie app.js): In einem Rahmen (iframe) bleibt die Seite unsichtbar, das Skript unten startet nicht. frame-ancestors geht per <meta> nicht. -->
@@ -20,7 +20,9 @@
 <link rel="stylesheet" href="../schriften/schriften.css">
 <link rel="stylesheet" href="../stil.css">
 <link rel="stylesheet" href="../sport.css">
+<link rel="stylesheet" href="../knoepfe.css">
 <meta name="dk-ohne-farbwahl" content="1"><!-- antippen.js: hier nur das Knopf-Gefühl, kein Menü für die Farbwelt -->
+<script src="../knoepfe.js"></script>
 <script src="../antippen.js" defer></script>
 <script src="../sport.js" defer></script>
 <style>
@@ -197,6 +199,7 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
 (function () {
   'use strict';
   if (window.top !== window.self) return;   // fremder Rahmen: siehe oben, nichts starten
+  var KN = window.DKKnopf || null;   // Knöpfe mit Rückmeldung (08.12.2026, ../knoepfe.js im Kopf geladen); fehlt die Datei, läuft alles wie vorher
   var SPEICHER = 'dk_analyse10';   // Name seit 31.10.2026: das frühe Skript oben (Farbwelt für neue Besucher) kennt ihn, darum bleibt er
   var EMPFAENGER = "devinkanke7@gmail.com";
   var MARKE = "Devin Kanke Coach";
@@ -824,6 +827,13 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
   function kopieren(hinweis) {
     if (!bereit()) return;
     var text = nachricht();
+    // Kopieren → „Kopiert ✓“ → alter Text (08.12.2026): erst nach wirklich geschriebener Zwischenablage; ist sie gesperrt, steht der Text zum Markieren unter dem Knopf
+    var knopf = hinweis && hinweis.currentTarget && hinweis.currentTarget.nodeType === 1 ? hinweis.currentTarget : null;
+    if (KN && knopf) {
+      KN.kopieren(knopf, text, { name: 'Analyse zum Kopieren', hinweis: 'Kopieren ging nicht von selbst. Markier den Text, kopier ihn und schick ihn Devin:' })
+        .then(function (ok) { if (ok) toast('Kopiert. Jetzt in eine Mail oder in WhatsApp an Devin einfügen.'); });
+      return;
+    }
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast(typeof hinweis === 'string' ? hinweis : 'Kopiert. Jetzt in eine Mail oder in WhatsApp an Devin einfügen.'); }, function () {
       var t = h('textarea', { class: 'eingabe', readonly: true, rows: '6', value: text, 'aria-label': 'Analyse zum Kopieren' }); inhalt.append(t); t.select(); toast('Markiert. Kopieren und an Devin schicken.');
     });
@@ -878,17 +888,18 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
     return '';
   }
   function mailBlock() {
+    var beiEingabe = function () { if (sendeFrei) sendeFrei.neu(); };   // der Hinweis am Absenden-Knopf prüft neu (08.12.2026)
     var vorschlag = h('p', { class: 'an-vorschlag', role: 'status' });
     var m1 = h('input', { class: 'eingabe', id: 'e_mail', type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'off', spellcheck: 'false', maxlength: 120, enterkeyhint: 'next', value: S.g.mail || '',
-      oninput: function (e) { S.g.mail = e.target.value; e.target.removeAttribute('aria-invalid'); aendern(); zeige(); },
+      oninput: function (e) { S.g.mail = e.target.value; e.target.removeAttribute('aria-invalid'); aendern(); zeige(); beiEingabe(); },
       onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); m2.focus(); } } });
     var m2 = h('input', { class: 'eingabe', id: 'e_mail2', type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'off', spellcheck: 'false', maxlength: 120, enterkeyhint: 'done', value: S.mail2 || '',
-      oninput: function (e) { S.mail2 = e.target.value; e.target.removeAttribute('aria-invalid'); speichern(); },
+      oninput: function (e) { S.mail2 = e.target.value; e.target.removeAttribute('aria-invalid'); speichern(); beiEingabe(); },
       onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } });
     function zeige() {
       var v = mailVorschlag(S.g.mail);
       vorschlag.textContent = ''; vorschlag.hidden = !v;
-      if (v) vorschlag.append('Meinst du ', h('b', { text: v }), '? ', h('button', { class: 'knopf text klein', type: 'button', text: 'Ja, ändern', onclick: function () { S.g.mail = v; m1.value = v; aendern(); zeige(); } }));
+      if (v) vorschlag.append('Meinst du ', h('b', { text: v }), '? ', h('button', { class: 'knopf text klein', type: 'button', text: 'Ja, ändern', onclick: function () { S.g.mail = v; m1.value = v; aendern(); zeige(); beiEingabe(); } }));
     }
     zeige();
     return h('div', { class: 'stapel an-mail' },
@@ -896,8 +907,10 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
       h('div', { class: 'feld' }, h('label', { for: 'e_mail2' }, 'Nochmal zur Sicherheit'), m2),
       h('p', { class: 'leise klein', text: 'Dorthin schickt Devin deinen Zugang zur App.' }));
   }
-  var sendetGerade = false;
+  var sendetGerade = false, sendeFrei = null;   // sendeFrei: grauer Absenden-Knopf mit Hinweis, was fehlt (08.12.2026)
   function absenden(knopf) {
+    if (sendetGerade) return;
+    if (sendeFrei && !sendeFrei.frei()) return;   // grauer Knopf (08.12.2026): führt zur ersten Lücke, statt nur zu melden
     if (sendetGerade || !bereit()) return;
     var f = mailFehler();
     if (f) {
@@ -906,15 +919,18 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
       if (feld) { feld.setAttribute('aria-invalid', 'true'); feld.focus(); }
       return;
     }
-    sendetGerade = true; knopf.disabled = true; knopf.textContent = 'Wird gesendet …';
+    sendetGerade = true;
     var stopp = typeof AbortController === 'function' ? new AbortController() : null, uhr = setTimeout(function () { if (stopp) stopp.abort(); }, 20000);
     var paket = { art: 'analyse', v: 1, betreff: betreff(), text: nachricht(), mail: String(S.g.mail).trim().toLowerCase() };
     var ende = function () { clearTimeout(uhr); sendetGerade = false; };
-    fetch(ANALYSE_SKRIPT, { method: 'POST', body: JSON.stringify(paket), cache: 'no-store', credentials: 'omit', redirect: 'follow', signal: stopp ? stopp.signal : undefined })
+    var lauf = fetch(ANALYSE_SKRIPT, { method: 'POST', body: JSON.stringify(paket), cache: 'no-store', credentials: 'omit', redirect: 'follow', signal: stopp ? stopp.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (j) { if (!j || j.ok !== true) throw new Error(String((j && j.grund) || 'abgelehnt')); S.sendFehler = false; S.gesendet = true; S.weg = 'skript'; speichern(); })
-      .then(function () { zeichne(); }, function () { S.sendFehler = true; zeichne(); toast('Das hat nicht geklappt. Bitte nochmal versuchen.'); })
-      .then(ende, ende);
+      .then(function (j) { if (!j || j.ok !== true) throw new Error(String((j && j.grund) || 'abgelehnt')); S.sendFehler = false; S.gesendet = true; S.weg = 'skript'; speichern(); return true; });
+    var gut = function () { ende(); zeichne(); }, schlecht = function () { ende(); S.sendFehler = true; zeichne(); toast('Das hat nicht geklappt. Bitte nochmal versuchen.'); };
+    // Absenden → Ladekreis → Häkchen (08.12.2026): Der Haken kommt erst, wenn Devins Skript „ok“ gemeldet hat. Bei einem Fehler bleiben alle Antworten stehen, nochmal tippen geht.
+    if (KN) { KN.speichern(knopf, function () { return lauf; }, { laedt: 'Wird gesendet …', gut: 'Gesendet', mindest: 500, zeigen: 700, danach: gut, fehler: schlecht }); return; }
+    knopf.disabled = true; knopf.textContent = 'Wird gesendet …';
+    lauf.then(gut, schlecht);
   }
   function fehlerBlock() {   // Senden ging nicht (kein Netz, Skript aus): nochmal oder Ersatzwege
     return h('div', { class: 'meldung an-fehler', role: 'alert' },
@@ -925,6 +941,14 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
   function sendenSeite(st, n, gesamt) {
     var c = checkAuswahl(), ja = c.ja.length + c.unsicher.length, skript = !!ANALYSE_SKRIPT;
     var los = skript ? h('button', { class: 'knopf haupt', type: 'button', text: 'Absenden' }) : mailKnopf('An Devin senden', 'knopf haupt');
+    // Grauer Knopf sagt, was fehlt (08.12.2026): Solange etwas fehlt, ist „Absenden“ grau und der Satz darüber nennt die Lücke. Ein Tipp führt genau dorthin.
+    var frei = sendeFrei = skript && KN ? KN.fehlt(los, function () {
+      var i = ersteLuecke(), l = schritte();
+      if (i >= 0) return { text: 'Es fehlt noch etwas in Schritt ' + (i + 1) + ' („' + l[i].titel + '“). Tipp auf „Absenden“, dann springst du dorthin.', ziel: function () { geh(i + 1); toast('Da fehlt noch etwas.'); } };
+      var f = mailFehler();
+      if (f) return { text: f, ziel: function () { var feld = document.getElementById(MAIL_RE.test(String(S.g.mail || '').trim()) ? 'e_mail2' : 'e_mail'); if (feld) KN.schuettel(feld, f); } };
+      return null;
+    }) : null;
     if (skript) los.addEventListener('click', function () { absenden(los); });
     return [h('section', { class: 'block' }, kopf(st, n, gesamt, 'Fertig! Stimmt alles?', skript ? 'Trag deine E-Mail-Adresse ein und tipp auf „Absenden“. Deine Antworten gehen dann direkt an Devin.' : 'Tipp auf „An Devin senden“: Deine Mail-App öffnet sich mit allem drin, du tippst dort nur noch auf Senden. Dein Zugang kommt per Mail an die Adresse, von der du sendest.'),
       // Datensparsam (24.11.2026): vor dem Absenden Empfänger und Verarbeitung nennen
@@ -936,6 +960,7 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
       zusammenfassung()),
       // Nachbesserung 14.11.2026: zwei Reihen statt drei (kleine Handys). Oben wie auf jeder Seite „Zurück“ und der Hauptknopf, darunter die Ersatzwege (nur ohne Senden-Knopf)
       h('div', { class: 'fuss stapel' },
+        frei ? frei.el : null,
         h('div', { class: 'reihe' },
           h('button', { class: 'knopf', type: 'button', onclick: function () { geh(n - 1); }, text: 'Zurück' }),
           los),

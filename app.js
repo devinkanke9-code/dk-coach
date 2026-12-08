@@ -43,6 +43,8 @@ const speicher = {
   lies(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch (e) { return std; } },
   schreib(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
+// Knöpfe mit Rückmeldung (08.12.2026): knoepfe.js steht in index.html vor app.js (Ladekreis mit Haken, Halten, Schieben, Schütteln, Herz, Kopieren, grauer Knopf, Plus, Schalter)
+const KN = window.DKKnopf;
 function ansagen(t) {   // QA 25.11.2026 (Rolle 15): feste, unsichtbare Ansage-Fläche (gibt es schon vor der Meldung, darum wird sie gesprochen)
   let ansage = document.getElementById('ansage');
   if (!ansage) { ansage = h('div', { id: 'ansage', 'aria-live': 'polite', style: 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap' }); document.body.append(ansage); }
@@ -578,6 +580,7 @@ function zeichne() {
   // laufendes Training nach Neuladen wieder zeigen. Seit 24.11.2026 nur, wenn der letzte Schritt keine 30 Minuten her ist und es nicht ausgeblendet wurde:
   // Wer Stunden später öffnet, sieht auf „Heute“ zuerst das offene Training mit Stand und „Training fortsetzen“.
   if (LAUF && LAUF.phase !== 'fertig' && !TM.el && !LAUF.gym && !TM.klein && Date.now() - (LAUF.seit || 0) < 30 * 60000) setTimeout(timerZeigen, 0);
+  plusZeigen(z === 'plan' && S.ansicht === 'heute' ? S.plan : null);   // Plus-Knopf mit drei Schnellaktionen, nur auf „Heute“ (08.12.2026)
   if (z === 'plan' && S.ansicht === 'heute') tourPlanen();   // Einfacher (02.12.2026): kurze Tour beim ersten Öffnen
 }
 
@@ -1272,6 +1275,23 @@ function anFehler(a) {
     return null;
   }).filter(Boolean);
 }
+// Erstes Feld mit Fehler samt Grund in Worten (dieselben Regeln wie anFehler): für das kurze Schütteln beim Tipp auf „Weiter“ (08.12.2026, knoepfe.js)
+function anErstesFeld(a) {
+  for (const f of a.felder.filter((x) => anSichtbar(x))) {
+    const v = EN.a[f.id], leer = v == null || v === '' || (Array.isArray(v) && !v.length), wahl = f.typ === 'auswahl' || f.typ === 'mehrfach' || f.typ === 'ja_nein';
+    const spanne = f.min != null && f.max != null ? ' von ' + f.min + ' bis ' + f.max : '';
+    let grund = '';
+    if (leer) { if (f.pflicht && f.typ !== 'lang') grund = wahl ? 'Tipp hier eine Antwort an.' : f.typ === 'zahl' ? 'Trag hier eine Zahl' + spanne + ' ein.' : 'Das brauchen wir von dir. Trag hier etwas ein.'; }
+    else if (f.typ === 'zahl' && ((f.min != null && v < f.min) || (f.max != null && v > f.max))) grund = 'Die Zahl muss' + (spanne ? spanne.replace(' von ', ' zwischen ').replace(' bis ', ' und ') + ' liegen.' : ' passen.');
+    if (!grund) continue;
+    const el = document.getElementById('an_' + f.id);
+    if (!el) return null;
+    if (el.matches('input, textarea')) return { el, grund, nach: el.closest('.mit-einheit') || el };
+    const gruppe = el.parentElement && el.parentElement.querySelector('.optionen');   // Auswahl: die Antworten wackeln, der Grund steht darunter
+    return gruppe ? { el: gruppe, grund, nach: gruppe } : null;
+  }
+  return null;
+}
 function anFeld(f, ohneLabel) {   // ohneLabel: die Überschrift stellt die Frage schon (Analyse in 10 Fragen), Label nur für Vorleseprogramme
   const id = 'an_' + f.id, wert = EN.a[f.id];
   const setze = (v) => { if (v == null || v === '' || (Array.isArray(v) && !v.length)) delete EN.a[f.id]; else EN.a[f.id] = v; entwurfSichern(); if (STEUER.has(f.id)) zeichne(); };
@@ -1357,15 +1377,20 @@ function sendeTextVorbereiten(ko) {
     document.querySelectorAll('[data-senden]').forEach((b) => { b.disabled = false; b.textContent = b.dataset.senden; });
   }) };
 }
+// Grauer Knopf sagt, was fehlt (08.12.2026, knoepfe.js): Ohne Haken ist der Knopf grau, der Satz darüber nennt den Grund, ein Tipp führt zum Haken.
+// Mit darf: liefert [Hinweis, Knopf]; .neu() prüft neu (nach dem Haken).
 function sendenKnopf(ko, text, klasse, darf) {   // darf (25.11.2026): ohne Einwilligung geht nichts raus, stattdessen ein Hinweis auf den Haken
-  return h('button', { class: klasse, type: 'button', 'data-senden': text, disabled: !SENDE.text || null, text: SENDE.text ? text : 'Wird vorbereitet …', onclick: async (ev) => {
+  const zumHaken = () => {
+    const offen = document.querySelector('.einwilligung input:not(:checked)');
+    if (!offen) return;
+    offen.scrollIntoView({ block: 'center' }); try { offen.focus({ preventScroll: true }); } catch (x) { /* nichts */ }
+    const karte = offen.closest('.einwilligung'); if (karte) KN.schuettel(karte, 'Setz hier den Haken, dann kannst du abschicken.', { fokus: false });
+  };
+  let frei = null;
+  const knopf = h('button', { class: klasse, type: 'button', 'data-senden': text, disabled: !SENDE.text || null, text: SENDE.text ? text : 'Wird vorbereitet …', onclick: async (ev) => {
     const t = SENDE.text, knopf = ev.currentTarget;
     if (!t) return;
-    if (darf && !darf()) {
-      toast('Bitte zuerst den Haken bei der Einwilligung setzen.');
-      const offen = document.querySelector('.einwilligung input:not(:checked)'); if (offen) { offen.scrollIntoView({ block: 'center' }); try { offen.focus({ preventScroll: true }); } catch (x) { /* nichts */ } }
-      return;
-    }
+    if (frei && !frei.frei()) return;
     let ok = false;
     if (navigator.share) {
       try { await navigator.share({ text: t }); ok = true; } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -1379,6 +1404,11 @@ function sendenKnopf(ko, text, klasse, darf) {   // darf (25.11.2026): ohne Einw
     kontoSetzen(ko.id, { analyse: 'geschickt' });
     setTimeout(() => { zeichne(); window.scrollTo(0, 0); }, 400);
   } });
+  if (!darf) return knopf;
+  frei = KN.fehlt(knopf, () => (darf() ? null : { text: 'Es fehlt noch: der Haken bei der Einwilligung.', ziel: zumHaken }));
+  const teile = [frei.el, knopf];
+  teile.neu = frei.neu;
+  return teile;
 }
 // Analyse in 10 Fragen (ANALYSE.kurz, Link mit a: 2): ein Bildschirm pro Frage, die Felder kommen aus den Abschnitten.
 // Danach immer der ganze Gesundheits-Check. Bleibt eine Frage leer, fragt die App einmal nach; beim zweiten Tipp geht es weiter.
@@ -1415,15 +1445,17 @@ function analyseAnsicht() {
       ja ? h('p', { class: 'meldung klein', text: 'Du hast ' + ja + '× „Ja“ oder „Weiß nicht“ im Gesundheits-Check. Devin schaut sich das an. Vielleicht brauchst du vorher eine ärztliche Freigabe.' }) : null,
       EN.a.alter != null && +EN.a.alter < 18 ? h('p', { class: 'meldung klein', text: 'Du bist unter 18: Devin braucht die schriftliche Einwilligung deiner Eltern, bevor es losgeht.' }) : null,
       h('p', { class: 'leise klein', text: 'Deine Antworten gehen mit deinem Code verschlüsselt an Devin.' }),
-      einwilligungBlock(EN, entwurfSichern),
-      sendenKnopf(ko, 'An Devin schicken', 'knopf haupt', () => einwilligungDa(EN))));
+      (() => { const sk = sendenKnopf(ko, 'An Devin schicken', 'knopf haupt', () => einwilligungDa(EN)); return [einwilligungBlock(EN, () => { entwurfSichern(); sk.neu(); KN.grundWeg(document.querySelector('.einwilligung') || document.body); }), sk]; })()));
   }
   const ges = alle.findIndex((x) => x.art === 'gesundheit');
   if (!kurz && akt.art === 'abschnitt' && EN.schritt < ges - 1 && alle.every((x) => x.art !== 'abschnitt' || !anFehler(x.a).length)) {
     teile.push(h('button', { class: 'knopf text', type: 'button', onclick: () => gehZu(ges), text: 'Rest überspringen → Gesundheits-Check' }));
   }
   const weiter = () => {
-    if (akt.art === 'abschnitt') { const f = anFehler(akt.a); if (f.length) { toast('Bitte ausfüllen: ' + f.slice(0, 3).join(', ')); return; } }
+    if (akt.art === 'abschnitt') {   // Ungültig (08.12.2026): nur das erste betroffene Feld wackelt kurz, der Grund steht direkt darunter, die Eingabe bleibt
+      const f = anFehler(akt.a);
+      if (f.length) { const x = anErstesFeld(akt.a); if (x) KN.schuettel(x.el, x.grund, { nach: x.nach }); else toast('Bitte ausfüllen: ' + f.slice(0, 3).join(', ')); return; }
+    }
     if (akt.q && !GEMAHNT.has(akt.q.id) && akt.a.felder.every((x) => leer(EN.a[x.id]))) {   // ganz leer: einmal nachhaken (Ankreuzen oder ein Satz), beim zweiten Tipp weiter
       GEMAHNT.add(akt.q.id);
       toast(akt.a.felder.some((x) => x.typ === 'auswahl' || x.typ === 'mehrfach') ? 'Tipp an, was passt. Oder tipp nochmal auf Weiter.' : 'Ein Satz reicht schon. Oder tipp nochmal auf Weiter.');
@@ -1573,18 +1605,23 @@ function zielBlatt(p, modus) {
   const lies = (f) => { const t = f.value.trim().replace(',', '.'); if (!t) return null; const v = +t; return zielZahlOk(v) ? v : NaN; };
   const meldung = h('p', { class: 'meldung klein stopp', role: 'alert', style: 'display:none' });
   const fehler = (text) => { meldung.textContent = text; meldung.style.display = ''; return false; };
-  const sichern = (neu) => { speicher.schreib(zielKey(p), zielSauber(neu)); schliesseBlatt(); zeichne(); toast('Gespeichert, nur auf diesem Handy.'); };
-  const knopf = (tun) => h('button', { class: 'knopf haupt', type: 'button', onclick: tun, text: 'Speichern' });
+  // Speichern → Ladekreis → Häkchen (08.12.2026): Der Haken kommt nur, wenn das Handy wirklich gespeichert hat. Geht es nicht, bleibt das Blatt mit allen Eingaben offen.
+  const sichern = (neu, k) => KN.speichern(k, () => speicher.schreib(zielKey(p), zielSauber(neu)), { gut: 'Gespeichert',
+    danach: () => { if (k.isConnected) schliesseBlatt(); zeichne(); toast('Gespeichert, nur auf diesem Handy.'); },
+    fehler: () => fehler('Das Speichern hat nicht geklappt: Der Speicher auf diesem Handy ist voll oder gesperrt. Deine Eingabe steht noch da. Tipp nochmal auf „Speichern“.') });
+  const knopf = (tun) => h('button', { class: 'knopf haupt', type: 'button', onclick: (e) => { meldung.style.display = 'none'; tun(e.currentTarget); }, text: 'Speichern' });
+  // Ungültig (08.12.2026): nur das betroffene Feld wackelt kurz, der Grund steht direkt darunter, die Eingabe bleibt stehen (Regel: Zahl von 0 bis 100000)
+  const keineZahl = (f, bsp, leerOk) => KN.schuettel(f, (f.value.trim() ? 'Das ist keine Zahl von 0 bis 100000. ' : '') + 'Trag eine Zahl ein, zum Beispiel ' + bsp + '.' + (leerOk ? ' Oder lass das Feld leer.' : ''));
   if (modus !== 'ziel') {
     const titel = { start: 'Startwert', etappe: 'Etappenziel', wert: 'Neuer Wert' }[modus], einheit = (ZIEL_EINHEITEN.find((x) => x[0] === alt.e) || ['', 'Zahl'])[1];
     const feld = zahlFeld('ziel-zahl', { start: 'Wo stehst du heute?', etappe: 'Was willst du als Nächstes schaffen?', wert: 'Was hast du geschafft?' }[modus] + ' (' + einheit + ')',
       modus === 'etappe' ? alt.z : null, modus === 'etappe' ? 'Ein kleiner Schritt. Devin hilft dir, ihn passend zu wählen.' : null);
-    oeffneBlatt(titel, alt.t, [feld.el, meldung, knopf(() => {
+    oeffneBlatt(titel, alt.t, [feld.el, meldung, knopf((k) => {
       const v = lies(feld.f);
-      if (v == null || isNaN(v)) return fehler('Trag eine Zahl ein, zum Beispiel 12.');
-      if (modus === 'start') sichern(Object.assign({}, alt, { s: v }));
-      else if (modus === 'etappe') sichern(Object.assign({}, alt, { z: v }));
-      else sichern(Object.assign({}, alt, { w: alt.w.filter((x) => x[0] !== isoHeute()).concat([[isoHeute(), v]]) }));
+      if (v == null || isNaN(v)) return keineZahl(feld.f, '12');
+      if (modus === 'start') sichern(Object.assign({}, alt, { s: v }), k);
+      else if (modus === 'etappe') sichern(Object.assign({}, alt, { z: v }), k);
+      else sichern(Object.assign({}, alt, { w: alt.w.filter((x) => x[0] !== isoHeute()).concat([[isoHeute(), v]]) }), k);
     })]);
     setTimeout(() => { try { feld.f.focus(); } catch (x) { /* nichts */ } }, 350);
     return;
@@ -1601,11 +1638,12 @@ function zielBlatt(p, modus) {
     start.el, etappe.el,
     h('p', { class: 'leise klein', text: 'Zähl nur saubere Wiederholungen, kein Maximalversuch. Gewicht und Körperziele besprichst du mit Devin.' }),
     meldung,
-    knopf(() => {
+    knopf((k) => {
       const t = text.value.trim(), gew = wahl.querySelector('input:checked'), e = gew ? gew.value : '', s = lies(start.f), z = lies(etappe.f);
-      if (!t) return fehler('Schreib dein Ziel in einem Satz auf.');
-      if (e && (isNaN(s) || isNaN(z))) return fehler('Startwert und Etappenziel sind Zahlen, zum Beispiel 10 und 15.');
-      sichern({ t, e, s: e ? s : null, z: e ? z : null, w: e === alt.e ? alt.w : [] });
+      if (!t) return KN.schuettel(text, 'Schreib dein Ziel in einem Satz auf.');
+      if (e && isNaN(s)) return keineZahl(start.f, '10', true);
+      if (e && isNaN(z)) return keineZahl(etappe.f, '15', true);
+      sichern({ t, e, s: e ? s : null, z: e ? z : null, w: e === alt.e ? alt.w : [] }, k);
     })
   ]);
 }
@@ -1749,6 +1787,7 @@ const WEG_ICON = {
   gym: [['path', { d: 'M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13' }]],
   essen: [['circle', { cx: 12, cy: 12.5, r: 5.5 }], ['path', { d: 'M3 3.5v4a1.5 1.5 0 0 0 3 0v-4M4.5 3.5V21M19.5 21V3.5c-1.6.9-2.5 2.8-2.5 5.5v3.5h2.5' }]],
   rang: [['path', { d: 'M12 3l7 3v5.5c0 4.4-2.9 7.7-7 9.5-4.1-1.8-7-5.1-7-9.5V6z' }], ['path', { d: 'M12 8l1.3 2.6 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z' }]],
+  waage: [['rect', { x: 4, y: 4, width: 16, height: 16, rx: 4 }], ['path', { d: 'M8.5 9.5a5 5 0 0 1 7 0M12 9l1.2 2.4' }]],   // Gewicht eintragen (Plus-Knopf, 08.12.2026)
   lauf: [['circle', { cx: 14.5, cy: 4.6, r: 1.9 }], ['path', { d: 'M6 21l3.2-4.6-1.2-3.6 3.4-4 3.4 2.6 3.2.6M11.4 8.8 8 9.6l-1.8 2.8M13.4 14.2l1.6 2.6V21' }]],
 };
 function wegSymbol(id) {
@@ -1786,11 +1825,10 @@ function offenesTraining(p) {
   if (!LAUF || LAUF.phase === 'fertig' || LAUF.plan !== p.id) return null;
   const erfasst = LAUF.uebungen.reduce((s, u) => s + u.log.length, 0), gesamt = LAUF.uebungen.reduce((s, u) => s + u.saetze, 0);
   const min = Math.max(1, Math.round((Date.now() - LAUF.start) / 60000)), planMin = (p.t[LAUF.tagNr - 1] || {}).m;
-  const beenden = h('button', { class: 'knopf stopp', type: 'button', text: 'Einheit beenden', onclick: (e) => {   // rot (02.12.2026)
-    const b = e.currentTarget;
-    if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich beenden? Nochmal tippen'; return; }
-    laufBeenden('abgebrochen');
-  } });
+  // Gedrückt halten (08.12.2026, knoepfe.js): Die Fläche füllt sich von links, erst die volle Füllung beendet die Einheit. Früh loslassen oder wegziehen: nichts passiert.
+  // Tastatur: Leertaste oder Enter gedrückt halten. Vorleseprogramme bestätigen in zwei Schritten. Die fertigen Sätze bleiben wie bisher gespeichert. Rot seit 02.12.2026.
+  const beenden = KN.halten(h('button', { class: 'knopf stopp', type: 'button' }), { text: 'Zum Beenden gedrückt halten', kurz: 'Länger gedrückt halten',
+    frage: 'Wirklich beenden? Nochmal bestätigen', fertigText: 'Einheit wird beendet', dauer: 900, fertig: () => laufBeenden('abgebrochen') });
   return h('section', { class: 'block heute rg-offen', 'aria-labelledby': 'rg-offen-titel' },
     h('div', { class: 'tag-kopf' }, h('span', { class: 'nr', text: 'Offenes Training · Training ' + LAUF.tagNr }), h('h2', { id: 'rg-offen-titel', text: LAUF.tagName })),
     h('p', { class: 'rg-stand' }, h('span', { class: 'zahl', text: 'Seit ' + min + ' min' }), planMin ? h('span', { class: 'leise zahl', text: ' · geplant ~' + planMin + ' min' }) : null),
@@ -2097,16 +2135,41 @@ function tagBlock(p, t, ti) {
 }
 
 /* ---------- Übungen ---------- */
+/* ---------- Lieblinge (08.12.2026, knoepfe.js): Herz an einer Übung, je Plan auf diesem Handy gespeichert (dk_lieblinge_<Plan>). „Alles löschen“ nimmt sie mit. ---------- */
+const liebKey = (p) => 'dk_lieblinge_' + (p && p.id ? p.id : 'beispiel');
+const liebId = (u) => String(u.id) + (UEBUNGEN[u.id] ? '' : '|' + u.name);
+const liebListe = (p) => { const l = speicher.lies(liebKey(p), []); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; };
+const istLiebling = (p, u) => liebListe(p).indexOf(liebId(u)) >= 0;
+let LIEB_NEU = null;   // die Übungsliste zählt neu, wenn ein Herz wechselt (auch aus dem Blatt)
+// text: [aus, an] zeigt ein Wort neben dem Herz (Blatt); ohne text nur das Herz (Liste). Herzen derselben Übung zeigen überall dasselbe.
+function herzKnopf(p, u, text) {
+  return KN.herz({ an: istLiebling(p, u), name: anzeigeName(u), schluessel: liebKey(p) + '/' + liebId(u), text, wechsel: (an) => {
+    const id = liebId(u), neu = liebListe(p).filter((x) => x !== id).concat(an ? [id] : []).slice(-300);
+    if (!speicher.schreib(liebKey(p), neu)) { toast('Das ließ sich auf diesem Handy nicht speichern (Speicher voll oder gesperrt).'); return false; }
+    if (LIEB_NEU) LIEB_NEU(an);
+    return true;
+  } });
+}
 function ansichtUebungen() {
   const p = S.plan, gesehen = new Set(), liste = [];
   p.t.forEach((t) => t.u.forEach((roh) => { const k = roh.i + (roh.nm || ''); if (!gesehen.has(k)) { gesehen.add(k); liste.push(uebung(roh)); } }));
+  const lieb = () => liste.filter((u) => istLiebling(p, u)), nur = !!S.nurLieb && lieb().length > 0, bleib = () => { const y = window.scrollY; zeichne(); window.scrollTo(0, y); };
+  const filter = h('button', { class: 'knopf klein kn-filter', type: 'button', 'aria-pressed': String(nur), onclick: () => { if (!lieb().length) { toast('Noch kein Liebling. Tippe bei einer Übung auf das Herz.'); return; } S.nurLieb = !nur; bleib(); } });
+  // Der Knopf ist immer da (grau ohne Lieblinge): So rutscht die Liste nicht unter dem Finger weg, wenn das erste Herz gesetzt wird.
+  const filterNeu = () => { const n = lieb().length; filter.setAttribute('aria-disabled', String(!n)); filter.textContent = nur ? 'Alle Übungen zeigen' : 'Nur Lieblinge zeigen (' + n + ')'; };
+  filterNeu();
+  LIEB_NEU = (an) => { filterNeu(); if (nur && !an && S.ansicht === 'uebungen') setTimeout(() => { if (S.ansicht === 'uebungen') bleib(); }, 320); };   // in „Nur Lieblinge“: die Übung geht nach dem Pop aus der Liste
   return [h('div', { class: 'plan-kopf' }, h('h1', { text: 'Übungen' }), h('p', { class: 'leise', text: (matchMedia('(hover: hover) and (pointer: fine)').matches   // QA 25.11.2026 (Rolle 13): am Computer gibt es keinen Finger
     ? 'Klick auf eine Übung: Die Figur zeigt dir die Bewegung in 3D. Mit gedrückter Maustaste drehst du sie rundum, „Coach DK erklärt“ zeigt dir, worauf es ankommt.'
     : 'Tippe auf eine Übung: Die Figur zeigt dir die Bewegung in 3D. Mit dem Finger drehst du sie rundum, „Coach DK erklärt“ zeigt dir, worauf es ankommt.') })),
-    h('div', { class: 'stapel' }, liste.map((u) => h('button', { class: 'eintrag mit3d', type: 'button', 'aria-haspopup': 'dialog', onclick: () => oeffneUebung(u) },
-      h('span', { class: 'mini3d' + (u.d.a ? '' : ' ohne'), 'aria-hidden': 'true', 'data-vorschau': u.d.a ? u.id : '' }, u.d.a ? '' : '–'),
-      h('b', { text: anzeigeName(u) }),
-      h('span', { class: 'leise klein', text: (u.d.m || []).map((m) => MUSKEL[m] || m).join(', ') || 'Eigene Übung' }))))];
+    filter,
+    // Karte → Detail (08.12.2026): Antippen lässt das Vorschaubild in die Bildfläche des Blatts wachsen (oeffneUebung, dritter Wert). Das Blatt liegt über der Liste, zurück landet man an derselben Stelle.
+    h('div', { class: 'stapel' }, (nur ? lieb() : liste).map((u) => h('div', { class: 'kn-zeile' },
+      h('button', { class: 'eintrag mit3d', type: 'button', 'aria-haspopup': 'dialog', onclick: (e) => oeffneUebung(u, undefined, e.currentTarget.querySelector('.mini3d img')) },
+        h('span', { class: 'mini3d' + (u.d.a ? '' : ' ohne'), 'aria-hidden': 'true', 'data-vorschau': u.d.a ? u.id : '' }, u.d.a ? '' : '–'),
+        h('b', { text: anzeigeName(u) }),
+        h('span', { class: 'leise klein', text: (u.d.m || []).map((m) => MUSKEL[m] || m).join(', ') || 'Eigene Übung' })),
+      herzKnopf(p, u))))];
 }
 
 /* ---------- Infos ---------- */
@@ -2130,12 +2193,14 @@ function installKarte(immer) {
 function gefuehlBlock() {
   const G = window.DKGefuehl;
   if (!G) return null;
-  const schalter = (titel, an, setzen) => h('button', { class: 'knopf klein', type: 'button', 'aria-pressed': String(an), onclick: () => { setzen(!an); zeichne(); }, text: titel + ': ' + (an ? 'an' : 'aus') });
+  // Schalter (08.12.2026, knoepfe.js): zeigt, was wirklich gespeichert ist (nach dem Setzen neu gelesen). Ließ es sich nicht speichern, bleibt der alte Stand mit Erklärung.
+  const schalter = (titel, lies, setzen) => KN.schalter({ titel, an: lies(), setzen: (an) => { setzen(an); return lies(); },
+    fehlerText: 'Das ließ sich auf diesem Handy nicht speichern (Speicher voll oder gesperrt). Es bleibt, wie es war.' });
   return h('section', { class: 'block' }, h('h2', { text: 'Töne und Vibration' }),
     h('p', { class: 'leise klein', text: 'Ein leises Klicken bei jedem Knopf, ein Ton nach jedem Satz, Klatschen und Applaus, wenn dein Training geschafft ist. Steht dein Handy auf lautlos, bleibt es still.' }),
     G.iphoneKlopfen ? h('p', { class: 'leise klein', text: 'Auf dem iPhone spürst du ab iOS 18 ein kurzes Klopfen, wenn du etwas antippst.' }) : null,
-    h('div', { class: 'reihe' }, schalter('Töne', G.ton(), G.setzeTon), schalter('Vibration', G.vibration(), G.setzeVibration),
-      h('button', { class: 'knopf klein', type: 'button', onclick: () => G.spiel('geschafft'), text: 'Probe: Training geschafft' })));
+    h('div', { class: 'kn-schalter-liste' }, schalter('Töne', G.ton, G.setzeTon), schalter('Vibration', G.vibration, G.setzeVibration)),
+    h('div', { class: 'reihe' }, h('button', { class: 'knopf klein', type: 'button', onclick: () => G.spiel('geschafft'), text: 'Probe: Training geschafft' })));
 }
 // Farbwelt mit einem Tipp (18.11.2026): dieselben Farbwelten wie der runde Knopf oben rechts, hier zum direkten Antippen (antippen.js → window.dkFarbe)
 function farbBlock() {
@@ -2420,11 +2485,9 @@ function feedbackBlatt(f = {}) {
     if (!direkt) { setTimeout(() => { schliesseBlatt(); toast('Deine Mail-App ist offen. Tippe dort auf Senden.'); }, 400); return; }
     e.preventDefault();
     if (Date.now() - FB_ZULETZT < 30000) { toast('Gerade gesendet. Bitte kurz warten.'); return; }
-    senden.disabled = true; senden.textContent = 'Sende …';
-    const r = await eingangSenden({ art: 'feedback', betreff: feedbackBetreff(jetzt()), text: feedbackText(jetzt()) });
-    if (r.ok) { FB_ZULETZT = Date.now(); schliesseBlatt(); toast('Danke! Devin hat dein Feedback.'); return; }
-    senden.disabled = false; senden.textContent = 'An Devin senden';
-    toast(nichtGesendet());
+    // Senden → Ladekreis → Häkchen (08.12.2026): bei einem Fehler bleibt das Blatt mit dem Text offen
+    KN.speichern(senden, async () => { const r = await eingangSenden({ art: 'feedback', betreff: feedbackBetreff(jetzt()), text: feedbackText(jetzt()) }); if (r.ok) FB_ZULETZT = Date.now(); return r.ok; },
+      { laedt: 'Wird gesendet …', gut: 'Gesendet', mindest: 500, zeigen: 700, danach: () => { if (senden.isConnected) schliesseBlatt(); toast('Danke! Devin hat dein Feedback.'); }, fehler: () => { toast(nichtGesendet()); } });
   });
   const tauschen = f.u && f.u.tausch && !(LAUF && LAUF.phase !== 'fertig') && tauschOptionen(f.u).length;
   oeffneBlatt('Feedback an Devin', f.u ? 'Zu: ' + anzeigeName(f.u) : 'Fehlt ein Gerät, ist etwas unklar oder hast du eine Idee?', [
@@ -2471,18 +2534,21 @@ function frageBlatt(start, fertig) {   // start: Anfang der Nachricht (Gesundhei
   feld.addEventListener('input', () => { zeige(''); if (!direkt) senden.href = frageMailLink(frage()); });
   if (adresse) adresse.addEventListener('input', () => zeige(''));
   senden.addEventListener('click', async (e) => {
-    if (frage().length < 5) { e.preventDefault(); zeige('Schreib zuerst deine Frage.', feld); return; }
-    if (typeof start === 'string' && !fertig && frage() === start.trim()) { e.preventDefault(); zeige('Schreib kurz dazu, was los ist.', feld); return; }
+    // Ungültig (08.12.2026): nur das betroffene Feld wackelt kurz, der Grund steht direkt darunter
+    if (frage().length < 5) { e.preventDefault(); KN.schuettel(feld, 'Schreib zuerst deine Frage, mindestens 5 Zeichen.'); return; }
+    if (typeof start === 'string' && !fertig && frage() === start.trim()) { e.preventDefault(); KN.schuettel(feld, 'Schreib kurz dazu, was los ist.'); return; }
     if (!direkt) { setTimeout(() => { schliesseBlatt(); toast('Deine Mail-App ist offen. Tippe dort auf Senden.'); }, 400); return; }
     const mail = adresse.value.trim().toLowerCase();
-    if (mail.length > 120 || !FRAGE_MAIL_RE.test(mail)) { zeige('Bitte trag deine E-Mail-Adresse ein, damit Devin dir antworten kann.', adresse); return; }
+    if (mail.length > 120 || !FRAGE_MAIL_RE.test(mail)) { KN.schuettel(adresse, mail ? 'Diese E-Mail-Adresse stimmt so nicht. Prüf sie, damit Devin dir antworten kann.' : 'Trag deine E-Mail-Adresse ein, damit Devin dir antworten kann.'); return; }
     if (senden.disabled) return;
+    if (senden.dataset.kn) return;   // Ladekreis oder Haken stehen noch
     if (Date.now() - FRAGE_ZULETZT < 30000) { toast('Gerade gesendet. Bitte kurz warten.'); return; }
-    senden.disabled = true; senden.textContent = 'Sende …';
-    const r = await eingangSenden({ art: 'frage', betreff: frageBetreff(), text: frageText(frage(), mail), mail });
-    if (r.ok) { FRAGE_ZULETZT = Date.now(); speicher.schreib(FRAGE_MAIL_KEY, mail); schliesseBlatt(); toast('Gesendet. Devin antwortet dir per E-Mail.'); return; }
-    senden.disabled = false; senden.textContent = 'An Devin senden';
-    zeige(nichtGesendet());
+    KN.speichern(senden, async () => {
+      const r = await eingangSenden({ art: 'frage', betreff: frageBetreff(), text: frageText(frage(), mail), mail });
+      if (r.ok) { FRAGE_ZULETZT = Date.now(); speicher.schreib(FRAGE_MAIL_KEY, mail); }
+      return r.ok;
+    },
+      { laedt: 'Wird gesendet …', gut: 'Gesendet', mindest: 500, zeigen: 700, danach: () => { if (senden.isConnected) schliesseBlatt(); toast('Gesendet. Devin antwortet dir per E-Mail.'); }, fehler: () => { zeige(nichtGesendet()); } });
   });
   oeffneBlatt('Frage an Devin', 'Er antwortet dir per E-Mail.', [
     h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Deine Frage' }), feld),
@@ -2549,13 +2615,15 @@ function nachrichtBlatt(o) {   // o: { wort, titel, text }
     h('p', { class: 'leise klein', text: 'Geht direkt an Devin (' + KONTAKT.mail + '). Deine Adresse merkt sich nur dieses Handy.' })
   ]);
 }
-function oeffneUebung(u, ti) {
+function oeffneUebung(u, ti, von) {   // von (08.12.2026): das angetippte Vorschaubild, es wächst in die Bildfläche
   const d = u.d, p = S.plan;
+  let zu = false;   // Blatt schon wieder geschlossen: dann lädt die 3D-Figur nicht mehr nach
   const b = buehne({ lade3d, fotoGross });
   const muskeln = (d.m || []).map((m) => MUSKEL[m] || m).join(', ');
   const abschnitt = (titel, liste) => liste && liste.length ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: titel }), h('ul', null, liste.map((x) => h('li', { text: x })))) : null;
   oeffneBlatt(anzeigeName(u), [ti != null ? 'Training ' + (ti + 1) + ' · ' + p.t[ti].n : '', muskeln].filter(Boolean).join(' · '), [
     b.el,
+    p ? herzKnopf(p, u, ['Als Liebling merken', 'Liebling']) : null,   // Lieblinge (08.12.2026): dasselbe Herz wie in der Übungsliste
     u.saetze ? h('div', { class: 'blatt-werte' },
       h('span', { class: 'chip', text: satzZahl(p, u) + ' Sätze' }), h('span', { class: 'chip', text: dosis(u) }),
       u.rir ? h('span', { class: 'chip', text: 'Reserve ' + bereich(u.rir) + ' Wdh' }) : null, u.pause.length ? h('span', { class: 'chip', text: pauseText(u) + ' Pause' }) : null) : null,
@@ -2565,8 +2633,12 @@ function oeffneUebung(u, ti) {
     d.v && d.v.length ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Vorsicht' }), h('p', { text: d.v.join(' ') })) : null,
     !(LAUF && LAUF.phase !== 'fertig') && tauschOptionen(u).length ? h('button', { class: 'knopf', type: 'button', onclick: () => tauschBlatt(u), text: 'Gerät nicht da? Tauschen' }) : null,
     h('button', { class: 'knopf', type: 'button', onclick: () => feedbackBlatt({ u, ti }), text: 'Gibt es hier nicht? Feedback' })   // Feedback an Devin (20.11.2026)
-  ], () => b.weg());
-  b.zeige(d);
+  ], () => { zu = true; b.weg(); });
+  // Karte → Detail (08.12.2026, knoepfe.js): Das Vorschaubild wächst in die Bildfläche und bleibt dort liegen, bis die 3D-Figur da ist (oder das Laden scheitert)
+  const flug = von && BLATT ? KN.wachse(von, b.el, BLATT.el) : null, gelandet = () => { if (flug) flug.fertig(); };
+  // Die 3D-Figur lädt erst, wenn das Bild gelandet ist: Das Laden hält sonst den Flug an. Ohne Flug (auch bei „Bewegung reduzieren“) sofort.
+  const lade = () => { if (!zu) Promise.resolve(b.zeige(d)).then(gelandet, gelandet); };
+  if (flug) flug.dann(lade); else lade();
 }
 
 /* ---------- Training: Satz für Satz mit 3D-Figur, Pause als Ring (wie der Timer der Trainer-Seite) ---------- */
@@ -2756,8 +2828,35 @@ function gymZu(geschafft) {
   if (history.state && history.state.training) { ZURUECK_LEISE = true; history.back(); }
   zeichne();
 }
+function trainingFortsetzen(p, ti) { const ap = aktiverPlan(); TM.klein = false; if (!LAUF.gym) timerZeigen(); else if (ap && LAUF.plan === ap.id) raumStarten(ap, LAUF.tagNr - 1); else altesTraining(p, ti); }
+/* Plus-Knopf auf „Heute“ (08.12.2026, knoepfe.js): drei Schnellaktionen. Dahinter ist nichts Neues, jede ruft, was es schon gibt:
+   Training starten oder fortsetzen (wie der Hauptknopf), Gewicht eintragen (Feld unter „Deine Ernährung“ auf der Status-Seite), Lauf einschicken (im Beispiel: Essen).
+   Der Knopf hängt am body (nicht in der Ansicht), damit er beim Einblenden der Seite nicht mitwandert; die Leiste unten bleibt frei. */
+let PLUS = null;
+function plusZeigen(p) {
+  if (PLUS) { PLUS.knZu(); PLUS.remove(); PLUS = null; }
+  document.body.classList.remove('kn-mit-plus');
+  if (!p || !KN) return;
+  const aktionen = [], heute = heuteIndex(), fertigGewaehlt = kundenTage(p).length >= planTage(p);
+  let ti = tagFuer(p, heute), spaeter = false;
+  if (ti < 0) { ti = (naechstesTraining(p, heute) || { ti: -1 }).ti; spaeter = true; }
+  if (LAUF && LAUF.phase !== 'fertig') aktionen.push({ text: 'Training fortsetzen', symbol: wegSymbol('gym'), tun: () => trainingFortsetzen(p, ti) });
+  else if (fertigGewaehlt && ti >= 0) aktionen.push({ text: spaeter ? 'Nächstes Training starten' : 'Training starten', symbol: wegSymbol('gym'), tun: () => laufStarten(p, ti) });
+  const zahlen = Schutz.planFuerZahlen(p);
+  if (zahlen && zahlen.e) aktionen.push({ text: 'Gewicht eintragen', symbol: wegSymbol('waage'), tun: () => {
+    geh('status');
+    setTimeout(() => { const f = document.getElementById('st-gewicht'); if (!f) return; f.scrollIntoView({ block: 'center' }); try { f.focus({ preventScroll: true }); f.select(); } catch (e) { /* nichts */ } }, 80);
+  } });
+  if (p.id !== 'beispiel') aktionen.push({ text: 'Lauf einschicken', symbol: wegSymbol('lauf'), tun: laufEinschicken });
+  if (aktionen.length < 3) aktionen.push({ text: 'Essen eintragen', symbol: wegSymbol('essen'), tun: () => geh('essen') });
+  if (aktionen.length < 3) aktionen.push({ text: 'Übungen ansehen', symbol: wegSymbol('gym'), tun: () => geh('uebungen') });
+  PLUS = KN.plus({ name: 'Schnell eintragen', aktionen: aktionen.slice(0, 3) });
+  const leiste = document.querySelector('nav.leiste');
+  if (leiste && !leiste.hidden && leiste.offsetHeight) PLUS.style.setProperty('--kn-leiste', leiste.offsetHeight + 'px');
+  document.body.append(PLUS); document.body.classList.add('kn-mit-plus');
+}
 function startKnopf(p, ti, text) {
-  if (LAUF && LAUF.phase !== 'fertig') return h('button', { class: 'knopf haupt', type: 'button', onclick: () => { const ap = aktiverPlan(); TM.klein = false; if (!LAUF.gym) timerZeigen(); else if (ap && LAUF.plan === ap.id) raumStarten(ap, LAUF.tagNr - 1); else altesTraining(p, ti); }, text: text === 'Training fortsetzen' ? text : 'Training läuft · fortsetzen' });
+  if (LAUF && LAUF.phase !== 'fertig') return h('button', { class: 'knopf haupt', type: 'button', onclick: () => trainingFortsetzen(p, ti), text: text === 'Training fortsetzen' ? text : 'Training läuft · fortsetzen' });
   return h('button', { class: 'knopf haupt', type: 'button', onclick: () => laufStarten(p, ti), text: text || 'Training starten' });
 }
 // Eine Übung für den Trainingslauf. tg: was im Plan stand, wenn der Kunde getauscht hat (steht im Text an Devin)
@@ -3045,9 +3144,8 @@ function laufTabelle(r) {
     h('thead', null, h('tr', null, ['Satz', 'kg', 'Wdh', 'Satz-Zeit', 'Pause'].map((x) => h('th', { text: x })))), h('tbody', null, zeilen)));
 }
 const verlaufListe = () => speicher.lies(VERLAUF_KEY, []);
-function kopieren(text, knopf) {
-  const ok = () => { knopf.textContent = 'Kopiert, jetzt an Devin schicken'; };
-  try { navigator.clipboard.writeText(text).then(ok, () => { knopf.textContent = 'Kopieren ging nicht'; }); } catch (e) { knopf.textContent = 'Kopieren ging nicht'; }
+function kopieren(text, knopf, feld) {   // Kopieren → „Kopiert ✓“ → alter Text (08.12.2026, knoepfe.js): erst nach wirklich geschriebener Zwischenablage; ist sie gesperrt, steht der Text zum Markieren da
+  KN.kopieren(knopf, text, { feld, name: 'Text für Devin', hinweis: 'Kopieren ging nicht von selbst. Markier den Text, kopier ihn und schick ihn Devin:' });
 }
 function verlaufBlock() {
   const v = verlaufListe();
@@ -3252,15 +3350,18 @@ function laufSendeKnopf(r, klasse) {
   if (!KONTAKT.eingang) return h('a', { class: klasse, href: laufMailLink(r), text: 'Per E-Mail an Devin' });
   const knopf = h('button', { class: klasse, type: 'button', text: 'An Devin senden' });
   const gesendet = () => { knopf.dataset.gesendet = '1'; knopf.textContent = 'An Devin gesendet ✓'; };
-  knopf.addEventListener('click', async () => {
+  // Senden → Ladekreis → Häkchen (08.12.2026, knoepfe.js): kein zweites Absenden, solange es läuft; der Haken kommt erst, wenn Devins Eingang „ok“ gemeldet hat
+  knopf.addEventListener('click', () => {
     if (knopf.dataset.gesendet) { toast('Schon gesendet. Devin hat dein Training.'); return; }
     if (knopf.dataset.sendet) return;   // zweiter Tipp, während es noch sendet
-    knopf.dataset.sendet = '1'; knopf.textContent = 'Sende …';
-    const ok = (await eingangSenden({ art: 'training', betreff: laufBetreff(r), text: laufAlsText(r) })).ok;
-    delete knopf.dataset.sendet;
-    if (ok) { speicher.schreib(LAUF_GESENDET_KEY, (speicher.lies(LAUF_GESENDET_KEY, []) || []).filter((s) => s !== r.s).concat([r.s]).slice(-60)); gesendet(); toast('Gesendet. Devin hat dein Training.'); return; }
-    knopf.textContent = 'An Devin senden';
-    toast(nichtGesendet());
+    if (knopf.dataset.kn) return;   // Ladekreis oder Haken stehen noch
+    knopf.dataset.sendet = '1';
+    KN.speichern(knopf, async () => {
+      let ok = false;
+      try { ok = (await eingangSenden({ art: 'training', betreff: laufBetreff(r), text: laufAlsText(r) })).ok; } finally { delete knopf.dataset.sendet; }
+      if (ok) { speicher.schreib(LAUF_GESENDET_KEY, (speicher.lies(LAUF_GESENDET_KEY, []) || []).filter((s) => s !== r.s).concat([r.s]).slice(-60)); knopf.dataset.gesendet = '1'; }
+      return ok;
+    }, { laedt: 'Wird gesendet …', gut: 'Gesendet', endtext: 'An Devin gesendet ✓', mindest: 500, danach: () => toast('Gesendet. Devin hat dein Training.'), fehler: () => { toast(nichtGesendet()); } });
   });
   if (laufGesendet(r)) gesendet();
   return knopf;
@@ -3574,7 +3675,8 @@ function timerLaeuft() {
           h('span', { class: 'leise klein', text: nu.s === 1 ? nu.u.saetze + ' Sätze · ' + nu.u.dosis : 'Satz ' + nu.s + ' von ' + nu.u.saetze + ' · ' + nu.u.dosis })),
         h('p', { class: 'tm-tipp tm-mitte', text: 'Pause laut Plan ' + mmss(u.pauseMin) + (u.pauseMin !== u.pauseMax ? ' bis ' + mmss(u.pauseMax) : '') + '. Danach geht es von selbst weiter.' }),
         h('button', { class: 'knopf haupt tm-gross', type: 'button', onclick: naechsterSatz, text: 'Bereit · weiter' }));
-    } else teile.push(h('button', { class: 'knopf haupt tm-gross', type: 'button', onclick: () => { if (gesperrt()) return; const text = spielEinheit(S.plan); laufBeenden('fertig'); spielToast(text); }, text: 'Training abschließen' }));
+    } else teile.push(KN.schieber({ klasse: 'tm-gross', name: 'Training abschließen', text: 'Zum Abschließen schieben', nochmal: 'Nochmal tippen zum Abschließen', fertigText: 'Training abgeschlossen',   // Schieben (08.12.2026, knoepfe.js): rastet rechts ein und schließt genau einmal ab; Tippen oder Enter: zwei Schritte
+      fertig: () => { if (gesperrt() || !LAUF || LAUF.phase === 'fertig') return false; const text = spielEinheit(S.plan); laufBeenden('fertig'); spielToast(text); } }));
   } else {
     // Satz läuft: die Figur zeigt die Übung, darunter die Satz-Uhr; ohne Figur (eigene Übung) der Ring wie in der Trainer-Seite
     if (TM.gym) teile.push(h('div', { class: 'tm-satzuhr' }, h('small', { text: 'Satz ' + (LAUF.satz + 1) + ' läuft' }), h('b', { class: 'zahl', id: 'tm-uhr', text: '0:00' })));
@@ -3620,10 +3722,7 @@ function timerFertig() {
   const r = LAUF.ergebnis, text = laufAlsText(r);
   if (!LAUF.endSpruch) { LAUF.endSpruch = r.st === 'abgebrochen' ? SPRUCH_KURZ : spruch(SPRUECHE_ENDE); laufSichern(); }
   const feld = h('textarea', { class: 'eingabe', readonly: true, 'aria-label': 'Text für Devin', style: 'min-height:110px;font-family:var(--f-zahl);font-size:12px', text });
-  const knopf = h('button', { class: 'knopf tm-gross', type: 'button', onclick: () => {
-    const fertig = () => { knopf.textContent = 'Kopiert'; };
-    try { navigator.clipboard.writeText(text).then(fertig, () => { feld.select(); knopf.textContent = 'Text markiert, jetzt kopieren'; }); } catch (x) { feld.select(); }
-  }, text: 'Text für WhatsApp kopieren' });
+  const knopf = h('button', { class: 'knopf tm-gross', type: 'button', onclick: () => kopieren(text, knopf, feld), text: 'Text für WhatsApp kopieren' });
   return [
     h('div', { class: 'tm-kopf' }, h('div', { class: 'marke', text: KONTAKT.marke }), h('div', { class: 'tm-gesamt', text: datumZeit(r.s) })),
     h('div', { class: 'tm-feier tm-schluss' }, h('div', { class: 'tm-haken gross', html: HAKEN }),

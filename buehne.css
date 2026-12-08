@@ -559,3 +559,26 @@ html:has(.raum), html:has(.raum) body { overflow: hidden; }
 /* KI-Hinweis unter der Erklärung (07.12.2026): Devins Stimme, mit KI erzeugt. Klein, aber immer lesbar, auch eingeklappt. Die Blase ist in jeder Farbwelt dunkel. */
 .eb-ki { display: flex; align-items: center; gap: 6px; margin: -2px 0 0; font-size: 11.5px; line-height: 1.3; font-weight: 500; color: rgba(255, 255, 255, .72); }
 .eb-ki-zeichen { flex: none; padding: 0 5px; border-radius: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; border: 1px solid currentColor; }
+
+/* Abspielen/Pause als Glasknopf über der Figur (08.12.2026): rund, leicht durchsichtig, feine Lichtkante, dezente Spiegelung. Glas nur hier über dem Bild.
+   Der dunkle Schleier im Glas hält das weiße Zeichen auf hellen und dunklen Bühnen lesbar. Welches Zeichen zu sehen ist, entscheidet aria-pressed (wahr = angehalten). */
+.steuer { align-items: center; }
+/* Der Glasknopf ist größer als die Knöpfe daneben: Er ragt oben und unten 6 px über die Reihe, die Reihe bleibt so hoch wie vorher. */
+:root:root .steuer .rund.spiel-glas { margin: -6px 0; }
+/* „Coach DK erklärt“ sitzt darum 6 px höher. Im Training liegt die Reihe 18 px höher (sport.css, .tm-geteilt .buehne .steuer): Der Knopf zieht dort mit, sonst läge er auf dem Glasknopf. */
+:root:root .buehne .erklaer-knopf { bottom: 74px; }
+:root:root .tm-geteilt .buehne .erklaer-knopf { bottom: 92px; }
+/* Der Hinweis „Wischen zum Drehen“ (nur die ersten Sekunden) rückt gleich weit mit, die Abstände bleiben wie vorher. */
+:root:root .buehne .tipp { bottom: 130px; }
+:root:root .tm-geteilt .buehne .tipp { bottom: 148px; }
+:root:root .rund.spiel-glas, :root:root .rund.spiel-glas[aria-pressed="true"] { position: relative; display: grid; place-items: center; width: 58px; min-width: 58px; height: 58px; padding: 0; overflow: hidden; color: #fff;
+  border: 1px solid rgba(255, 255, 255, .5); border-radius: 50%; -webkit-mask-box-image: none; background: linear-gradient(180deg, rgba(44, 50, 62, .46), rgba(14, 18, 26, .62));
+  -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -10px 14px -12px rgba(255, 255, 255, .3), 0 8px 20px -8px rgba(0, 0, 0, .6); transition: transform .16s ease-out, filter .16s ease-out; }
+.rund.spiel-glas::before { content: ""; position: absolute; left: 9%; right: 9%; top: 5%; height: 44%; border-radius: 50% 50% 46% 46% / 72% 72% 28% 28%; background: linear-gradient(180deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0)); pointer-events: none; }
+.rund.spiel-glas svg { position: relative; width: 24px; height: 24px; fill: currentColor; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .65)); pointer-events: none; }
+.rund.spiel-glas .sg-spiel, .rund.spiel-glas[aria-pressed="true"] .sg-pause { display: none; }
+.rund.spiel-glas[aria-pressed="true"] .sg-spiel { display: block; }
+:root:root .rund.spiel-glas:active, :root:root .rund.spiel-glas.dk-druck { transform: scale(.93); filter: brightness(1.18); }
+:root:root .rund.spiel-glas:focus-visible { outline: 2px solid #fff; outline-offset: 3px; -webkit-mask-box-image: none; }
+@media (prefers-reduced-motion: reduce) { :root:root .rund.spiel-glas { transition: none; } :root:root .rund.spiel-glas:active, :root:root .rund.spiel-glas.dk-druck { transform: none; } }
