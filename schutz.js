@@ -1,5 +1,5 @@
 // DK Coach — Schutz (Devins Entscheidungen zu den A-Lizenz-Befunden, 01.12.2026, D:\DK-Coach\arbeit-a-lizenz\ENTSCHEIDUNGEN-DEVIN-0112.md):
-//  - Tages-Check vor jedem Training (B18, B21a): Fieber, Ruhepuls, Brust/Atem/Schwindel, Blutdruck, Zucker. Rot = heute gesperrt.
+//  - Vor jedem Training (B18, B21a): seit 08.12.2026 ein Tipp „Ich bin heute fit“ statt der Ja/Nein-Fragen (Devin: „viel zu aufwendig“). Die Warnzeichen stehen als Satz dabei.
 //  - Notfallkarte in jedem Plan (B20): 112, Herzdruckmassage, Defi, „Wo hängt der Defi?“ (nur auf diesem Handy).
 //  - Erste Hilfe bei frischer Verletzung (B37): Notfall- und Arztzeichen, erste Tage, die Stelle im Plan pausiert automatisch.
 //  - Wächter Essstörung (B43): Warnwort in einer Nachricht an Devin → Kalorien und Gewicht aus, Hilfetelefon.
@@ -119,17 +119,7 @@ function checkHeute(p) {
   if (c.r === 'warte' && typeof c.bis === 'number') return c;
   return null;
 }
-// Welche Fragen: Fieber, Ruhepuls, Herz immer. Blutdruck und Zucker, wenn der Plan es weiß (tc.b / tc.z = 1), sonst mit „Hab ich nicht“; weiß der Plan „nein“ (0), fehlen sie.
-function checkFragen(p) {
-  const tc = p && p.tc && typeof p.tc === 'object' ? p.tc : null;
-  return TC.fragen.map((f) => {
-    if (!f.nur) return { f, ohne: false };
-    const flag = f.nur === 'bluthochdruck' ? (tc ? tc.b : null) : (tc ? tc.z : null);
-    if (flag === 0) return null;
-    return { f, ohne: flag !== 1 };
-  }).filter(Boolean);
-}
-// true = darf gleich starten. Sonst zeigt die App den Check (oder die Sperre) und ruft weiter() erst, wenn alles grün ist.
+// true = darf gleich starten. Sonst fragt die App einmal am Tag „Bist du heute fit?“ und ruft weiter() nach dem Tipp auf „Ich bin heute fit“.
 export function vorTraining(p, weiter, o = {}) {
   if (!p || p.id === 'beispiel') return true;   // Beispielplan (Vorschau ohne eigenen Plan): kein Check
   if (o.h) H = o.h;
@@ -141,29 +131,35 @@ export function vorTraining(p, weiter, o = {}) {
   checkZeigen(p, weiter, o);
   return false;
 }
+// Ein Tipp statt Fragen (Devin 08.12.2026: „Ich bin heute fit“ auswählen; die Ja/Nein-Fragen „komplett weg“, „viel zu aufwendig“).
+// Die Warnzeichen stehen als ein Satz dabei. Weiß der Plan von Bluthochdruck oder Insulin (tc.b / tc.z = 1), steht je eine Zeile mehr da. Nichts wird abgefragt, nichts gesperrt.
+// Die alten Fragen bleiben in den Daten (TC.fragen): Ein Check von heute, der vor dieser Fassung rot war, sperrt heute noch.
 function checkZeigen(p, weiter, o) {
-  const liste = checkFragen(p), antwort = {};
-  const fertig = H('button', { class: 'knopf haupt', type: 'button', disabled: true, text: 'Weiter' });
-  const zeile = ({ f, ohne }) => {
-    const knoepfe = H('div', { class: 'sz-wahl', role: 'group', 'aria-label': f.text });
-    const wahl = (wert, text) => H('button', { class: 'sz-wahl-knopf', type: 'button', 'aria-pressed': 'false', 'data-w': wert, onclick: () => {
-      antwort[f.id] = wert;
-      knoepfe.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-w') === wert)));
-      fertig.disabled = liste.some((x) => !antwort[x.f.id]);
-    }, text });
-    knoepfe.append(wahl('ja', 'Ja'), wahl('nein', 'Nein'));
-    if (ohne) knoepfe.append(wahl('nicht', 'Hab ich nicht'));
-    return H('div', { class: 'sz-frage' }, H('p', { text: f.text }), f.hilfe && ohne ? H('p', { class: 'leise klein', text: f.hilfe }) : (f.hilfe && f.id === 'ruhepuls' ? H('p', { class: 'leise klein', text: f.hilfe }) : null), knoepfe);
-  };
-  fertig.addEventListener('click', () => {
-    const rot = liste.filter(({ f }) => antwort[f.id] === 'ja').map(({ f }) => f);
-    const nurZucker = rot.length > 0 && rot.every((f) => f.neu_nach_min);
-    if (!rot.length) { schreib(K_CHECK, { d: heuteText(), p: planId(p), r: 'gruen' }); schichtZu(); if (o.toast) o.toast(TC.gruen); weiter(); return; }
-    if (nurZucker) { const c = { d: heuteText(), p: planId(p), r: 'warte', bis: Date.now() + rot[0].neu_nach_min * 60000, w: rot.map((f) => f.id) }; schreib(K_CHECK, c); warten(p, c, o); return; }
-    const c = { d: heuteText(), p: planId(p), r: 'rot', w: rot.map((f) => f.id) };
-    schreib(K_CHECK, c); gesperrt(p, c, o);
+  const tc = p && p.tc && typeof p.tc === 'object' ? p.tc : {};
+  const fit = H('button', { class: 'knopf haupt', type: 'button', text: 'Ich bin heute fit' });
+  const nicht = H('button', { class: 'knopf', type: 'button', text: 'Heute nicht fit' });
+  let los = false;
+  fit.addEventListener('click', () => {
+    if (los) return;   // Doppel-Tipp startet nur einmal
+    los = true;
+    schreib(K_CHECK, { d: heuteText(), p: planId(p), r: 'gruen' }); schichtZu(); if (o.toast) o.toast(TC.gruen); weiter();
   });
-  schicht(TC.titel, 'Dauert 20 Sekunden. Ehrlich antworten schützt dich.', [...liste.map(zeile), fertig]);
+  nicht.addEventListener('click', () => nichtFit(o));
+  schicht('Bist du heute fit?', null, [
+    H('p', { text: 'Fit heißt: kein Fieber, kein Druck auf der Brust, keine Atemnot, kein Schwindel.' }),
+    tc.b === 1 ? H('p', { class: 'leise klein', text: 'Du hast Bluthochdruck: Trainiere nur, wenn dein Blutdruck heute in Ruhe unter 160/90 liegt.' }) : null,
+    tc.z === 1 ? H('p', { class: 'leise klein', text: 'Du nimmst Insulin oder Zucker-Tabletten: Miss vorher deinen Zucker. Unter 90 mg/dl erst 15 g schnellen Zucker nehmen.' }) : null,
+    fit, nicht
+  ]);
+}
+function nichtFit(o) {
+  schicht('Heute lieber Pause', null, [
+    H('div', { class: 'meldung' },
+      H('p', { text: 'Kein Problem. Mit Fieber oder einem Infekt erst wieder gesund werden, dann locker einsteigen.' }),
+      H('p', { text: 'Brustdruck, Atemnot oder Schwindel, die stark sind oder in Ruhe nicht weggehen: sofort 112.' })),
+    H('a', { class: 'knopf', href: 'tel:112', text: 'Notruf 112' }),
+    o.frage ? H('button', { class: 'knopf', type: 'button', onclick: () => { schichtZu(); o.frage('Ich bin heute nicht fit: '); }, text: 'Devin Bescheid sagen' }) : null
+  ]);
 }
 function rotTexte(c) { return (c.w || []).map((id) => (TC.fragen.find((f) => f.id === id) || {}).rot).filter(Boolean); }
 function gesperrt(p, c, o) {
