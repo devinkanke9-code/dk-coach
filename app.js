@@ -1063,7 +1063,7 @@ function startseite() {
         h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Optional' }), h('h2', { id: 'rg-gym', text: 'Dein Gym mit Meerblick. In 3D.' }),
           h('p', { class: 'leise', text: 'Geh von Gerät zu Gerät. Jede geschaffte Station bringt Punkte, die Punkte ergeben deinen Rang. Dein Plan funktioniert genauso ohne das Gym. Das 3D lädt erst, wenn du es öffnest.' }),
           h('div', { class: 'rg-aktionen' }, h('button', { class: 'knopf zweit', type: 'button', onclick: gymZeigen, text: 'Ins Gym' }))),
-        h('figure', { class: 'rg-gym-bild' }, startBild('gym', 'Das DK-Gym in 3D: Weg mit Stationen, die Figur und die Tür zum PR-Raum', 1000, 845)))
+        h('figure', { class: 'rg-gym-bild' }, startBild('gym', 'Das DK-Gym in 3D: der Weg mit den Stationen, deine Figur und das Ziel am Ende', 1000, 845)))
     ]),
     h('p', { class: 'rg-interesse' }, interesseKnopf('text klein')),
     h('footer', { class: 'st-fuss' }, h('span', { text: KONTAKT.marke }), rechtlichesLinks()),

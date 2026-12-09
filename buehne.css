@@ -511,14 +511,15 @@ html:has(.raum), html:has(.raum) body { overflow: hidden; }
 .raum.an-station .raum-hilfe, .raum.faehrt .raum-hilfe { display: none; }
 @media (pointer: coarse), (hover: none) { .raum-hilfe { right: 8px; top: calc(178px + env(safe-area-inset-top, 0px)); } }
 .raum-intro { position: absolute; z-index: 30; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(8, 8, 10, .55); }
-.raum-intro-karte { width: min(420px, 100%); max-height: calc(100% - 32px); overflow: auto; padding: 22px 20px 18px; border-radius: 24px; background: #FBFAF7; color: #1C1C1E; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
-.raum-intro-karte h2 { margin: 0 0 12px; font-size: 22px; color: #1C1C1E; }
-.raum-intro-karte p { color: #1C1C1E; }
+/* Rest-Fehler 09.12.2026: Farben der Welt wie die Karte an der Station (vorher immer weiß, in DK Dunkel eine grelle Fläche mitten im dunklen Gym) */
+.raum-intro-karte { width: min(420px, 100%); max-height: calc(100% - 32px); overflow: auto; padding: 22px 20px 18px; border-radius: 24px; background: var(--glas-dicht, #FBFAF7); color: var(--text, #1C1C1E); border: 1px solid var(--glas-rand, transparent); box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+.raum-intro-karte h2 { margin: 0 0 12px; font-size: 22px; color: var(--text, #1C1C1E); }
+.raum-intro-karte p { color: var(--text, #1C1C1E); }
 .raum-intro-zeile { display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; align-items: center; padding: 8px 0; }
 .raum-intro-zeile i { grid-row: span 2; font-style: normal; font-size: 28px; text-align: center; }
 .raum-intro-zeile p { margin: 0; font-weight: 800; font-size: 16px; }
-.raum-intro-zeile small { color: #48484D; font-size: 14px; line-height: 1.3; }
-.raum-intro-los { width: 100%; min-height: 56px; margin-top: 14px; border: 0; border-radius: 16px; cursor: pointer; font: inherit; font-size: 17px; font-weight: 800; color: #fff; background: #1C1C1E; }
+.raum-intro-zeile small { color: var(--text2, #48484D); font-size: 14px; line-height: 1.3; }
+.raum-intro-los { width: 100%; min-height: 56px; margin-top: 14px; border: 0; border-radius: 16px; cursor: pointer; font: inherit; font-size: 17px; font-weight: 800; color: var(--auf-voll, #fff); background: var(--knopf-voll, #1C1C1E); }
 
 /* Status (18.11.2026): eigener Charakter mit seinen Zahlen und die Wahl, wer im Gym trainiert (status.js) */
 .st-zahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

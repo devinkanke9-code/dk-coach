@@ -8,12 +8,15 @@
 .s3-ersatz { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
 .s3-buehne:not(.k0):not(.bereit) .s3-ersatz { opacity: 1; }   /* Bild der Halle nur, solange das 3D fehlt und das Logo-Kapitel vorbei ist */
 /* Erster Bildschirm: flaches DK-Logo (gleiche Form wie das 3D-Logo), bis das 3D-Logo steht oder wenn kein 3D geladen wird */
-.s3-logo2d { position: absolute; left: var(--s3-logo-x, 50%); top: var(--s3-logo-y, 32%); width: var(--s3-logo-b, 60vw); height: auto; transform: translate(-50%, -50%); fill: var(--text); opacity: 0; pointer-events: none; transition: opacity .5s ease;
-  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--akzent) 55%, transparent)); }
-.s3-buehne.k0:not(.bereit) .s3-logo2d { opacity: .92; }
+.s3-logo2d { position: absolute; left: var(--s3-logo-x, 50%); top: var(--s3-logo-y, 32%); width: calc(var(--s3-logo-b, 60vw) * 1.05); height: auto; transform: translate(-50%, -50%); fill: url(#s3-logo-gold); opacity: 0; pointer-events: none; transition: opacity .5s ease;
+  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--logo-glut, var(--akzent)) 70%, transparent)) drop-shadow(0 0 70px color-mix(in srgb, var(--logo-glut, var(--akzent)) 40%, transparent)); }
+/* Rest-Fehler 09.12.2026: Gold und Glut wie das 3D-Logo, 5 % größer (das 3D-Logo hat Tiefe und Fase), deckend: so blendet es weich ins 3D-Logo über statt zu springen */
+.s3-buehne.k0:not(.bereit) .s3-logo2d { opacity: 1; }
 .s3-schleier { position: absolute; inset: auto 0 0 0; height: 58%; pointer-events: none; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--seite) 70%, transparent) 70%, color-mix(in srgb, var(--seite) 88%, transparent)); }
 .s3-lade { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: color-mix(in srgb, var(--seite) 70%, transparent); color: var(--text2); }
 .s3-lade:empty { display: none; }
+.s3-lade { animation: s3-lade-spaet .4s ease 1.2s both; }   /* erst nach 1,2 s: meist steht das 3D-Logo vorher, dann bleibt das Bild ruhig */
+@keyframes s3-lade-spaet { from { opacity: 0; } to { opacity: 1; } }
 
 /* Kapitel: so hoch wie der Bildschirm, die Karte unten im Daumenbereich */
 .s3-liste { position: relative; z-index: 1; margin-top: -100vh; margin-top: -100svh; pointer-events: none; }
@@ -87,13 +90,14 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .s3-buehne canvas, .s3-ersatz, .s3-pfeil { transition: none; }
+  .s3-lade { animation: none; }
 }
 
 /* Die Schnell-Leiste der Startseite (unten fest) verdeckt sonst die Karten: aus, solange der 3D-Teil zu sehen ist. Die Karten haben eigene Knöpfe */
 /* Schnell-Leiste der App: weg nur bei Karten mit eigenem Analyse-Knopf; das Polster hängt nur daran, ob die App die Leiste noch zeigt (nicht am Ausblenden hier), damit die Karten nicht springen */
 .s3-eigenknopf .rg-schnell { display: none !important; }
 html:has(.rg-schnell:not([hidden])) .s3-kapitel { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
-.s3-buehne.hell .s3-logo2d { fill: var(--seite); filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 30%, transparent)) drop-shadow(0 0 22px color-mix(in srgb, var(--akzent) 60%, transparent)); }
+.s3-buehne.hell .s3-logo2d { fill: #ECEDEF; filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 30%, transparent)) drop-shadow(0 0 22px color-mix(in srgb, var(--logo-glut, var(--akzent)) 65%, transparent)) drop-shadow(0 0 70px color-mix(in srgb, var(--logo-glut, var(--akzent)) 55%, transparent)); }   /* Rest-Fehler 09.12.: hellgrau mit kräftiger blauer Glut wie das 3D-Logo */
 /* Unten rechts sitzt Devins Menü im Viertelkreis (nav.mn, 58 px, z-index 19 über den Tafeln): Karten am Handy enden darüber */
 @media (max-width: 899px) { html:has(nav.mn:not([hidden])) .s3-kapitel { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); } }
 /* QA 09.12.2026: Ist unten die Leiste „Analyse starten“ da, sitzt der Menü-Knopf 80 px höher (menue.css). Karten ohne eigenen Analyse-Knopf enden dann über dem Knopf (vorher lag er auf der Ecke der Karte, z. B. auf dem Chip „Impressum“) */

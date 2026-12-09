@@ -153,7 +153,12 @@ export function einstieg(halter, o = {}) {
   const lade = el('p', { class: 's3-lade', role: 'status' });
   const logo2d = (() => { const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
     s.setAttribute('viewBox', '-6 -6 ' + Math.round(LOGO_B * 100) + ' 112'); s.setAttribute('class', 's3-logo2d'); s.setAttribute('aria-hidden', 'true');
-    p.setAttribute('d', LOGO_PFAD); p.setAttribute('fill-rule', 'evenodd'); s.append(p); return s; })();
+    p.setAttribute('d', LOGO_PFAD); p.setAttribute('fill-rule', 'evenodd');
+    // Rest-Fehler 09.12.2026: in Dunkel Mattgold mit Licht von links oben wie das 3D-Logo (vorher cremeweiß, dann sprang es auf Gold)
+    const d = document.createElementNS(ns, 'defs'), g = document.createElementNS(ns, 'linearGradient');
+    g.setAttribute('id', 's3-logo-gold'); g.setAttribute('x1', '0'); g.setAttribute('y1', '0'); g.setAttribute('x2', '1'); g.setAttribute('y2', '1');
+    [['0', '#F2D898'], ['0.5', '#DDB873'], ['1', '#B98C45']].forEach(([o, c]) => { const st = document.createElementNS(ns, 'stop'); st.setAttribute('offset', o); st.setAttribute('stop-color', c); g.append(st); });
+    d.append(g); s.append(d, p); return s; })();
   const pfeilL = el('button', { class: 's3-pfeil links', type: 'button', 'aria-label': 'Vorige Tafel', hidden: true, onclick: () => tafelWahl(Z.tafel - 1) }, el('i'));
   const pfeilR = el('button', { class: 's3-pfeil rechts', type: 'button', 'aria-label': 'Nächste Tafel', hidden: true, onclick: () => tafelWahl(Z.tafel + 1) }, el('i'));
   const griff = el('div', { class: 's3-fett-griff', role: 'slider', tabindex: '0', 'aria-label': 'Trennlinie jetzt und Ziel', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '50' }, el('span'));
@@ -336,7 +341,7 @@ export function einstieg(halter, o = {}) {
   let figurLaden = null;
   function figurVorladen() {
     if (figurLaden || !W) return;
-    figurLaden = W.figurLaden(o.koerperUrl || basis + 'koerper.bin', basis).then(() => { W.guideSchritt(Z.schritt); W.fettWerte(Z.fett); wecken(); }).catch(() => { figurLaden = null; });
+    figurLaden = W.figurLaden(o.koerperUrl || basis + 'koerper.bin', basis).then(() => { W.guideSchritt(Z.schritt); W.fettWerte(Z.fett); wecken(); figurWaermen(); }).catch(() => { figurLaden = null; });
   }
   async function laden() {
     if (Z.aus) return;
@@ -371,6 +376,28 @@ export function einstieg(halter, o = {}) {
     W.markenSetzen = (punkte) => { punkte.forEach((p, i) => { const m = markenEl[i]; m.classList.toggle('sichtbar', !!p); if (p) m.style.transform = 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px)'; }); };
     pfeilL.hidden = pfeilR.hidden = Z.kapitel !== 1;
     wecken();
+    vorwaermenPlanen();
+  }
+  /* ---------- Vorwärmen (Rest-Fehler 09.12.2026) ---------- */
+  // Solange das Logo steht: einmal unsichtbar vorzeichnen, dann die Figur laden (rund 0,9 MB, im Sparmodus erst später wie bisher) und auch sie vorzeichnen.
+  // Sonst hängen der erste Drohnenflug (rund 0,6 s) und das Kapitel „Guide“ (rund 1,4 s).
+  const leerlauf = (f, ms) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: ms }) : setTimeout(f, 200));
+  let figurWarm = false, figurBilder = null;
+  function figurWaermen(n = 0) {   // Schritt für Schritt, nur wenn kein Flug läuft (sonst alle 0,3 s neu versuchen, höchstens rund 9 s)
+    if (figurWarm || Z.aus || !W) return;
+    leerlauf(() => {
+      if (figurWarm || Z.aus) return;
+      if (!W.ruhig()) { if (n < 30) setTimeout(() => figurWaermen(n + 1), 300); return; }
+      if (!figurBilder) figurBilder = W.figurBilder();
+      if (figurBilder.length) W.bildHoch(figurBilder.shift());
+      else if (W.vorwaermen('figur')) { figurWarm = true; return; }
+      setTimeout(() => figurWaermen(n), 60);
+    }, 500);
+  }
+  function vorwaermenPlanen() {   // die Halle sofort (rund 65 ms, gleich nach dem Bau), die Figur im nächsten Leerlauf
+    if (Z.aus || !W) return;
+    W.vorwaermen('halle');
+    if (!sparen) leerlauf(() => { if (!Z.aus && Z.kapitel <= 0) figurVorladen(); }, 1000);
   }
   const kartenHoehe = () => { const k = kapitel[Math.max(0, Z.kapitel)]; const karte = k && k.querySelector('.s3-karte'); return karte && window.innerWidth < 900 ? karte.offsetHeight + (parseFloat(getComputedStyle(k).paddingBottom) || 18) : 0; };   // mit Rand unten (Platz für das Menü)
   if (sparen) {
@@ -918,6 +945,36 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   const welt3d = {
     zeichne: zeichneGemessen, schritt, groesse, kameraZu, kapitel, tafelnZiel, figurLaden, guideSchritt, fettWerte,
     logoZeigen(an) { if (L) logoZiel = an ? 1 : 0; },
+    // Rest-Fehler 09.12.2026: einmal unsichtbar vorzeichnen (Bilder auf die Grafikkarte, Schattierer, Daten der Figur), solange nichts fliegt.
+    // Danach zeichnet zeichne() im selben Schritt wieder das echte Bild darüber, man sieht davon nichts. Sonst kostet das erste Bild den Drohnenflug (rund 0,6 s) und das Kapitel „Guide“ (rund 1,4 s).
+    ruhig: () => !flug,
+    // die großen Bilder der Figur (Haut 2048 px) einzeln auf die Grafikkarte, je eins pro Leerlauf: sonst ein Hänger von fast 2 s auf einmal
+    figurBilder() {
+      const s = new Set(); if (!F.figur) return [];
+      F.figur.gruppe.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap']) if (m[k] && m[k].isTexture) s.add(m[k]); });
+      return [...s];
+    },
+    bildHoch(t) { try { renderer.initTexture(t); } catch (e) { /* dann beim ersten Bild */ } },
+    vorwaermen(was) {
+      if (flug || (was === 'figur' && !F.figur)) return false;
+      const pos = kamera.position.clone(), bl = blick.clone(), name = kapitelName, sicht = [tafelGruppe.visible, huelle.visible, F.figur ? F.figur.gruppe.visible : false];
+      const ziele = was === 'figur' ? [['guide', KAMERA.guide]] : [['drohne', KAMERA.drohne], ['studio', KAMERA.studio]];   // nicht „gym“: dort setzt zeichneHalle die Marken auf der Seite
+      renderer.toneMappingExposure = hallenBelichtung;
+      for (const [k, z] of ziele) {
+        if (was === 'figur') kapitel(k); else kapitelName = k;
+        kamera.position.copy(VA(z.pos)); blick.copy(VA(z.ziel)); kamera.lookAt(blick);
+        tafelGruppe.visible = huelle.visible = k === 'drohne' || k === 'studio';
+        if (F.figur) F.figur.gruppe.visible = F.schatten.visible = !tafelGruppe.visible;
+        oben.visible = kamera.position.y < H.hoehe - 0.3;
+        zeichneHalle();
+      }
+      if (was === 'figur') kapitel(name); else kapitelName = name;
+      kamera.position.copy(pos); blick.copy(bl); kamera.lookAt(blick);
+      tafelGruppe.visible = sicht[0]; huelle.visible = sicht[1]; if (F.figur) F.figur.gruppe.visible = F.schatten.visible = sicht[2];
+      oben.visible = kamera.position.y < H.hoehe - 0.3;
+      zeichne();
+      return true;
+    },
     entsorgen() { if (L) L.weg(); renderer.dispose(); szene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m.map) m.map.dispose(); if (m.envMap) m.envMap.dispose(); m.dispose(); }); } }); },
     // für Prüfungen
     info: () => ({ kamera: kamera.position.toArray().map((v) => +v.toFixed(2)), blick: blick.toArray().map((v) => +v.toFixed(2)), kapitel: kapitelName, flug: !!flug, figur: !!F.figur, form: F.formBereit, aufrufe: renderer.info.render.calls, dreiecke: renderer.info.render.triangles, pr: renderer.getPixelRatio() })
