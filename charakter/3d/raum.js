@@ -645,10 +645,48 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const gm = a.geraete;
   gm.mRahmen.color.set(P.rahmen); gm.mPolster.color.set(P.polster); gm.mGummi.color.set(P.gummi);
   if (P.metall) { gm.mMetall.color.set(P.metall); gm.mKabel.color.set(P.metall); }
+  // Gym-Grafik c (09.12.2026, Auftrag: „Metall, Gummi und Polster unterscheidbar“): nur der Glanz der gemeinsamen Geräte-Stoffe, keine Form, keine Farbe, kein Platz. Leder mit weichem Schimmer,
+  // Gummi ganz matt, Rahmen als glänzender Pulverlack, Chrom klarer. Gilt nur im Gym (eigene Ansicht, eigene Stoffe). Formen (Schrauben, Griffe) stehen in figur.js und bleiben.
+  gm.mPolster.roughness = 0.52; gm.mPolster.envMapIntensity = 0.75; gm.mGummi.roughness = 0.92; gm.mGummi.envMapIntensity = 0.15; gm.mScheibe.roughness = 0.72; gm.mScheibe.envMapIntensity = 0.35;
+  gm.mRahmen.roughness = 0.36; gm.mRahmen.metalness = 0.4; gm.mDK.roughness = 0.42; gm.mMetall.roughness = 0.14;
 
   const tex = (c, wdh) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wdh) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const grund = (farbe, opt) => new THREE.MeshBasicMaterial(Object.assign({ color: farbe, toneMapped: false }, opt));
   const flach = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); return m; };
+  /* Gym-Grafik b (09.12.2026, Auftrag: „schwebende Anzeige über den Stationen edel statt billig: saubere Kanten, feiner Schein, lesbar, kein Flackern“): ein Stil für alle schwebenden Schilder
+     (Station, Spiegel, Waage, PR-Tür, Ziel): dunkles Glas mit feinem Verlauf, haarfeine Kante in den Farben der Welt, zarter Schein ringsum, Plakette mit Fassung und Glanz. Alles in dieselbe Leinwand gemalt:
+     ein Sprite wie bisher (verblasst als Ganzes, die Prüfseite liest material.map). Leinwand 768 Punkte breit: die Pille ist so fein wie vorher (708 Punkte), der Rand ringsum trägt den Schein,
+     der Grafikspeicher bleibt wie vorher (die Schilder sind erst ab gut 4 m Abstand zu sehen, feiner bringt nichts). Die Pille ist auf dem Bildschirm genau so groß wie vorher (pilleMass). Keine neuen Wörter, gleiche Schrift. */
+  const pilleRand = (B) => [Math.round(B * 0.039), Math.round(B * 0.0264)];   // Rand links/rechts und oben/unten für den Schein
+  const pilleMass = (altB, altH, altPB, altPH, B) => { const [rl, ro] = pilleRand(B), pb = B - 2 * rl, ph = pb * altPH / altPB, H = Math.round(ph + 2 * ro); return { B, H, k: ph / altPH, sx: (altPB / altB) / (pb / B), sy: (altPH / altH) / (ph / H) }; };
+  const PILLE = pilleMass(720, 180, 708, 152, 768);   // Station, Spiegel, Waage, PR-Tür: 768 × 192, Pille 708 × 152
+  const kreisPfad = (x, cx, cy, r) => { x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); };
+  function pilleMalen(x, B, H, { altPH = 152, symbol = null, symbolSchrift = '600 68px', zeilen = [], schrift = '600 50px', zeilenAbst = 56, textFarbe = P.schild.text, a = P.schild.a, b = P.schild.b }) {
+    const [l, o] = pilleRand(B), w = B - 2 * l, h = H - 2 * o, r = h / 2, k = h / altPH, px = (s) => s.replace(/(\d+)px/, (_, n) => Math.round(n * k) + 'px ') + SCHRIFT;
+    x.clearRect(0, 0, B, H);
+    x.save(); x.shadowColor = hexRgba(a, 0.5); x.shadowBlur = 18 * k; x.fillStyle = P.schild.grund; runde(x, l, o, w, h, r); x.fill(); x.restore();   // Schein ringsum (nur außen sichtbar)
+    x.fillStyle = P.schild.grund; runde(x, l, o, w, h, r); x.fill();
+    const glas = x.createLinearGradient(0, o, 0, o + h); glas.addColorStop(0, 'rgba(255,255,255,0.11)'); glas.addColorStop(0.42, 'rgba(255,255,255,0.025)'); glas.addColorStop(1, 'rgba(0,0,0,0.14)');
+    x.fillStyle = glas; runde(x, l, o, w, h, r); x.fill();
+    const kante = x.createLinearGradient(l, 0, l + w, 0); kante.addColorStop(0, hexRgba(a, 0.95)); kante.addColorStop(0.55, hexRgba(b, 0.45)); kante.addColorStop(1, hexRgba(a, 0.8));
+    x.strokeStyle = kante; x.lineWidth = 1.9 * k; runde(x, l + 0.95 * k, o + 0.95 * k, w - 1.9 * k, h - 1.9 * k, r - 0.95 * k); x.stroke();   // haarfeine Kante
+    const glanz = x.createLinearGradient(0, o, 0, o + h * 0.5); glanz.addColorStop(0, 'rgba(255,255,255,0.22)'); glanz.addColorStop(1, 'rgba(255,255,255,0)');
+    x.strokeStyle = glanz; x.lineWidth = 1.2 * k; runde(x, l + 4.5 * k, o + 4.5 * k, w - 9 * k, h - 9 * k, r - 4.5 * k); x.stroke();   // Lichtkante innen oben
+    let tx = B / 2, mitte = true;
+    if (symbol != null) {   // Plakette: Fassung, Verlauf in den Farben der Welt, Glanz oben links, feine Innenlinie
+      const cx = l + 84 * k, cy = o + h / 2, mr = 60 * k;
+      x.fillStyle = hexRgba(a, 0.22); kreisPfad(x, cx, cy, mr + 5 * k); x.fill();
+      const mg = x.createLinearGradient(cx - mr, cy - mr, cx + mr, cy + mr); mg.addColorStop(0, a); mg.addColorStop(1, b); x.fillStyle = mg; kreisPfad(x, cx, cy, mr); x.fill();
+      const gg = x.createRadialGradient(cx - mr * 0.38, cy - mr * 0.48, 1, cx - mr * 0.2, cy - mr * 0.3, mr * 0.95); gg.addColorStop(0, 'rgba(255,255,255,0.5)'); gg.addColorStop(0.55, 'rgba(255,255,255,0)'); x.fillStyle = gg; kreisPfad(x, cx, cy, mr); x.fill();
+      x.strokeStyle = 'rgba(255,255,255,0.32)'; x.lineWidth = 1.2 * k; kreisPfad(x, cx, cy, mr - 4 * k); x.stroke();
+      x.fillStyle = P.schild.kreis; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = px(symbolSchrift); x.fillText(symbol, cx, cy + 5 * k);
+      tx = l + 166 * k; mitte = false;
+    }
+    x.textAlign = mitte ? 'center' : 'left'; x.textBaseline = 'middle'; x.font = px(schrift); x.fillStyle = textFarbe;
+    x.save(); x.shadowColor = 'rgba(0,0,0,0.45)'; x.shadowBlur = 4.5 * k; x.shadowOffsetY = 1.1 * k;
+    zeilen.forEach((z, i) => x.fillText(z, tx, o + h / 2 + 3 * k + (i - (zeilen.length - 1) / 2) * zeilenAbst * k, mitte ? w - 45 * k : 520 * k));
+    x.restore();
+  }
   const kiste = (b, h, t) => {   // Kiste mit festen Farben je Seite: bleibt beim Stationswechsel gleich hell
     const g = new THREE.BoxGeometry(b, h, t), c = [], farbe = new THREE.Color();
     for (const x of P.seiten) { farbe.set(x); for (let i = 0; i < 4; i++) c.push(farbe.r, farbe.g, farbe.b); }
@@ -893,8 +931,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   for (const s of [-1, 1]) glasFront(s * (BREITE / 2 + TERRASSE), zAnfang, s * (BREITE / 2 + TERRASSE), zEnde, 0, 1.0, { raster: 3, dick: 0.07 });
   // Palmen (09.11.2026, Devin: „bessere Qualität von Palmen“): geringelter, gebogener Stamm, sechzehn Wedel mit Mittelrippe und Fiedern; eine Form, viele Plätze; die Farben gelten für den Tag, bei Nacht dunkelt ein Ton sie ab
   function palmenGeo() {
-    const pos = [], farbe = [], idx = [], c0 = new THREE.Color(TAGP.palme[0]), c1 = new THREE.Color(TAGP.palme[1]), stamm = new THREE.Color(TAGP.holz[1]).multiplyScalar(0.7), ring = new THREE.Color(TAGP.holz[1]).multiplyScalar(0.45);
-    const punkt = (x, y, z, c) => { pos.push(x, y, z); farbe.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+    const pos = [], farbe = [], wind = [], idx = [], c0 = new THREE.Color(TAGP.palme[0]), c1 = new THREE.Color(TAGP.palme[1]), stamm = new THREE.Color(TAGP.holz[1]).multiplyScalar(0.7), ring = new THREE.Color(TAGP.holz[1]).multiplyScalar(0.45);
+    const punkt = (x, y, z, c, w = 0) => { pos.push(x, y, z); farbe.push(c.r, c.g, c.b); wind.push(w); return pos.length / 3 - 1; };   // w: Gewicht für den Wind (Gym-Grafik 09.12.)
     const HS = 4.6, RINGE = 10, SEITEN = 8, biege = (u) => 0.6 * u * u;
     for (let i = 0; i <= RINGE; i++) { const u = i / RINGE, r = 0.19 - 0.075 * u + (i % 2 ? 0.012 : 0); for (let j = 0; j < SEITEN; j++) { const w = j / SEITEN * Math.PI * 2; punkt(biege(u) + Math.cos(w) * r, u * HS, Math.sin(w) * r, i % 2 ? stamm : ring); } }
     for (let i = 0; i < RINGE; i++) for (let j = 0; j < SEITEN; j++) { const p = i * SEITEN + j, q = i * SEITEN + (j + 1) % SEITEN; idx.push(p, q, p + SEITEN, q, q + SEITEN, p + SEITEN); }
@@ -906,7 +944,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       let vorher = -1;
       for (let s = 0; s <= SEG; s++) {   // Mittelrippe als schmaler Streifen
         const t = s / SEG, br = 0.035 * (1 - t * 0.6), c = c0.clone().lerp(c1, t * 0.7), px = R[s][0], py = R[s][1], pz = R[s][2];
-        const l = punkt(px - sa * br, py, pz - sb * br, c); punkt(px + sa * br, py, pz + sb * br, c);
+        const l = punkt(px - sa * br, py, pz - sb * br, c, t); punkt(px + sa * br, py, pz + sb * br, c, t);
         if (vorher >= 0) idx.push(vorher, vorher + 1, l, vorher + 1, l + 1, l);
         vorher = l;
       }
@@ -914,19 +952,50 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         const t = s / SEG, len = 1.05 * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.08)) * (1 - 0.3 * t) + 0.12, c = c0.clone().lerp(c1, t), a = R[s], b = R[s + 1];
         for (const seite of [-1, 1]) {
           const tx = (a[0] + b[0]) / 2 + sa * seite * len + cx * len * 0.22, ty = (a[1] + b[1]) / 2 - len * 0.7, tz = (a[2] + b[2]) / 2 + sb * seite * len + cz * len * 0.22;
-          const i0 = punkt(a[0], a[1], a[2], c), i1 = punkt(b[0], b[1], b[2], c), i2 = punkt(tx, ty, tz, c1.clone().lerp(c0, 0.15 + 0.2 * (1 - t)));
+          const i0 = punkt(a[0], a[1], a[2], c, t), i1 = punkt(b[0], b[1], b[2], c, (s + 1) / SEG), i2 = punkt(tx, ty, tz, c1.clone().lerp(c0, 0.15 + 0.2 * (1 - t)), Math.min(1.25, t + 0.25));   // Fiederspitzen flattern etwas mehr
           idx.push(i0, i1, i2);
         }
       }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3)); g.setIndex(idx); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3)); g.setAttribute('windB', new THREE.Float32BufferAttribute(wind, 1)); g.setIndex(idx); return g;
   }
+  /* Gym-Grafik a (09.12.2026, Auftrag: „Palmen und Pflanzen mit leichter Windbewegung“): Wind im Vertex-Shader, keine neuen Zeichenaufrufe (Instancing bleibt), kein Rechnen je Bild auf dem Prozessor.
+     Der Stamm schwingt kaum (oben rund 4 cm), die Wedel wippen (Spitzen rund 8 cm), jede Pflanze in eigener Phase (aus ihrem Platz in der Halle, die Halle bewegt sich um die Figur, darum windRaum).
+     Drinnen (Zimmerpalmen, Kübelpflanzen, Agaven) nur ein Hauch. Bei „Bewegung reduzieren“ ist windStark 0: genau die alte Form, nichts bewegt sich. */
+  const windU = { zeit: { value: 0 }, stark: { value: STILL ? 0 : 1 }, innen: { value: BREITE / 2 }, raum: { value: new THREE.Matrix4() } };
+  const windAn = (mat, art) => {
+    const bewegung = art === 'palme'
+      ? `float wH = clamp(position.y / 4.6, 0.0, 1.0), wB = windB * windB;
+        float wStamm = wH * wH * 0.04 * (sin(wT * 0.8 + wPh) + 0.35 * sin(wT * 1.9 + wPh * 1.7));
+        float wWedel = wB * 0.08 * sin(wT * 2.1 + wPh * 2.0 + dot(position.xz, vec2(1.3, 1.1)));
+        transformed += wR * (wStamm + wB * 0.03) * wBoe * wSt; transformed.y += wWedel * wBoe * wSt;`
+      : art === 'segel' ? `transformed.z += position.z * 0.22 * sin(wT * 1.3 + wPh * 3.0) * wSt;`   // Segel: der Bauch atmet mit dem Wind (Gym-Grafik d)
+      : `float wB = uv.y * uv.y, wBl = wB * 0.03 * sin(wT * 1.5 + wPh * 2.0 + dot(position.xz, vec2(2.1, 1.7)));
+        transformed += wR * wBl * wSt; transformed.y += 0.4 * wBl * wSt;`;
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.windZeit = windU.zeit; sh.uniforms.windStark = windU.stark; sh.uniforms.windInnen = windU.innen; sh.uniforms.windRaum = windU.raum;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float windZeit, windStark, windInnen;\nuniform mat4 windRaum;' + (art === 'palme' ? '\nattribute float windB;' : ''))
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          #ifdef USE_INSTANCING
+            mat4 wL = windRaum * modelMatrix * instanceMatrix;
+          #else
+            mat4 wL = windRaum * modelMatrix;
+          #endif
+          vec2 wO = wL[3].xz; float wSk = max(length(wL[0].xyz), 1e-4), wPh = wO.x * 0.37 + wO.y * 0.29, wT = windZeit;
+          float wSt = windStark * (abs(wO.x) < windInnen ? ${art === 'palme' ? '0.6' : '1.0'} : 1.0), wBoe = 0.75 + 0.25 * sin(wT * 0.31 + wPh * 0.5);
+          vec3 wR = transpose(mat3(wL)) * vec3(0.8, 0.0, 0.6) / wSk;
+          ${bewegung}
+        }`);
+    };
+    mat.customProgramCacheKey = () => 'dk-wind-' + art;
+  };
   const palmenOrte = [];
   for (let z = zAnfang - 2, i = 0; z > zEnde + 4; z -= 11, i++) for (const s of [-1, 1]) palmenOrte.push([s * (BREITE / 2 + 4.6 + ((i * 7 + (s > 0 ? 3 : 0)) % 3) * 0.45), z - (s > 0 ? 4 : 0), 0.9 + ((i * 13 + (s > 0 ? 2 : 0)) % 5) * 0.08]);   // Stufe 2a: 4,6 m vor der Wand, die Wedel (bis rund 3,9 m weit) reichten sonst durch Wand und Glas in die Halle
   palmenOrte.push([-(BREITE / 2 + 3.5), zAnfang + 5.5, 1.1], [BREITE / 2 + 3.5, zAnfang + 5, 1.0], [-(BREITE / 2 + 2.5), zEnde - 5, 1.0], [BREITE / 2 + 2.5, zEnde - 5.5, 1.15]);
   const palmen = new THREE.InstancedMesh(palmenGeo(), grund(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), palmenOrte.length);
   palmenOrte.forEach(([x, z, sk], i) => { m4.compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(Y, i * 2.4), V(sk, sk, sk)); palmen.setMatrixAt(i, m4); });
-  palmen.instanceMatrix.needsUpdate = true; palmen.frustumCulled = false; raum.add(palmen);
+  palmen.instanceMatrix.needsUpdate = true; palmen.frustumCulled = false; raum.add(palmen); windAn(palmen.material, 'palme');
 
   /* ---------- LED: leuchtende Schienen oben, Lichtschein drumherum ---------- */
   const scheinT = tex(zeichne(32, 128, (x, b, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, b, h); }));
@@ -950,13 +1019,10 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const tuerGlas = grund(P.glas, { transparent: true, opacity: 0.3, depthWrite: false });
   const fluegelL = new THREE.Mesh(new THREE.BoxGeometry(TUER_B / 2 - 0.04, TUER_H, 0.06), tuerGlas), fluegelR = fluegelL.clone();
   fluegelL.position.set(-TUER_B / 4, TUER_H / 2, zEnde); fluegelR.position.set(TUER_B / 4, TUER_H / 2, zEnde); raum.add(fluegelL, fluegelR);
-  const tuerSchild = zeichne(640, 128, () => {}), tuerTex = tex(tuerSchild);
-  const schild = new THREE.Sprite(new THREE.SpriteMaterial({ map: tuerTex, transparent: true, depthWrite: false, toneMapped: false, fog: false })); schild.scale.set(4.2, 0.84, 1); schild.position.set(0, TUER_H + 0.5, zEnde + 0.2); schild.renderOrder = 6; raum.add(schild);
+  const TUER_P = pilleMass(640, 128, 628, 112, 768), tuerSchild = zeichne(TUER_P.B, TUER_P.H, () => {}), tuerTex = tex(tuerSchild);   // Gym-Grafik b: Stil wie die Stationsschilder
+  const schild = new THREE.Sprite(new THREE.SpriteMaterial({ map: tuerTex, transparent: true, depthWrite: false, toneMapped: false, fog: false })); schild.scale.set(4.2 * TUER_P.sx, 0.84 * TUER_P.sy, 1); schild.position.set(0, TUER_H + 0.5, zEnde + 0.2); schild.renderOrder = 6; raum.add(schild);
   function schildMalen(fertig) {
-    const x = tuerSchild.getContext('2d'); x.clearRect(0, 0, 640, 128);
-    x.fillStyle = P.schild.grund; runde(x, 6, 8, 628, 112, 56); x.fill();
-    x.fillStyle = P.schild.text; x.font = '600 54px ' + SCHRIFT; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(pr ? (pr.ausgang || 'Zurück') : fertig ? 'Raus, geschafft!' : 'Ziel', 320, 66, 590);
+    pilleMalen(tuerSchild.getContext('2d'), TUER_P.B, TUER_P.H, { altPH: 112, schrift: '600 54px', zeilen: [pr ? (pr.ausgang || 'Zurück') : fertig ? 'Raus, geschafft!' : 'Ziel'] });
     tuerTex.needsUpdate = true;
   }
   schildMalen(false);
@@ -1037,11 +1103,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const marken = grund(P.ring, { transparent: true, opacity: 0.4, depthWrite: false }), sohlen = [-0.2, 0.2].map((x) => { const t = flach(new THREE.CircleGeometry(0.17, 24), marken, x, 0.01, 0.04); t.scale.set(1, 1.9, 1); t.renderOrder = 2; return t; });   // zwei Fußmarken zum Draufstellen
     teller.renderOrder = 1; ring.renderOrder = 1; g.add(teller, ring, ...sohlen);
     const sc = zeichne(720, 180, () => {}), st = tex(sc);
-    const ssp = new THREE.Sprite(new THREE.SpriteMaterial({ map: st, transparent: true, depthWrite: false, toneMapped: false, fog: false })); ssp.scale.set(2.8, 0.7, 1); ssp.position.set(spiegel.pos.x, 2.85, spiegel.pos.z); ssp.renderOrder = 5; raum.add(ssp);
-    const x = sc.getContext('2d'), F2 = P.schild; x.fillStyle = F2.grund; runde(x, 6, 14, 708, 152, 76); x.fill();
-    const gr = x.createLinearGradient(26, 34, 146, 154); gr.addColorStop(0, F2.a); gr.addColorStop(1, F2.b); x.fillStyle = gr; x.beginPath(); x.arc(90, 90, 60, 0, 7); x.fill();
-    x.fillStyle = F2.kreis; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 60px ' + SCHRIFT; x.fillText('P', 90, 96);
-    x.textAlign = 'left'; x.font = '600 52px ' + SCHRIFT; x.fillStyle = F2.text; x.fillText('Posen am Spiegel', 172, 93, 520); st.needsUpdate = true;
+    const ssp = new THREE.Sprite(new THREE.SpriteMaterial({ map: st, transparent: true, depthWrite: false, toneMapped: false, fog: false })); ssp.scale.set(2.8 * PILLE.sx, 0.7 * PILLE.sy, 1); ssp.position.set(spiegel.pos.x, 2.85, spiegel.pos.z); ssp.renderOrder = 5; raum.add(ssp);
+    pilleMalen(sc.getContext('2d'), PILLE.B, PILLE.H, { symbol: 'P', symbolSchrift: '800 60px', schrift: '600 52px', zeilen: ['Posen am Spiegel'] }); st.needsUpdate = true;   // Gym-Grafik b
     spiegel.schild = ssp;
   }
   spiegelEnde = () => spiegelF.entsorgen();
@@ -1093,20 +1156,15 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const schattenT = tex(zeichne(256, 256, (x, b) => { const g = x.createRadialGradient(b / 2, b / 2, 10, b / 2, b / 2, b / 2); const f = P.schatten; g.addColorStop(0, 'rgba(' + f + ',.46)'); g.addColorStop(0.7, 'rgba(' + f + ',.16)'); g.addColorStop(1, 'rgba(' + f + ',0)'); x.fillStyle = g; x.fillRect(0, 0, b, b); }));
   const platte = new THREE.CircleGeometry(STATION_R, 64), ringGeo = new THREE.RingGeometry(STATION_R - 0.08, STATION_R, 96);
   function namensSchild(s) {
-    const c = zeichne(720, 180, () => {}), t = tex(c);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false })); sp.scale.set(spieler ? 2.8 : 3.6, spieler ? 0.7 : 0.9, 1); sp.renderOrder = 5;
+    const c = zeichne(PILLE.B, PILLE.H, () => {}), t = tex(c);   // Gym-Grafik b: feinere Leinwand, gleiche Größe auf dem Bildschirm
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false })); sp.scale.set((spieler ? 2.8 : 3.6) * PILLE.sx, (spieler ? 0.7 : 0.9) * PILLE.sy, 1); sp.renderOrder = 5;
     s.schildMalen = () => {
-      const x = c.getContext('2d'), F2 = P.schild; x.clearRect(0, 0, 720, 180);
-      x.fillStyle = F2.grund; runde(x, 6, 14, 708, 152, 76); x.fill();
-      const g = x.createLinearGradient(26, 34, 146, 154); g.addColorStop(0, F2.a); g.addColorStop(1, F2.b); x.fillStyle = g; x.beginPath(); x.arc(90, 90, 60, 0, 7); x.fill();
-      x.fillStyle = F2.kreis; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 68px ' + SCHRIFT;
-      if (pr) x.font = '700 50px ' + SCHRIFT;
-      x.fillText(pr ? 'PR' : s.fertig ? '✓' : String(s.i + 1), 90, 95);
-      x.textAlign = 'left'; x.font = '600 50px ' + SCHRIFT; x.fillStyle = s.fertig ? F2.text2 : F2.text;
+      const x = c.getContext('2d'), F2 = P.schild;
+      x.font = '600 ' + Math.round(50 * PILLE.k) + 'px ' + SCHRIFT;   // Umbruch wie bisher (510 von 720 Punkten), auf die feinere Leinwand umgerechnet
       const zeilen = []; let z = '';
-      for (const w of s.u.name.split(' ')) { const neu = z ? z + ' ' + w : w; if (x.measureText(neu).width > 510 && z) { zeilen.push(z); z = w; } else z = neu; } zeilen.push(z);
+      for (const w of s.u.name.split(' ')) { const neu = z ? z + ' ' + w : w; if (x.measureText(neu).width > 510 * PILLE.k && z) { zeilen.push(z); z = w; } else z = neu; } zeilen.push(z);
       const zwei = pr ? [s.u.name, s.u.wert || 'Noch offen'] : zeilen.slice(0, 2); if (!pr && zeilen.length > 2) zwei[1] += ' …';
-      zwei.forEach((zeile, i) => x.fillText(zeile, 172, 93 + (i - (zwei.length - 1) / 2) * 56, 520));
+      pilleMalen(x, PILLE.B, PILLE.H, { symbol: pr ? 'PR' : s.fertig ? '✓' : String(s.i + 1), symbolSchrift: pr ? '700 50px' : '600 68px', schrift: '600 50px', zeilen: zwei, textFarbe: s.fertig ? F2.text2 : F2.text });
       t.needsUpdate = true;
     };
     s.schildMalen();
@@ -1197,12 +1255,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       x.fillStyle = '#F4F7FA'; x.font = '600 30px ' + SCHRIFT; x.fillText(st ? st.titel : 'Tipp mich an', 128, 120, 230);
       schirmT.needsUpdate = true;
     };
-    const schildC = zeichne(720, 180, () => {}), schildT = tex(schildC);
-    const wsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: schildT, transparent: true, depthWrite: false, toneMapped: false, fog: false })); wsp.scale.set(2.8, 0.7, 1); wsp.position.set(waage.pos.x, 2.85, waage.pos.z); wsp.renderOrder = 5; raum.add(wsp);
-    { const x = schildC.getContext('2d'), F2 = P.schild; x.fillStyle = F2.grund; runde(x, 6, 14, 708, 152, 76); x.fill();
-      const gr = x.createLinearGradient(26, 34, 146, 154); gr.addColorStop(0, P.waage); gr.addColorStop(1, F2.b); x.fillStyle = gr; x.beginPath(); x.arc(90, 90, 60, 0, 7); x.fill();
-      x.fillStyle = F2.kreis; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 60px ' + SCHRIFT; x.fillText('★', 90, 96);
-      x.textAlign = 'left'; x.font = '600 52px ' + SCHRIFT; x.fillStyle = F2.text; x.fillText('Dein Status', 172, 93, 520); schildT.needsUpdate = true; }
+    const schildC = zeichne(PILLE.B, PILLE.H, () => {}), schildT = tex(schildC);
+    const wsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: schildT, transparent: true, depthWrite: false, toneMapped: false, fog: false })); wsp.scale.set(2.8 * PILLE.sx, 0.7 * PILLE.sy, 1); wsp.position.set(waage.pos.x, 2.85, waage.pos.z); wsp.renderOrder = 5; raum.add(wsp);
+    pilleMalen(schildC.getContext('2d'), PILLE.B, PILLE.H, { symbol: '★', symbolSchrift: '700 60px', schrift: '600 52px', zeilen: ['Dein Status'], a: P.waage }); schildT.needsUpdate = true;   // Gym-Grafik b
     waage.schild = wsp;
     let st0 = null; try { st0 = status(); } catch (e) {}
     waageSchirmMalen(st0);
@@ -1606,12 +1661,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       dreh.add(blatt, leiste, rand); prT.fluegel.push({ dreh, sg });
     }
     prT.auf = 0; prT.glutMat = glut.material;
-    const schildC = zeichne(720, 180, () => {}), schildT = tex(schildC);
-    const psp = new THREE.Sprite(new THREE.SpriteMaterial({ map: schildT, transparent: true, depthWrite: false, toneMapped: false, fog: false })); psp.scale.set(2.8, 0.7, 1); psp.position.set(prT.pos.x - 0.2, TUER_H + 0.75, prT.pos.z); psp.renderOrder = 5; raum.add(psp);
-    { const x = schildC.getContext('2d'), F2 = P.schild; x.fillStyle = F2.grund; runde(x, 6, 14, 708, 152, 76); x.fill();
-      const gr = x.createLinearGradient(26, 34, 146, 154); gr.addColorStop(0, F2.a); gr.addColorStop(1, F2.b); x.fillStyle = gr; x.beginPath(); x.arc(90, 90, 60, 0, 7); x.fill();
-      x.fillStyle = F2.kreis; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 50px ' + SCHRIFT; x.fillText('PR', 90, 95);
-      x.textAlign = 'left'; x.font = '600 56px ' + SCHRIFT; x.fillStyle = F2.text; x.fillText('PR-Raum', 172, 93, 520); schildT.needsUpdate = true; }
+    const schildC = zeichne(PILLE.B, PILLE.H, () => {}), schildT = tex(schildC);
+    const psp = new THREE.Sprite(new THREE.SpriteMaterial({ map: schildT, transparent: true, depthWrite: false, toneMapped: false, fog: false })); psp.scale.set(2.8 * PILLE.sx, 0.7 * PILLE.sy, 1); psp.position.set(prT.pos.x - 0.2, TUER_H + 0.75, prT.pos.z); psp.renderOrder = 5; raum.add(psp);
+    pilleMalen(schildC.getContext('2d'), PILLE.B, PILLE.H, { symbol: 'PR', symbolSchrift: '700 50px', schrift: '600 56px', zeilen: ['PR-Raum'] }); schildT.needsUpdate = true;   // Gym-Grafik b
     prT.schild = psp;
   }
   if (pr && pr.titel) {   // Devin: „da siehst du deinen Rang auf jeden Fall“: große Tafel über der Tür
@@ -3277,6 +3329,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
 
   /* ---------- Live-Gym: Ausbau nach Devins Vorlage (10.11.2026): LED-Linien an Decke und Wänden statt Hängelampen, leuchtendes DK an der Rückwand, Leuchtschrift mit Lounge,
      Theke, Kübelpflanzen, Kurzhantel-Ablage, großes DK im Boden. Alles eigene Formen, keine fremden Marken; Sprüche sind allgemeine Sätze ---------- */
+  let wolken = null, voegel = null;   // Gym-Grafik d: Wolken und Möwen draußen (nur Live-Gym), Tag und Nacht färben sie
   if (LIVE) {
     lampeGlow.visible = false;   // Stufe 2a: Bei 9 m Decke hängen die Lampen wieder sichtbar (Schnur, Schirm, Birne); der Lichtschein um die Birne bleibt aus
     // Lichtkegel von der Decke (19.11.2026, Devin: „beim Handy sehe ich keine Lichter, die von oben runter leuchten, wenn du in den Nachtmodus bist“): Ohne Hängelampen kam das Licht
@@ -3369,7 +3422,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       for (const g of teile) { pos.set(g.attributes.position.array, o * 3); uv.set(g.attributes.uv.array, o * 2); for (let k = 0; k < g.index.count; k++) idx.push(g.index.getX(k) + o); o += g.attributes.position.count; }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
     })();
-    const blattM = new THREE.MeshStandardMaterial({ map: blattT, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 }), topfGeo = new THREE.CylinderGeometry(0.34, 0.27, 0.72, 24), randGeo = new THREE.TorusGeometry(0.34, 0.018, 6, 32);
+    const blattM = new THREE.MeshStandardMaterial({ map: blattT, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 }); windAn(blattM, 'blatt');   // Gym-Grafik a: Blätter wiegen sich leicht
+    const topfGeo = new THREE.CylinderGeometry(0.34, 0.27, 0.72, 24), randGeo = new THREE.TorusGeometry(0.34, 0.018, 6, 32);
     const pflanze = (x, z, w) => { hindernisse.push({ x, z, r: 0.45 }); const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = w; const t = new THREE.Mesh(topfGeo, schwarz); t.position.y = 0.36; const r = new THREE.Mesh(randGeo, goldM); r.rotation.x = Math.PI / 2; r.position.y = 0.72; g.add(t, r, new THREE.Mesh(blattGeo, blattM)); raum.add(g); };
     for (let z = zAnfang - 1.4; z > zEnde + 1; z -= FACH) pflanze(BREITE / 2 - 0.75, z, z);   // an der Glasfront
     for (const dz of [-2.4, 2.4]) pflanze(-BREITE / 2 + 0.75, LOUNGE_Z + dz, dz);   // neben der Lounge
@@ -3428,14 +3482,69 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       block(g, 7.5, 1.1, 2.8, -0.8, 1.95, 0, weissM); block(g, 7.6, 0.38, 2.86, -0.8, 1.95, 0, fensterM); block(g, 4.2, 0.9, 2.3, -1.4, 2.95, 0, weissM); block(g, 4.3, 0.3, 2.36, -1.4, 2.95, 0, fensterM);
       block(g, 7.6, 0.08, 2.88, -0.8, 1.95, 0, fensterLicht);
     };
+    /* Gym-Grafik e (09.12.2026): Segel als gewölbte Fläche. Dreieck A (Hals am Mast), B (Kopf), C (Schothorn), in 8 × 8 Dreiecke geteilt; der Bauch ist an allen Kanten 0 und in der Mitte „tiefe“ Meter tief
+       (27·u·v·w), beide Segel bauschen sich zur selben Seite. Der Wind-Shader lässt den Bauch langsam atmen (bei „Bewegung reduzieren“ steht er). */
+    const segelGeo = (A, B, C, tiefe, n = 8) => {
+      const pos = [], idx = [], start = []; let k = 0;
+      for (let i = 0; i <= n; i++) { start.push(k); for (let j = 0; j <= n - i; j++, k++) { const u = i / n, v = j / n, w = Math.max(0, 1 - u - v); pos.push(A[0] + u * (B[0] - A[0]) + v * (C[0] - A[0]), A[1] + u * (B[1] - A[1]) + v * (C[1] - A[1]), 27 * u * v * w * tiefe); } }
+      for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) { const p = start[i] + j, q = start[i + 1] + j; idx.push(p, p + 1, q); if (j < n - i - 1) idx.push(p + 1, q + 1, q); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+    };
+    windAn(segelM, 'segel');
     const segler = (x, z, w, gr) => {
       const g = new THREE.Group(); g.position.set(x, -0.45, z); g.rotation.y = w; g.scale.setScalar(gr); raum.add(g); boote.push(g);
       g.add(profil([[-3.5, 0.1], [3.2, 0.1], [4.2, 0.9], [-3.6, 0.9]], 1.9, weissM, 0.1));
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 10, 8), weissM); mast.position.set(0.4, 5.9, 0); g.add(mast);
-      const gross = new THREE.Shape([new THREE.Vector2(0.45, 1.3), new THREE.Vector2(0.45, 10.4), new THREE.Vector2(-3.0, 1.3)]), vor = new THREE.Shape([new THREE.Vector2(0.35, 9.8), new THREE.Vector2(3.9, 1.1), new THREE.Vector2(0.35, 1.2)]);
-      for (const sh of [gross, vor]) g.add(new THREE.Mesh(new THREE.ShapeGeometry(sh), segelM));
+      g.add(new THREE.Mesh(segelGeo([0.45, 1.3], [0.45, 10.4], [-3.0, 1.3], 0.55), segelM), new THREE.Mesh(segelGeo([0.35, 1.2], [0.35, 9.8], [3.9, 1.1], 0.45), segelM));   // Gym-Grafik e: gewölbte Segel (vorher flache Dreiecke), gleiche Umrisse
     };
     jacht(BREITE / 2 + 48, zMitte + 6, 0.25, 1); jacht(BREITE / 2 + 95, zMitte - 30, -0.4, 1.3); segler(BREITE / 2 + 34, zMitte - 12, 0.9, 1); segler(BREITE / 2 + 70, zMitte + 26, -0.2, 1.2); segler(-6, zEnde - 70, 0.4, 1.1);
+    /* Gym-Grafik d (09.12.2026, Auftrag: „kleine Animationen für bewegliche Dinge, nur wo sie fehlen“): Der Himmel hatte keine Wolken, über dem Meer flog nichts.
+       Wolken: 14 weiche Haufenwolken weit draußen (260 – 420 m, 60 – 150 m hoch), ein Zeichenaufruf (instanziert), auf eine Leinwand gemalt, ziehen ganz langsam um die Halle (eine Runde in rund 26 Minuten).
+       Möwen: 7 Möwen kreisen über dem Meer vor der Glasfront, gleiten und schlagen ab und zu mit den Flügeln (ein Zeichenaufruf, Flügelschlag im Shader), nur bei Tag.
+       Beide nicht im Marmorboden (Ebene 2) und aus, sobald die Selbstregelung die Schärfe senkt (qAnwenden: Handy unter QS 3, PC unter QS 2). Farben aus Himmel und Sonne der Welt. Bei „Bewegung reduzieren“ stehen sie still. */
+    {
+      const zuf = (i, k) => ruheL(i + 0.37, k + 5.1);
+      const wolkeT = tex(zeichne(256, 128, (x, b, h) => {
+        for (let i = 0; i < 16; i++) {   // Haufen aus weichen Ballen: unten flach, oben aufgetürmt
+          const u = zuf(i, 1), cx = b * (0.14 + 0.72 * u), hoch = 1 - Math.abs(u - 0.5) * 1.6, r = h * (0.16 + 0.2 * zuf(i, 2)) * (0.6 + 0.6 * hoch), cy = h * 0.72 - r * 0.55 - hoch * h * 0.18 * zuf(i, 3);
+          const g = x.createRadialGradient(cx, cy, r * 0.1, cx, cy, r); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.6, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, b, h);
+        }
+        x.globalCompositeOperation = 'source-atop'; const s = x.createLinearGradient(0, h * 0.2, 0, h * 0.8); s.addColorStop(0, 'rgba(0,0,0,0)'); s.addColorStop(1, 'rgba(40,52,74,0.5)'); x.fillStyle = s; x.fillRect(0, 0, b, h);   // unten im Schatten
+      }));
+      const wolkeM = grund(0xffffff, { map: wolkeT, transparent: true, depthWrite: false, fog: false });
+      wolken = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), wolkeM, 14);
+      for (let i = 0; i < 14; i++) {
+        const w = i / 14 * Math.PI * 2 + zuf(i, 4) * 0.35, r = 260 + 160 * zuf(i, 5), x = Math.sin(w) * r, z = zMitte + Math.cos(w) * r, br = 80 + 70 * zuf(i, 6);
+        m4.compose(V(x, 60 + 90 * zuf(i, 7), z), new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(-x, zMitte - z)), V(br * (zuf(i, 8) < 0.5 ? -1 : 1), br * (0.4 + 0.12 * zuf(i, 9)), 1)); wolken.setMatrixAt(i, m4);
+      }
+      wolken.instanceMatrix.needsUpdate = true; wolken.frustumCulled = false; wolken.renderOrder = -2; wolken.layers.set(2);
+      const wolkenDreh = new THREE.Group(); wolkenDreh.position.set(0, 0, zMitte); wolken.position.set(0, 0, -zMitte); wolkenDreh.add(wolken); raum.add(wolkenDreh); wolken.userData.dreh = wolkenDreh;
+      wolken.userData.tag = new THREE.Color(hexMisch(hexMisch('#FFFFFF', TAGP.sonne, 0.45), TAGP.himmelOben, 0.12)); wolken.userData.nacht = new THREE.Color(hexMisch(NACHTP.himmelHorizont, '#FFFFFF', 0.2));
+      // Möwen: Körper und zwei Flügel mit Knick (12 Dreiecke), Spannweite gut 1,8 m (etwas größer als echt, sonst sieht man sie kaum)
+      const vg = new THREE.BufferGeometry(), vp = [];
+      for (const s of [-1, 1]) vp.push(0, 0, 0.35, 0, 0, -0.3, s * 0.75, 0.06, -0.02, s * 0.75, 0.06, -0.02, 0, 0, -0.3, s * 0.7, 0.04, -0.2, s * 0.75, 0.06, -0.02, s * 0.7, 0.04, -0.2, s * 1.5, -0.12, -0.32);
+      vp.push(0, 0.04, 0.45, -0.07, 0, -0.1, 0.07, 0, -0.1, 0, 0.04, -0.4, -0.12, 0, -0.55, 0.12, 0, -0.55);
+      vg.setAttribute('position', new THREE.Float32BufferAttribute(vp, 3));
+      const vogelM = grund(hexZahl(hexMisch(TAGP.himmelOben, '#101418', 0.72)), { side: THREE.DoubleSide, fog: false });
+      vogelM.onBeforeCompile = (sh) => {
+        sh.uniforms.windZeit = windU.zeit; sh.uniforms.windStark = windU.stark;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float windZeit, windStark;').replace('#include <begin_vertex>', `#include <begin_vertex>
+          { float ph = float(gl_InstanceID) * 2.1, schlag = smoothstep(0.2, 0.75, sin(windZeit * 0.45 + ph));   // gleiten, ab und zu schlagen
+            transformed.y += sin(windZeit * 7.5 + ph) * 0.45 * abs(position.x) * schlag * windStark; }`);
+      };
+      vogelM.customProgramCacheKey = () => 'dk-moewe';
+      const vd = []; for (let i = 0; i < 7; i++) vd.push({ cx: BREITE / 2 + 30 + 22 * zuf(i, 11), cz: zMitte - 18 + 36 * zuf(i, 12), r: 9 + 9 * zuf(i, 13), h: 7 + 6 * zuf(i, 14), w: (0.32 + 0.18 * zuf(i, 15)) * (i % 3 ? 1 : -1), ph: zuf(i, 16) * 6.3 });
+      voegel = { netz: new THREE.InstancedMesh(vg, vogelM, 7), daten: vd, tag: true, an: true, q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ'), p: V(), s: V(0.6, 0.6, 0.6) };
+      voegel.netz.frustumCulled = false; voegel.netz.layers.set(2); raum.add(voegel.netz);
+      voegel.setzen = (t) => {
+        for (let i = 0; i < 7; i++) {
+          const d = voegel.daten[i], an = d.ph + d.w * t; voegel.p.set(d.cx + Math.cos(an) * d.r, d.h + 0.8 * Math.sin(t * 0.5 + d.ph), d.cz + Math.sin(an) * d.r);
+          voegel.e.set(0, Math.atan2(-Math.sin(an) * Math.sign(d.w), Math.cos(an) * Math.sign(d.w)), -0.28 * Math.sign(d.w)); voegel.q.setFromEuler(voegel.e); m4.compose(voegel.p, voegel.q, voegel.s); voegel.netz.setMatrixAt(i, m4);
+        }
+        voegel.netz.instanceMatrix.needsUpdate = true;
+      };
+      voegel.setzen(0);
+    }
     { // großes DK im Boden (eingelegt, golden), im Gang zwischen den ersten Geräten
       const t = tex(zeichne(512, 512, (x, b, h) => { x.globalAlpha = 0.55; dkZeichen(x, b / 2, h / 2, 330, hexMisch(WB, '#FFFFFF', 0.35), WA); }));
       const m = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), grund(0xffffff, { map: t, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.012, zStation(0) - FACH / 2); m.renderOrder = 1; raum.add(m);
@@ -3457,6 +3566,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     palmen.material.color.copy(tonWeiss).lerp(tonPalme, z); for (const m of holzMats) m.color.copy(tonWeiss).lerp(tonHolz, z);
     if (LOOKL) deckeM.opacity = 0.18 + 0.8 * z;
     ledM.color.copy(ledBasis).multiplyScalar((LOOKL ? 0.6 : 1) * (0.55 + 0.45 * z)); scheinM.opacity = P.haloStark * (0.45 + 0.55 * z); scheinML.opacity = scheinM.opacity;
+    if (wolken) { wolken.material.color.copy(wolken.userData.tag).lerp(wolken.userData.nacht, z); wolken.material.opacity = 0.92 - 0.55 * z; } if (voegel) { voegel.tag = z < 0.5; voegel.netz.visible = voegel.tag && voegel.an; }   // Gym-Grafik d
     lampeKegelU.nacht.value = z; if (liveKegel) lampeKegel.visible = lampeFleck.visible = z > 0.02; lampeGlowU.deckkraft.value = 0.95 * z; lampeFleckM.opacity = 0.38 * z; lampeInnenM.color.copy(lampeFarbe).multiplyScalar(0.4 + 0.6 * z);
     lichter.forEach((l, i) => { l.intensity = lichtBasis[i] * (1 - 0.3 * (z - (nativNacht ? 1 : 0))); });   // bei Nacht etwas weniger Licht auf der Figur (in Schwarz-Gold ist es schon abgestimmt)
   }
@@ -3570,6 +3680,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const q = QS[qStufe]; a.renderer.setPixelRatio(Math.max(0.75, Math.min(q.pr, FEIN ? Math.max(DPR, 1.25) : DPR))); a.groesse();
     if (bodenSp) { bodenOpt.skala = q.boden; bodenSp.mesh.material.uniforms.an.value = q.boden > 0 ? 1 : 0; }
     if (leuchten) leuchten.an = q.schein;
+    const reich = qStufe >= (FEIN ? 2 : 3); if (wolken) wolken.visible = reich; if (voegel) { voegel.an = reich; voegel.netz.visible = voegel.tag && reich; }   // Gym-Grafik d: Wolken und Möwen gehen als Erstes, wenn das Gerät zu langsam wird (Handy ab QS 2, PC ab QS 1)
   };
   const qMessen = (dt) => {
     if (!(dt > 0.002 && dt < 0.25) || document.hidden || qFest || qStart.an || performance.now() < qAb) return;   // Grafik (20.11.): nicht während der Start-Messung und 2 s danach
@@ -3977,15 +4088,19 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     strichLegen(dt); naechstTakt(); zsTakt();   // Stufe 2e: Zeile zur nächsten Station
     wegU.bis.value += (bisZiel - wegU.bis.value) * Math.min(1, dt * 1.5);   // der Weg zur nächsten Station leuchtet nach und nach auf
     meerU.zeit.value = STILL ? 0 : zeit;   // das Meer steht still bei „Bewegung reduzieren“
+    windU.zeit.value = STILL ? 0 : zeit; windU.raum.value.copy(raum.matrixWorld).invert();   // Gym-Grafik a: Wind (Pflanzen kennen so ihren Platz in der Halle)
+    if (!STILL && wolken) wolken.userData.dreh.rotation.y = zeit * 0.004; if (!STILL && voegel && voegel.netz.visible) voegel.setzen(zeit);   // Gym-Grafik d: Wolken ziehen, Möwen kreisen
     zeitTick(dt);
-    const n = naechste(), puls = 0.5 + 0.5 * Math.sin(zeit * 3);
+    const n = naechste(), puls = 0.5 + 0.5 * Math.sin(zeit * 3), schweben = (sp, ph) => (STILL ? 0.5 : 0.5 + 0.04 / sp.scale.y * Math.sin(zeit * 1.0 + ph));
     stationen.forEach((s) => {
       const jetzt = s.i === n;
       s.ring.material.color.set(s.fertig ? P.ringFertig : jetzt ? P.ring : P.ringAus);
       s.ring.material.opacity = jetzt ? 0.6 + 0.4 * puls : 0.9;
       s.teller.material.opacity = s.fertig ? P.tellerFertig : P.tellerSicht;
       if (spieler) s.schild.material.opacity = klemme((Math.hypot(K.pos.x - s.pos.x, K.pos.z - s.pos.z) - 4.2) / 2.6, 0, 1);
+      s.schild.center.y = schweben(s.schild, s.i * 1.7);   // Gym-Grafik b: schwebt ruhig (rund 4 cm, gut 6 s), bei „Bewegung reduzieren“ fest
     });
+    if (spiegel.schild) spiegel.schild.center.y = schweben(spiegel.schild, 4.1); if (waage && waage.schild) waage.schild.center.y = schweben(waage.schild, 5.3);
     if (!spiegelAktiv) spiegel.schild.material.opacity = klemme((Math.hypot(K.pos.x - spiegel.pos.x, K.pos.z - spiegel.pos.z) - 4.2) / 2.6, 0, 1);
     if (prT) {   // Steht die Figur hinter der Tür oder die Kamera, ist die Wand weg: Sie verdeckt nie die Figur
       const nx = Math.sin(PR_TUER_W), nz = Math.cos(PR_TUER_W), seite = (p) => (p.x - prT.pos.x) * nx + (p.z - prT.pos.z) * nz;
@@ -4216,6 +4331,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     haus: () => ({ galerie: halle.galerie, treppe: halle.treppe, wand: WAND, saeulen: saeulenOrte.length, lebenK }), leben: () => letzteL, pflanzen: () => pflanzenTest,
     halle: () => ({ breite: BREITE, fach: FACH, zAnfang, zEnde, laenge: LAENGE, tempo: JOGG, figurRand: FIGUR_RAND }), plan: () => (livePlan ? { klein: livePlan.klein } : null), naheZiel: () => naheZiel, kamera: () => ({ x: K.pos.x, y: K.pos.y, z: K.pos.z }),
     zaehler: () => ({ ...zaehler }),
+    bewegung: () => ({ wind: windU.zeit.value, windStark: windU.stark.value, wolken: wolken ? +wolken.userData.dreh.rotation.y.toFixed(6) : null, moewe: voegel ? Array.from(voegel.netz.instanceMatrix.array.slice(12, 15)).map((v) => +v.toFixed(4)) : null, schilder: stationen.map((s) => +s.schild.center.y.toFixed(5)).concat(spiegel.schild ? [+spiegel.schild.center.y.toFixed(5)] : []) }),   // Gym-Grafik (09.12.): Stand der Bewegungen (bei „Bewegung reduzieren“ alles fest)
     zustand: () => ({ sL: +schrittL.toFixed(3), vG: +vGlatt.toFixed(2), gv: +gehV.toFixed(2), fa: +fussAusT.toFixed(2), ss: standSchritt ? standSchritt.sd + standSchritt.t.toFixed(2) : '', wl: warLauf, st: +standT.toFixed(2), kw: +kamW.toFixed(4), ow: orbit ? +orbit.w.toFixed(4) : null, or: orbit ? +orbit.r.toFixed(3) : null, erk: !erkKnopf.hidden, erkLauf: !!erkLauf, tipp: letzterTipp }),
     tippe(x, z) { if (selbstGehen()) lauf([V(x, 0, z)], null); }, zur: (i) => zurStation(i), direkt: (i) => direktZur(i), zurueck: () => zurueckZurKarte(false), knueppel(x, y) { if (x || y) { if (selbstGehen()) gang = null; } gehX = x; gehY = y; } } } : {};
   return { zeigeAntwort: (z) => zeigeAntwortStation(z), schliessen, stationFertig, stationTauschen, zumSpiegel, scheibenSetzen, jubel, karteRunter: () => karteUnten(true), zurKarte: () => (waageAktiv ? statusZu() : spiegelAktiv ? spiegelZu() : zurueckZurKarte(false)), ...zugang };
