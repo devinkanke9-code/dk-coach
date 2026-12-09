@@ -1,0 +1,101 @@
+/* DK Coach — Menü im Viertelkreis und Seitenwechsel (08.12.2026), gehört zu menue.js. Nur vorhandene Token der Farbwelt (sport.css), keine eigenen Farben:
+   Knopf = --knopf-voll / --auf-voll, Kreise = Mischung aus --verlauf-a und --verlauf-b (menue.js misst Symbolfarbe und Rand), Grund = --seite, Schrift = --text.
+   Bewegt werden nur transform und opacity, nichts läuft dauernd. Unten der ruhige Weg für „Bewegung reduzieren“. */
+
+/* Der Knopf: unten rechts, über der Seite (.app ist Ebene 1), unter Blatt (20), Training (30) und Gym (35) */
+.mn { position: fixed; z-index: 19; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--mn-heben, 0px));
+  width: 58px; height: 58px; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.mn[hidden] { display: none !important; }
+/* Im 3D-Gym, im laufenden Training und über Blättern, Medaillen und Hinweisen stört der Knopf nicht (und ist mit Tab nicht erreichbar) */
+body:has(.raum, .tm, .blatt.offen, .foto-gross, .med, .rang-auf, .sz-schicht) .mn { display: none !important; }
+/* Startseite auf kleinen Handys: die Leiste „Kostenlose Analyse starten“ liegt unten, der Knopf sitzt darüber */
+/* QA 09.12.2026: nicht, solange der 3D-Einstieg die Leiste ausblendet (html.s3-eigenknopf, Karte mit eigenem Analyse-Knopf): sonst saß der Knopf auf der ersten Karte */
+html:not(.s3-eigenknopf) body:has(.rg-schnell:not([hidden])) .mn { --mn-heben: 80px; }
+
+.mn-knopf { position: absolute; inset: 0; z-index: 3; width: 58px; height: 58px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--auf-voll, #fff); font: inherit; cursor: pointer; }
+.mn-knopf-grund { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: var(--knopf-voll, var(--akzent));
+  box-shadow: 0 0 0 1px var(--hauch2, rgba(255, 255, 255, .14)), 0 14px 30px -12px rgba(0, 0, 0, .65); transition: transform .4s cubic-bezier(.34, 1.56, .64, 1); }
+.mn-knopf svg { grid-area: 1 / 1; width: 26px; height: 26px; transition: transform .32s cubic-bezier(.34, 1.4, .64, 1), opacity .18s ease-out; }
+.mn-punkte { fill: currentColor; stroke: none; }
+.mn-kreuz { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; opacity: 0; transform: rotate(-90deg) scale(.6); }
+.mn-offen .mn-punkte { opacity: 0; transform: rotate(90deg) scale(.6); }
+.mn-offen .mn-kreuz { opacity: 1; transform: none; }
+.mn-knopf.mn-druck .mn-knopf-grund { transform: scale(1.1); transition-duration: .14s; transition-timing-function: cubic-bezier(.2, .7, .3, 1); }
+.mn-knopf:focus-visible { outline: none; }
+.mn-knopf:focus-visible .mn-knopf-grund { box-shadow: 0 0 0 3px var(--seite, #000), 0 0 0 5.5px var(--fokus, var(--akzent-hell)), 0 14px 30px -12px rgba(0, 0, 0, .65); }
+
+/* Schleier über der Seite: dicht um den Fächer, außen etwas durchsichtiger, mit dem Schein der Welt hinter den Kreisen */
+.mn-schleier { position: fixed; inset: 0; z-index: 0; opacity: 0; pointer-events: none; touch-action: none; overscroll-behavior: contain;
+  background:
+    radial-gradient(circle at var(--mn-ax, 100%) var(--mn-ay, 100%), var(--schein-b, transparent) 0, var(--schein-a, transparent) 150px, transparent 330px),
+    radial-gradient(circle at var(--mn-ax, 100%) var(--mn-ay, 100%), color-mix(in srgb, var(--seite, #000) 97%, transparent) 0, color-mix(in srgb, var(--seite, #000) 95%, transparent) 360px, color-mix(in srgb, var(--seite, #000) 84%, transparent) 100%);
+  transition: opacity .22s ease-out; }
+.mn-offen .mn-schleier { opacity: 1; }
+.mn-sperre .mn-schleier { pointer-events: auto; }   /* auch während des Zuklappens: ein zweiter Tipp landet nicht auf der Seite */
+
+/* Fächer: Mittelpunkt = Mitte des Knopfs, jeder Eintrag sitzt auf seinem Bogen (--x, --y aus menue.js) */
+.mn-faecher { position: absolute; left: 50%; top: 50%; z-index: 1; width: 0; height: 0; }
+.mn-faecher[hidden] { display: none; }
+.mn-gruppe { margin: 0; padding: 0; list-style: none; }
+.mn-punkt { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transform: translate3d(0, 0, 0) scale(.35);
+  transition: transform .2s cubic-bezier(.5, 0, .75, 0), opacity .16s linear; }
+/* Auffächern: Kreis für Kreis kommt aus dem Knopf, innen zuerst (32 ms Versatz), mit leichtem Nachfedern. Zuklappen ohne Versatz. */
+.mn-offen .mn-punkt { opacity: 1; transform: translate3d(var(--x, 0px), var(--y, 0px), 0);
+  transition: transform .46s cubic-bezier(.34, 1.42, .64, 1) calc(var(--i, 0) * 32ms), opacity .2s ease-out calc(var(--i, 0) * 32ms); }
+/* Die Ringe als feine Linien (Viertelkreis durch die Mitten der Kreise): erscheinen mit dem ersten Kreis ihres Rings, nur über die Deckkraft */
+.mn-spuren { position: absolute; overflow: visible; pointer-events: none; }
+.mn-spur { fill: none; stroke: var(--mn-spur, var(--text)); stroke-width: 1.5px; stroke-linecap: round; opacity: 0; transition: opacity .12s linear; }
+.mn-offen .mn-spur { opacity: var(--mn-spur-deck, .3); transition: opacity .5s ease-out calc(var(--i, 0) * 32ms); }
+/* Wechsel zum zweiten Fächer („Mehr“) und zurück: die neuen Kreise stehen kurz im Knopf und fächern dann wie beim Öffnen auf */
+.mn-offen .mn-faecher.mn-neu .mn-punkt { opacity: 0; transform: translate3d(0, 0, 0) scale(.35); transition: none; }
+.mn-offen .mn-faecher.mn-neu .mn-spur { opacity: 0; transition: none; }
+
+/* Ein Eintrag: Kreis, direkt darunter das Wort. Alle Kreise gleich groß (--mn-g, 54 px, bei wenig Platz alle zusammen kleiner, nie unter 44 px).
+   Angetippt wird nur der Kreis oder das Wort, nicht der leere Rest des Kastens (so trifft man nie den Nachbarn). */
+.mn-eintrag { --g: var(--mn-g, 54px); position: absolute; left: 0; top: calc(var(--g) / -2); width: max-content; transform: translateX(-50%); display: grid; justify-items: center; gap: 3px;
+  margin: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; pointer-events: none; }
+.mn-blase, .mn-wort { pointer-events: auto; }
+.mn-blase { display: grid; place-items: center; width: var(--g); height: var(--g); border-radius: 50%;
+  background: var(--knopf-voll, var(--akzent)); background: var(--mn-farbe, var(--knopf-voll, var(--akzent))); color: var(--mn-auf, var(--auf-voll, #fff));
+  box-shadow: 0 0 0 1.5px var(--mn-rand, transparent), 0 10px 22px -10px rgba(0, 0, 0, .55); transition: transform .38s cubic-bezier(.34, 1.56, .64, 1); }
+.mn-blase svg { width: calc(var(--g) * .46); height: calc(var(--g) * .46); fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.mn-wort { padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--seite, #000) 82%, transparent); color: var(--text);
+  font-size: var(--mn-schrift, 13px); font-weight: 600; line-height: 16px; letter-spacing: 0; white-space: nowrap; text-align: center; }
+/* Drücken: der Kreis wird größer, beim Loslassen federt er zurück */
+.mn-eintrag.mn-druck .mn-blase { transform: scale(1.14); transition-duration: .14s; transition-timing-function: cubic-bezier(.2, .7, .3, 1); }
+/* Wo man gerade ist: Ring um den Kreis und fette Schrift (auch ohne Farbe erkennbar) */
+.mn-eintrag[aria-current] .mn-blase { box-shadow: 0 0 0 2.5px var(--seite, #000), 0 0 0 4.5px var(--text), 0 10px 22px -10px rgba(0, 0, 0, .55); }
+.mn-eintrag[aria-current] .mn-wort { font-weight: 800; }   /* „true“ bei „Mehr“: die aktuelle Seite liegt darin */
+.mn-eintrag:focus-visible { outline: none; }
+.mn-eintrag:focus-visible .mn-blase { outline: 2.5px solid var(--fokus, var(--akzent-hell)); outline-offset: 4px; }
+/* Schnelle Wege (früher der Plus-Knopf auf „Heute“): innerer Ring, dieselbe Form und Farbe der Welt wie die Bereiche, dazu ein Rand mit kleinem Abstand */
+.mn-schnell .mn-blase { box-shadow: 0 0 0 2px var(--seite, #000), 0 0 0 3.5px var(--mn-rand, var(--mn-farbe, var(--akzent))), 0 10px 22px -10px rgba(0, 0, 0, .55); }
+/* „Zurück“ im zweiten Fächer: ruhige Fläche mit Ring in der Farbe seines Platzes, Symbol in der Schriftfarbe (Weg zurück, kein Ziel) */
+.mn-zurueck .mn-blase { background: var(--blatt, var(--seite)); color: var(--blatt-text, var(--text)); box-shadow: inset 0 0 0 2px var(--mn-rand, var(--mn-farbe, var(--akzent))), 0 10px 22px -10px rgba(0, 0, 0, .55); }
+@supports not (background: color-mix(in srgb, red 50%, blue)) {
+  .mn-wort { background: var(--seite, #000); }
+  .mn-schleier { background: var(--seite, #000); }
+  .mn-offen .mn-schleier { opacity: .94; }
+}
+
+/* Seitenwechsel (app.js setzt #ansicht[data-weg]): die neue Seite gleitet 14 px aus der Richtung, in der sie im Menü liegt, und blendet ein. Kein Zoom.
+   14 px bleiben im Rand der Seite (16 px), so entsteht kein seitliches Scrollen. Sonst bleibt das bisherige kurze Einblenden von unten. */
+@keyframes mn-seite-vor { from { opacity: 0; transform: translate3d(14px, 0, 0); } }
+@keyframes mn-seite-zurueck { from { opacity: 0; transform: translate3d(-14px, 0, 0); } }
+@keyframes mn-seite-blende { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:root #ansicht[data-weg="vor"]:not(.still) > * { animation: mn-seite-vor .3s cubic-bezier(.22, .61, .36, 1) both !important; }
+  :root:root #ansicht[data-weg="zurueck"]:not(.still) > * { animation: mn-seite-zurueck .3s cubic-bezier(.22, .61, .36, 1) both !important; }
+}
+
+/* Bewegung reduzieren: die Kreise stehen sofort an ihrem Platz und blenden nur ein, Drücken ohne Größer-Werden, Seiten blenden nur über */
+@media (prefers-reduced-motion: reduce) {
+  .mn-punkt, .mn-offen .mn-punkt { transform: translate3d(var(--x, 0px), var(--y, 0px), 0); transition: opacity .12s linear; }
+  .mn-spur, .mn-offen .mn-spur { transition: opacity .12s linear; }
+  .mn-offen .mn-faecher.mn-neu .mn-punkt { transform: translate3d(var(--x, 0px), var(--y, 0px), 0); }
+  .mn-knopf-grund, .mn-blase, .mn-knopf svg { transition: none; }
+  .mn-knopf.mn-druck .mn-knopf-grund, .mn-eintrag.mn-druck .mn-blase { transform: none; opacity: .82; }
+  .mn-offen .mn-punkte, .mn-kreuz { transform: none; }
+  .mn-schleier { transition: opacity .12s linear; }
+  :root:root #ansicht[data-weg="vor"]:not(.still) > *, :root:root #ansicht[data-weg="zurueck"]:not(.still) > * { animation: mn-seite-blende .16s linear both !important; }
+}

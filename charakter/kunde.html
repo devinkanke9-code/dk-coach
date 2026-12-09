@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-STJk6KBTS7X1TpAUbIcXSC6F3R5MzwqByE9IOchPTzs=' 'sha256-oV8B3Fh6uNrZgnsMHC13TtHn1uwVrNulN56ibF5Lkx0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Mein Charakter · Devin Kanke Coach</title>
+<!doctype html><html lang="de"><head><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-STJk6KBTS7X1TpAUbIcXSC6F3R5MzwqByE9IOchPTzs=' 'sha256-GfsPUkeTKvbCRdWevdo0Dyr/oxb8u3OYCE6lNHcPnXo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Mein Charakter · Devin Kanke Coach</title>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
 <style>
 /* Eine Bühne wie ein Spielerprofil: Figur groß im unscharfen Studio, Stats daneben, Knöpfe darunter. Darunter (am Handy) bzw. daneben (breit) die Zahlen dazu.
@@ -237,26 +237,30 @@ a.foto-knopf { text-decoration: none; }
   --akzent-verlauf: linear-gradient(var(--verlauf-winkel), var(--verlauf-a) 0%, var(--verlauf-b) 100%); --akzent-glanz: 0 10px 24px -8px rgba(15, 134, 196, .6), inset 0 1px 0 rgba(255, 255, 255, .45); --rand-weich: rgba(11, 60, 90, .12); --sanft: cubic-bezier(.22, .61, .36, 1); --feder: cubic-bezier(.3, 1.3, .5, 1); --ios: cubic-bezier(.32, .72, 0, 1);
   --glas: rgba(255, 255, 255, .6); --glas-rand: rgba(255, 255, 255, .72); --glas-dicht: rgba(255, 255, 255, .84); --knopf-grund: rgba(15, 134, 196, .14); --knopf-grund2: rgba(15, 134, 196, .2); --knopf-text: #05506F; --raum-grund: #8CCDEE; color-scheme: light;
   --tm-grund: radial-gradient(120% 70% at 18% 0%, #A6DAF7 0%, transparent 62%), radial-gradient(110% 60% at 92% 8%, #A4EBE4 0%, transparent 62%), #D6EEF9; }
-/* Look 5 (28.11.2026): fünf Farbwelten wie in der App (Ozean, Abendrot, Dämmerung, Lagune, Morgenrot), Werte aus arbeit-look5/farben.json. Technische Namen wie bisher. */
-/* Ozean */
+/* Gym-Welten (09.12.2026): sechs Farbwelten wie in der App, Werte aus arbeit-design/farben/farben.json. Technische Namen: champagner = DK Dunkel, lagune = DK Hell, sport = Galaxie, wild = Dschungel, klar = Wasser, gold = Düne. */
+/* DK Dunkel */
 :root[data-look="champagner"] .raum {
-  --verlauf-a: #5294FF; --verlauf-b: #22D3EE; --verlauf-winkel: 135deg; --akzent: #5294FF; --akzent-hell: #5CC6FF; --auf-akzent: #03111F; --text: #F1F6FF; --text2: #A9B6CC; --akzent-verlauf: linear-gradient(135deg, #5294FF 0%, #22D3EE 100%); --akzent-glanz: none; --rand-weich: rgba(255, 255, 255, 0.08); --glas: rgba(6, 10, 18, 0.82); --glas-rand: rgba(255, 255, 255, 0.09); --glas-dicht: rgba(13, 17, 25, 0.95); --knopf-grund: #252B36; --knopf-grund2: #353B45; --knopf-text: #F1F6FF; --raum-grund: #060A12; color-scheme: dark; --tm-grund: #060A12;
+  --verlauf-a: #E3C88E; --verlauf-b: #C9A55C; --verlauf-winkel: 135deg; --akzent: #E3C88E; --akzent-hell: #E8CF98; --auf-akzent: #1A1206; --text: #FFF8EE; --text2: #EADFCB; --akzent-verlauf: linear-gradient(135deg, #E3C88E 0%, #C9A55C 100%); --akzent-glanz: 0 10px 24px -8px rgba(227, 200, 142, 0.45); --rand-weich: rgba(255, 255, 255, 0.08); --glas: rgba(10, 9, 8, 0.82); --glas-rand: rgba(255, 255, 255, 0.09); --glas-dicht: rgba(17, 16, 15, 0.95); --knopf-grund: #2B2825; --knopf-grund2: #3B3935; --knopf-text: #FFF8EE; --raum-grund: #0A0908; color-scheme: dark; --tm-grund: #0A0908;
 }
-/* Sherry (seit 07.12.2026, vorher Abendrot) */
-:root[data-look="gold"] .raum {
-  --verlauf-a: #F08A5D; --verlauf-b: #E65A7E; --verlauf-winkel: 135deg; --akzent: #F08A5D; --akzent-hell: #FF9D85; --auf-akzent: #1F070C; --text: #FFF4EF; --text2: #D4BAB5; --akzent-verlauf: linear-gradient(135deg, #F08A5D 0%, #E65A7E 100%); --akzent-glanz: none; --rand-weich: rgba(255, 255, 255, 0.08); --glas: rgba(18, 8, 9, 0.82); --glas-rand: rgba(255, 255, 255, 0.09); --glas-dicht: rgba(25, 15, 16, 0.95); --knopf-grund: #322629; --knopf-grund2: #42373A; --knopf-text: #FFF4EF; --raum-grund: #120809; color-scheme: dark; --tm-grund: #120809;
-}
-/* Dämmerung */
-:root[data-look="sport"] .raum {
-  --verlauf-a: #9B8CFF; --verlauf-b: #EE7BF2; --verlauf-winkel: 135deg; --akzent: #9B8CFF; --akzent-hell: #B7A6FF; --auf-akzent: #150A26; --text: #F6F3FF; --text2: #BDB5D6; --akzent-verlauf: linear-gradient(135deg, #9B8CFF 0%, #EE7BF2 100%); --akzent-glanz: none; --rand-weich: rgba(255, 255, 255, 0.08); --glas: rgba(10, 8, 18, 0.82); --glas-rand: rgba(255, 255, 255, 0.09); --glas-dicht: rgba(17, 15, 25, 0.95); --knopf-grund: #292636; --knopf-grund2: #3A3745; --knopf-text: #F6F3FF; --raum-grund: #0A0812; color-scheme: dark; --tm-grund: #0A0812;
-}
-/* Lagune */
+/* DK Hell */
 :root[data-look="lagune"] .raum {
-  --verlauf-a: #19C7D4; --verlauf-b: #3DDC97; --verlauf-winkel: 135deg; --akzent: #0B7285; --akzent-hell: #0B7285; --auf-akzent: #FFFFFF; --text: #0A2626; --text2: #3F5C5A; --akzent-verlauf: linear-gradient(135deg, #0B7285 0%, #0D7550 100%); --akzent-glanz: none; --rand-weich: rgba(10, 38, 38, 0.1); --glas: rgba(238, 248, 246, 0.84); --glas-rand: rgba(10, 38, 38, 0.1); --glas-dicht: rgba(255, 255, 255, 0.95); --knopf-grund: #D9EAE9; --knopf-grund2: #C3DEDE; --knopf-text: #0A2626; --raum-grund: #EEF8F6; color-scheme: light; --tm-grund: #EEF8F6;
+  --verlauf-a: #60A5FA; --verlauf-b: #3B82F6; --verlauf-winkel: 135deg; --akzent: #2563EB; --akzent-hell: #1C46CC; --auf-akzent: #FFFFFF; --text: #0C1320; --text2: #2B3646; --akzent-verlauf: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%); --akzent-glanz: 0 10px 24px -8px rgba(37, 99, 235, 0.45); --rand-weich: rgba(12, 19, 32, 0.1); --glas: rgba(255, 255, 255, 0.84); --glas-rand: rgba(12, 19, 32, 0.1); --glas-dicht: rgba(255, 255, 255, 0.95); --knopf-grund: #E5EBF7; --knopf-grund2: #D0D9F3; --knopf-text: #0C1320; --raum-grund: #FFFFFF; color-scheme: light; --tm-grund: #FFFFFF;
 }
-/* Morgenrot */
+/* Galaxie */
+:root[data-look="sport"] .raum {
+  --verlauf-a: #DCA8FF; --verlauf-b: #FF9BD8; --verlauf-winkel: 135deg; --akzent: #DCA8FF; --akzent-hell: #F6DAFF; --auf-akzent: #2A0838; --text: #FFF7FF; --text2: #F0E8FF; --akzent-verlauf: linear-gradient(135deg, #DCA8FF 0%, #FF9BD8 100%); --akzent-glanz: 0 10px 24px -8px rgba(220, 168, 255, 0.45); --rand-weich: rgba(255, 255, 255, 0.08); --glas: rgba(11, 6, 24, 0.82); --glas-rand: rgba(255, 255, 255, 0.09); --glas-dicht: rgba(18, 13, 31, 0.95); --knopf-grund: #29213F; --knopf-grund2: #3A324E; --knopf-text: #FFF7FF; --raum-grund: #0B0618; color-scheme: dark; --tm-grund: #0B0618;
+}
+/* Dschungel */
+:root[data-look="wild"] .raum {
+  --verlauf-a: #C6F36A; --verlauf-b: #E2BE78; --verlauf-winkel: 135deg; --akzent: #C6F36A; --akzent-hell: #DDF7A8; --auf-akzent: #0E1A06; --text: #F4FFF7; --text2: #E2F6E9; --akzent-verlauf: linear-gradient(135deg, #C6F36A 0%, #E2BE78 100%); --akzent-glanz: 0 10px 24px -8px rgba(198, 243, 106, 0.45); --rand-weich: rgba(255, 255, 255, 0.08); --glas: rgba(5, 18, 11, 0.82); --glas-rand: rgba(255, 255, 255, 0.09); --glas-dicht: rgba(13, 25, 18, 0.95); --knopf-grund: #203329; --knopf-grund2: #31433A; --knopf-text: #F4FFF7; --raum-grund: #05120B; color-scheme: dark; --tm-grund: #05120B;
+}
+/* Wasser */
 :root[data-look="klar"] .raum {
-  --verlauf-a: #FFB37A; --verlauf-b: #FF7AA2; --verlauf-winkel: 135deg; --akzent: #BC3D0B; --akzent-hell: #B8380F; --auf-akzent: #FFFFFF; --text: #2B1710; --text2: #6B5046; --akzent-verlauf: linear-gradient(135deg, #BC3D0B 0%, #BE185D 100%); --akzent-glanz: none; --rand-weich: rgba(43, 23, 16, 0.1); --glas: rgba(255, 246, 240, 0.84); --glas-rand: rgba(43, 23, 16, 0.1); --glas-dicht: rgba(255, 255, 255, 0.95); --knopf-grund: #F7E1D6; --knopf-grund2: #F0CFC1; --knopf-text: #2B1710; --raum-grund: #FFF6F0; color-scheme: light; --tm-grund: #FFF6F0;
+  --verlauf-a: #8CF2FF; --verlauf-b: #6CCBFF; --verlauf-winkel: 135deg; --akzent: #8CF2FF; --akzent-hell: #A8F4FF; --auf-akzent: #03212E; --text: #F2FDFF; --text2: #DEF5FB; --akzent-verlauf: linear-gradient(135deg, #8CF2FF 0%, #6CCBFF 100%); --akzent-glanz: 0 10px 24px -8px rgba(140, 242, 255, 0.45); --rand-weich: rgba(255, 255, 255, 0.08); --glas: rgba(3, 20, 31, 0.82); --glas-rand: rgba(255, 255, 255, 0.09); --glas-dicht: rgba(11, 27, 38, 0.95); --knopf-grund: #1D3644; --knopf-grund2: #2F4553; --knopf-text: #F2FDFF; --raum-grund: #03141F; color-scheme: dark; --tm-grund: #03141F;
+}
+/* Düne */
+:root[data-look="gold"] .raum {
+  --verlauf-a: #F0D7A0; --verlauf-b: #E2BE78; --verlauf-winkel: 135deg; --akzent: #F0D7A0; --akzent-hell: #F6E2B4; --auf-akzent: #2A1404; --text: #FFF7F0; --text2: #FCE9DB; --akzent-verlauf: linear-gradient(135deg, #F0D7A0 0%, #E2BE78 100%); --akzent-glanz: 0 10px 24px -8px rgba(240, 215, 160, 0.45); --rand-weich: rgba(255, 255, 255, 0.08); --glas: rgba(23, 7, 7, 0.82); --glas-rand: rgba(255, 255, 255, 0.09); --glas-dicht: rgba(30, 14, 14, 0.95); --knopf-grund: #3A2421; --knopf-grund2: #493532; --knopf-text: #FFF7F0; --raum-grund: #170707; color-scheme: dark; --tm-grund: #170707;
 }
 .raum h2 { margin: 0; }
 .raum p { margin: 0; }
@@ -594,8 +598,8 @@ async function insGym() {
   a.stopp(); document.documentElement.style.overflow = 'hidden';
   try {
     const [raum, tag, be] = await Promise.all([import('./3d/raum.js'), import('./3d/spieltag.js'), import('./3d/bewegungen.js')]), sp = spf;
-    let look = null; try { look = localStorage.getItem('dk_look'); } catch (err) { /* dann der Standard */ }
-    document.documentElement.dataset.look = look || 'champagner';
+    let look = null; try { look = localStorage.getItem('dk_look'); if (localStorage.getItem('dk_look_v') !== '6') look = {'gold': 'champagner', 'sport': 'champagner', 'klar': 'lagune'}[look] || look; } catch (err) { /* dann der Standard */ }
+    document.documentElement.dataset.look = /^(champagner|lagune|sport|wild|klar|gold)$/.test(look || '') ? look : 'champagner';
     const name = spielerName(), f = { ...fZiel }, uebungen = tag.SPIELTAG.map((u) => ({ id: u.id, name: u.n, dosis: u.dosis, pause: '', d: u, fertig: false }));
     gymApi = await raum.raumOeffnen({
       lade3d: async () => ({ ...FIG, ...be }), titel: name ? name + ' im Gym' : 'Dein Gym', uebungen,

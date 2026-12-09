@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-esFcjuSqNyyR67kyf6nsEr9+sxQvECGspBRM2Gz9lMY=' 'sha256-0c8hKKrCK08/PDd++cDqYIraBryEVXKI0qzJTJRe8kU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-n/DhUJ0gbbE5A03A7JqH5TIazgipkaW0JCVbUXxkmts=' 'sha256-0c8hKKrCK08/PDd++cDqYIraBryEVXKI0qzJTJRe8kU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kurze Analyse · Devin Kanke Coach</title>
 <!-- Nie in einer fremden Seite (13.11.2026, wie app.js): In einem Rahmen (iframe) bleibt die Seite unsichtbar, das Skript unten startet nicht. frame-ancestors geht per <meta> nicht. -->
 <script>if(window.top!==window.self){document.documentElement.style.display='none'}</script>
-<meta name="theme-color" content="#060A12"><script>try{var l=localStorage.getItem('dk_look');if(!/^(champagner|gold|sport|lagune|klar)$/.test(l||'')){l='champagner';localStorage.setItem('dk_look',l)}document.documentElement.dataset.look=l;var m=document.querySelector('meta[name=theme-color]');if(m)m.content={'champagner':'#060A12','gold':'#120809','sport':'#060A12','lagune':'#DFEAE7','klar':'#F1E5DC'}[l]}catch(e){document.documentElement.dataset.look='champagner'}</script>
+<meta name="theme-color" content="#0A0908"><script>try{var l=localStorage.getItem('dk_look');if(localStorage.getItem('dk_look_v')!=='6'){l={'gold':'champagner','sport':'champagner','klar':'lagune'}[l]||l;if(l)localStorage.setItem('dk_look',l);localStorage.setItem('dk_look_v','6')}if(!/^(champagner|lagune|sport|wild|klar|gold)$/.test(l||'')){l='champagner';localStorage.setItem('dk_look',l)}document.documentElement.dataset.look=l;var m=document.querySelector('meta[name=theme-color]');if(m)m.content={'champagner':'#0A0908','lagune':'#FFFFFF','sport':'#0B0618','wild':'#05120B','klar':'#03141F','gold':'#170707'}[l]}catch(e){document.documentElement.dataset.look='champagner'}</script>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon-180.png">
 <!-- Devin Kanke Coach — Analyse für dich. Eigene Seite unter /analyse/, ohne Login, ohne Code, ohne Server.
@@ -171,6 +171,8 @@ nav.leiste button { font-size: 13px; letter-spacing: 0; }
 .af-frage-gesendet, .af-alt { display: grid; gap: 12px; }
 .af-frage-gesendet .reihe, .af-versand .reihe { display: flex; flex-wrap: wrap; gap: 12px; }
 .af-onboarding { margin: 10px 0 0; text-align: center; }
+/* QA 09.12.2026: Mit gemerkter Bild-Welt (Galaxie, Dschungel, Wasser, Düne) stand dieser Satz frei auf dem Szenenbild. Dieselbe Unterlage wie der Seitenkopf (Token --unterlage) */
+:root:root:root:is([data-look="sport"], [data-look="wild"], [data-look="klar"], [data-look="gold"]) .af-onboarding { width: fit-content; max-width: 100%; box-sizing: border-box; margin-inline: auto; padding: 8px 12px; background: var(--unterlage); border-radius: 8px; }
 .af-onboarding a, .af-alt a:not(.knopf) { color: var(--akzent-hell); }
 .af-danke p { max-width: 36ch; }
 .fuss .af-ueberspringen { margin-left: auto; }

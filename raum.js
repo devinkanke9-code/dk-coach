@@ -380,12 +380,14 @@ FARBEN_LIVE.sprosse = '#1E1C19'; FARBEN_LIVE.ringAus = 0x4a4130; FARBEN_LIVE.tel
 // Fünf Farbwelten (28.11.2026, Look 5 der Sitzung LOOK): Licht und Akzente des Gyms folgen der gewählten Welt. Die Werte stehen in D:/DK-Coach/arbeit-look5/farben.json unter welten.<name>.gym
 // und sind hier fest eingetragen, weil die App diese Datei nicht ausliefert (ändert LOOK die Farben, hier nachziehen). Technische Namen: champagner = Ozean (Start), gold = Sherry (seit 07.12.2026, vorher Abendrot),
 // sport = Dämmerung, lagune = Lagune, klar = Morgenrot. Die drei dunklen Welten bauen auf dem Look der Vorlage auf (schwarzer Marmor), die zwei hellen auf dem hellen Stein.
+// Gym-Welten (09.12.2026): sechs Welten aus arbeit-design/farben/farben.json (Block gym). Hell ist nur noch DK Hell (lagune), „klar“ = Wasser ist dunkel.
 const GYM_WELT = {
-  champagner: { himmelOben: '#14233D', himmelUnten: '#0E4654', licht: '#9CEBF7', lichtStaerke: 0.75, schein: '#5294FF', akzent: '#5294FF', akzent2: '#22D3EE', led: '#22D3EE', nacht: true },
-  gold: { himmelOben: '#3A1F18', himmelUnten: '#52212C', licht: '#F4B5C5', lichtStaerke: 0.75, schein: '#F08A5D', akzent: '#F08A5D', akzent2: '#E65A7E', led: '#E65A7E', nacht: true },
-  sport: { himmelOben: '#24203D', himmelUnten: '#4E2B55', licht: '#F7C4F9', lichtStaerke: 0.75, schein: '#9B8CFF', akzent: '#9B8CFF', akzent2: '#EE7BF2', led: '#EE7BF2', nacht: true },
-  lagune: { himmelOben: '#98E6EC', himmelUnten: '#BBF3DB', licht: '#E8FBF3', lichtStaerke: 1.15, schein: '#19C7D4', akzent: '#19C7D4', akzent2: '#3DDC97', led: '#3DDC97', nacht: false },
-  klar: { himmelOben: '#FFDDC3', himmelUnten: '#FFD0DE', licht: '#FFEFF4', lichtStaerke: 1.15, schein: '#FFB37A', akzent: '#FFB37A', akzent2: '#FF7AA2', led: '#FF7AA2', nacht: false }
+  champagner: { himmelOben: '#312B20', himmelUnten: '#433821', licht: '#E7D7B6', lichtStaerke: 0.75, schein: '#E3C88E', akzent: '#E3C88E', akzent2: '#C9A55C', led: '#C9A55C', nacht: true },
+  lagune: { himmelOben: '#B7D7FD', himmelUnten: '#BAD3FC', licht: '#E7F0FE', lichtStaerke: 1.15, schein: '#60A5FA', akzent: '#60A5FA', akzent2: '#3B82F6', led: '#3B82F6', nacht: false },
+  sport: { himmelOben: '#312342', himmelUnten: '#543352', licht: '#FFD2ED', lichtStaerke: 0.75, schein: '#DCA8FF', akzent: '#DCA8FF', akzent2: '#FF9BD8', led: '#FF9BD8', nacht: true },
+  wild: { himmelOben: '#283B1C', himmelUnten: '#47462C', licht: '#F2E2C2', lichtStaerke: 0.75, schein: '#C6F36A', akzent: '#C6F36A', akzent2: '#E2BE78', led: '#E2BE78', nacht: true },
+  klar: { himmelOben: '#1C3C47', himmelUnten: '#234B62', licht: '#BDE8FF', lichtStaerke: 0.75, schein: '#8CF2FF', akzent: '#8CF2FF', akzent2: '#6CCBFF', led: '#6CCBFF', nacht: true },
+  gold: { himmelOben: '#3E2C23', himmelUnten: '#543E29', licht: '#F2E2C2', lichtStaerke: 0.75, schein: '#F0D7A0', akzent: '#F0D7A0', akzent2: '#E2BE78', led: '#E2BE78', nacht: true }
 };
 const hexZahl = (h) => parseInt(h.slice(1), 16), hexTeile = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const hexMisch = (a, b, t) => { const x = hexTeile(a), y = hexTeile(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -569,7 +571,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const LIVE = !pr;   // Live-Gym: frei laufen (WASD, Maus, zwei Knüppel), Anzeige wie im Spiel, Einrichtung der Vorlage
   const SELBST = !STILL;   // 27.11.2026 (Strand-Gym Stufe 1): selbst laufen, kein Springen und kein Hinlaufen per Antippen (bei „Bewegung reduzieren“ bleibt der direkte Weg)
   const LOOKL = true;   // Look der Vorlage (Farben, Marmor mit Spiegelung, Glasdach, Schein, Qualitätsstufen) seit 10.11. nachts auch im PR-Raum; dort bleiben orangenes Licht, Gummiplatten und Scheiben
-  const LOOK = document.documentElement.dataset.look, GOLD = LOOK === 'gold' || LOOK === 'sport' || LOOK === 'champagner', WELT = GYM_WELT[LOOK] || GYM_WELT.champagner, P = weltPalette(GOLD ? FARBEN_LIVE : LOOK === 'klar' ? FARBEN_KLAR : FARBEN_LAGUNE, WELT);   // 28.11.: fünf Welten (Look 5), Licht und Akzente aus GYM_WELT
+  const LOOK = document.documentElement.dataset.look, GOLD = LOOK !== 'lagune', WELT = GYM_WELT[LOOK] || GYM_WELT.champagner, P = weltPalette(GOLD ? FARBEN_LIVE : LOOK === 'klar' ? FARBEN_KLAR : FARBEN_LAGUNE, WELT);   // 28.11.: fünf Welten (Look 5), Licht und Akzente aus GYM_WELT
   const WA = WELT.akzent, WB = WELT.akzent2, WHELL = hexMisch(WB, '#FFFFFF', 0.55);   // Akzent, zweiter Akzent und ein heller Ton daraus (für Leuchtschrift und Lichtlinien)   // seit 18.11.2026 folgt der Raum der Farbwahl: Schwarz-Gold und Sport dunkel (Vorlage), Klar und Lagune hell
   let zeitWahl = null; try { zeitWahl = localStorage.getItem('dk_gym_zeit'); } catch (e) {}
   const nativNacht = GOLD, zeitNacht = zeitWahl === 'nacht' || (zeitWahl !== 'tag' && nativNacht);   // Tag oder Nacht: ohne Wahl gilt die Farbwelt (Schwarz-Gold ist Nacht)

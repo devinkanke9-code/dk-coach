@@ -1,0 +1,115 @@
+/* DK Coach — 3D-Einstieg der Startseite (08.12.2026, start3d.js). Farben nur aus den Variablen der Farbwelt (sport.css), mit Rückfall.
+   Bühne klebt oben (sticky), die Kapitel-Karten laufen darüber. Bewegung nur über transform und opacity. Tippflächen mindestens 44 px, Safe Area beachtet. */
+.s3 { position: relative; isolation: isolate; color: var(--text); --s3-karte: color-mix(in srgb, var(--seite) 82%, transparent); --s3-akzent: var(--verlauf-a); --s3-akzent2: var(--verlauf-b); }
+.s3-buehne { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; z-index: 0; background: var(--seite); }
+.s3-buehne canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; opacity: 0; transition: opacity .5s ease; }
+.s3-buehne.bereit canvas { opacity: 1; }
+.s3-buehne.wechsel canvas { opacity: .15; transition: opacity .18s ease; }
+.s3-ersatz { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
+.s3-buehne:not(.k0):not(.bereit) .s3-ersatz { opacity: 1; }   /* Bild der Halle nur, solange das 3D fehlt und das Logo-Kapitel vorbei ist */
+/* Erster Bildschirm: flaches DK-Logo (gleiche Form wie das 3D-Logo), bis das 3D-Logo steht oder wenn kein 3D geladen wird */
+.s3-logo2d { position: absolute; left: var(--s3-logo-x, 50%); top: var(--s3-logo-y, 32%); width: var(--s3-logo-b, 60vw); height: auto; transform: translate(-50%, -50%); fill: var(--text); opacity: 0; pointer-events: none; transition: opacity .5s ease;
+  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--akzent) 55%, transparent)); }
+.s3-buehne.k0:not(.bereit) .s3-logo2d { opacity: .92; }
+.s3-schleier { position: absolute; inset: auto 0 0 0; height: 58%; pointer-events: none; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--seite) 70%, transparent) 70%, color-mix(in srgb, var(--seite) 88%, transparent)); }
+.s3-lade { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: color-mix(in srgb, var(--seite) 70%, transparent); color: var(--text2); }
+.s3-lade:empty { display: none; }
+
+/* Kapitel: so hoch wie der Bildschirm, die Karte unten im Daumenbereich */
+.s3-liste { position: relative; z-index: 1; margin-top: -100vh; margin-top: -100svh; pointer-events: none; }
+.s3-kapitel { min-height: 100vh; min-height: 100svh; display: flex; align-items: flex-end; justify-content: center; padding: 0 max(14px, env(safe-area-inset-right)) max(18px, calc(env(safe-area-inset-bottom) + 14px)) max(14px, env(safe-area-inset-left)); box-sizing: border-box; }
+.s3-kapitel[hidden] { display: none; }
+.s3-kapitel[data-k="drohne"] { min-height: calc(100vh - var(--s3-start, 0px)); min-height: calc(100svh - var(--s3-start, 0px)); }
+.s3-karte { pointer-events: auto; width: 100%; max-width: 560px; box-sizing: border-box; padding: 20px 20px 18px; border-radius: 28px; background: var(--s3-karte); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); border: 1px solid color-mix(in srgb, var(--text) 12%, transparent); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); }
+.s3-karte h2 { margin: 0 0 8px; font-size: clamp(26px, 7vw, 38px); line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }
+.s3-karte p { margin: 0 0 12px; font-size: 16px; line-height: 1.5; color: var(--text2); }
+.s3-karte p.s3-zeile { color: var(--text); font-weight: 600; }
+.s3-karte .knopf { min-height: 48px; }
+.s3-aktionen { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.s3-weiter { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.s3-weiter i { width: 10px; height: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-3px); }
+
+/* Tafel-Auswahl: echte Links unter den 3D-Tafeln, die gewählte ist hervorgehoben */
+.s3-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 4px; padding: 0; list-style: none; }
+.s3-chips a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; text-decoration: none; color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); font-weight: 600; }
+.s3-chips a[aria-current="true"] { background: var(--s3-akzent); border-color: transparent; color: var(--auf-akzent); }
+.s3-pfeil { position: absolute; top: 34%; width: 52px; height: 52px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--text) 20%, transparent); background: color-mix(in srgb, var(--seite) 55%, transparent); color: var(--text); display: grid; place-items: center; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity .25s ease, transform .15s ease; }
+.s3-pfeil:active { transform: scale(.92); }
+.s3-pfeil i { width: 12px; height: 12px; border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: translateX(2px) rotate(45deg); }
+.s3-pfeil.rechts i { transform: translateX(-2px) rotate(-135deg); }
+.s3-pfeil.links { left: max(10px, env(safe-area-inset-left)); }
+.s3-pfeil.rechts { right: max(10px, env(safe-area-inset-right)); }
+.s3-pfeil[hidden] { display: none; }
+
+/* Guide */
+.s3-schritt { font-size: 13px; font-weight: 600; color: var(--s3-akzent2); margin: 0 0 6px; }
+.s3-figuren { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.s3-figuren button { display: grid; gap: 4px; justify-items: center; padding: 6px 2px 8px; min-height: 44px; border-radius: 16px; border: 1.5px solid color-mix(in srgb, var(--text) 14%, transparent); background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font: inherit; font-size: 11.5px; line-height: 1.2; cursor: pointer; }
+.s3-figuren button[aria-pressed="true"] { border-color: var(--s3-akzent); background: color-mix(in srgb, var(--s3-akzent) 22%, transparent); }
+.s3-figuren img { width: 100%; max-width: 64px; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.s3-punkte { display: flex; gap: 6px; margin: 0 0 12px; }
+.s3-punkte span { width: 22px; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text) 18%, transparent); }
+.s3-punkte span.an { background: var(--s3-akzent); }
+
+/* Körperfett */
+.s3-fett-griff { position: absolute; top: 0; bottom: 0; width: 44px; margin-left: -22px; touch-action: none; cursor: ew-resize; display: none; }
+.s3-fett-griff::before { content: ""; position: absolute; left: 21px; top: 6%; bottom: 40%; width: 2px; background: var(--text); opacity: .85; border-radius: 2px; }
+.s3-fett-griff span { position: absolute; left: 50%; top: 30%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: var(--text); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); display: grid; place-items: center; }
+.s3-fett-griff span::before, .s3-fett-griff span::after { content: ""; position: absolute; top: 15px; width: 8px; height: 8px; border-left: 2px solid var(--seite); border-bottom: 2px solid var(--seite); }
+.s3-fett-griff span::before { left: 9px; transform: rotate(45deg); }
+.s3-fett-griff span::after { right: 9px; transform: rotate(-135deg); }
+.s3-buehne.fett .s3-fett-griff { display: block; }
+.s3-fett-marke { position: absolute; top: calc(66px + env(safe-area-inset-top, 0px));   /* unter der festen Kopfleiste der App */ padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; background: color-mix(in srgb, var(--seite) 72%, transparent); color: var(--text); display: none; white-space: nowrap; }
+.s3-fett-marke.links { left: max(12px, env(safe-area-inset-left)); }
+.s3-fett-marke.rechts { right: max(12px, env(safe-area-inset-right)); }
+.s3-buehne.fett .s3-fett-marke { display: block; }
+.s3-werte { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 2px 0 10px; }
+.s3-wert { display: grid; gap: 6px; padding: 10px 6px; border-radius: 18px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.s3-wert b { font-size: 13px; color: var(--text2); font-weight: 600; }
+.s3-wert div { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; text-align: center; }
+.s3-wert output { font-size: 20px; letter-spacing: -0.01em; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s3-wert button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); font-size: 22px; line-height: 1; cursor: pointer; }
+.s3-wert button:disabled { opacity: .35; cursor: default; }
+.s3-klein { font-size: 13px !important; }
+
+/* Gym-Konzept: nummerierte Marken auf den Bereichen */
+.s3-marken { position: absolute; inset: 0; pointer-events: none; }
+.s3-marke { position: absolute; left: 0; top: 0; min-width: 34px; height: 34px; margin: -17px 0 0 -17px; padding: 0 10px; border-radius: 999px; border: 0; display: none; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 700; color: var(--auf-akzent); background: var(--s3-akzent); box-shadow: 0 4px 14px rgba(0, 0, 0, .3); pointer-events: auto; cursor: pointer; white-space: nowrap; will-change: transform; }
+.s3-marke span { display: none; }
+.s3-marke.an span { display: inline; }
+.s3-marke.an { background: var(--text); color: var(--seite); }
+.s3-buehne.gym .s3-marke.sichtbar { display: inline-flex; }
+
+@media (min-width: 900px) {
+  .s3-kapitel { justify-content: flex-start; align-items: flex-end; padding-left: max(40px, 5vw); padding-bottom: 48px; }
+  .s3-karte { max-width: 460px; }
+  .s3-pfeil { top: 42%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s3-buehne canvas, .s3-ersatz, .s3-pfeil { transition: none; }
+}
+
+/* Die Schnell-Leiste der Startseite (unten fest) verdeckt sonst die Karten: aus, solange der 3D-Teil zu sehen ist. Die Karten haben eigene Knöpfe */
+/* Schnell-Leiste der App: weg nur bei Karten mit eigenem Analyse-Knopf; das Polster hängt nur daran, ob die App die Leiste noch zeigt (nicht am Ausblenden hier), damit die Karten nicht springen */
+.s3-eigenknopf .rg-schnell { display: none !important; }
+html:has(.rg-schnell:not([hidden])) .s3-kapitel { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
+.s3-buehne.hell .s3-logo2d { fill: var(--seite); filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 30%, transparent)) drop-shadow(0 0 22px color-mix(in srgb, var(--akzent) 60%, transparent)); }
+/* Unten rechts sitzt Devins Menü im Viertelkreis (nav.mn, 58 px, z-index 19 über den Tafeln): Karten am Handy enden darüber */
+@media (max-width: 899px) { html:has(nav.mn:not([hidden])) .s3-kapitel { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); } }
+/* QA 09.12.2026: Ist unten die Leiste „Analyse starten“ da, sitzt der Menü-Knopf 80 px höher (menue.css). Karten ohne eigenen Analyse-Knopf enden dann über dem Knopf (vorher lag er auf der Ecke der Karte, z. B. auf dem Chip „Impressum“) */
+/* Nur wenn das Handy hoch genug ist: sonst rutscht die Tafel-Karte über die Pfeile (0,34 × Höhe) und vom 3D bleibt kaum etwas (iPhone SE, 320 px). Grenze aus Kartenhöhe: ab 400 px Breite ~190 px, darunter ~260 px */
+@media (max-width: 899px) and (min-width: 400px) and (min-height: 640px), (max-width: 399px) and (min-height: 740px) { html:has(nav.mn:not([hidden])):has(.rg-schnell:not([hidden])) .s3-kapitel:not(:has([data-s3-analyse])) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 166px); } }
+/* Devins Konzeptbilder im Gym-Konzept (08.12.2026): Leiste zum Wischen, groß im Dialog */
+.s3-karte p.s3-bilder-titel { margin: 14px 0 8px; font-size: 14px; font-weight: 600; color: var(--text); }
+.s3-bilder { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; margin: 0 -20px; padding: 2px 20px 4px; scrollbar-width: none; }
+.s3-bilder::-webkit-scrollbar { display: none; }
+.s3-bild { flex: 0 0 auto; width: 136px; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 12px; overflow: hidden; scroll-snap-align: start; background: var(--seite); cursor: zoom-in; }
+.s3-bild img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.s3-bild:focus-visible, .s3-gross .knopf:focus-visible { outline: 2px solid var(--s3-akzent); outline-offset: 2px; }
+.s3-gross { width: min(94vw, 980px); max-width: none; max-height: 94vh; padding: 0; border: 0; border-radius: 22px; background: var(--seite); color: var(--text); overflow: auto; }
+.s3-gross::backdrop { background: color-mix(in srgb, var(--seite) 82%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.s3-gross img { display: block; width: 100%; height: auto; }
+.s3-gross-leiste { display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; }
+.s3-gross-leiste p { flex: 1; margin: 0; font-size: 15px; line-height: 1.4; color: var(--text2); text-align: center; }
+.s3-gross-leiste .knopf { min-width: 48px; min-height: 48px; font-size: 22px; }
+.s3-gross > .knopf { display: block; min-height: 48px; margin: 12px 14px 14px auto; }

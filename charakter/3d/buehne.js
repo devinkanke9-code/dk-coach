@@ -24,7 +24,7 @@ function vorschauGrund(sonst) { const v = getComputedStyle(document.documentElem
 function klarerBoden(a) {
   // Look 5 (28.11.2026): In der Kunden-App ist auch „Lagune“ neutral hell (Türkis-Grün statt Blau). Erkennbar an --vorschau-grund aus sport.css; die Trainer-Seite hat die Variable noch nicht und bleibt wie bisher.
   const l = document.documentElement.dataset.look, look5 = !!getComputedStyle(document.documentElement).getPropertyValue('--vorschau-grund').trim();
-  if (l !== 'klar' && !(l === 'lagune' && look5)) return;
+  if (!(l === 'lagune' && look5)) return;   // 09.12.2026: „klar“ ist jetzt die dunkle Welt Wasser, hell ist nur DK Hell
   for (const o of a.szene.children) if (o.isMesh && o.geometry.type === 'CircleGeometry') { o.material.color.set(0xffffff); o.material.emissive.set(0xe8e8ed); }
 }
 
@@ -88,7 +88,7 @@ export function buehne({ lade3d, fotoGross }) {
       if (!ansicht) {
         // Licht und Ringe der Bühne in den Farben der Seite (Farbwelt in stil.css)
         const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || undefined;
-        ansicht = new M.Ansicht(canvas, { effekte: true, hell: !/^(gold|sport|champagner)$/.test(document.documentElement.dataset.look || ''), farbeA: css('--verlauf-a'), farbeB: css('--verlauf-b') });
+        ansicht = new M.Ansicht(canvas, { effekte: true, hell: !/^(gold|sport|champagner|wild|klar)$/.test(document.documentElement.dataset.look || ''), farbeA: css('--verlauf-a'), farbeB: css('--verlauf-b') });
         klarerBoden(ansicht);
         ansicht.beiDrehStopp = () => auto.setAttribute('aria-pressed', 'false');
         ansicht.start();
@@ -292,7 +292,7 @@ export async function standbilder(lade3d, ziele, datenZu) {
   if (!standAnsicht) {
     const c = document.createElement('canvas'); c.width = 192; c.height = 192; c.style.cssText = 'position:fixed;left:-500px;top:0;width:192px;height:192px';
     document.body.append(c);
-    standAnsicht = new M.Ansicht(c, { standbild: true, hell: !/^(gold|sport|champagner)$/.test(document.documentElement.dataset.look || ''), hintergrund: vorschauGrund(document.documentElement.dataset.look === 'sport' ? 0x1a1c20 : document.documentElement.dataset.look === 'champagner' ? 0x202124 : document.documentElement.dataset.look === 'gold' ? 0x17171c : document.documentElement.dataset.look === 'klar' ? 0xf5f5f7 : 0xd6ecf8), farbeA: getComputedStyle(document.documentElement).getPropertyValue('--verlauf-a').trim(), farbeB: getComputedStyle(document.documentElement).getPropertyValue('--verlauf-b').trim() });
+    standAnsicht = new M.Ansicht(c, { standbild: true, hell: !/^(gold|sport|champagner|wild|klar)$/.test(document.documentElement.dataset.look || ''), hintergrund: vorschauGrund(document.documentElement.dataset.look === 'sport' ? 0x1a1c20 : document.documentElement.dataset.look === 'champagner' ? 0x202124 : document.documentElement.dataset.look === 'gold' ? 0x17171c : document.documentElement.dataset.look === 'klar' ? 0xf5f5f7 : 0xd6ecf8), farbeA: getComputedStyle(document.documentElement).getPropertyValue('--verlauf-a').trim(), farbeB: getComputedStyle(document.documentElement).getPropertyValue('--verlauf-b').trim() });
     klarerBoden(standAnsicht);
   }
   for (const el of ziele) {

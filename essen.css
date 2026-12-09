@@ -1,6 +1,8 @@
 /* DK Coach — Essen (26.11.2026). Nur Farben aus den Farbwelten (Tokens), damit es in Lagune, Klar, Schwarz-Gold, Sport und Champagner passt. */
 .es-tag { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 8px; }
 .es-tag-name { text-align: center; font-size: 17px; }
+/* QA 09.12.2026: In den Bild-Welten stand der Tag („Heute“) frei auf dem Szenenbild. Dieselbe Unterlage wie der Seitenkopf (.plan-kopf in sport.css, Token --unterlage) */
+:root:root:root:is([data-look="sport"], [data-look="wild"], [data-look="klar"], [data-look="gold"]) .es-tag-name { justify-self: center; padding: 2px 8px; background: var(--unterlage); border-radius: 8px; }
 .es-tag-pfeil { font-size: 22px; line-height: 1; padding: 0; }
 .es-tag-pfeil[disabled] { opacity: .35; }
 .fs-wahl.es-modus { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* .fs-wahl steht im Stil von index.html danach, darum doppelte Klasse */

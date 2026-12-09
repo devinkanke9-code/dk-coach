@@ -132,8 +132,9 @@ export function kurzKarte(o) {
 /* ---------- Eigene Seite ---------- */
 export function ansicht(o) {
   const { h } = o, p = o.plan, r = scan(o), t = G.tipps[r.tipp];
-  const teile = [h('div', { class: 'plan-kopf' }, h('h1', { text: 'Gesundheits-Scan' })),
-    h('p', { class: 'leise gs-unter', text: 'Deine letzten 7 Tage auf einen Blick. ' + G.grenze })];
+  // QA 09.12.2026: Einleitung in den Kopf (wie bei „Übungen“), sonst stand sie in den Bild-Welten frei auf dem Szenenbild
+  const teile = [h('div', { class: 'plan-kopf' }, h('h1', { text: 'Gesundheits-Scan' }),
+    h('p', { class: 'leise gs-unter', text: 'Deine letzten 7 Tage auf einen Blick. ' + G.grenze }))];
   if (p && p.id === 'beispiel') teile.push(h('p', { class: 'meldung klein', text: 'Beispielplan: Was du hier einträgst, bleibt nur auf diesem Handy.' }));
   if (r.b.befinden.beschwerden) teile.push(h('section', { class: 'block gs-warnung', role: 'note', 'aria-labelledby': 'gs-bs-titel' },
     h('h2', { id: 'gs-bs-titel', text: G.tipps.beschwerden.titel }), h('p', { text: G.tipps.beschwerden.text }), h('div', { class: 'aktionen' }, devinKnopf(o))));

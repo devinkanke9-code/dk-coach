@@ -95,13 +95,14 @@
   /* Stufe 4 (07.12.2026, Devin: „Auf der Startseite gibt es nur 2 Farben zum Wechseln, also hell und dunkel“, eingeloggt „vielleicht 4 Farboptionen“):
      Eingeloggt vier Welten: Ozean und Sherry (dunkel), Lagune und Morgenrot (hell, gedämpft). Auf der Startseite (body.start) zeigt und wechselt der Knopf nur
      Dunkel (Ozean) und Hell (Lagune). Dämmerung (sport) steht nicht mehr zur Wahl: Wer sie gemerkt hatte, sieht Ozean. */
-  var WELTEN = NEU ? [['champagner', 'Ozean'], ['gold', 'Sherry'], ['lagune', 'Lagune'], ['klar', 'Morgenrot']] : [['gold', 'Schwarz-Gold'], ['lagune', 'Lagune'], ['klar', 'Lounge-Weiß']];
-  var LEISTE = NEU ? { champagner: '#060A12', gold: '#120809', lagune: '#DFEAE7', klar: '#F1E5DC' } : { klar: '#F5F5F7', gold: '#060608', lagune: '#86CBEE' };   // Farbe der Handy-Leiste, wie im frühen Skript in index.html
+  /* Gym-Welten (09.12.2026, Devins Wahl): eingeloggt sechs Welten in dieser Reihenfolge; die Startseite bleibt bei Dunkel (champagner) und Hell (lagune). „klar“ ist jetzt die dunkle Welt Wasser. */
+  var WELTEN = NEU ? [['champagner', 'DK Dunkel'], ['lagune', 'DK Hell'], ['sport', 'Galaxie'], ['wild', 'Dschungel'], ['klar', 'Wasser'], ['gold', 'Düne']] : [['gold', 'Schwarz-Gold'], ['lagune', 'Lagune'], ['klar', 'Lounge-Weiß']];
+  var LEISTE = NEU ? { champagner: '#0A0908', lagune: '#FFFFFF', sport: '#0B0618', wild: '#05120B', klar: '#03141F', gold: '#170707' } : { klar: '#F5F5F7', gold: '#060608', lagune: '#86CBEE' };   // Farbe der Handy-Leiste, wie im frühen Skript in index.html
   var root = document.documentElement, schild = null, schildUhr = 0, bald = 0;
   function gilt(w) { return WELTEN.some(function (x) { return x[0] === w; }); }
-  function lies() { var w = ''; try { w = localStorage.getItem(SCHLUESSEL) || ''; } catch (e) {} return NEU && w === 'sport' ? 'champagner' : w; }
+  function lies() { var w = ''; try { w = localStorage.getItem(SCHLUESSEL) || ''; } catch (e) {} return w; }
   function jetzt() { return root.dataset.look || (NEU ? 'champagner' : 'lagune'); }
-  function istHell(w) { return w === 'lagune' || w === 'klar'; }
+  function istHell(w) { return w === 'lagune' || (!NEU && w === 'klar'); }
   function aufStart() { return NEU && !!document.body && document.body.classList.contains('start'); }
   function name(w) { if (aufStart()) return istHell(w) ? 'Hell' : 'Dunkel'; for (var i = 0; i < WELTEN.length; i++) if (WELTEN[i][0] === w) return WELTEN[i][1]; return w; }
   function hinweis(w) { return aufStart() ? (istHell(w) ? 'Hell. Tippen zeigt Dunkel' : 'Dunkel. Tippen zeigt Hell') : 'Farbwelt: ' + name(w) + '. Tippen zeigt die nächste'; }
@@ -305,7 +306,7 @@
   var pfad = meta.getAttribute('content') || '', root = document.documentElement, v = null;
   var still = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData);
   // Studio-Hintergrund (17.11.2026): Sport und Schwarz-Gold zeigen Devins Studio-Bild, weichgezeichnet (hoch fürs Handy, breit für große Bildschirme), Lagune eine helle Fassung davon. Klar bleibt ohne.
-  function art() { var l = root.dataset.look; return l === 'klar' ? '' : l === 'gold' || l === 'sport' || l === 'champagner' ? 'studio' : 'studio-hell'; }
+  function art() { var l = root.dataset.look; return /^(gold|sport|champagner|wild|klar)$/.test(l || '') ? 'studio' : 'studio-hell'; }
   var breitMq = window.matchMedia ? window.matchMedia('(min-aspect-ratio: 1/1)') : null;
   function studioBild() { if (v && v.tagName === 'IMG') v.src = pfad + 'hintergrund-' + (breitMq && breitMq.matches ? 'breit' : 'hoch') + (v.dataset.art === 'studio-hell' ? '-hell' : '') + '.jpg'; }
   if (breitMq) { if (breitMq.addEventListener) breitMq.addEventListener('change', studioBild); else if (breitMq.addListener) breitMq.addListener(studioBild); }

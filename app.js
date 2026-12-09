@@ -420,28 +420,58 @@ const BEREICHE = [
   ['status', 'Status', '<circle cx="12" cy="7.6" r="3.6"/><path d="M4.6 21c.8-4.6 3.8-7.3 7.4-7.3s6.6 2.7 7.4 7.3"/>'],
   ['info', 'Infos', '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>']
 ];
-// Leiste (Redesign 24.11.2026): am Handy vier Ziele (Heute, Plan, Übungen, Mehr), unter „Mehr“ Statistik, Rang, Status und Infos nach Aufgaben gruppiert.
-// Ab 900 px stehen alle sieben beschriftet nebeneinander (CSS). Der aktive Bereich ist auch ohne Farbe erkennbar: Fläche hinter dem Symbol und fette Schrift.
-const MEHR = ['statistik', 'rang', 'status', 'info'];
-const MEHR_ICON = '<circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/>';
+// Seite „Mehr“ (Redesign 24.11.2026): Statistik, Rang, Status, Essen, Gesundheits-Scan und Infos nach Aufgaben gruppiert. Seit dem Menü im Viertelkreis (08.12.2026) ohne eigenen Knopf.
 const MEHR_GRUPPEN = [
   ['Dein Fortschritt', [['statistik', 'Trainings, Gewichte und der Verlauf je Übung'], ['rang', 'Punkte aus dem Gym, dein Level und deine Bestleistungen']]],
   ['Du', [['status', 'Deine Figur, dein Gewicht und deine Ernährung'], ['essen', 'Dein Tag: Kalorien, Eiweiß, Trinken und der Teller ohne Zählen'], ['gesund', 'Training, Essen, Trinken, Schlaf und Befinden als Ampel']]],
   ['Hilfe und Zugang', [['info', 'Code, Frage an Devin, App aufs Handy, Farbwelt und Rechtliches']]]
 ];
-function leiste() {
-  const n = $('#leiste'); n.textContent = '';
-  $('nav.leiste').hidden = !S.plan;
-  n.style.gridTemplateColumns = '';
-  n.classList.remove('sieben'); n.classList.add('mit-mehr');
-  const aktiv = S.ansicht === 'fortschritt' ? 'statistik' : S.ansicht === 'essen' || S.ansicht === 'gesund' ? 'status' : S.ansicht;   // die alte Seite Fortschritt ist jetzt Statistik; Essen und Gesundheits-Scan gehören zu Status (am Handy unter Mehr)
-  const knopf = (id, name, icon, klasse, aktuell) => {
-    const b = h('button', { type: 'button', class: klasse || null, 'aria-current': aktuell ? 'page' : null, 'data-ziel': id, onclick: () => geh(id) });   // data-ziel: für die Tour
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg>';
-    b.append(h('span', { text: name })); return b;
-  };
-  for (const [id, name, icon] of BEREICHE) n.append(knopf(id, name, icon, MEHR.includes(id) ? 'nur-breit' : null, aktiv === id));
-  n.append(knopf('mehr', 'Mehr', MEHR_ICON, 'nur-schmal', aktiv === 'mehr' || MEHR.includes(aktiv)));
+/* Menü im Viertelkreis (08.12.2026, Devin: „rechts … draufklicken und dann siehst du dein Menü, das sich in einen Viertelkreis formt“, menue.js).
+   Ersetzt die Leiste unten und den Plus-Knopf auf „Heute“: ein runder Knopf unten rechts. Devin am Übersichtsbild: „Weniger Knöpfe … nur die wichtigsten im Kreis, der Rest unter ‚Mehr‘“.
+   Darum höchstens 7 Kreise (innen Training, Heute, Plan; außen Übungen, Essen, Statistik, Mehr). „Mehr“ öffnet einen zweiten Fächer mit Gewicht, Lauf, Rang, Status, Gesundheit, Infos.
+   Vor dem Login die Ziele der Startseite, höchstens 5 Kreise, der Rest unter „Mehr“. Bei Code-Eingabe, Analyse, Warten und Sperre kein Menü (wie vorher keine Leiste). Im Gym und im Training versteckt (menue.css). */
+const MENUE_REIHE = ['heute', 'plan', 'uebungen', 'essen', 'statistik', 'rang', 'status', 'gesund', 'info', 'mehr'];   // Reihenfolge im Fächer (dann „Mehr“) = Richtung beim Seitenwechsel
+function menue(z) {
+  const M = window.DKMenue; if (!M) return;
+  if (z === 'plan' && S.plan) {
+    const aktiv = S.ansicht === 'fortschritt' ? 'statistik' : S.ansicht;   // die alte Seite Fortschritt ist jetzt Statistik
+    const name = (id) => (BEREICHE.concat(NUR_MEHR).find((b) => b[0] === id) || [])[1] || id;
+    const bereich = (id, wort) => ({ id, name: name(id), wort: wort || name(id), symbol: id, aktuell: aktiv === id, tun: () => geh(id) });
+    const schnell = schnellAktionen(S.plan), aktion = (id) => schnell.find((a) => a.id === id);
+    // Unter „Mehr“: Gewicht eintragen und Lauf einschicken (früher Plus), dazu die seltener gebrauchten Bereiche. Kein Ziel geht verloren.
+    const eintragen = [aktion('gewicht'), aktion('lauf')].filter(Boolean), weitere = [bereich('rang'), bereich('status'), bereich('gesund', 'Gesundheit'), bereich('info')];
+    const mehr = { id: 'mehr', wort: 'Mehr', name: 'Mehr: ' + eintragen.concat(weitere).map((x) => x.wort).join(', '), symbol: 'mehr',
+      aktuell: weitere.some((x) => x.aktuell) ? 'true' : false,   // liegt die aktuelle Seite unter „Mehr“, ist „Mehr“ markiert
+      unter: { gruppen: [{ name: 'Eintragen', art: 'schnell', eintraege: eintragen }, { name: 'Weitere Bereiche', eintraege: weitere }] } };
+    M.setze({ gruppen: [
+      { name: 'Schnell', art: 'schnell', eintraege: [aktion('training')].filter(Boolean) },
+      { name: 'Bereiche', eintraege: ['heute', 'plan', 'uebungen', 'essen', 'statistik'].map((id) => bereich(id)).concat(mehr) }
+    ] });
+    return;
+  }
+  M.setze(z === 'willkommen' ? startMenue() : null);   // auch in der App vom Home-Bildschirm ohne Plan (dort kürzer: ohne 3D-Übung und Angebot)
+}
+// Startseite: die Ziele, die es dort schon gibt, höchstens 5 Kreise. Innen „Loslegen“ (Analyse, Einloggen), dann 3D-Übung und Beispiel;
+// gibt es mehr als 5 Ziele, liegen Vorlage, Angebot und Gym unter „Mehr“. Mit 5 oder weniger (App vom Home-Bildschirm) stehen alle direkt im Kreis.
+function startMenue() {
+  const nachOben = (el) => { if (!el) return; el.scrollIntoView({ block: 'center' }); el.setAttribute('tabindex', '-1'); try { el.focus({ preventScroll: true }); } catch (e) { /* nichts */ } };
+  const los = [{ id: 'analyse', wort: 'Analyse', name: analyseText(), symbol: 'analyse', href: analyseZiel() },
+    { id: 'login', wort: 'Einloggen', name: 'Schon Kunde? Einloggen', symbol: 'login', tun: () => {
+      S.codeOffen = true; zeichne(); window.scrollTo(0, 0);
+      const f = document.getElementById('code-start'); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
+    } }];
+  if (document.querySelector('#ansicht .rg-demo')) los.push({ id: 'demo', wort: '3D-Übung', name: '3D-Übung ausprobieren', symbol: 'demo', tun: () => {
+    const d = document.querySelector('#ansicht .rg-demo'), p = d && d.querySelector('.demo-poster');
+    if (d) d.scrollIntoView({ block: 'center' });
+    if (p) p.click(); else nachOben(d);
+  } });
+  const haupt = los.splice(2), mehr = [{ id: 'vorlage', wort: 'Vorlage', name: 'Plan aus Vorlage wählen', symbol: 'vorlage', href: 'analyse/?vorlage' }];   // haupt: 3D-Übung (falls da)
+  haupt.push({ id: 'beispiel', wort: 'Beispiel', name: 'Beispieltraining ansehen', symbol: 'beispiel', tun: beispiel });
+  if (document.getElementById('angebot')) mehr.push({ id: 'angebot', wort: 'Angebot', name: 'Angebot ansehen', symbol: 'preis', tun: () => nachOben(document.getElementById('rg-angebot') || document.getElementById('angebot')) });
+  mehr.push({ id: 'gym', wort: 'Gym', name: 'Ins Gym', symbol: 'gym', tun: gymZeigen });
+  const entdecken = los.length + haupt.length + mehr.length <= 5 ? haupt.concat(mehr)
+    : haupt.concat({ id: 'mehr', wort: 'Mehr', name: 'Mehr: ' + mehr.map((x) => x.wort).join(', '), symbol: 'mehr', unter: { gruppen: [{ name: 'Mehr entdecken', eintraege: mehr }] } });
+  return { gruppen: [{ name: 'Loslegen', eintraege: los }, { name: 'Entdecken', eintraege: entdecken }] };
 }
 // Ziele nur unter „Mehr“, ohne eigenen Knopf in der Leiste (Essen 26.11.2026, Devins Wahl: die Leiste aus dem Redesign bleibt, wie sie ist)
 const NUR_MEHR = [['essen', 'Essen', '<circle cx="12" cy="12.5" r="5.5"/><path d="M3 3.5v4a1.5 1.5 0 0 0 3 0v-4M4.5 3.5V21M19.5 21V3.5c-1.6.9-2.5 2.8-2.5 5.5v3.5h2.5"/>'],
@@ -459,19 +489,17 @@ function ansichtMehr() {
       }))))];
 }
 /* ---------- Kurze Tour beim ersten Öffnen (Kundenfeedback 02.12.2026, Devin: „eine digitale und direkte Einführung innerhalb der App“, kein Video) ----------
-   Ein Licht liegt auf dem echten Knopf, eine Blase erklärt ihn in ein, zwei Sätzen. Sechs Schritte: Training starten, Übungen, Woche, Plan, Übungen-Seite, Mehr.
+   Ein Licht liegt auf dem echten Knopf, eine Blase erklärt ihn in ein, zwei Sätzen. Vier Schritte: Training starten, Übungen, Woche, Menü (seit 08.12.2026 statt Plan, Übungen-Seite und Mehr in der Leiste).
    Die Tour hält nie fest: Ein Tipp neben die Blase geht ganz normal an die App und beendet die Tour (auch Prüf-Werkzeuge klicken so einfach weiter).
    Einmal je Handy (dk_tour), unter Infos „Tour nochmal ansehen“. Nicht während eines Trainings, im Gym oder bei offenem Blatt. */
 const TOUR_KEY = 'dk_tour';
 let TOUR_GEPLANT = false, TOUR_AUS = null;
-const leisteKnopf = (...ids) => { for (const id of ids) { const b = document.querySelector('nav.leiste button[data-ziel="' + id + '"]'); if (b && b.offsetParent) return b; } return null; };
+const menueKnopf = () => (window.DKMenue && window.DKMenue.knopf()) || null;   // runder Knopf unten rechts (menue.js)
 const TOUR = [
   { ziel: () => document.querySelector('#ansicht .start-wahl, #ansicht .rg-offen .aktionen, #ansicht .ruhetag'), titel: 'Hier startest du', text: 'Dein Training von heute. „Training starten“: Übung für Übung mit Timer. „Im 3D-Gym trainieren“: Du läufst selbst zu deinen Geräten.' },   // Klarer (02.12.2026): Knöpfe heißen nach dem, was passiert
   { ziel: () => document.querySelector('#ansicht .ueb-liste .ueb-karte'), titel: 'Deine Übungen', text: 'Tipp auf den Namen oder das Bild: Coach DK zeigt und erklärt die Übung in 3D. Mit dem Kreis hakst du sie ab.' },
   { ziel: () => document.querySelector('#ansicht .woche-karte'), titel: 'Deine Woche', text: 'Punkt heißt Trainingstag, Haken heißt geschafft. Tipp auf einen Tag, dann siehst du sein Training.' },
-  { ziel: () => leisteKnopf('plan'), titel: 'Plan', text: 'Alle Trainingstage deines Plans, wie du steigerst und welche Tage du trainierst.' },
-  { ziel: () => leisteKnopf('uebungen'), titel: 'Übungen', text: 'Jede Übung in 3D, mit Erklärung von Coach DK.' },
-  { ziel: () => leisteKnopf('mehr', 'info'), titel: 'Mehr', text: 'Fortschritt, Rang, Essen, Infos und deine Frage an Devin. Dort startest du diese Tour auch nochmal.' }
+  { ziel: menueKnopf, titel: 'Menü', text: 'Tipp auf den runden Knopf unten rechts: Die wichtigsten Bereiche fächern sich auf, alles Weitere liegt unter „Mehr“. Unter Mehr › Infos startest du diese Tour nochmal.' }
 ];
 function tourGesehen() { try { return !!localStorage.getItem(TOUR_KEY); } catch (e) { return true; } }
 function tourPlanen() {
@@ -480,7 +508,7 @@ function tourPlanen() {
   setTimeout(() => { if (S.ansicht === 'heute' && S.plan) tourStarten(); else TOUR_GEPLANT = false; }, 900);
 }
 function tourStarten() {
-  if (TOUR_AUS || document.querySelector('.tm, .raum, .blatt.offen')) { TOUR_GEPLANT = false; return; }
+  if (TOUR_AUS || document.querySelector('.tm, .raum, .blatt.offen') || (window.DKMenue && window.DKMenue.offen())) { TOUR_GEPLANT = false; return; }
   const sichtbar = (el) => !!el && el.getClientRects().length > 0;
   const schritte = TOUR.filter((s) => sichtbar(s.ziel()));
   if (!schritte.length) { TOUR_GEPLANT = false; return; }
@@ -498,7 +526,7 @@ function tourStarten() {
     if (!ziel || !ziel.isConnected) return ende();
     const r = ziel.getBoundingClientRect(), rand = 6, vw = innerWidth, vh = innerHeight;
     Object.assign(licht.style, { left: (r.left - rand) + 'px', top: (r.top - rand) + 'px', width: (r.width + 2 * rand) + 'px', height: (r.height + 2 * rand) + 'px' });
-    const nav = ziel.closest('nav') ? null : document.querySelector('nav.leiste:not([hidden])'), unten = nav && nav.getClientRects().length ? Math.min(vh, nav.getBoundingClientRect().top) : vh;   // nicht über die Leiste unten
+    const nav = ziel.closest('nav') ? null : document.querySelector('nav.mn:not([hidden])'), unten = nav && nav.getClientRects().length ? Math.min(vh, nav.getBoundingClientRect().top) : vh;   // nicht über den Menü-Knopf unten
     const bw = Math.min(340, vw - 32), bh = blase.offsetHeight || 170;
     let top = r.bottom + 14; if (top + bh > unten - 10) top = Math.max(12, r.top - bh - 14);
     const left = Math.max(16, Math.min(vw - bw - 16, r.left + r.width / 2 - bw / 2));
@@ -537,6 +565,8 @@ function tourStarten() {
 // Seitenwechsel: oben anfangen und den Fokus auf die Überschrift der neuen Seite setzen (Tastatur und Vorlesen wissen, wo sie sind)
 function geh(id) {
   if (TOUR_AUS) TOUR_AUS();   // Tour zu, wenn die Seite wechselt (auch per Tastatur)
+  const von = MENUE_REIHE.indexOf(S.ansicht === 'fortschritt' ? 'statistik' : S.ansicht), nach = MENUE_REIHE.indexOf(id);
+  S.weg = von < 0 || nach < 0 || von === nach ? null : nach > von ? 'vor' : 'zurueck';   // Seitenwechsel gleitet aus der Richtung, in der die Seite im Menü liegt (menue.css)
   S.ansicht = id; zeichne(); window.scrollTo(0, 0);
   const t = document.querySelector('#ansicht h1');
   if (t) { t.setAttribute('tabindex', '-1'); try { t.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
@@ -563,11 +593,12 @@ function zeichne() {
   if (z !== 'willkommen') startWeg();
   S.plan = z === 'plan' ? aktiverPlan() : null;
   $('#wer').textContent = S.plan ? (navigator.onLine === false ? 'Offline · alles da' : vorname(S.plan.n || (S.konto && S.konto.id === S.plan.id ? S.konto.n : ''))) : '';   // Plan aus dem Briefkasten: ohne Namen
-  leiste();
   const ziel = $('#ansicht'); ziel.textContent = '';
   // Ruhig und schön (19.11.2026): nur der echte Seitenwechsel blendet ein; Neuzeichnen derselben Seite (Haken, Farbwelt) bleibt ruhig
   const ansichtSchluessel = z + '|' + (z === 'plan' ? S.ansicht : '');
   ziel.classList.toggle('still', ansichtSchluessel === S.letzteAnsicht); S.letzteAnsicht = ansichtSchluessel;
+  if (S.weg) ziel.dataset.weg = S.weg; else delete ziel.dataset.weg;   // nur beim Wechsel über geh(); die Seite ist eben neu gebaut, so startet keine Animation doppelt
+  S.weg = null;
   const ansicht = { laedt: laedtAnsicht, code: codeAnsicht, pausiert: pausiertAnsicht, abgelaufen: abgelaufenAnsicht, analyse: analyseAnsicht, warten: wartenAnsicht, willkommen: startseite }[z]
     || { heute: ansichtHeute, plan: ansichtPlan, uebungen: ansichtUebungen, rang: ansichtRang, status: ansichtStatus, essen: ansichtEssen, gesund: ansichtGesund, info: ansichtInfo, statistik: ansichtStatistik, fortschritt: ansichtStatistik, mehr: ansichtMehr }[S.ansicht] || ansichtHeute;
   try { ziel.append(...[umzugKarte(), umzugFertigKarte(), ansicht()].flat().filter(Boolean)); }
@@ -580,7 +611,7 @@ function zeichne() {
   // laufendes Training nach Neuladen wieder zeigen. Seit 24.11.2026 nur, wenn der letzte Schritt keine 30 Minuten her ist und es nicht ausgeblendet wurde:
   // Wer Stunden später öffnet, sieht auf „Heute“ zuerst das offene Training mit Stand und „Training fortsetzen“.
   if (LAUF && LAUF.phase !== 'fertig' && !TM.el && !LAUF.gym && !TM.klein && Date.now() - (LAUF.seit || 0) < 30 * 60000) setTimeout(timerZeigen, 0);
-  plusZeigen(z === 'plan' && S.ansicht === 'heute' ? S.plan : null);   // Plus-Knopf mit drei Schnellaktionen, nur auf „Heute“ (08.12.2026)
+  menue(z);   // Menü im Viertelkreis (08.12.2026): Inhalt passend zum Zustand, schnelle Wege von „Heute“ auf jeder Seite
   if (z === 'plan' && S.ansicht === 'heute') tourPlanen();   // Einfacher (02.12.2026): kurze Tour beim ersten Öffnen
 }
 
@@ -812,7 +843,7 @@ function willkommen() {
 const START_FIGUR = 'kniebeuge', START_UEBUNG = 'beinpresse';
 let START3D = null, STARTSEHEN = null, STARTBUEHNE = null, SCHNELL = null;
 function startWeg(demoBehalten) {   // demoBehalten: dieselbe Startseite wird nur neu gezeichnet (Code-Leiste, Farbwelt), die laufende 3D-Übung bleibt
-  if (START3D) { START3D.weg(); START3D = null; }
+  if (START3D && (!demoBehalten || START3D.look !== document.documentElement.dataset.look)) { START3D.weg(); START3D = null; }   // 3D-Einstieg: beim Neuzeichnen derselben Startseite bleibt er (neue Farbwelt: neu bauen)
   if (STARTSEHEN) { STARTSEHEN.disconnect(); STARTSEHEN = null; }
   if (STARTBUEHNE) { STARTBUEHNE.disconnect(); STARTBUEHNE = null; }
   if (SCHNELL) { SCHNELL.disconnect(); SCHNELL = null; }
@@ -971,6 +1002,23 @@ function planVorschau() {
     })),
     h('p', { class: 'leise klein', text: '+ ' + (t.u.length - 4) + ' weitere Übungen. Alle mit 3D-Figur, Timer und Eintragen im Training.' }));
 }
+// 3D-Einstieg (08.12.2026, Devin per Sprachanruf): Drohnenflug ins Gym, schwebende Tafeln, Guide mit Coach DK, Körperfett-Ansicht, Gym-Konzept. Alles in start3d.js/.css,
+// hier nur der Halter. Lädt erst nach dem ersten Bild; ohne WebGL bleibt das Gym-Bild. Körperfett-Ansicht aus, bis Devin über unter 18 entschieden hat (fettSchieber)
+function start3dTeil() {
+  if (START3D) return START3D.el;
+  const el = h('section', { class: 's3', 'aria-label': 'Das DK-Gym in 3D' });
+  const wahl = () => ({ plan: null, konto: aktivesKonto(), lies: speicher.lies, schreib: speicher.schreib });
+  const eigen = { el, look: document.documentElement.dataset.look, b: null, weg() { if (this.b) this.b.weg(); this.b = null; }, ruhe(r) { if (this.b) this.b.ruhe(r); } };
+  START3D = eigen;
+  import('./start3d.js').then((m) => {
+    if (START3D !== eigen) return;
+    eigen.b = m.einstieg(el, { analyseKnopf: (k) => analyseKnopf(k), gymZeigen, ansagen,
+      figurJetzt: () => { try { return Figurwahl.jetzt(wahl()).id; } catch (e) { return 'standard'; } },
+      figurWaehlen: (id) => Figurwahl.waehlen(wahl(), id),
+      fettSchieber: false });
+  }).catch((e) => { console.warn('3D-Einstieg', e); el.remove(); if (START3D === eigen) START3D = null; });   // Modul fehlt (offline ohne Speicher): die Startseite darunter geht wie bisher
+  return el;
+}
 function startseite() {
   startWeg(true);   // Neuzeichnen derselben Seite: die laufende 3D-Übung bleibt, wo sie ist
   if (installiert()) return willkommen();
@@ -980,6 +1028,7 @@ function startseite() {
   const saetze = ue ? ue.text.split(/(?<=\.)\s+/) : [], abrechnung = saetze.filter((x) => /Abrechnung/.test(x)), vorstellung = saetze.filter((x) => !/Abrechnung/.test(x));
   return [
     loginLeiste(),   // „Schon Kunde? Einloggen“ ganz oben
+    start3dTeil(),   // 3D-Einstieg (08.12.2026)
     // Erster Bildschirm (Klarer, 02.12.2026): eine Überschrift, die Frage der Anfänger, drei kurze Punkte, die Übung zum Abspielen, der Hauptknopf
     h('section', { class: 'rg-held rg-held-klar', 'aria-labelledby': 'rg-titel' },
       h('div', { class: 'rg-held-text' },
@@ -1059,7 +1108,7 @@ function demoBild(w) {
     const e = lookEndung(), url = (x) => 'start/held' + e + '-' + x + '.jpg';
     return h('img', { src: url(960), srcset: url(480) + ' 480w, ' + url(960) + ' 960w', sizes: '(min-width: 900px) 40vw, 92vw', alt: '', width: 960, height: 1200, fetchpriority: 'high', decoding: 'async', onerror: (ev) => ev.target.remove() });
   }
-  if (w.bild === 'uebung') { const l = document.documentElement.dataset.look; return h('img', { src: 'start/uebung' + (l === 'gold' ? '-gold' : l === 'klar' ? '-klar' : '') + '.jpg', alt: '', onerror: (e) => e.target.remove() }); }
+  if (w.bild === 'uebung') { const l = document.documentElement.dataset.look; return h('img', { src: 'start/uebung' + (l === 'lagune' ? '-klar' : '-gold') + '.jpg', alt: '', onerror: (e) => e.target.remove() }); }
   return null;
 }
 function demoBlock() {
@@ -2829,31 +2878,22 @@ function gymZu(geschafft) {
   zeichne();
 }
 function trainingFortsetzen(p, ti) { const ap = aktiverPlan(); TM.klein = false; if (!LAUF.gym) timerZeigen(); else if (ap && LAUF.plan === ap.id) raumStarten(ap, LAUF.tagNr - 1); else altesTraining(p, ti); }
-/* Plus-Knopf auf „Heute“ (08.12.2026, knoepfe.js): drei Schnellaktionen. Dahinter ist nichts Neues, jede ruft, was es schon gibt:
-   Training starten oder fortsetzen (wie der Hauptknopf), Gewicht eintragen (Feld unter „Deine Ernährung“ auf der Status-Seite), Lauf einschicken (im Beispiel: Essen).
-   Der Knopf hängt am body (nicht in der Ansicht), damit er beim Einblenden der Seite nicht mitwandert; die Leiste unten bleibt frei. */
-let PLUS = null;
-function plusZeigen(p) {
-  if (PLUS) { PLUS.knZu(); PLUS.remove(); PLUS = null; }
-  document.body.classList.remove('kn-mit-plus');
-  if (!p || !KN) return;
+/* Schnelle Wege im Menü (08.12.2026, vorher der Plus-Knopf auf „Heute“): innen im Viertelkreis, auf jeder Seite der App. Dahinter ist nichts Neues, jede ruft, was es schon gibt:
+   Training starten oder fortsetzen (wie der Hauptknopf), Gewicht eintragen (Feld unter „Deine Ernährung“ auf der Status-Seite), Lauf einschicken (nicht im Beispiel).
+   Kurzes Wort unter dem Kreis, der ganze Satz für Vorlesen und Tooltip (name). Keine Lückenfüller mehr: Essen und Übungen stehen ohnehin im Menü. */
+function schnellAktionen(p) {
   const aktionen = [], heute = heuteIndex(), fertigGewaehlt = kundenTage(p).length >= planTage(p);
   let ti = tagFuer(p, heute), spaeter = false;
   if (ti < 0) { ti = (naechstesTraining(p, heute) || { ti: -1 }).ti; spaeter = true; }
-  if (LAUF && LAUF.phase !== 'fertig') aktionen.push({ text: 'Training fortsetzen', symbol: wegSymbol('gym'), tun: () => trainingFortsetzen(p, ti) });
-  else if (fertigGewaehlt && ti >= 0) aktionen.push({ text: spaeter ? 'Nächstes Training starten' : 'Training starten', symbol: wegSymbol('gym'), tun: () => laufStarten(p, ti) });
+  if (LAUF && LAUF.phase !== 'fertig') aktionen.push({ id: 'training', wort: 'Fortsetzen', name: 'Training fortsetzen', symbol: 'training', tun: () => trainingFortsetzen(p, ti) });
+  else if (fertigGewaehlt && ti >= 0) aktionen.push({ id: 'training', wort: 'Training', name: spaeter ? 'Nächstes Training starten' : 'Training starten', symbol: 'training', tun: () => laufStarten(p, ti) });
   const zahlen = Schutz.planFuerZahlen(p);
-  if (zahlen && zahlen.e) aktionen.push({ text: 'Gewicht eintragen', symbol: wegSymbol('waage'), tun: () => {
+  if (zahlen && zahlen.e) aktionen.push({ id: 'gewicht', wort: 'Gewicht', name: 'Gewicht eintragen', symbol: 'waage', tun: () => {
     geh('status');
     setTimeout(() => { const f = document.getElementById('st-gewicht'); if (!f) return; f.scrollIntoView({ block: 'center' }); try { f.focus({ preventScroll: true }); f.select(); } catch (e) { /* nichts */ } }, 80);
   } });
-  if (p.id !== 'beispiel') aktionen.push({ text: 'Lauf einschicken', symbol: wegSymbol('lauf'), tun: laufEinschicken });
-  if (aktionen.length < 3) aktionen.push({ text: 'Essen eintragen', symbol: wegSymbol('essen'), tun: () => geh('essen') });
-  if (aktionen.length < 3) aktionen.push({ text: 'Übungen ansehen', symbol: wegSymbol('gym'), tun: () => geh('uebungen') });
-  PLUS = KN.plus({ name: 'Schnell eintragen', aktionen: aktionen.slice(0, 3) });
-  const leiste = document.querySelector('nav.leiste');
-  if (leiste && !leiste.hidden && leiste.offsetHeight) PLUS.style.setProperty('--kn-leiste', leiste.offsetHeight + 'px');
-  document.body.append(PLUS); document.body.classList.add('kn-mit-plus');
+  if (p.id !== 'beispiel') aktionen.push({ id: 'lauf', wort: 'Lauf', name: 'Lauf einschicken', symbol: 'lauf', tun: laufEinschicken });
+  return aktionen;
 }
 function startKnopf(p, ti, text) {
   if (LAUF && LAUF.phase !== 'fertig') return h('button', { class: 'knopf haupt', type: 'button', onclick: () => trainingFortsetzen(p, ti), text: text === 'Training fortsetzen' ? text : 'Training läuft · fortsetzen' });
@@ -3808,8 +3848,8 @@ function infoUeber() {
 const NEUE_ADRESSE = KONTAKT.adresse;
 const ALTE_ADRESSE = /\.github\.io$/.test(location.hostname) && location.origin !== new URL(NEUE_ADRESSE).origin;
 // Look 5 (27.11.2026): fünf Farbwelten, technische Namen wie bisher (champagner = Ozean, gold = Abendrot, sport = Dämmerung, lagune = Lagune, klar = Morgenrot). Farben in sport.css.
-const LOOKS = ['champagner', 'gold', 'sport', 'lagune', 'klar'];
-const LOOK_LEISTE = { champagner: '#060A12', gold: '#120809', sport: '#060A12', lagune: '#DFEAE7', klar: '#F1E5DC' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
+const LOOKS = ['champagner', 'lagune', 'sport', 'wild', 'klar', 'gold'];   // Gym-Welten (09.12.2026): DK Dunkel, DK Hell, Galaxie, Dschungel (wild, neu), Wasser (klar, jetzt dunkel), Düne
+const LOOK_LEISTE = { champagner: '#0A0908', lagune: '#FFFFFF', sport: '#0B0618', wild: '#05120B', klar: '#03141F', gold: '#170707' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
 const UMZUG_JE = /^dk_(?:(?:tage|analyse)_[A-Za-z][A-Za-z0-9_-]{0,40}|laeufe|spiel_stand|bestleistung)$/;   // seit 09.11.2026 auch der Spielstand (genau dieser eine Schlüssel, spiel.js), seit 04.12.2026 die Läufe (lauf-daten.js), sonst nichts
 async function umzugPruefen() {
   if (!ALTE_ADRESSE || S.umzug || navigator.onLine === false) return;
@@ -3823,7 +3863,7 @@ function umzugDaten() {
   for (const k of ['dk_konten', 'dk_konto', 'dk_plaene', 'dk_aktiv', 'dk_wartet', VERLAUF_KEY]) { const v = speicher.lies(k, null); if (v != null) d[k] = v; }
   try {
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (UMZUG_JE.test(k)) { const v = speicher.lies(k, null); if (v != null) d[k] = v; } }
-    const l = localStorage.getItem('dk_look'); if (LOOKS.includes(l)) d.look = l;
+    const l = localStorage.getItem('dk_look'); if (LOOKS.includes(l)) { d.look = l; d.lookV = localStorage.getItem('dk_look_v'); }
   } catch (e) {}
   return d;
 }
@@ -3900,8 +3940,9 @@ async function umzugEinlesen(teil) {
     if (!UMZUG_JE.test(k) || speicher.lies(k, null) != null) continue;
     if (k.startsWith('dk_tage_') ? Array.isArray(w) && w.length <= 7 && w.every((i) => Number.isInteger(i) && i >= 0 && i < 7) : ist(w) && JSON.stringify(w).length < 50000) speicher.schreib(k, w);
   }
+  if (d.look && d.lookV !== '6') d.look = {'gold': 'champagner', 'sport': 'champagner', 'klar': 'lagune'}[d.look] || d.look;   // alte Bedeutung (vor den Gym-Welten): klar war hell
   if (leer && LOOKS.includes(d.look)) {   // Farbwelt nur auf einem leeren Handy übernehmen
-    try { localStorage.setItem('dk_look', d.look); } catch (e) {}
+    try { localStorage.setItem('dk_look', d.look); localStorage.setItem('dk_look_v', '6'); } catch (e) {}   // mit Merker: beim nächsten Laden nicht noch einmal umstellen
     document.documentElement.dataset.look = d.look;
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = LOOK_LEISTE[d.look];
   }
