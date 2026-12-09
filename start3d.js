@@ -326,7 +326,7 @@ export function einstieg(halter, o = {}) {
     buehne.classList.toggle('fett', name === 'fett'); buehne.classList.toggle('gym', name === 'gym'); buehne.classList.toggle('k0', name === 'drohne');
     pfeilL.hidden = pfeilR.hidden = name !== 'studio' || !W;
     eigenKnopf();
-    if (k >= 2) figurVorladen(); else if (k === 1 && !figurLaden) setTimeout(figurVorladen, still ? 0 : 1900);
+    if (k >= 2) figurVorladen(); else if (k === 1 && !figurLaden) nachLandung();
     if (!W) return;
     if (name === 'drohne') W.kameraZu(KAMERA.drohne, alt === 1 ? 2.8 : 1.6, alt === 1 ? FLUG.slice().reverse() : null);
     else if (name === 'studio') W.kameraZu(KAMERA.studio, alt <= 0 ? 3.4 : 1.3, alt <= 0 ? FLUG : null);   // Anflug durch die Glastür
@@ -379,8 +379,9 @@ export function einstieg(halter, o = {}) {
     vorwaermenPlanen();
   }
   /* ---------- Vorwärmen (Rest-Fehler 09.12.2026) ---------- */
-  // Solange das Logo steht: einmal unsichtbar vorzeichnen, dann die Figur laden (rund 0,9 MB, im Sparmodus erst später wie bisher) und auch sie vorzeichnen.
-  // Sonst hängen der erste Drohnenflug (rund 0,6 s) und das Kapitel „Guide“ (rund 1,4 s).
+  // Solange das Logo steht: die Halle einmal unsichtbar vorzeichnen, sonst hängt der erste Drohnenflug (rund 0,6 s).
+  // Die Figur (rund 0,9 MB, ihr erstes Bild kostet einmal rund 1,8 s) lädt auf Devins Wahl vom 09.12.2026 „Erst nach dem Wischen“
+  // erst, wenn der erste Flug gelandet ist: Wer auf dem Logo bleibt, lädt sie nie. Wer sehr schnell zum Guide wischt, kann dort kurz warten.
   const leerlauf = (f, ms) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: ms }) : setTimeout(f, 200));
   let figurWarm = false, figurBilder = null;
   function figurWaermen(n = 0) {   // Schritt für Schritt, nur wenn kein Flug läuft (sonst alle 0,3 s neu versuchen, höchstens rund 9 s)
@@ -394,10 +395,20 @@ export function einstieg(halter, o = {}) {
       setTimeout(() => figurWaermen(n), 60);
     }, 500);
   }
-  function vorwaermenPlanen() {   // die Halle sofort (rund 65 ms, gleich nach dem Bau), die Figur im nächsten Leerlauf
+  function vorwaermenPlanen() {   // nur die Halle (gemessen 09.12.: Bau und Vorzeichnen zusammen 0,45–0,9 s Rechenzeit auf dem Logo, in ein bis zwei Stücken); die Figur erst nach der ersten Landung (nachLandung)
     if (Z.aus || !W) return;
     W.vorwaermen('halle');
-    if (!sparen) leerlauf(() => { if (!Z.aus && Z.kapitel <= 0) figurVorladen(); }, 1000);
+  }
+  let wartetLandung = false;
+  function nachLandung() {   // Figur laden, sobald kein Flug mehr läuft (alle 0,2 s nachsehen); ohne Welt später über kapitelPruefen in laden()
+    if (wartetLandung || figurLaden) return;
+    wartetLandung = true;
+    const pruefen = () => {
+      if (Z.aus || figurLaden || Z.kapitel < 1) { wartetLandung = false; return; }   // zurück auf dem Logo: dort nie laden (kapitelWechsel(1) fragt neu)
+      if (W && !W.ruhig()) { setTimeout(pruefen, 200); return; }
+      wartetLandung = false; figurVorladen();
+    };
+    setTimeout(pruefen, still ? 0 : 200);
   }
   const kartenHoehe = () => { const k = kapitel[Math.max(0, Z.kapitel)]; const karte = k && k.querySelector('.s3-karte'); return karte && window.innerWidth < 900 ? karte.offsetHeight + (parseFloat(getComputedStyle(k).paddingBottom) || 18) : 0; };   // mit Rand unten (Platz für das Menü)
   if (sparen) {
