@@ -351,7 +351,7 @@ export function einstieg(halter, o = {}) {
   const BLAETTERN_MS = 700;
   const sanft = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   let anim = null, vormerk = 0, rastUhr = 0, randUhr = 0, fingerDa = false, tz = null;
-  const rad = { summe: 0, zuletzt: -1e9, genutzt: false, betrag: 0 };
+  const rad = { summe: 0, zuletzt: -1e9, genutzt: false, betrag: 0, richtung: 0 };
   const seitenDa = () => kapitel.map((k, i) => (k.hidden ? -1 : i)).filter((i) => i >= 0);
   const startOben = () => parseFloat(halter.style.getPropertyValue('--s3-start')) || 0;
   const versatz = () => halter.getBoundingClientRect().top - startOben();   // 0 = der 3D-Teil steht an seinem Platz; negativ = die Seite ist weiter unten
@@ -361,9 +361,21 @@ export function einstieg(halter, o = {}) {
     return beste;
   }
   const aktuelleSeite = () => (anim ? anim.i : Z.kapitel >= 0 ? Z.kapitel : naechsteSeite());
-  function rollen(i) {   // die Karten in einem Zug zur Seite i fahren (eigene Bewegung, kein Browser-Rollen: nichts kann sie anhalten)
+  // Zu hohe Seite (sehr kurzer Bildschirm, Handy quer, starker Zoom): Die Karte ragt unten heraus. Dann fährt ein Wisch erst ihr Ende ins Bild, der nächste blättert weiter.
+  // Bis 16 px Überstand ist nur der Rand unter der Karte betroffen (Abstand unten mindestens 18 px): kein eigener Schritt. (Ergänzt 10.12.2026: iPhone SE 1, Handy quer, Zoom 200 %)
+  const ueberstand = (k) => { const u = k.offsetHeight - halter.clientHeight; return u > 16 ? u : 0; };
+  const inSeite = (i) => { const k = kapitel[i], o = kapitelOben(k), p = halter.scrollTop; return p >= o - 2 && p <= o + ueberstand(k) + 2; };
+  function innenZiel(i, r) {   // wohin der nächste Schritt innerhalb der Seite i fährt; null = die Seite ist in dieser Richtung ganz durch
+    const k = kapitel[i]; if (!k || k.hidden) return null;
+    const u = ueberstand(k); if (!u) return null;
+    const o = kapitelOben(k), p = halter.scrollTop, schritt = Math.round(halter.clientHeight * 0.8);
+    if (r > 0 && p < o + u - 2) return Math.min(o + u, p + schritt);
+    if (r < 0 && p > o + 2) return Math.max(o, p - schritt);
+    return null;
+  }
+  function rollen(i, nach = kapitelOben(kapitel[i])) {   // die Karten in einem Zug zur Seite i fahren (eigene Bewegung, kein Browser-Rollen: nichts kann sie anhalten)
     if (anim) cancelAnimationFrame(anim.raf);
-    const von = halter.scrollTop, nach = kapitelOben(kapitel[i]);
+    const von = halter.scrollTop;
     if (still || Math.abs(nach - von) < 2) { anim = null; halter.scrollTop = nach; rollEnde(); return; }
     anim = { i, von, nach, t0: performance.now(), raf: 0 };
     const lauf = (jetzt) => {
@@ -385,11 +397,13 @@ export function einstieg(halter, o = {}) {
   function blaettern(r) {   // r = 1 weiter, −1 zurück
     if (Z.aus || !r) return;
     if (anim) { vormerk = r; return; }
-    const v = versatz(), da = seitenDa(), hier = aktuelleSeite(), n = da.indexOf(hier) + r;
+    const v = versatz(), da = seitenDa(), hier = aktuelleSeite(), n = da.indexOf(hier) + r, innen = innenZiel(hier, r);
     if (Math.abs(v) > 4) {   // der 3D-Teil steht nicht an seinem Platz (die Startseite darunter ist im Blick)
       if (r < 0) { const h = naechsteSeite(); if (Math.abs(halter.scrollTop - kapitelOben(kapitel[h])) > 2) halter.scrollTop = kapitelOben(kapitel[h]); if (h !== Z.kapitel) kapitelWechsel(h); anDenPlatz(); return; }
-      if (v < -halter.clientHeight * 0.3 || n >= da.length) { verlassen(); return; }
+      if (v < -halter.clientHeight * 0.3 || (n >= da.length && innen === null)) { verlassen(); return; }
+      if (innen !== null) anDenPlatz();
     }
+    if (innen !== null) { rollen(hier, innen); return; }   // erst der Rest der zu hohen Karte
     if (n < 0) return;
     if (n >= da.length) { verlassen(); return; }
     geheZu(da[n]);
@@ -417,13 +431,21 @@ export function einstieg(halter, o = {}) {
   }
   const fingerAn = () => { fingerDa = true; }, fingerAus = (e) => { fingerDa = !!(e.touches && e.touches.length); if (!fingerDa) { clearTimeout(randUhr); randUhr = setTimeout(randPruefen, 220); } };
   // Mausrad und Trackpad: eine Geste = eine Seite. Der Nachlauf des Trackpads gehört zur Geste: Er wird immer schwächer, auch wenn der Browser ihn mit Lücken liefert.
-  // Neue Geste erst nach einer Pause von 0,22 s mit kräftigem, mindestens gleich starkem Ausschlag (neue Raste, neuer Wisch) oder nach 0,6 s Ruhe. Der Nachlauf nimmt ab;
-  // seine letzten, gerundeten Werte (5, 5, 4, 4 …) zählen nie als neue Geste, auch wenn sie mit Lücken kommen (gemessen 10.12.2026, während die Figur lädt).
+  // Der Nachlauf nimmt ab; seine letzten, gerundeten Werte (5, 5, 4, 4 …) zählen nie als neue Geste, auch wenn sie mit Lücken kommen (gemessen 10.12.2026, während die Figur lädt).
+  // Eine Pause, in der die Seite selbst stand (Figur wird geladen, kein Bild gezeichnet), ist keine Pause der Hand: Der Nachlauf kommt danach mit gleichen, gerundeten Werten
+  // und zählte sonst als neue Geste (zwei Seiten statt einer, gemessen 10.12.2026). radPuls merkt sich, wann zuletzt ein Bild kam, solange das Rad benutzt wird.
+  let radBild = 0, radPulsAn = false;
+  const radPuls = (t) => { radBild = t; if (!Z.aus && performance.now() - rad.zuletzt < 1500) requestAnimationFrame(radPuls); else { radPulsAn = false; radBild = 0; } };
   const beiRad = (e) => {
     if (Z.aus || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // Strg + Rad und Zwei-Finger-Zoom bleiben beim Browser
     const jetzt = e.timeStamp || performance.now(), d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? halter.clientHeight : 1), b = Math.abs(d), pause = jetzt - rad.zuletzt;
-    if (pause > 600 || (pause > 220 && b >= rad.betrag && b >= 10)) { rad.summe = 0; rad.genutzt = false; }
-    rad.zuletzt = jetzt; rad.betrag = b;
+    const gestockt = radBild > 0 && performance.now() - radBild > 150;   // seit über 0,15 s kein Bild: die Seite stand
+    // Neue Geste: nach 1,2 s Ruhe immer; nach 0,6 s, wenn der Ausschlag nicht kleiner wird oder der Nachlauf schon ausgelaufen war; nach 0,22 s bei kräftigem, nicht kleinerem Ausschlag oder
+    // Richtungswechsel (ein Nachlauf kehrt nie um). Mitten im Nachlauf kam im Test ein Ereignis erst nach 0,63 s, kleiner als das vorige: das ist keine neue Geste.
+    const neu = !gestockt && (pause > 1200 || (pause > 600 && (b >= rad.betrag || rad.betrag < 10)) || (pause > 220 && b >= 10 && (b >= rad.betrag || Math.sign(d) !== rad.richtung)));
+    if (neu) { rad.summe = 0; rad.genutzt = false; }
+    rad.zuletzt = jetzt; rad.betrag = b; if (d) rad.richtung = Math.sign(d);
+    if (!radPulsAn) { radPulsAn = true; radBild = performance.now(); requestAnimationFrame(radPuls); }
     e.preventDefault();
     if (rad.genutzt) return;
     rad.summe += d;
@@ -434,7 +456,7 @@ export function einstieg(halter, o = {}) {
   const beiHalterRoll = () => {
     if (anim || Z.aus) return;
     clearTimeout(rastUhr);
-    rastUhr = setTimeout(() => { if (anim || Z.aus) return; const h = naechsteSeite(); if (h !== Z.kapitel || Math.abs(halter.scrollTop - kapitelOben(kapitel[h])) > 2) geheZu(h); }, 120);
+    rastUhr = setTimeout(() => { if (anim || Z.aus) return; const h = naechsteSeite(); if (h !== Z.kapitel || !inSeite(h)) geheZu(h); }, 120);
   };
   // Tastatur: Bild-ab, Pfeil und Leertaste blättern die 3D-Seiten, solange der 3D-Teil an seinem Platz steht; auf der ersten und letzten Seite rollt die Seite wie gewohnt
   const beiTaste = (e) => {
@@ -444,8 +466,8 @@ export function einstieg(halter, o = {}) {
     const vor = e.key === 'PageDown' || e.key === 'ArrowDown' || (e.key === ' ' && !e.shiftKey && !knopf), zurueck = e.key === 'PageUp' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey && !knopf);
     if (!vor && !zurueck) return;
     if (Math.abs(versatz()) > buehne.clientHeight * 0.3) return;   // der 3D-Teil ist nicht im Blick
-    const da = seitenDa(), n = da.indexOf(aktuelleSeite()) + (vor ? 1 : -1);
-    if (n < 0 || n >= da.length) return;
+    const da = seitenDa(), hier = aktuelleSeite(), n = da.indexOf(hier) + (vor ? 1 : -1);
+    if ((n < 0 || n >= da.length) && innenZiel(hier, vor ? 1 : -1) === null) return;
     e.preventDefault(); blaettern(vor ? 1 : -1);
   };
   function kapitelPruefen() {
