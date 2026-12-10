@@ -1,7 +1,7 @@
 // DK Coach — 3D-Einstieg der Startseite (08.12.2026, Devin per Sprachanruf). Fünf Kapitel über einer klebenden 3D-Bühne:
 // 1 Drohnenflug: Die Seite beginnt hoch über dem 3D-Gym. Beim ersten Wischen nach unten fliegt die Kamera in 1,6 s durchs Oberlicht hinunter ins Studio.
 // 2 Schwebende Tafeln: Über mich, Infos, Impressum (Impressum ganz hinten) als Auswahl nacheinander. Jede Tafel pendelt ±15°, sie dreht sich nie ganz. Antippen öffnet die echte Seite.
-// 3 Guide: Coach DK schwebt in Heldenpose (Fäuste in die Hüften) und führt durch Figur wählen, kurze Analyse, Plan und Einloggen. Texte wörtlich aus der Startseite (nichts Neues versprochen).
+// 3 Guide: Coach DK steht in Heldenpose (Fäuste in die Hüften) und führt durch Figur wählen, kurze Analyse, Plan und Einloggen. Texte wörtlich aus der Startseite (nichts Neues versprochen).
 // 4 Körperfett: eine Figur, zweimal gezeichnet (links jetzt, rechts Ziel, Trennlinie zum Ziehen). Gleiche Muskeln, weniger Fett. Beispiel, keine Vorhersage. Untergrenze 10 % (es gibt nur den Männerkörper).
 // 5 Gym-Konzept: Überblick und Rundflug durch die Bereiche des 3D-Gyms (gleiche Maße wie raum.js hallenMass(6, 9, true)).
 // Jede Tafel und jeder Bereich hat daneben einen echten Link oder Knopf (ohne 3D, bei „Bewegung reduzieren“, für Vorleser). Kein innerHTML.
@@ -28,7 +28,7 @@ const WELT = {
 const STIMMUNG = {
   nacht: {
     himmel: ['#050B1E', '#0E1D45', '#213B6B', '#3A5683'], horizont: '#33507E', hemi: ['#8EA6E0', '#2B2722', 1.0], richt: ['#9FB6FF', 0.5, [-40, 70, 120]],
-    warm: '#FFC071', fuell: 0.5, innen: 0.02, goldGlut: 0.16, anstrahl: 0.6, schein: 0.55, meer: ['#1A456E', '#0B2042'], gischt: 0.22, glanz: null, sonne: null,
+    warm: '#FFC071', fuell: 0.5, innen: 0.02, goldGlut: 0.16, anstrahl: 0.34, schein: 0.55, meer: ['#1A456E', '#0B2042'], gischt: 0.22, glanz: '#5E78C0', sonne: null,
     duene: '#5E5547', sand: '#706452', platte: '#55565A', fassade: ['#33363C', '#2A2C31'], dach: '#46484E', glas: '#9FC4FF', glasDeckung: 0.12, oberlicht: '#FFD9A0',
     boden: ['#2C2E33', '#23252A'], gras: '#9C8E68', agave: '#4F6B60', olive: '#6E7B58', stamm: '#5C5246', stein: '#6A665F', kap: '#141B2A'
   },
@@ -54,13 +54,41 @@ const HALLE = {
 const KAMERA = {
   drohne: { pos: [4, 19, -80], ziel: [6.5, 3, -30] },   // hinter dem Haus über den Dünen, Blick auf goldenen Bogen und DK (auch am Handy hochkant)
   studio: { pos: [0, 1.75, -17.6], ziel: [0, 2.1, -6] },
-  guide: { pos: [0.3, 0.95, -14.6], ziel: [0, 1.55, -21] },   // Kamera tief: die Füße (1 m hoch) stehen über dem Horizont, der Leuchtring darunter, so sieht man das Schweben   // Figur schwebt 1 m hoch: Leuchtring am Boden und Kopf beide im Bild
+  guide: { pos: [0.3, 1.2, -16.9], ziel: [0, 1.02, -21] },   // Coach DK steht am Boden im Leuchtring (Devin 09.12.2026: keine schwebende Person), ganze Figur im Bild
   fett: { pos: [0, 1.05, -16.6], ziel: [0, 0.98, -21] },   // ganze Figur mit Kopf über der Karte
   gym: { pos: [5, 62, 30], ziel: [-1, 0, -18] },   // hochkant: die lange Seite der Halle von vorn
-  gymBreit: { pos: [34, 30, 6], ziel: [-1, 0, -17] }   // quer: von der Seite
+  gymBreit: { pos: [34, 30, 6], ziel: [-1, 0, -17] },   // quer: von der Seite
+  // Handy hochkant (Devin 09.12.2026: „am Handy sieht man wenig“): weiter hinten und höher, so stehen die Geräte links und rechts mit im Bild; die Tafeln sind dafür größer (TAFEL_HOCH)
+  studioHoch: { pos: [0, 2.3, -24.5], ziel: [0, 2.5, -8] },
+  guideHoch: { pos: [0.25, 1.25, -18.0], ziel: [0, 1.0, -21] },
+  fettHoch: { pos: [0, 1.1, -17.9], ziel: [0, 0.98, -21] },
+  gymHoch: { pos: [0, 52, -60], ziel: [0, 0, -16] }   // von der Eingangsseite schräg von oben: die ganze Halle passt über die Karte
 };
-const FLUG = [[4, 19, -80], [1.5, 9, -64], [0, 3.2, -51], [0, 2, -44], [0, 1.85, -36], [0, 1.75, -17.6]];   // über Dünen und Weg, durch die Glastür (x −1,6…1,6, 3,4 m hoch) zum Studio; an der Tür langsamer
+const HOCH = { studio: 'studioHoch', guide: 'guideHoch', fett: 'fettHoch', gym: 'gymHoch' };
+const TAFEL_HOCH = { mass: 1.55, radius: 1.35, y: 2.6 };   // Tafeln hochkant: größer, Kreis weiter, etwas höher
+const FLUG = [[4, 19, -80], [1.5, 9, -64], [0, 3.2, -51], [0, 2, -44], [0, 1.85, -36], [0, 1.75, -17.6]], FLUG_ZURUECK = FLUG.slice().reverse();
+const FLUG_HOCH = [[4, 19, -80], [1.5, 9, -64], [0, 3.2, -51], [0, 2, -44], [0, 2.15, -35], [0, 2.3, -24.5]], FLUG_HOCH_ZURUECK = FLUG_HOCH.slice().reverse();
+const UM_FIGUR = [[0, 2.3, -24.5], [2.2, 2.0, -23.2], [2.5, 1.5, -20.2], [0.25, 1.25, -18.0]], UM_FIGUR_ZURUECK = UM_FIGUR.slice().reverse();   // hochkant vom Studio-Blick zum Coach: seitlich an seinem Platz vorbei, nie hindurch
+const FLUG_WEG = [FLUG, FLUG_ZURUECK, FLUG_HOCH, FLUG_HOCH_ZURUECK];   // über Dünen und Weg, durch die Glastür (x −1,6…1,6, 3,4 m hoch) zum Studio; an der Tür langsamer
 const FIGUR_PLATZ = { x: 0, z: -21 };
+// Grafik (Devin 09.12.2026: „wie auf den Bildern, mit Glanz, nicht billig“). umgebung/gold/glas: Stärke der Spiegelung aus der gerechneten Umgebung; boden/platz: [Helligkeit des Spiegelbilds, Anteil bei Blick von oben]
+const GRAFIK = {
+  nacht: { umgebung: 1.0, gold: 1.5, glas: 0.4, boden: [1.0, 0.16], platz: [0.9, 0.1], schein: 0.5, wolken: 0.9, platzLicht: 260, empfangLicht: 48, decke: 1.5 },
+  abend: { umgebung: 0.8, gold: 1.1, glas: 0.3, boden: [0.8, 0.14], platz: [0.7, 0.08], schein: 0.22, wolken: 0.8, platzLicht: 60, empfangLicht: 40, decke: 2.4 }
+};
+// Stück für den Schattierer des Bodens: Spiegelbild lesen (leicht verwischt, senkrecht etwas verzogen wie auf poliertem Stein), in den Fugen weniger (Deckkraft des Fliesenbilds)
+const SPIEGEL_GLSL = `
+if ( spiegelAn > 0.0 ) {
+  vec2 suv = vSpiegel.xy / vSpiegel.w;
+  float sc = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
+  float sf = mix( spiegelF0, 1.0, sc * sc * sc );
+  vec3 sp = texture2D( tSpiegel, suv, 1.0 ).rgb * 0.4;
+  sp += ( texture2D( tSpiegel, suv + vec2( 0.0, 0.01 ), 2.0 ).rgb + texture2D( tSpiegel, suv - vec2( 0.0, 0.01 ), 2.0 ).rgb ) * 0.2;
+  sp += ( texture2D( tSpiegel, suv + vec2( 0.0, 0.026 ), 3.0 ).rgb + texture2D( tSpiegel, suv - vec2( 0.0, 0.026 ), 3.0 ).rgb ) * 0.1;
+  outgoingLight += sp * sf * spiegelStaerke * spiegelAn * diffuseColor.a;
+}`;
+// Reparatur 09.12.2026 (Nr. 9): Devin hat entschieden: deutscher Knopf „Zeig’s mir“ (false zeigt wieder „Guide me“)
+const GUIDE_DEUTSCH = true, GUIDE_KNOPF = GUIDE_DEUTSCH ? 'Zeig’s mir' : 'Guide me';
 
 // Bereiche für das Gym-Konzept: Anker (Marke) und Kamera. Texte nur, was es im 3D-Gym wirklich gibt
 const BEREICHE = [
@@ -140,6 +168,8 @@ export function einstieg(halter, o = {}) {
     const unten = breit || !rk ? 40 : Math.max(40, h - (rk.top - rb.top) + 14), links = breit ? Math.max(0, rk.right - rb.left + 24) : 0;
     return { b, h, oben, unten, links };
   };
+  // Reparatur 09.12.2026 (Nr. 10 und 18): so weit deckt der Kopf der App die Bühne oben ab (0, solange die Bühne noch tiefer steht)
+  const kopfOben = () => { const k = document.querySelector('header.kopf') || document.querySelector('.kopf-innen'), unten = k ? k.getBoundingClientRect().bottom : 56; return Math.max(0, Math.round(unten - Math.max(0, buehne.getBoundingClientRect().top))); };
   const logoStellen = () => {
     const r = logoRand(), frei = Math.max(80, r.h - r.oben - r.unten), breite = Math.min((r.b - r.links) * 0.62, 520, frei * LOGO_B * 0.82);
     buehne.style.setProperty('--s3-logo-x', Math.round(r.links + (r.b - r.links) / 2) + 'px'); buehne.style.setProperty('--s3-logo-y', Math.round(r.oben + frei / 2) + 'px'); buehne.style.setProperty('--s3-logo-b', Math.round(breite) + 'px');
@@ -169,7 +199,17 @@ export function einstieg(halter, o = {}) {
   /* ---------- Kapitel-Karten ---------- */
   const eigenerAnalyseKnopf = () => { const k = o.analyseKnopf ? o.analyseKnopf('') : null; if (k && k.dataset) k.dataset.s3Analyse = '1'; return k; };   // markiert: solange so ein Knopf zu sehen ist, braucht es die Schnell-Leiste der App nicht
   // QA 09.12.2026: unteres Ende des Kapitels an den unteren Bildrand (vorher scrollIntoView: scroll-padding-top 76 px schob die Karte unter Leiste und Menü-Knopf)
-  const zuKapitel = (i) => { const k = kapitel[i]; if (k) window.scrollTo({ top: Math.max(0, window.scrollY + k.getBoundingClientRect().bottom - window.innerHeight), behavior: still ? 'auto' : 'smooth' }); };
+  // Einrasten (Devin 09.12.2026: „kein Zwischenpunkt, es geht immer weiter zur nächsten Animation“): Der 3D-Teil ist ein eigener Roll-Bereich mit festen Seiten
+  // (CSS scroll-snap in start3d.css, Klasse s3-rast). Ein Wisch führt genau eine Seite weiter; die Seite darunter rollt erst nach der letzten 3D-Seite.
+  const rast = o.rast !== false;
+  const kapitelOben = (k) => Math.round(k.getBoundingClientRect().top - halter.getBoundingClientRect().top + halter.scrollTop);   // Rollstand, an dem diese Seite einrastet
+  // Steht der 3D-Teil nicht genau an seinem Platz (die Seite wurde ein Stück gerollt), holt ihn das zurück – nur solange er noch größtenteils zu sehen ist
+  const seiteHolen = () => { const versatz = halter.getBoundingClientRect().top - (parseFloat(halter.style.getPropertyValue('--s3-start')) || 0); if (Math.abs(versatz) > 2 && Math.abs(versatz) < buehne.clientHeight * 0.7) window.scrollTo({ top: Math.max(0, window.scrollY + versatz), behavior: still ? 'auto' : 'smooth' }); };
+  const zuKapitel = (i) => {
+    const k = kapitel[i]; if (!k) return;
+    if (rast) { rastZiel = i; rastFest = true; halter.scrollTo({ top: kapitelOben(k), behavior: still ? 'auto' : 'smooth' }); seiteHolen(); kapitelPruefen(); return; }
+    window.scrollTo({ top: Math.max(0, window.scrollY + k.getBoundingClientRect().bottom - window.innerHeight), behavior: still ? 'auto' : 'smooth' });
+  };
   // 1 Drohne
   const k1 = el('div', { class: 's3-kapitel', 'data-k': 'drohne' }, el('div', { class: 's3-karte' },
     el('h2', { text: 'Das DK-Gym in 3D.' }),
@@ -194,7 +234,7 @@ export function einstieg(halter, o = {}) {
   const k5 = el('div', { class: 's3-kapitel', 'data-k': 'gym' }, gymKarte);
   const kapitel = [k1, k2, k3, k4, k5];
   const liste = el('div', { class: 's3-liste' }, kapitel);
-  halter.classList.add('s3');
+  halter.classList.add('s3'); if (rast) halter.classList.add('s3-rast');
   halter.append(buehne, liste);
 
   /* ---------- Tafeln öffnen ---------- */
@@ -226,7 +266,7 @@ export function einstieg(halter, o = {}) {
     if (Z.schritt < 0) {
       guideKarte.append(el('h2', { text: 'Ich zeig dir den Weg.' }),
         el('p', { text: 'In fünf kurzen Schritten: deine Figur, die kurze Analyse, dein Plan und wie du dich einloggst.' }),
-        el('div', { class: 's3-aktionen' }, el('button', { class: 'knopf haupt', type: 'button', onclick: () => schritt(0), text: 'Guide me' })));
+        el('div', { class: 's3-aktionen' }, el('button', { class: 'knopf haupt', type: 'button', onclick: () => schritt(0), text: GUIDE_KNOPF })));
       return;
     }
     const s = SCHRITTE[Z.schritt];
@@ -304,9 +344,50 @@ export function einstieg(halter, o = {}) {
   gymZeichnen();
 
   /* ---------- Welches Kapitel ist dran? ---------- */
+  // Einrasten: rastVon = Seite, auf der zuletzt Ruhe war. Hat der Finger sie mehr als 40 px bewegt, steht das Ziel fest (rastZiel) – auch wenn er früh loslässt
+  // und der Browser zurückfedert: dann schiebt rastEnde die Seite trotzdem weiter. So startet der Flug sofort und kehrt nie mittendrin um.
+  // rastFest: das Ziel kam von einem Knopf (zuKapitel) und gilt, bis die Seite steht oder der Finger wieder anfasst.
+  let rastVon = 0, rastZiel = -1, rastFest = false, rastUhr = 0, rastVersuche = 0, finger = false;
+  const seitenDa = () => kapitel.map((k, i) => (k.hidden ? -1 : i)).filter((i) => i >= 0);
+  function rastStand() {
+    const hh = halter.clientHeight, pos = halter.scrollTop, da = seitenDa(), oben = da.map((i) => kapitelOben(kapitel[i]));
+    let hier = 0; oben.forEach((y, n) => { if (y <= pos + hh * 0.45) hier = n; });
+    if (!rastFest) {
+      const vonN = Math.max(0, da.indexOf(rastVon)), d = pos - oben[vonN];
+      if (Math.abs(d) > hh + 40) rastVon = da[hier];   // weit weg von der letzten Ruhe-Seite (der Browser hat einen alten Rollstand wiederhergestellt): hier ist jetzt Ruhe
+      else if (Math.abs(d) > 40) rastZiel = da[klemme(vonN + Math.sign(d), 0, da.length - 1)];
+    }
+    return da[hier];
+  }
+  function rastEnde() {
+    if (Z.aus) return;
+    if (finger) { rastUhr = setTimeout(rastEnde, 140); return; }
+    const hier = rastStand();
+    if (rastZiel >= 0 && rastZiel !== hier && rastVersuche < 3) { rastVersuche++; const z = rastZiel; halter.scrollTo({ top: kapitelOben(kapitel[z]), behavior: still ? 'auto' : 'smooth' }); return; }
+    rastVon = hier; rastZiel = -1; rastFest = false; rastVersuche = 0;
+    if (hier !== Z.kapitel) kapitelWechsel(hier);
+  }
+  // Tastatur: Bild-ab, Pfeil und Leertaste blättern die 3D-Seiten, solange der 3D-Teil an seinem Platz steht; auf der ersten und letzten Seite rollt die Seite wie gewohnt
+  const beiTaste = (e) => {
+    if (!rast || Z.aus || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const z = e.target, tag = (z && z.tagName) || '', knopf = tag === 'BUTTON' || tag === 'A';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (z && z.isContentEditable) || (z && z.getAttribute && z.getAttribute('role') === 'slider')) return;
+    const vor = e.key === 'PageDown' || e.key === 'ArrowDown' || (e.key === ' ' && !e.shiftKey && !knopf), zurueck = e.key === 'PageUp' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey && !knopf);
+    if (!vor && !zurueck) return;
+    if (Math.abs(halter.getBoundingClientRect().top - (parseFloat(halter.style.getPropertyValue('--s3-start')) || 0)) > buehne.clientHeight * 0.3) return;   // der 3D-Teil ist nicht im Blick
+    const da = seitenDa(), ziel = da[da.indexOf(Math.max(0, Z.kapitel)) + (vor ? 1 : -1)];
+    if (ziel == null) return;
+    e.preventDefault(); zuKapitel(ziel);
+  };
   function kapitelPruefen() {
     scrollRaf = 0;
     if (Z.aus) return;
+    if (rast) {
+      const hier = rastStand(), k = rastZiel >= 0 ? rastZiel : hier;
+      if (k !== Z.kapitel) kapitelWechsel(k);
+      eigenKnopf(); clearTimeout(rastUhr); rastUhr = setTimeout(rastEnde, 140);
+      return;
+    }
     const vh = buehne.clientHeight || window.innerHeight, oben = halter.getBoundingClientRect().top;
     let k = 0;
     kapitel.forEach((kap, i) => { if (!kap.hidden && kap.getBoundingClientRect().top < vh * 0.55) k = i; });
@@ -316,6 +397,8 @@ export function einstieg(halter, o = {}) {
   }
   const beiScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(kapitelPruefen); };
   window.addEventListener('scroll', beiScroll, { passive: true });
+  const fingerAn = () => { finger = true; if (rastFest) { rastFest = false; rastZiel = -1; rastVersuche = 0; rastVon = rastStand(); } }, fingerAus = () => { finger = false; if (rast) { clearTimeout(rastUhr); rastUhr = setTimeout(rastEnde, 140); } };
+  if (rast) { window.addEventListener('keydown', beiTaste); halter.addEventListener('scroll', beiScroll, { passive: true }); halter.addEventListener('touchstart', fingerAn, { passive: true }); halter.addEventListener('touchend', fingerAus, { passive: true }); halter.addEventListener('touchcancel', fingerAus, { passive: true }); }
   function eigenKnopf() {
     const vh = window.innerHeight, da = !Z.ruhe && !Z.aus && [...halter.querySelectorAll('[data-s3-analyse]')].some((b) => { const r = b.getBoundingClientRect(); return r.height > 0 && r.bottom > 60 && r.top < vh - 20; });
     if (document.documentElement.classList.contains('s3-eigenknopf') !== da) document.documentElement.classList.toggle('s3-eigenknopf', da);
@@ -326,9 +409,10 @@ export function einstieg(halter, o = {}) {
     buehne.classList.toggle('fett', name === 'fett'); buehne.classList.toggle('gym', name === 'gym'); buehne.classList.toggle('k0', name === 'drohne');
     pfeilL.hidden = pfeilR.hidden = name !== 'studio' || !W;
     eigenKnopf();
-    if (k >= 2) figurVorladen(); else if (k === 1 && !figurLaden) nachLandung();
+    if (k >= 2) figurVorladen(); else if (k === 1 && !figurLaden) { if (W) figurVorabHolen(); nachLandung(); }   // ohne geladenes 3D (Datensparen) nichts vorab holen
     if (!W) return;
-    if (name === 'drohne') W.kameraZu(KAMERA.drohne, alt === 1 ? 2.8 : 1.6, alt === 1 ? FLUG.slice().reverse() : null);
+    W.groesse(buehne.clientWidth, buehne.clientHeight, kartenHoehe(), kopfOben());   // Reparatur 09.12.2026 (Nr. 10 und 18): Bildausschnitt für die Karte DIESES Kapitels (vorher galt die Karte vom Laden)
+    if (name === 'drohne') W.kameraZu(KAMERA.drohne, alt === 1 ? 2.8 : 1.6, alt === 1 ? FLUG_ZURUECK : null);
     else if (name === 'studio') W.kameraZu(KAMERA.studio, alt <= 0 ? 3.4 : 1.3, alt <= 0 ? FLUG : null);   // Anflug durch die Glastür
     else if (name === 'guide') W.kameraZu(KAMERA.guide, 1.3);
     else if (name === 'fett') W.kameraZu(KAMERA.fett, 1.2);
@@ -342,6 +426,16 @@ export function einstieg(halter, o = {}) {
   function figurVorladen() {
     if (figurLaden || !W) return;
     figurLaden = W.figurLaden(o.koerperUrl || basis + 'koerper.bin', basis).then(() => { W.guideSchritt(Z.schritt); W.fettWerte(Z.fett); wecken(); figurWaermen(); }).catch(() => { figurLaden = null; });
+  }
+  // Schon beim ersten Wisch die Dateien der Figur aus dem Netz holen (nur holen, nichts rechnen: der Flug bleibt flüssig). Nach der Landung liegt dann alles bereit.
+  let vorabGeholt = false;
+  function figurVorabHolen() {
+    if (vorabGeholt || figurLaden || Z.aus) return;
+    vorabGeholt = true;
+    try {
+      ['figur.js', 'figur-modell.js', 'einleitung.js', 'charakter/koerperform.js', 'charakter/kleidung.js'].forEach((d) => document.head.appendChild(el('link', { rel: 'modulepreload', href: basis + d })));
+      fetch(o.koerperUrl || basis + 'koerper.bin').catch(() => {});
+    } catch (e) { /* dann eben nach der Landung */ }
   }
   async function laden() {
     if (Z.aus) return;
@@ -359,10 +453,10 @@ export function einstieg(halter, o = {}) {
         await new Promise((r) => setTimeout(r, 60));   // ein Bild Luft, dann die Halle bauen
         if (Z.aus) { L.weg(); renderer.dispose(); return; }
       }
-      W = baueWelt(THREE, canvas, welt, still, { renderer, logo: L });
+      W = baueWelt(THREE, canvas, welt, still, { renderer, logo: L, sparen });
     } catch (e) { lade.textContent = ''; return; }   // ohne WebGL: das Bild bleibt, alle Karten gehen
     lade.textContent = '';
-    W.groesse(buehne.clientWidth, buehne.clientHeight, kartenHoehe()); logoStellen();
+    W.groesse(buehne.clientWidth, buehne.clientHeight, kartenHoehe(), kopfOben()); logoStellen();
     W.tafelnZiel(Z.tafel, true); W.fettWerte(Z.fett);
     Z.kapitel = -1; kapitelPruefen();
     if (Z.kapitel <= 0) W.kameraZu(KAMERA.drohne, 0);
@@ -384,20 +478,24 @@ export function einstieg(halter, o = {}) {
   // erst, wenn der erste Flug gelandet ist: Wer auf dem Logo bleibt, lädt sie nie. Wer sehr schnell zum Guide wischt, kann dort kurz warten.
   const leerlauf = (f, ms) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: ms }) : setTimeout(f, 200));
   let figurWarm = false, figurBilder = null;
-  function figurWaermen(n = 0) {   // Schritt für Schritt, nur wenn kein Flug läuft (sonst alle 0,3 s neu versuchen, höchstens rund 9 s)
+  function figurWaermen(n = 0) {   // Schritt für Schritt, nur wenn kein Flug läuft (sonst alle 0,3 s neu versuchen). Danach erst wird die Person sichtbar (figurZeigen)
     if (figurWarm || Z.aus || !W) return;
     leerlauf(() => {
-      if (figurWarm || Z.aus) return;
-      if (!W.ruhig()) { if (n < 30) setTimeout(() => figurWaermen(n + 1), 300); return; }
+      if (figurWarm || Z.aus || !W) return;
+      const fertig = () => { figurWarm = true; W.figurZeigen(); wecken(); };
+      if (n > 200) { fertig(); return; }   // Notausgang: lieber ohne Vorwärmen zeigen als gar nicht
+      if (!W.ruhig()) { setTimeout(() => figurWaermen(n + 1), 300); return; }
       if (!figurBilder) figurBilder = W.figurBilder();
       if (figurBilder.length) W.bildHoch(figurBilder.shift());
-      else if (W.vorwaermen('figur')) { figurWarm = true; return; }
-      setTimeout(() => figurWaermen(n), 60);
+      else if (W.vorwaermen('figur')) { fertig(); return; }
+      setTimeout(() => figurWaermen(n + 1), 60);
     }, 500);
   }
   function vorwaermenPlanen() {   // nur die Halle (gemessen 09.12.: Bau und Vorzeichnen zusammen 0,45–0,9 s Rechenzeit auf dem Logo, in ein bis zwei Stücken); die Figur erst nach der ersten Landung (nachLandung)
     if (Z.aus || !W) return;
-    W.vorwaermen('halle');
+    // Erst wenn die Programme im Hintergrund fertig übersetzt sind (sonst hinge das Logo dabei rund 2 s), spätestens nach 4 s
+    let los = false; const vor = () => { if (los) return; los = true; if (!Z.aus && W) W.vorwaermen('halle'); };
+    if (W.uebersetzt) { W.uebersetzt.then(vor); setTimeout(vor, 4000); } else vor();
   }
   let wartetLandung = false;
   function nachLandung() {   // Figur laden, sobald kein Flug mehr läuft (alle 0,2 s nachsehen); ohne Welt später über kapitelPruefen in laden()
@@ -435,7 +533,7 @@ export function einstieg(halter, o = {}) {
     groesseAlt = { b, h: hh };
     halter.style.setProperty('--s3-start', Math.round(Math.max(0, Math.min(hh * 0.4, halter.getBoundingClientRect().top + window.scrollY))) + 'px');
     logoStellen();
-    if (W) { W.groesse(b, hh, kartenHoehe()); wecken(); }
+    if (W) { W.groesse(b, hh, kartenHoehe(), kopfOben()); wecken(); }
   };
   const ro = window.ResizeObserver ? new ResizeObserver(neuGroesse) : null;
   if (ro) ro.observe(buehne); else window.addEventListener('resize', neuGroesse);
@@ -447,7 +545,8 @@ export function einstieg(halter, o = {}) {
     ruhe(r) { Z.ruhe = !!r; if (!r) wecken(); },
     weg() {
       Z.aus = true; cancelAnimationFrame(raf); cancelAnimationFrame(scrollRaf); document.documentElement.classList.remove('s3-sicht', 's3-eigenknopf');
-      window.removeEventListener('scroll', beiScroll); document.removeEventListener('visibilitychange', sichtbar);
+      window.removeEventListener('scroll', beiScroll); document.removeEventListener('visibilitychange', sichtbar); clearTimeout(rastUhr);
+      window.removeEventListener('keydown', beiTaste); halter.removeEventListener('scroll', beiScroll); halter.removeEventListener('touchstart', fingerAn); halter.removeEventListener('touchend', fingerAus); halter.removeEventListener('touchcancel', fingerAus); halter.classList.remove('s3-rast');
       if (sicht) sicht.disconnect(); if (ro) ro.disconnect(); else window.removeEventListener('resize', neuGroesse);
       if (W) { W.entsorgen(); W = null; }
     }
@@ -456,6 +555,7 @@ export function einstieg(halter, o = {}) {
 
 /* ================================================================ 3D-Welt ================================================================ */
 function baueWelt(THREE, canvas, welt, still, vorher = {}) {
+  const bauStart = performance.now();
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), VA = (a) => V(a[0], a[1], a[2]);
   const renderer = vorher.renderer || new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const L = vorher.logo || null;   // 3D-Logo: liegt über der Halle und blendet aus (logoAnteil 1 = nur Logo, 0 = nur Halle)
@@ -475,10 +575,25 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   szene.background = farbe(S.horizont);
   szene.fog = new THREE.Fog(farbe(S.horizont), 80, 380);
   const kuppel = himmelKuppel(THREE, S); szene.add(kuppel);
+  const wolken = wolkenKuppel(THREE, welt.nacht, GRAFIK[welt.nacht ? 'nacht' : 'abend'].wolken); szene.add(wolken);
+  // Draußen lebt es (Devin 09.12.2026: „der Hintergrund, wenn du aus dem Fenster rausguckst … soll auch ein bisschen animiert sein“). Eigener Zufall, damit die Pflanzen draußen an ihrem Platz bleiben
+  let aussenSaat = 53, aussenZeit = 0; const azuf = () => { aussenSaat = (aussenSaat * 16807) % 2147483647; return aussenSaat / 2147483647; };
+  const punkte = (orte, groesse, farbton, deckkraft) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(orte), 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: farbton, size: groesse, sizeAttenuation: false, transparent: true, opacity: deckkraft, fog: false, depthWrite: false })); p.frustumCulled = false; szene.add(p); return p; };
+  let sterne = null;
+  if (welt.nacht) {   // feine Sterne hoch am Himmel, sie funkeln leicht; die Wolken ziehen davor
+    const orte = []; for (let i = 0; i < 150; i++) { const az = azuf() * Math.PI * 2, el = (0.13 + 0.87 * Math.pow(azuf(), 0.8)) * Math.PI / 2 * 0.95; orte.push(Math.sin(az) * Math.cos(el) * 455, Math.sin(el) * 455, Math.cos(az) * Math.cos(el) * 455); }
+    sterne = punkte(orte, 1.6, 0xdfe8ff, 0.8); sterne.renderOrder = -9.5;
+  }   // Wolkenbänder wie auf Devins Nachtbild
   // Licht: Himmel und Boden, Abendsonne oder Mondlicht, warmes Licht vom Gebäude her; kein Schatten (das Handy soll flüssig bleiben)
   szene.add(new THREE.HemisphereLight(farbe(S.hemi[0]), farbe(S.hemi[1]), S.hemi[2]));
   const sonne = new THREE.DirectionalLight(farbe(S.richt[0]), S.richt[1]); sonne.position.set(...S.richt[2]); szene.add(sonne);
   const fuell = new THREE.DirectionalLight(farbe(S.warm), S.fuell); fuell.position.set(12, 10, -90); szene.add(fuell);
+  // Zwei Lichter für die Haut der Figur (Kantenlicht in der Farbe der Welt, eins von vorn) – von Anfang an da, sie zielen auf den Platz der Figur.
+  // Kamen sie erst mit der Figur dazu, musste der Grafikchip nach der Landung alle Programme der Halle neu übersetzen (gemessen 09.12.2026: rund 1,8 s Hänger),
+  // und die Halle wurde in dem Moment heller
+  const figurLicht = [[farbe(welt.akzent2).lerp(farbe('#ffffff'), 0.6), 0.9, [-3, 4, FIGUR_PLATZ.z - 4]], [farbe('#fff0e0'), 1.7, [2, 3, FIGUR_PLATZ.z + 6]]].map(([c, staerke, ort]) => {
+    const l = new THREE.DirectionalLight(c, staerke); l.position.set(...ort); l.target.position.set(FIGUR_PLATZ.x, 0, FIGUR_PLATZ.z); szene.add(l, l.target); return l;
+  });
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler();
   const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: farbe(c) }, o));
@@ -487,25 +602,65 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   const leucht = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c instanceof THREE.Color ? c : farbe(c) }, o));
   const flach = (b, t, m, x, y, z, rotX = -Math.PI / 2) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(b, t), m); me.rotation.x = rotX; me.position.set(x, y, z); szene.add(me); return me; };
   const kiste = (b, h, t, m, x, y, z, ziel = szene) => { const me = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), m); me.position.set(x, y, z); ziel.add(me); return me; };
-  const warmM = leucht(farbe(S.warm));   // LED-Streifen
+  const warmM = leucht(farbe(S.warm).multiplyScalar(1.6));   // LED-Streifen (heller als Weiß gerechnet: bleibt nach der Tonwert-Kurve leuchtend)
   const gesammelt = new Map();   // feste Kisten mit gleichem Stoff: ein Netz für alle (weniger Zeichenaufrufe auf dem Handy)
   const kistenNetz = (liste, m, ziel = szene) => { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, liste.length); liste.forEach(([b, h, t, x, y, z], i) => { m4.compose(V(x, y, z), q.identity(), V(b, h, t)); im.setMatrixAt(i, m4); }); ziel.add(im); return im; };
   const kisteS = (b, h, t, m, x, y, z) => { if (!gesammelt.has(m)) gesammelt.set(m, []); gesammelt.get(m).push([b, h, t, x, y, z]); };
-  const gold = new THREE.MeshStandardMaterial({ color: farbe('#C9A35E'), metalness: 0.85, roughness: 0.32, emissive: farbe(S.warm).multiplyScalar(S.goldGlut) });   // gebürstetes Gold wie auf Devins Bildern
-  gold.envMap = logoUmgebung(THREE, renderer, farbe(S.warm), !welt.nacht); gold.envMapIntensity = welt.nacht ? 0.9 : 0.75;
-  const glasM = new THREE.MeshBasicMaterial({ color: farbe(S.glas), transparent: true, opacity: S.glasDeckung, depthWrite: false, side: THREE.DoubleSide });
+  // Grafik wie auf Devins Bildern (09.12.2026, „nicht billig, mit Glanz“): Glanz aus einer gerechneten Umgebung (Lichtbänder, Himmel hinter dem Glas, warmer Schein vom Eingang),
+  // der Boden spiegelt die Halle, Glas spiegelt, Lichter haben einen Schein. Kein Bild und keine Datei zum Laden.
+  const G = GRAFIK[welt.nacht ? 'nacht' : 'abend'];
+  const umgebung = hallenUmgebung(THREE, renderer, S, welt.nacht);
+  const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c instanceof THREE.Color ? c : farbe(c), roughness: 0.6, metalness: 0, envMap: umgebung, envMapIntensity: G.umgebung }, o));
+  const innenS = (c, o = {}) => std(c, Object.assign({ emissive: glimm }, o));
+  const gold = std('#C9A35E', { metalness: 1, roughness: 0.3, emissive: farbe(S.warm).multiplyScalar(S.goldGlut), envMapIntensity: G.gold });   // gebürstetes Gold wie auf Devins Bildern
+  const glasM = std(0x000000, { roughness: 0.03, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, envMapIntensity: G.glas });   // Glas: nur die Spiegelung kommt dazu (stärker, je flacher man schaut)
+  glasM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3( 0.0 );'); };   // ohne Glanzpunkt der Lampen (wäre ein weißer Fleck mitten im Glas)
+  glasM.customProgramCacheKey = () => 'glas';
+  // Spiegelnder Boden: die Szene einmal von unten gesehen (gespiegelte Kamera) in ein kleines Bild; der Boden mischt es dazu, je flacher der Blick, desto mehr.
+  // Die Figur bleibt draußen (ihre Schattierer müssten sonst doppelt übersetzt werden: Hänger). Im Sparmodus und ohne WebGL 2 gibt es nur den Glanz aus der Umgebung.
+  const spiegel = (vorher.sparen || !renderer.capabilities.isWebGL2) ? null : (() => {
+    const rt = new THREE.WebGLRenderTarget(8, 8, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    rt.texture.colorSpace = THREE.SRGBColorSpace;
+    return { rt, kam: new THREE.PerspectiveCamera(), U: { tSpiegel: { value: rt.texture }, spiegelMatrix: { value: new THREE.Matrix4() }, spiegelAn: { value: 1 } },
+      ebene: new THREE.Plane(), cp: new THREE.Vector4(), qq: new THREE.Vector4(), hoch: V(0, 1, 0), richtung: V(), aus: [], mats: [], faktor: 0.5, stufe: 2, bereit: true };
+  })();
+  const spiegelnd = (m, staerke, f0) => {   // m: Stoff eines Bodens auf Höhe 0; staerke: wie hell das Spiegelbild, f0: Anteil beim Blick senkrecht von oben
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3( 0.0 );');   // kein breiter Glanzfleck der Lampen (der Boden glänzt über das Spiegelbild)
+      if (!spiegel) return;
+      Object.assign(sh.uniforms, spiegel.U, { spiegelStaerke: { value: staerke }, spiegelF0: { value: f0 } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 spiegelMatrix;\nvarying vec4 vSpiegel;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvSpiegel = spiegelMatrix * modelMatrix * vec4( transformed, 1.0 );');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tSpiegel;\nuniform float spiegelAn, spiegelStaerke, spiegelF0;\nvarying vec4 vSpiegel;')
+        .replace('#include <opaque_fragment>', SPIEGEL_GLSL + '\n#include <opaque_fragment>');
+    };
+    m.customProgramCacheKey = () => (spiegel ? 'spiegel' : 'boden');
+    if (!spiegel) m.envMapIntensity = 0.6; else spiegel.mats.push(m);   // ohne Spiegelbild: etwas Glanz aus der Umgebung
+    return m;
+  };
+  const boden = (me) => { if (spiegel) spiegel.aus.push(me); return me; };   // spiegelnde Böden zeichnen sich nicht selbst ins Spiegelbild
   const fleck = zeichneTextur(THREE, 64, 64, (x, b, h) => { const g = x.createRadialGradient(b / 2, h / 2, 1, b / 2, h / 2, b / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, b, h); });
-  let sonneG = null; const sonnenRichtung = S.sonne ? V(...S.sonne.richtung).normalize() : null;
-  if (S.sonne) {
+  const gestirn = S.sonne || (welt.nacht ? { richtung: [-0.1, 0.16, 1], farbe: '#DCE6FF', groesse: 9 } : null);   // nachts steht der Mond über dem Glitzerweg auf dem Wasser (Devin 09.12.2026: draußen soll es echt aussehen)
+  let sonneG = null; const sonnenRichtung = gestirn ? V(...gestirn.richtung).normalize() : null;
+  if (gestirn) {
     sonneG = new THREE.Group();
-    for (const [s, o] of [[S.sonne.groesse * 4, 0.32], [S.sonne.groesse, 1]]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fleck, color: farbe(S.sonne.farbe), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); sp.scale.setScalar(s); sonneG.add(sp); }
+    for (const [s, o] of [[gestirn.groesse * 4, 0.32], [gestirn.groesse, 1]]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fleck, color: farbe(gestirn.farbe), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); sp.scale.setScalar(s); sonneG.add(sp); }
     szene.add(sonneG);
   }
   let saat = 11; const zuf = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
 
   /* ----- draußen: Dünen und Strand, Meer, Platz und Weg zum Eingang, Pollerleuchten, Agaven, Gräser, Olivenbäume, Steine ----- */
   const H = HALLE, bx = (H.xMax - H.xMin), bz = (H.zMax - H.zMin), T0 = H.tuer, ol = H.oberlicht;
-  flach(700, 700, lam(S.duene), 0, -0.35, -60);
+  const sandT = zeichneTextur(THREE, 256, 256, (x, b, h) => {   // Sand mit Körnung und flachen Wellen statt einer glatten Farbe
+    x.fillStyle = S.duene; x.fillRect(0, 0, b, h);
+    let s = 41; const z = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 700; i++) { x.fillStyle = z() < 0.5 ? 'rgba(255,255,255,' + (0.02 + z() * 0.04).toFixed(3) + ')' : 'rgba(0,0,0,' + (0.03 + z() * 0.07).toFixed(3) + ')'; const r = 1 + z() * 6; x.beginPath(); x.ellipse(z() * b, z() * h, r * 2.6, r, 0, 0, 6.3); x.fill(); }
+  });
+  sandT.wrapS = sandT.wrapT = THREE.RepeatWrapping; sandT.repeat.set(64, 64);
+  flach(700, 700, lam(0xffffff, { map: sandT }), 0, -0.35, -60);
+  // Zwei echte Lampen (ohne Schatten): warmes Licht auf Platz, Pflanzen und Dünen vor dem Eingang, und eine am Empfang
+  const platzLicht = new THREE.PointLight(farbe(S.warm).lerp(farbe('#ffffff'), 0.4), G.platzLicht, 70, 2); platzLicht.position.set(0, 9, H.zMin - 11); szene.add(platzLicht);
+  const empfangLicht = new THREE.PointLight(farbe(S.warm).lerp(farbe('#ffffff'), 0.55), G.empfangLicht, 40, 2); empfangLicht.position.set(2.5, 6, H.zMin + 6.5); szene.add(empfangLicht);
   flach(700, 30, lam(S.sand), 0, -0.3, H.zMax + H.terrasse + 15);
   const meerZ0 = H.zMax + H.terrasse + 28;
   const meer = zeichneTextur(THREE, 256, 512, (x, b, h) => {
@@ -514,12 +669,24 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   });
   meer.wrapS = THREE.RepeatWrapping; meer.repeat.set(5, 1);
   flach(900, 420, new THREE.MeshBasicMaterial({ map: meer, fog: true }), 0, -0.25, meerZ0 + 210);
-  flach(900, 1.4, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: S.gischt, depthWrite: false }), 0, -0.23, meerZ0 + 0.4);   // Gischt am Ufer
+  // Zwei Lagen feiner Wellenkämme ziehen langsam gegeneinander, so flimmert das Wasser bis zum Horizont
+  const wellen = [[5, 0.0055], [8, -0.004]].map(([wdh, tempo]) => {
+    const w = zeichneTextur(THREE, 256, 512, (x, b, h) => { x.clearRect(0, 0, b, h); for (let i = 0; i < 120; i++) { x.fillStyle = 'rgba(255,255,255,' + (0.1 + azuf() * 0.24).toFixed(3) + ')'; x.fillRect(azuf() * b, azuf() * h, 14 + azuf() * 70, 1); } });
+    w.wrapS = THREE.RepeatWrapping; w.repeat.set(wdh, 1);
+    flach(900, 420, new THREE.MeshBasicMaterial({ map: w, transparent: true, opacity: welt.nacht ? 0.5 : 0.7, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), 0, -0.245, meerZ0 + 210);
+    return { w, tempo };
+  });
+  // Brandung: zwei Schaumlinien am Ufer kommen und gehen
+  const brandung = [[1.4, 0.4, 1], [0.8, 3.4, 0.55]].map(([breit, z, stark]) => { const m = flach(900, breit, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: S.gischt * stark, depthWrite: false }), 0, -0.23, meerZ0 + z); m.userData = { z: meerZ0 + z, stark }; return m; });
+  const glanz = [];
   if (S.glanz) {   // Glitzerweg der Abendsonne auf dem Wasser
     const glanzT = zeichneTextur(THREE, 64, 256, (x, b, h) => { for (let i = 0; i < 90; i++) { const y = zuf() * h, a = 0.15 + 0.85 * (1 - y / h); x.fillStyle = 'rgba(255,255,255,' + (a * (0.3 + zuf() * 0.7)).toFixed(3) + ')'; x.fillRect(b / 2 - (8 + zuf() * 22) * (0.3 + y / h), y, (16 + zuf() * 30) * (0.3 + y / h), 1.5); } });
-    flach(34, 360, new THREE.MeshBasicMaterial({ map: glanzT, color: farbe(S.glanz), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 0, -0.22, meerZ0 + 182);
+    // zwei Lagen, die gegeneinander wandern und flimmern: der Glitzerweg von Sonne oder Mond
+    for (const [breit, stark, y] of [[34, 1, -0.22], [22, 0.6, -0.215]]) { const g = glanzT.clone(); g.wrapT = THREE.RepeatWrapping; g.needsUpdate = true; if (stark < 1) g.offset.y = 0.37; const m = new THREE.MeshBasicMaterial({ map: g, color: farbe(S.glanz), transparent: true, opacity: stark, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); m.userData.stark = stark; const schraeg = gestirn ? gestirn.richtung[0] / gestirn.richtung[2] : 0; flach(breit, 360, m, schraeg * (meerZ0 + 202), y, meerZ0 + 182).rotation.z = Math.atan(schraeg); glanz.push(m); }   // der Glitzerweg zeigt auf Sonne oder Mond
   }
-  const kap = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), lam(S.kap)); kap.scale.set(110, 24, 46); kap.position.set(-140, -6, 255); szene.add(kap);   // Landzunge am Horizont
+  const kap = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), lam(S.kap)); kap.scale.set(110, 24, 46); kap.position.set(-140, -6, 255); szene.add(kap);
+  let kapLicht = null;
+  if (welt.nacht) { const orte = []; for (let i = 0; i < 9; i++) { const th = (azuf() - 0.5) * 1.5, ph = 0.3 + azuf() * 0.42; orte.push(-140 + 113 * Math.cos(ph) * Math.sin(th), -6 + 24.6 * Math.sin(ph), 255 - 47.5 * Math.cos(ph) * Math.cos(th)); } kapLicht = punkte(orte, 2.2, 0xffd6a0, 0.9); }   // ein paar warme Lichter am Hang gegenüber   // Landzunge am Horizont
   // Holzterrasse vorn zum Meer
   const holzT = zeichneTextur(THREE, 256, 256, (x, b, h) => { x.fillStyle = H.holz; x.fillRect(0, 0, b, h); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.05)'; x.fillRect(0, i * 16, b, 15); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, i * 16 + 15, b, 1); } });
   holzT.wrapS = holzT.wrapT = THREE.RepeatWrapping; holzT.repeat.set(10, 3);
@@ -529,11 +696,12 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, w, h);
     let s = seed; const z = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = 'rgba(255,255,255,' + (z() * 0.06).toFixed(3) + ')'; x.fillRect(i * 64, j * 64, 64, 64); }
-    x.strokeStyle = fuge; x.lineWidth = 3; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64, h); x.moveTo(0, i * 64); x.lineTo(w, i * 64); x.stroke(); }
+    // Fugen: dunkel und mit wenig Deckkraft. Die Deckkraft sagt dem spiegelnden Boden, wo er matt ist (zu sehen ist sie nicht)
+    for (let i = 0; i <= 4; i++) for (const [rx, ry, rw, rh] of [[i * 64 - 1.5, 0, 3, h], [0, i * 64 - 1.5, w, 3]]) { x.clearRect(rx, ry, rw, rh); x.fillStyle = fuge; x.fillRect(rx, ry, rw, rh); }
   });
-  const plattenM = (rx, rz) => { const t = platten(S.platte, S.platte, 'rgba(0,0,0,.4)', 5); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, rz); return lam(0xffffff, { map: t }); };
-  flach(34, 6, plattenM(8.5, 1.5), 0, -0.01, H.zMin - 3);
-  flach(5.6, 28, plattenM(1.4, 7), 0, -0.01, H.zMin - 20);
+  const plattenM = (rx, rz) => { const t = platten(S.platte, S.platte, 'rgba(8,9,11,.3)', 5); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, rz); return spiegelnd(std(0xffffff, { map: t, roughness: 0.7, envMapIntensity: 0.15 }), G.platz[0], G.platz[1]); };
+  boden(flach(34, 6, plattenM(8.5, 1.5), 0, -0.01, H.zMin - 3));
+  boden(flach(5.6, 28, plattenM(1.4, 7), 0, -0.01, H.zMin - 20));
   // Pollerleuchten links und rechts vom Weg, warmer Lichtfleck am Boden
   const poller = [[-13.6, H.zMin - 5], [-7.5, H.zMin - 5], [7.5, H.zMin - 5], [13.6, H.zMin - 5]];
   for (let k = 0; k < 6; k++) for (const sx of [-3.3, 3.3]) poller.push([sx, H.zMin - 8 - k * 4.4]);
@@ -542,6 +710,9 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   const schein = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: fleck, color: farbe(S.warm), transparent: true, opacity: S.schein, blending: THREE.AdditiveBlending, depthWrite: false }), poller.length);
   poller.forEach(([x, z], i) => { m4.makeTranslation(x, 0.4, z); pfosten.setMatrixAt(i, m4); m4.makeTranslation(x, 0.86, z); kopf.setMatrixAt(i, m4); m4.makeRotationX(-Math.PI / 2); m4.setPosition(x, 0.02, z); schein.setMatrixAt(i, m4); });
   szene.add(pfosten, kopf, schein);
+  flach(150, 150, new THREE.MeshBasicMaterial({ map: fleck, color: farbe(S.warm), transparent: true, opacity: S.schein * 0.45, blending: THREE.AdditiveBlending, depthWrite: false }), 0, -0.33, mitte.z - 8);   // das Haus strahlt warm in die Dünen
+  const lichtBoden = new THREE.MeshBasicMaterial({ map: fleck, color: farbe(S.warm), transparent: true, opacity: G.schein * 0.9, blending: THREE.AdditiveBlending, depthWrite: false });   // warmer Schein, den ein LED-Streifen auf den Boden wirft
+  const lichtOrte = poller.map(([x, z]) => [x, 0.9, z]);   // weicher Schein um kleine Lampen: alle zusammen ein Netz aus Punkten
   // Beete: nicht im Haus, nicht auf Platz, Weg und Terrasse
   const frei = (x, z) => !((x > H.xMin - 1.4 && x < H.xMax + 1.4 && z > H.zMin - 1.4 && z < H.zMax + H.terrasse + 0.6) || (z < H.zMin && z > H.zMin - 6.4 && Math.abs(x) < 17.4) || (z < H.zMin && z > H.zMin - 35 && Math.abs(x) < 4.2));
   const orte = (n, x0, x1, z0, z1) => { const l = []; let v = 0; while (l.length < n && v++ < n * 40) { const x = x0 + zuf() * (x1 - x0), z = z0 + zuf() * (z1 - z0); if (frei(x, z)) l.push([x, z, zuf()]); } return l; };
@@ -573,19 +744,19 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   const marmor = zeichneTextur(THREE, 512, 512, (x, b, h) => {
     const g = x.createLinearGradient(0, 0, b, h); g.addColorStop(0, H.boden.a); g.addColorStop(1, H.boden.b); x.fillStyle = g; x.fillRect(0, 0, b, h);
     let s = 7; const zf = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    x.strokeStyle = H.boden.ader; x.lineCap = 'round';
-    for (let i = 0; i < 9; i++) { x.lineWidth = 0.6 + zf() * 1.4; x.beginPath(); let px = zf() * b, py = 0; x.moveTo(px, py); while (py < h) { px += (zf() - 0.5) * 70; py += 20 + zf() * 40; x.lineTo(px, py); } x.stroke(); }
+    x.lineCap = 'round';
+    for (let i = 0; i < 15; i++) { x.strokeStyle = i % 3 ? 'rgba(232,236,244,' + (0.08 + zf() * 0.16).toFixed(2) + ')' : H.boden.ader; x.lineWidth = 0.5 + zf() * 1.7; x.beginPath(); let px = zf() * b, py = 0; x.moveTo(px, py); while (py < h) { px += (zf() - 0.5) * 70; py += 20 + zf() * 40; x.lineTo(px, py); } x.stroke(); }
   });
   marmor.wrapS = marmor.wrapT = THREE.RepeatWrapping;
-  const fliesen = platten(S.boden[0], S.boden[1], 'rgba(0,0,0,.5)', 9); fliesen.wrapS = fliesen.wrapT = THREE.RepeatWrapping; fliesen.repeat.set(7, 12);
-  flach(bx, bz, new THREE.MeshLambertMaterial({ map: fliesen, emissive: glimm }), 0, 0.01, mitte.z);
+  const fliesen = platten(S.boden[0], S.boden[1], 'rgba(6,7,9,.25)', 9); fliesen.wrapS = fliesen.wrapT = THREE.RepeatWrapping; fliesen.repeat.set(7, 12);
+  boden(flach(bx, bz, spiegelnd(innenS(0xffffff, { map: fliesen, roughness: 0.7, envMapIntensity: 0.15 }), G.boden[0], G.boden[1]), 0, 0.01, mitte.z));   // polierte dunkle Fliesen: spiegeln Lichtbänder, Geräte und den Himmel hinter dem Glas
   // Weg in der Mitte mit leuchtender Kante, Kreise an den Stationen
-  const wegM = leucht(akzent, { transparent: true, opacity: 0.16, depthWrite: false });
+  const wegM = leucht(akzent, { transparent: true, opacity: 0.09, depthWrite: false });
   flach(2.2, H.zMax - 2 - (-2 - (H.stationen - 1) * H.fach - 3), wegM, 0, 0.02, (H.zMax - 2 + (-2 - (H.stationen - 1) * H.fach - 3)) / 2);
   const kanteM = leucht(akzent2, { transparent: true, opacity: 0.75 });
   for (const sx of [-1.1, 1.1]) flach(0.05, H.zMax - 2 - (-2 - (H.stationen - 1) * H.fach - 3), kanteM, sx, 0.025, (H.zMax - 2 + (-2 - (H.stationen - 1) * H.fach - 3)) / 2);
   const bau = bausatz(THREE);
-  const M = { rahmen: lam(0x17181b), polster: lam(0x0d0e10), metall: lam(0xb9c0cb), scheibe: lam(0x0b0b0d), akzent: gold };   // schwarze Geräte mit Gold
+  const M = { rahmen: std(0x1a1b1f, { roughness: 0.38, metalness: 0.7 }), polster: std(0x101114, { roughness: 0.7, envMapIntensity: 0.45 }), metall: std(0xc3c9d2, { roughness: 0.22, metalness: 1 }), scheibe: std(0x0e0e11, { roughness: 0.35, metalness: 0.6 }), akzent: gold };   // schwarze Geräte mit Gold, mit Glanzlichtern
   const ringe = new THREE.InstancedMesh(new THREE.RingGeometry(1.9, 2.1, 48), leucht(akzent, { transparent: true, opacity: 0.85, depthWrite: false }), H.stationen);
   const teller = new THREE.InstancedMesh(new THREE.CircleGeometry(1.9, 40), leucht(0x000000, { transparent: true, opacity: 0.28, depthWrite: false }), H.stationen);
   for (let i = 0; i < H.stationen; i++) {
@@ -594,11 +765,19 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     geraet(bau, i, x, z, w);
   }
   szene.add(teller, ringe);
+  // Mehr Geräte in Reihen wie auf Devins Bildern (nur Kulisse, ohne Leuchtring): [x, z, Art, Seite] – Seite 1 schaut nach rechts (+x), −1 nach links, 0 zum Eingang
+  for (const [x, z, art, seite] of [[5, -2, 4, -1], [-5, -8, 0, 1], [5, -14, 2, -1], [-5, -20, 5, 1], [5, -26, 1, -1], [10.3, -16.5, 3, -1], [10.3, -10.5, 0, -1], [10.3, -4.5, 5, -1], [10.3, 1.5, 4, -1],
+    [-10.6, -16, 2, 1], [-10.6, -22, 1, 1], [-10.6, -28, 3, 1], [-3.3, 3.5, 1, 0], [3.3, 3.5, 1, 0], [-8.4, 3.2, 4, 0], [8.4, 3.2, 0, 0]]) geraet(bau, art, x, z, seite ? seite * (Math.PI / 2 - 0.38) : Math.PI);
   bau.fertig(szene, M);
 
   /* ----- Wände innen (nur von innen sichtbar), Brüstung, Glas: vorn zum Meer, rechts vorn zum Strand, hinten die Glaswand mit Schiebetür ----- */
-  const wandM = innen(H.wand.innen);
-  const wand = (b, t, x, y, z, ry) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(b, t), wandM); me.position.set(x, y, z); me.rotation.y = ry; szene.add(me); return me; };
+  // Wände: dunkle senkrechte Lamellen wie auf Devins Bildern, oben dunkler
+  const lamellenT = zeichneTextur(THREE, 256, 128, (x, b, h) => {
+    for (let i = 0; i < 16; i++) { const g = x.createLinearGradient(i * 16, 0, i * 16 + 13, 0); g.addColorStop(0, '#3a3c43'); g.addColorStop(0.2, '#292b31'); g.addColorStop(1, '#18191d'); x.fillStyle = g; x.fillRect(i * 16, 0, 13, h); x.fillStyle = '#060607'; x.fillRect(i * 16 + 13, 0, 3, h); }
+    const v = x.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,.6)'); v.addColorStop(0.7, 'rgba(0,0,0,.12)'); v.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = v; x.fillRect(0, 0, b, h);
+  });
+  lamellenT.wrapS = THREE.RepeatWrapping;
+  const wand = (b, t, x, y, z, ry) => { const tex = lamellenT.clone(); tex.repeat.set(Math.max(1, Math.round(b / 2.2)), 1); tex.needsUpdate = true; const me = new THREE.Mesh(new THREE.PlaneGeometry(b, t), innenS(0x9a9ea8, { map: tex, roughness: 0.78, envMapIntensity: 0.15 })); me.position.set(x, y, z); me.rotation.y = ry; szene.add(me); return me; };
   wand(bz, H.hoehe, H.xMin, H.hoehe / 2, mitte.z, Math.PI / 2);   // links, schaut nach +x
   wand(H.glasRechts - H.zMin, H.hoehe, H.xMax, H.hoehe / 2, (H.zMin + H.glasRechts) / 2, -Math.PI / 2);   // rechts hinten (Spinde, PR-Tür)
   wand(H.xMax - T0.glas, H.hoehe, (H.xMax + T0.glas) / 2, H.hoehe / 2, H.zMin, 0); wand(-T0.glas - H.xMin, H.hoehe, (H.xMin - T0.glas) / 2, H.hoehe / 2, H.zMin, 0);   // hinten neben der Glaswand
@@ -631,7 +810,11 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     tuerAuf = auf; for (const f of fluegel) f.g.position.x = f.x0 + f.seite * auf * (tb - 0.12);
   }
   // Decke: vier Platten um das Oberlicht, nur von unten sichtbar
-  const deckeM = innen(H.wand.decke, { side: THREE.FrontSide }), decke = (x0, x1, z0, z1) => flach(x1 - x0, z1 - z0, deckeM, (x0 + x1) / 2, H.hoehe - 0.01, (z0 + z1) / 2, Math.PI / 2);
+  // Decke: dunkle Platten mit feinen Fugen, leicht selbst leuchtend (sonst wäre sie von unten gesehen ein schwarzes Loch)
+  const deckeT = zeichneTextur(THREE, 128, 128, (x, b, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, b, h); x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(0, 0, b, 2); x.fillRect(0, 0, 2, h); x.fillStyle = 'rgba(0,0,0,.14)'; x.fillRect(2, 2, b - 2, 2); x.fillRect(2, 2, 2, h - 2); });
+  deckeT.wrapS = deckeT.wrapT = THREE.RepeatWrapping;
+  const decke = (x0, x1, z0, z1) => { const tex = deckeT.clone(); tex.repeat.set(Math.max(1, Math.round((x1 - x0) / 1.55)), Math.max(1, Math.round((z1 - z0) / 1.55))); tex.needsUpdate = true;
+    return flach(x1 - x0, z1 - z0, std(H.wand.decke, { map: tex, emissiveMap: tex, emissive: farbe(H.wand.decke).multiplyScalar(G.decke), roughness: 0.9, envMapIntensity: 0.2 }), (x0 + x1) / 2, H.hoehe - 0.01, (z0 + z1) / 2, Math.PI / 2); };
   decke(H.xMin, H.xMax, ol.z1, H.zMax); decke(H.xMin, H.xMax, H.zMin, ol.z0); decke(H.xMin, ol.x0, ol.z0, ol.z1); decke(ol.x1, H.xMax, ol.z0, ol.z1);
   const vorDecke = szene.children.length;   // Oberlicht-Rahmen und Lichtstriche: von oben (Drohne, Überblick) aus, sonst sehen sie aus wie Linien am Boden
   const olM = leucht(farbe(S.warm), { transparent: true, opacity: 0.9 });
@@ -639,16 +822,17 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   kiste(0.1, 0.12, ol.z1 - ol.z0, olM, ol.x0, H.hoehe + 0.05, (ol.z0 + ol.z1) / 2); kiste(0.1, 0.12, ol.z1 - ol.z0, olM, ol.x1, H.hoehe + 0.05, (ol.z0 + ol.z1) / 2);
   // Lichtstriche unter der Decke (wie auf Devins Bildern), ein Netz für alle
   const striche = [];
-  for (const sx of [-10.8, -4.6, 4.6, 10.8]) for (let z = H.zMin + 2.2; z < H.zMax - 1; z += 3.1) { if (Math.abs(sx) < ol.x1 + 1.2 && z > ol.z0 - 0.8 && z < ol.z1 + 0.8) continue; striche.push([sx, z]); }
-  const strich = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.04, 1.5), leucht(farbe(S.warm).lerp(farbe('#ffffff'), 0.55)), striche.length);
-  striche.forEach(([x, z], i) => { m4.makeTranslation(x, H.hoehe - 0.06, z); strich.setMatrixAt(i, m4); }); szene.add(strich);
+  for (const sx of [-10.8, -7.7, -4.6, 4.6, 7.7, 10.8]) for (let z = H.zMin + 2.2; z < H.zMax - 1; z += 3.1) { if (Math.abs(sx) < ol.x1 + 1.2 && z > ol.z0 - 0.8 && z < ol.z1 + 0.8) continue; striche.push([sx, z]); }
+  const strich = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.04, 2.1), leucht(farbe(S.warm).lerp(farbe('#ffffff'), 0.55).multiplyScalar(2.2)), striche.length);
+  const strichSchein = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.3, 3.8), new THREE.MeshBasicMaterial({ map: fleck, color: farbe(S.warm).lerp(farbe('#ffffff'), 0.3), transparent: true, opacity: G.schein, blending: THREE.AdditiveBlending, depthWrite: false }), striche.length);   // weicher Schein um jedes Lichtband
+  striche.forEach(([x, z], i) => { m4.makeTranslation(x, H.hoehe - 0.06, z); strich.setMatrixAt(i, m4); m4.makeRotationX(Math.PI / 2); m4.setPosition(x, H.hoehe - 0.09, z); strichSchein.setMatrixAt(i, m4); }); szene.add(strich, strichSchein);
   const oben = new THREE.Group(); szene.children.slice(vorDecke).forEach((o) => oben.add(o)); szene.add(oben);
 
   /* ----- Gebäude von außen (Devins Nachtbild): dunkle Fassade, flaches Dach, goldener Bogen, DK in Gold. Nur in der Drohnen- und Studio-Ansicht, im Überblick schaut man von oben hinein ----- */
   const huelle = new THREE.Group(); szene.add(huelle);
   const fassT = zeichneTextur(THREE, 128, 128, (x, b, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, S.fassade[0]); g.addColorStop(1, S.fassade[1]); x.fillStyle = g; x.fillRect(0, 0, b, h); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 0, 3, h); x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(3, 0, 2, h); });
   fassT.wrapS = THREE.RepeatWrapping;
-  const fassBox = (b, h, t, x, y, z, laenge) => { const tex = fassT.clone(); tex.repeat.set(Math.max(1, Math.round(laenge / 1.3)), 1); tex.needsUpdate = true; return kiste(b, h, t, lam(0xffffff, { map: tex }), x, y, z, huelle); };
+  const fassBox = (b, h, t, x, y, z, laenge) => { const tex = fassT.clone(); tex.repeat.set(Math.max(1, Math.round(laenge / 1.3)), 1); tex.needsUpdate = true; return kiste(b, h, t, std(0xffffff, { map: tex, roughness: 0.7, metalness: 0.15, envMapIntensity: 0.22 }), x, y, z, huelle); };
   const fd = 0.4, fh = H.hoehe, hb = H.xMax + fd + 0.05 - T0.glas;
   fassBox(fd, fh, bz + fd + 0.1, H.xMin - fd / 2 - 0.05, fh / 2, mitte.z - fd / 2, bz);   // links
   fassBox(fd, fh, H.glasRechts - H.zMin + fd, H.xMax + fd / 2 + 0.05, fh / 2, (H.zMin - fd + H.glasRechts) / 2, H.glasRechts - H.zMin);   // rechts hinten
@@ -666,6 +850,7 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   const anstrahl = new THREE.Mesh(new THREE.PlaneGeometry(hb - 1.2, 8), new THREE.MeshBasicMaterial({ map: anstrahlT, color: farbe(S.warm), transparent: true, opacity: S.anstrahl, blending: THREE.AdditiveBlending, depthWrite: false }));
   anstrahl.rotation.y = Math.PI; anstrahl.position.set(dkX, 4, H.zMin - fd - 0.07); huelle.add(anstrahl);   // von unten angestrahlt
   kiste(hb, 0.06, 0.12, warmM, T0.glas + hb / 2, 0.04, H.zMin - fd - 0.1, huelle); kiste(hb, 0.06, 0.12, warmM, -T0.glas - hb / 2, 0.04, H.zMin - fd - 0.1, huelle);
+  for (const s of [1, -1]) flach(hb * 1.15, 2.6, lichtBoden, s * (T0.glas + hb / 2), 0.035, H.zMin - fd - 0.9);
   // Goldener Bogen: steigt an der Ecke aus dem Boden, biegt über dem Dach nach links und läuft über dem Eingang spitz aus
   const bogen = new THREE.Shape(), bR = 6, bt = 0.62, xa = H.xMax + 0.5, xe = H.xMin - 0.5, yo = H.hoehe + 0.85;
   bogen.moveTo(xa - bt, 0); bogen.lineTo(xa, 0); bogen.absarc(xa - bR, yo - bR, bR, 0, Math.PI / 2, false); bogen.lineTo(xe, yo); bogen.lineTo(xe, yo - 0.08);
@@ -679,8 +864,8 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
 
   /* ----- Galerie links mit Glasgeländer, gerade Treppe mit Licht in jeder Stufe, Sauna, Liegen, Rekord-Wand ----- */
   const T = H.treppe, zT = T.z0 + T.n * T.lauf, gB = H.galX - H.xMin, gT = H.galVorn - H.zMin;
-  kiste(gB, H.galD, gT, lam(0x2b2d33), (H.xMin + H.galX) / 2, H.galY - H.galD / 2, (H.zMin + H.galVorn) / 2);
-  flach(gB, gT, lam(0xffffff, { map: marmor }), (H.xMin + H.galX) / 2, H.galY + 0.005, (H.zMin + H.galVorn) / 2);
+  kiste(gB, H.galD, gT, std(0x24262b, { roughness: 0.7, envMapIntensity: 0.2 }), (H.xMin + H.galX) / 2, H.galY - H.galD / 2, (H.zMin + H.galVorn) / 2);
+  flach(gB, gT, std(0xffffff, { map: marmor, roughness: 0.25 }), (H.xMin + H.galX) / 2, H.galY + 0.005, (H.zMin + H.galVorn) / 2);
   for (let z = H.galVorn - 1; z > H.zMin + 1; z -= 9) kisteS(0.3, H.galY - H.galD, 0.3, M.rahmen, H.galX + 0.3, (H.galY - H.galD) / 2, z);
   const gelM = new THREE.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
   const gelSeite = (z0, z1) => { const g = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, 1.05), gelM); g.rotation.y = Math.PI / 2; g.position.set(H.galX - 0.05, H.galY + 0.52, (z0 + z1) / 2); szene.add(g); kisteS(0.05, 0.05, z1 - z0, M.metall, H.galX - 0.05, H.galY + 1.05, (z0 + z1) / 2); };
@@ -688,7 +873,7 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   const gl2 = new THREE.Mesh(new THREE.PlaneGeometry(gB, 1.05), gelM); gl2.position.set(H.galX - gB / 2, H.galY + 0.52, H.galVorn - 0.05); szene.add(gl2);
   // Treppe: steigt vom Eingang nach vorn, Stufen als ein Netz, je Stufe ein Lichtstreifen
   const sH = H.galY / T.n, tB = T.x1 - T.x0, tX = (T.x0 + T.x1) / 2;
-  const stufen = new THREE.InstancedMesh(new THREE.BoxGeometry(tB, sH, T.lauf), innen('#3A3B40'), T.n), stufenLicht = new THREE.InstancedMesh(new THREE.BoxGeometry(tB - 0.1, 0.025, 0.03), warmM, T.n);
+  const stufen = new THREE.InstancedMesh(new THREE.BoxGeometry(tB, sH, T.lauf), innenS('#2E3035', { roughness: 0.7, envMapIntensity: 0.25 }), T.n), stufenLicht = new THREE.InstancedMesh(new THREE.BoxGeometry(tB - 0.1, 0.025, 0.03), warmM, T.n);
   for (let i = 0; i < T.n; i++) { const z = T.z0 + (i + 0.5) * T.lauf; m4.makeTranslation(tX, (i + 0.5) * sH, z); stufen.setMatrixAt(i, m4); m4.makeTranslation(tX, i * sH + 0.03, z - T.lauf / 2 - 0.016); stufenLicht.setMatrixAt(i, m4); }
   szene.add(stufen, stufenLicht);
   const tL = Math.hypot(zT - T.z0, H.galY), tW = Math.atan2(H.galY, zT - T.z0);
@@ -709,14 +894,16 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   const rekM = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2), new THREE.MeshBasicMaterial({ map: rek })); rekM.rotation.y = Math.PI / 2; rekM.position.set(H.xMin + 0.06, H.galY + 2.0, H.rekord.z); szene.add(rekM);
   // Eingang innen: links der Empfang aus dunklem Marmor mit DK und goldener Lampe, rechts die Waage
   const E = H.empfang;
-  kiste(1.15, 1.08, 3.4, lam(0xffffff, { map: marmor }), E.x, 0.58, E.z);
+  kiste(1.15, 1.08, 3.4, std(0xffffff, { map: marmor, roughness: 0.18, envMapIntensity: G.umgebung * 1.2 }), E.x, 0.58, E.z);   // polierter dunkler Marmor
   kisteS(1.35, 0.06, 3.6, M.polster, E.x, 1.15, E.z);
   kisteS(0.03, 0.04, 3.3, warmM, E.x - 0.6, 0.05, E.z);
+  flach(2.4, 4.6, lichtBoden, E.x - 1.3, 0.035, E.z);
   dk(0.42, E.x - 0.6, 0.62, E.z, -Math.PI / 2, szene);
   const schirm = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), gold); schirm.position.set(E.x + 0.15, 1.62, E.z + 1.2); szene.add(schirm);
   kisteS(0.03, 0.45, 0.03, gold, E.x + 0.15, 1.4, E.z + 1.2);
   const lampe = new THREE.Mesh(new THREE.CircleGeometry(0.24, 18), warmM); lampe.rotation.x = Math.PI / 2; lampe.position.set(E.x + 0.15, 1.615, E.z + 1.2); szene.add(lampe);
-  const waage = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.95, 0.12, 40), lam(0x1a1c22)); waage.position.set(H.waage.x, 0.07, H.waage.z); szene.add(waage);
+  lichtOrte.push([E.x + 0.15, 1.5, E.z + 1.2]);
+  const waage = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.95, 0.12, 40), std(0x1a1c22, { roughness: 0.3, metalness: 0.6 })); waage.position.set(H.waage.x, 0.07, H.waage.z); szene.add(waage);
   const wr = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.12, 48), leucht(akzent2)); wr.rotation.x = -Math.PI / 2; wr.position.set(H.waage.x, 0.03, H.waage.z); szene.add(wr);
   // Spinde an der rechten Wand hinten: dunkle Türen, Holzlatten darüber, goldenes Licht unten, Bank davor
   const SP = H.spinde, spL = SP.z1 - SP.z0, spZ = (SP.z0 + SP.z1) / 2;
@@ -726,8 +913,11 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   const spV = new THREE.Mesh(new THREE.PlaneGeometry(spL, 2.2), lam(0xffffff, { map: spindT })); spV.rotation.y = -Math.PI / 2; spV.position.set(H.xMax - 0.58, 1.2, spZ); szene.add(spV);
   const latten = new THREE.Mesh(new THREE.PlaneGeometry(spL, 2.4), lam(0xffffff, { map: saunaT, emissive: farbe(S.warm).multiplyScalar(0.06) })); latten.rotation.y = -Math.PI / 2; latten.position.set(H.xMax - 0.02, 3.6, spZ); szene.add(latten);
   kisteS(0.04, 0.04, spL, warmM, H.xMax - 0.6, 0.04, spZ); kisteS(0.04, 0.04, spL, warmM, H.xMax - 0.6, 2.32, spZ);
+  flach(2.4, spL * 1.2, lichtBoden, H.xMax - 1.4, 0.035, spZ);
   kisteS(0.5, 0.36, 2.6, lam('#8C7B68'), H.xMax - 1.75, 0.42, spZ); kisteS(0.54, 0.04, 2.64, gold, H.xMax - 1.75, 0.22, spZ);
   for (const [m, l] of gesammelt) kistenNetz(l, m);
+  const lichtGeo = new THREE.BufferGeometry(); lichtGeo.setAttribute('position', new THREE.Float32BufferAttribute(lichtOrte.flat(), 3));
+  szene.add(new THREE.Points(lichtGeo, new THREE.PointsMaterial({ map: fleck, color: farbe(S.warm), size: 1.7, sizeAttenuation: true, transparent: true, opacity: G.schein, blending: THREE.AdditiveBlending, depthWrite: false })));
   // Tür zum PR-Raum neben den Spinden
   const tuer = new THREE.Group(); tuer.position.set(H.prTuer.x, 0, H.prTuer.z); tuer.rotation.y = H.prTuer.w; szene.add(tuer);
   kistenNetz([[0.14, 3.6, 0.2, -1.07, 1.8, 0], [0.14, 3.6, 0.2, 1.07, 1.8, 0], [2.28, 0.14, 0.2, 0, 3.6, 0]], leucht(akzent), tuer);
@@ -752,29 +942,35 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   let tafelSel = 0, pendelZeit = 0;
   function tafelnStellen() {
     for (const t of tafeln) {
-      const a = t.winkel, p = V(KREIS.x + Math.sin(a) * KREIS.r, KREIS.y + 0.04 * Math.sin(pendelZeit * 1.3 + t.phase) * (still ? 0 : 1), KREIS.z - Math.cos(a) * KREIS.r);
+      const gross = breite < hoehe * 0.7 ? TAFEL_HOCH : null, r = KREIS.r * (gross ? gross.radius : 1), zM = KREIS.z - KREIS.r + r;   // die vordere Tafel bleibt an ihrem Platz, der Kreis wird nach hinten größer
+      const a = t.winkel, p = V(KREIS.x + Math.sin(a) * r, (gross ? gross.y : KREIS.y) + 0.04 * Math.sin(pendelZeit * 1.3 + t.phase) * (still ? 0 : 1), zM - Math.cos(a) * r);
       t.m.position.copy(p);
       const pendel = still ? 0 : 15 * RAD * Math.sin(pendelZeit * (2 * Math.PI / 4.2) + t.phase);   // ±15°, nie ganz herum (Devin)
       t.m.rotation.set(0, Math.PI - a + pendel, 0);   // Vorderseite zeigt nach außen (zur Kamera)
-      const vorn = Math.cos(a); t.m.material.opacity = klemme(0.25 + 0.75 * vorn, 0.2, 1); t.m.scale.setScalar(0.82 + 0.18 * klemme(vorn, 0, 1));
+      const vorn = Math.cos(a); t.m.material.opacity = klemme(0.25 + 0.75 * vorn, 0.2, 1); t.m.scale.setScalar((0.82 + 0.18 * klemme(vorn, 0, 1)) * (gross ? gross.mass : 1));
     }
   }
 
   /* ----- Figur (Coach DK), lädt später ----- */
-  const F = { mod: null, figur: null, form: null, kleid: null, hoehe: 1.0, zielHoehe: 1.0, x: FIGUR_PLATZ.x, zielX: FIGUR_PLATZ.x, zeit: 0, steht: false, fettJ: null, fettZ: null, formBereit: false, schatten: null };
+  const F = { mod: null, figur: null, form: null, kleid: null, hoehe: 0, zielHoehe: 0, dreh: 0, zielDreh: 0, x: FIGUR_PLATZ.x, zielX: FIGUR_PLATZ.x, zeit: 0, steht: false, fettJ: null, fettZ: null, formBereit: false, schatten: null, fertig: false, ein: 1 };
+  let entsorgt = false;   // Reparatur 09.12.2026 (Nr. 6): nach dem Abbau nichts mehr übersetzen
   async function figurLaden(url, basis) {
     const [fig, modell, einl] = await Promise.all([import(basis + 'figur.js'), import(basis + 'figur-modell.js'), import(basis + 'einleitung.js')]);
     await modell.ladeKoerper(url);
+    const figurStart = performance.now();
     const figur = new modell.FigurModell();
+    // Gemessen 09.12.2026 (Edge/Windows): Das erste Bild mit der Figur stand 1,8 s. Ursache: Die Knochen-Nummern (skinIndex) liegen als ganze Zahlen (Uint8) vor;
+    // der Grafiktreiber übersetzt dafür jeden Schattierer der Figur beim ersten Zeichnen noch einmal. Als Kommazahlen (wie three sie sonst anlegt) entfällt das: 42 ms statt 1841 ms.
+    figur.gruppe.traverse((o) => { const a = o.geometry && o.geometry.attributes.skinIndex; if (a && !(a.array instanceof Float32Array)) o.geometry.setAttribute('skinIndex', new THREE.Float32BufferAttribute(Float32Array.from(a.array), a.itemSize)); });
     figur.gruppe.position.set(FIGUR_PLATZ.x, F.hoehe, FIGUR_PLATZ.z);
     szene.add(figur.gruppe);
     F.mod = { fig, modell, einl }; F.figur = figur;
+    if (spiegel) spiegel.aus.push(figur.gruppe);   // die Figur spiegelt sich nicht im Boden (siehe oben beim Spiegel)
     const sch = zeichneTextur(THREE, 128, 128, (x, b, h) => { const g = x.createRadialGradient(b / 2, h / 2, 2, b / 2, h / 2, b / 2); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, b, h); });
     F.schatten = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshBasicMaterial({ map: sch, transparent: true, depthWrite: false })); F.schatten.rotation.x = -Math.PI / 2; F.schatten.position.set(FIGUR_PLATZ.x, 0.03, FIGUR_PLATZ.z); szene.add(F.schatten);
     F.ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 48), leucht(akzent2, { transparent: true, opacity: 0.9, depthWrite: false })); F.ring.rotation.x = -Math.PI / 2; F.ring.position.set(FIGUR_PLATZ.x, 0.035, FIGUR_PLATZ.z); F.schatten.add(F.ring); F.ring.rotation.x = 0; F.ring.position.set(0, 0, 0.001);
     // Licht für die Haut: ein Kantenlicht in der Farbe der Welt (die Halle hat sonst nur weiches Licht)
-    const kante = new THREE.DirectionalLight(farbe(welt.akzent2).lerp(farbe('#ffffff'), 0.6), 0.9); kante.position.set(-3, 4, FIGUR_PLATZ.z - 4); kante.target = figur.gruppe; szene.add(kante);
-    const vorn = new THREE.DirectionalLight(0xfff0e0, 1.7); vorn.position.set(2, 3, FIGUR_PLATZ.z + 6); vorn.target = figur.gruppe; szene.add(vorn);
+    figurLicht.forEach((l) => { l.target = figur.gruppe; });   // die beiden Lichter stehen schon seit dem Bau (siehe dort), jetzt folgen sie der Figur
     figurStellen(0);
     // Körperfett: Form- und Kleidungs-Schattierer aus charakter/ (importieren nur three, also keine zweite 3D-Kopie)
     try {
@@ -785,8 +981,12 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     } catch (e) { F.formBereit = false; }
     // Schattierer der Figur vorab übersetzen (im Hintergrund, wo das Gerät es kann). Sonst hält das erste Bild mit der Figur den Kameraflug für ein, zwei Sekunden an
     const war = figur.gruppe.visible; figur.gruppe.visible = true;
-    try { if (renderer.compileAsync) await renderer.compileAsync(szene, kamera); else renderer.compile(szene, kamera); } catch (e) { /* dann eben beim ersten Bild */ }
+    // Reparatur 09.12.2026 (Logo-Hänger 1,9 s, TypeError beim Abbau): in Portionen übersetzen und die Programme einmal benutzen, solange der Grafikchip frei ist (figur.js);
+    // so wartet das Vorwärmen danach auf nichts mehr. Wird die Startseite währenddessen abgebaut, hört es auf (compileAsync fragte danach noch den weggeräumten Renderer: „reading 'isReady'“)
+    try { if (fig.sanftUebersetzen) await fig.sanftUebersetzen(renderer, szene, kamera, szene, { abbruch: () => entsorgt }); else if (renderer.compileAsync) await renderer.compileAsync(szene, kamera); else renderer.compile(szene, kamera); } catch (e) { /* dann eben beim ersten Bild */ }
+    if (entsorgt) throw new Error('Startseite abgebaut');   // dann kein Guide mehr (die Kette fängt das ab)
     figur.gruppe.visible = war;
+    welt3d.pruef.zeiten.figur = [Math.round(figurStart - bauStart), Math.round(performance.now() - figurStart)];   // [wann nach Baubeginn, wie lange bis übersetzt] in ms
   }
   // Heldenpose: aufrecht, Füße zusammen, Fäuste in die Hüften, Ellbogen weit nach außen. steht: auf dem Boden (Körperfett), sonst schwebend
   function heldPose(t) {
@@ -806,9 +1006,6 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
       p.handflaeche = { l: R.links.clone().negate(), r: R.links.clone() };
       p.faust = { l: false, r: false };
     }
-    if (!F.steht) {   // schwebend: Füße enger, Zehen leicht nach unten
-      p.fuss = { l: p.fuss.l.clone().add(new V3(-0.03, 0, 0)), r: p.fuss.r.clone().add(new V3(0.03, 0, 0)) };
-    }
     p.kopf = { neigung: -3, dreh: 0 };
     p.spannZiel = 0.35; p.anstrengungZiel = 0;
     return p;
@@ -817,17 +1014,19 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     if (!F.figur) return false;
     F.zeit += dt;
     const k = Math.min(1, dt * 2.2);
-    F.hoehe += (F.zielHoehe - F.hoehe) * (still ? 1 : k); F.x += (F.zielX - F.x) * (still ? 1 : k);
-    const schweben = F.steht ? 0 : (still ? 0 : Math.sin(F.zeit * 1.4) * 0.05);
-    F.figur.gruppe.position.set(F.x, F.hoehe + schweben, FIGUR_PLATZ.z);
-    F.schatten.position.x = F.x; F.schatten.material.opacity = klemme(1 - (F.hoehe + schweben) * 0.7, 0.25, 1);
+    F.hoehe += (F.zielHoehe - F.hoehe) * (still ? 1 : k); F.x += (F.zielX - F.x) * (still ? 1 : k); F.dreh += (F.zielDreh - F.dreh) * (still ? 1 : k);
+    F.figur.gruppe.position.set(F.x, F.hoehe, FIGUR_PLATZ.z); F.figur.gruppe.rotation.y = F.dreh;   // steht am Boden, kein Schweben mehr
+    if (F.ein < 1) F.ein = still ? 1 : Math.min(1, F.ein + dt / 0.45);   // wird sie erst fertig, während man schon hinsieht: kurz aufwachsen statt aufspringen
+    F.figur.gruppe.scale.setScalar(0.72 + 0.28 * (1 - Math.pow(1 - F.ein, 3)));
+    F.schatten.position.x = F.x; F.schatten.material.opacity = klemme(1 - F.hoehe * 0.7, 0.25, 1);
     const g = F.mod.fig.gelenke(heldPose(F.zeit));
     F.figur.stelle(g);
-    return Math.abs(F.zielHoehe - F.hoehe) > 0.002 || Math.abs(F.zielX - F.x) > 0.002;
+    return F.ein < 1 || Math.abs(F.zielHoehe - F.hoehe) > 0.002 || Math.abs(F.zielX - F.x) > 0.002 || Math.abs(F.zielDreh - F.dreh) > 0.002;
   }
   function guideSchritt(s) {
-    if (s == null || s < 0) { F.zielX = FIGUR_PLATZ.x; return; }
-    F.zielX = FIGUR_PLATZ.x + (s % 2 === 0 ? -0.35 : 0.35);   // kleiner Seitenwechsel je Schritt, damit es lebt
+    F.zielX = FIGUR_PLATZ.x;   // bleibt auf seinem Platz stehen (vorher rutschte die schwebende Figur je Schritt zur Seite)
+    if (s == null || s < 0) { F.zielDreh = 0; return; }
+    F.zielDreh = s % 2 === 0 ? -0.16 : 0.16;   // dreht sich je Schritt ein wenig, damit es lebt
   }
   // Körperfett: gleiche fettfreie Masse, Gewicht aus dem Körperfett. Ein Wert je Hälfte, umgeschaltet zwischen zwei Zeichnungen
   function formFuer(fett) {
@@ -843,12 +1042,40 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   /* ----- Kamera ----- */
   let flug = null, zielBlick = V(), offsetY = 0, breite = 1, hoehe = 1, kapitelName = 'drohne', markenAn = false;
   function kameraZu(z, dauer, kurve) {
+    // Wer während des Flugs durch die Tür schon weiterwischt (Devin 09.12.2026: kein „verglitschtes“ Bild): erst zügig zu Ende fliegen, dann von dort weiter – nie quer durch Wand oder Dach
+    if (!kurve && dauer && !still && flug && flug.tuer && flug.t < 0.9) { if (!flug.dann) flug.d *= 0.55; flug.dann = [z, dauer, null]; return; }
+    const hoch = breite < hoehe * 0.7, name = Object.keys(HOCH).find((k) => KAMERA[k] === z);
     if (z === KAMERA.gym && breite > hoehe * 1.1) z = KAMERA.gymBreit;
+    else if (hoch && name) {
+      z = KAMERA[HOCH[name]];
+      if (kurve === FLUG) kurve = FLUG_HOCH;
+      if (!kurve && name === 'guide') kurve = UM_FIGUR; else if (!kurve && name === 'studio') kurve = UM_FIGUR_ZURUECK;   // gilt nur, wenn die Kamera gerade an diesem Weg steht (siehe unten)
+    } else if (hoch && kurve === FLUG_ZURUECK) kurve = FLUG_HOCH_ZURUECK;
+    const tuer = FLUG_WEG.includes(kurve);
     const pos = VA(z.pos), ziel = VA(z.ziel);
     if (!dauer || still) { kamera.position.copy(pos); blick.copy(ziel); zielBlick.copy(ziel); flug = null; kamera.lookAt(blick); if (still && dauer) wechselBlende(); return; }
-    flug = { von: kamera.position.clone(), vonBlick: blick.clone(), pos, ziel, t: 0, d: dauer, kurve: kurve ? new THREE.CatmullRomCurve3(kurve.map(VA), false, 'centripetal') : null, tab: null };
-    if (flug.kurve) flug.tab = zeitTabelle(flug.kurve, tuerMitte);
-    if (flug.kurve) { const p0 = flug.kurve.getPoint(0); if (p0.distanceTo(flug.von) > 3) flug.kurve = null; }   // mitten aus einem anderen Flug: direkt hin
+    // Wer mitten im Flug weiter- oder zurückwischt (Devin 09.12.2026: kein „verglitschtes“ Bild), bleibt auf dem Weg durch die Tür: nie quer durch Wand oder Dach.
+    let bahn = null;
+    if (kurve) {   // Flug auf dem Weg: am nächsten Punkt des Wegs einsteigen und den Rest fliegen (auch beim Umkehren)
+      const k = new THREE.CatmullRomCurve3(kurve.map(VA), false, 'centripetal');
+      let uN = 0, best = Infinity; for (let i = 0; i <= 60; i++) { const d = k.getPointAt(i / 60).distanceTo(kamera.position); if (d < best) { best = d; uN = i / 60; } }
+      if (best <= 3 && uN < 0.02) bahn = k;
+      else if (best <= 3 && uN < 0.97) { const p = [kamera.position.clone()]; for (let j = 1; j <= 5; j++) p.push(k.getPointAt(uN + (1 - uN) * j / 5)); bahn = new THREE.CatmullRomCurve3(p, false, 'centripetal'); dauer = Math.max(0.7, dauer * (1 - uN)); }
+    }
+    // Dreht sich der Blick stark (vom Studio zum Coach ist es eine halbe Drehung), dreht die Kamera gleichmäßig. Vorher wanderte der Blickpunkt in gerader Linie
+    // an der Kamera vorbei: das gab einen Reißschwenk in wenigen Bildern.
+    const r0 = blick.clone().sub(kamera.position), r1 = ziel.clone().sub(pos), winkel = (r) => [Math.atan2(r.x, r.z), Math.atan2(r.y, Math.hypot(r.x, r.z)), r.length()];
+    let dreh = null;
+    if (r0.lengthSq() > 1e-6 && r0.angleTo(r1) > 1) {
+      const [y0, p0, a0] = winkel(r0), [y1, p1, a1] = winkel(r1), nah = (a, b) => Math.abs(((a - b + Math.PI * 5) % (Math.PI * 2)) - Math.PI);
+      let dy = ((y1 - y0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;   // kürzester Weg
+      if (Math.abs(dy) > 2.6) {   // fast eine halbe Drehung: so herum, dass der Blick unterwegs über das Ziel streicht
+        const mitte = bahn ? bahn.getPointAt(0.5) : kamera.position.clone().lerp(pos, 0.5), ym = Math.atan2(ziel.x - mitte.x, ziel.z - mitte.z), anders = dy - Math.sign(dy || 1) * Math.PI * 2;
+        if (nah(y0 + anders / 2, ym) < nah(y0 + dy / 2, ym)) dy = anders;
+      }
+      dreh = { y0, dy, p0, p1, a0, a1 };
+    }
+    flug = { von: kamera.position.clone(), vonBlick: blick.clone(), pos, ziel, t: 0, d: dauer, kurve: bahn, tab: bahn ? zeitTabelle(bahn, tuerMitte) : null, tuer: tuer && !!bahn, dreh, dann: null };
   }
   function wechselBlende() { const b = canvas.parentElement; if (!b) return; b.classList.add('wechsel'); setTimeout(() => b.classList.remove('wechsel'), 200); }
   function flugSchritt(dt) {
@@ -856,9 +1083,10 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     flug.t = Math.min(1, Math.max(0, flug.t + dt / flug.d));
     const u = glatt(flug.t);
     if (flug.kurve) kamera.position.copy(flug.kurve.getPointAt(wegAnteil(flug.tab, u))); else kamera.position.lerpVectors(flug.von, flug.pos, u);
-    blick.lerpVectors(flug.vonBlick, flug.ziel, flug.kurve ? glatt(Math.min(1, flug.t * 1.15)) : u);
+    if (flug.dreh) { const d = flug.dreh, y = d.y0 + d.dy * u, p = d.p0 + (d.p1 - d.p0) * u, a = d.a0 + (d.a1 - d.a0) * u, c = Math.cos(p); blick.set(kamera.position.x + Math.sin(y) * c * a, kamera.position.y + Math.sin(p) * a, kamera.position.z + Math.cos(y) * c * a); }
+    else blick.lerpVectors(flug.vonBlick, flug.ziel, flug.kurve ? glatt(Math.min(1, flug.t * 1.15)) : u);
     kamera.lookAt(blick);
-    if (flug.t >= 1) { flug = null; }
+    if (flug.t >= 1) { const dann = flug.dann; blick.copy(flug.ziel); flug = null; if (dann) kameraZu(...dann); }
     return true;
   }
 
@@ -903,9 +1131,19 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     huelle.visible = tafelGruppe.visible;   // Dach und Fassade nur beim Anflug; im Überblick schaut man von oben hinein
     tuerStellen();
     oben.visible = kamera.position.y < H.hoehe - 0.3;
-    if (F.figur) F.figur.gruppe.visible = F.schatten.visible = !tafelGruppe.visible;
+    if (F.figur) { F.schatten.visible = !tafelGruppe.visible; F.figur.gruppe.visible = F.schatten.visible && F.fertig; }   // die Person erst zeigen, wenn sie ganz fertig ist (Devin 09.12.2026: nichts Halbfertiges); bis dahin nur der Leuchtring
     tafelnStellen();
     if (F.figur && (kapitelName === 'guide' || kapitelName === 'fett' || kapitelName === 'studio')) { if (figurStellen(dt) || !still) weiter = true; }
+    if (!still) {   // draußen: Wellen ziehen, die Brandung kommt und geht, der Glitzerweg flimmert, Wolken wandern, Sterne und Lichter funkeln
+      aussenZeit += dt; const az = aussenZeit;
+      wellen.forEach((l) => { l.w.offset.x += dt * l.tempo; });
+      brandung.forEach((m, i) => { const w = Math.sin(az * 0.55 + i * 2.1); m.position.z = m.userData.z + 0.6 * w; m.material.opacity = S.gischt * m.userData.stark * (0.55 + 0.45 * w); });
+      glanz.forEach((m, i) => { m.map.offset.y += dt * (i ? -0.02 : 0.013); m.opacity = m.userData.stark * (0.8 + 0.2 * Math.sin(az * (i ? 2.3 : 3.4))); });
+      wolken.rotation.y += dt * 0.004;
+      if (sterne) sterne.material.opacity = 0.7 + 0.18 * Math.sin(az * 1.3);
+      if (kapLicht) kapLicht.material.opacity = 0.8 + 0.15 * Math.sin(az * 2.1 + 1);
+      if (kapitelName !== 'gym') weiter = true;   // im Überblick von oben sieht man das Meer kaum: dort nicht eigens weiterzeichnen
+    }
     return weiter;
   }
   function zeichne() {
@@ -917,10 +1155,36 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
       renderer.render(L.szene, L.kamera); renderer.autoClear = true; renderer.toneMappingExposure = hallenBelichtung;
     }
   }
+  // Spiegelbild für den Boden: Kamera an der Bodenebene gespiegelt, vordere Schnittfläche schräg auf den Boden gelegt (nichts unter dem Boden kommt ins Bild)
+  function spiegelZeichnen() {
+    const s = spiegel; if (!s) return;
+    const an = s.stufe > 0 && s.bereit && kapitelName !== 'gym';   // im Überblick von oben spiegelt fast nichts: sparen
+    s.U.spiegelAn.value = an ? 1 : 0; if (!an) return;
+    kamera.getWorldDirection(s.richtung);
+    s.kam.position.set(kamera.position.x, -kamera.position.y, kamera.position.z);
+    s.kam.up.set(0, -1, 0); s.kam.lookAt(kamera.position.x + s.richtung.x, -(kamera.position.y + s.richtung.y), kamera.position.z + s.richtung.z);
+    s.kam.updateMatrixWorld();
+    const pm = s.kam.projectionMatrix.copy(kamera.projectionMatrix), pe = pm.elements;
+    s.U.spiegelMatrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(pm).multiply(s.kam.matrixWorldInverse);
+    s.ebene.set(s.hoch, 0).applyMatrix4(s.kam.matrixWorldInverse);
+    const cp = s.cp.set(s.ebene.normal.x, s.ebene.normal.y, s.ebene.normal.z, s.ebene.constant), qq = s.qq;
+    qq.x = (Math.sign(cp.x) + pe[8]) / pe[0]; qq.y = (Math.sign(cp.y) + pe[9]) / pe[5]; qq.z = -1; qq.w = (1 + pe[10]) / pe[14];
+    cp.multiplyScalar(2 / cp.dot(qq));
+    pe[2] = cp.x; pe[6] = cp.y; pe[10] = cp.z + 1 - 0.003; pe[14] = cp.w;
+    s.kam.projectionMatrixInverse.copy(pm).invert();
+    const war = s.aus.map((o) => o.visible); s.aus.forEach((o) => { o.visible = false; });
+    renderer.setRenderTarget(s.rt); renderer.render(szene, s.kam); renderer.setRenderTarget(null);
+    s.aus.forEach((o, i) => { o.visible = war[i]; });
+  }
+  function spiegelGroesse() {
+    if (!spiegel) return;
+    const f = renderer.getPixelRatio() * spiegel.faktor; spiegel.rt.setSize(Math.max(8, Math.round(breite * f)), Math.max(8, Math.round(hoehe * f)));
+  }
   function zeichneHalle() {
     oben.visible = kamera.position.y < H.hoehe - 0.3;
-    kuppel.position.copy(kamera.position); if (sonneG) sonneG.position.copy(kamera.position).addScaledVector(sonnenRichtung, 420);
+    kuppel.position.copy(kamera.position); wolken.position.copy(kamera.position); if (sterne) sterne.position.copy(kamera.position); if (sonneG) sonneG.position.copy(kamera.position).addScaledVector(sonnenRichtung, 420);
     markenRechnen();
+    spiegelZeichnen();
     const fett = welt3d.istFett && welt3d.istFett() && F.formBereit && F.fettJ;
     if (!fett) { if (F.formBereit) F.form.setzeForm(F.figur, formFuer(FETT.jetzt - 7)); renderer.render(szene, kamera); return; }
     // Zwei Zeichnungen derselben Figur: links jetzt, rechts Ziel (Schere an der Trennlinie)
@@ -930,28 +1194,45 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     F.form.setzeForm(F.figur, F.fettZ); renderer.setScissor(x, 0, b - x, h); renderer.render(szene, kamera);
     renderer.setScissorTest(false);
   }
-  function groesse(b, h, karte) {
-    breite = b; hoehe = h;
-    renderer.setSize(b, h, false);
+  function groesse(b, h, karte, oben = 0) {   // oben: so viel deckt der Kopf der App oben ab (Reparatur 09.12.2026, Nr. 10 und 18)
+    const gleich = b === breite && h === hoehe; breite = b; hoehe = h;
+    if (!gleich) renderer.setSize(b, h, false);   // Reparatur 09.12.2026: nur bei neuer Größe (groesse läuft jetzt auch bei jedem Kapitelwechsel; setSize setzt die Zeichenfläche sonst jedes Mal zurück)
     // Hochkant ist das Bild schmal: etwas weiter Blickwinkel, und der Blickpunkt rückt in die freie Fläche über der Karte
-    kamera.fov = b / h < 0.7 ? 58 : 48;
-    offsetY = Math.min(h * 0.32, (karte || 0) / 2);
-    if (offsetY > 4) kamera.setViewOffset(b, h + 2 * offsetY, 0, 2 * offsetY, b, h); else kamera.clearViewOffset();
-    kamera.aspect = b / h; kamera.updateProjectionMatrix();
+    let fov = b / h < 0.7 ? (h < 600 ? 74 : 70) : 48;   // hochkant weit, damit man links und rechts mehr vom Gym sieht (vorher 58/64)   // Reparatur 09.12.2026 (Nr. 18): auf sehr kurzen Handys (iPhone SE, 568 px) etwas weiter, sonst liegt die Tafel oben unter dem Kopf
+    // Reparatur 09.12.2026 (Nr. 10 und 18): Blickpunkt in die freie Fläche zwischen Kopf der App und Karte, auf sehr kurzen Handys etwas tiefer (65 %), sonst liegen Mütze und Tafelrand unter dem Kopf. Vorher: Mitte zwischen Bildrand und Karte.
+    const frei = h - (karte || 0) - (karte ? oben : 0), anteil = h < 600 ? 0.65 : 0.5;
+    offsetY = karte ? Math.min(h * 0.32, Math.max(0, h / 2 - ((karte ? oben : 0) + anteil * frei))) : 0;
+    // Fehler bis 09.12.2026: Mit Karte (Handy) rechnete die Kamera mit dem Seitenverhältnis des sichtbaren Bilds statt des ganzen, verschobenen Rahmens. Das Bild war dadurch
+    // bis 1,4-fach in die Höhe gezogen und entsprechend hineingezoomt („am Handy sieht man wenig“). Jetzt: richtiges Verhältnis, und der sichtbare Teil zeigt genau den Blickwinkel fov.
+    const voll = offsetY > 4 ? h + 2 * offsetY : h;
+    if (offsetY > 4) { kamera.setViewOffset(b, voll, 0, 2 * offsetY, b, h); fov = 2 * Math.atan(Math.tan(fov * RAD / 2) * voll / h) / RAD; } else kamera.clearViewOffset();
+    kamera.fov = fov; kamera.aspect = b / voll; kamera.updateProjectionMatrix();
+    spiegelGroesse();
   }
   function kapitel(name) {
     kapitelName = name;
     if (F.figur) {
       F.steht = name === 'fett';
-      F.zielHoehe = F.steht ? 0 : 1.0;
+      F.zielHoehe = 0; if (F.steht) F.zielDreh = 0;
       if (F.kleid && F.formBereit) F.kleid.setze(F.figur, name === 'fett' ? 'ohne' : 'tank', 'kurz');   // für das Körperfett ohne Oberteil
       if (F.figur.hut) F.figur.hut.visible = true;
     }
   }
   function tafelnZiel(i, sofort) { tafelSel = i; tafeln.forEach((t, j) => { t.ziel = (j - i) * SCHRITT_W; if (sofort) t.winkel = t.ziel; }); }
-  // Leistung: schafft das Gerät das Bild nicht (im Schnitt über 34 ms), wird etwas weniger scharf gerechnet
-  let mess = 0, messN = 0;
-  const zeichneGemessen = () => { const t0 = performance.now(); zeichne(); const d = performance.now() - t0; if (d > 60) return; mess += d; messN++; if (messN >= 60) { if (mess / messN > 20 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.8)); groesse(breite, hoehe, offsetY * 2); } mess = 0; messN = 0; } };
+  // Leistung: schafft das Gerät das Bild nicht, wird gespart – erst an der Boden-Spiegelung (kleiner rechnen, dann aus), danach an der Schärfe.
+  // Gemessen wird die Rechenzeit je Bild (im Schnitt über 20 ms) und für die Spiegelung zusätzlich der Abstand zwischen zwei Bildern (im Schnitt über 27 ms = unter etwa 37 Bildern je Sekunde)
+  let mess = 0, messN = 0, letzt = 0, takt = 0, taktN = 0;
+  const zeichneGemessen = () => {
+    const t0 = performance.now(); zeichne(); const d = performance.now() - t0, abstand = t0 - letzt; letzt = t0;
+    if (abstand < 100) { takt += abstand; taktN++; }
+    if (d > 60) return;
+    mess += d; messN++; if (messN < 60) return;
+    const langsam = mess / messN > 20, ruckelt = taktN >= 40 && takt / taktN > 27;
+    if ((langsam || ruckelt) && spiegel && spiegel.stufe === 2) { spiegel.stufe = 1; spiegel.faktor = 0.35; spiegelGroesse(); }
+    else if ((langsam || ruckelt) && spiegel && spiegel.stufe === 1) { spiegel.stufe = 0; spiegel.mats.forEach((m) => { m.envMapIntensity = 0.6; }); }
+    else if (langsam && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.8)); groesse(breite, hoehe, offsetY * 2); }
+    mess = 0; messN = 0; takt = 0; taktN = 0;
+  };
 
   const welt3d = {
     zeichne: zeichneGemessen, schritt, groesse, kameraZu, kapitel, tafelnZiel, figurLaden, guideSchritt, fettWerte,
@@ -959,6 +1240,7 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     // Rest-Fehler 09.12.2026: einmal unsichtbar vorzeichnen (Bilder auf die Grafikkarte, Schattierer, Daten der Figur), solange nichts fliegt.
     // Danach zeichnet zeichne() im selben Schritt wieder das echte Bild darüber, man sieht davon nichts. Sonst kostet das erste Bild den Drohnenflug (rund 0,6 s) und das Kapitel „Guide“ (rund 1,4 s).
     ruhig: () => !flug,
+    figurZeigen() { if (!F.figur || F.fertig) return; F.fertig = true; F.ein = !tafelGruppe.visible && !still ? 0 : 1; },   // ab jetzt sichtbar; steht die Kamera schon davor, wächst sie kurz auf
     // die großen Bilder der Figur (Haut 2048 px) einzeln auf die Grafikkarte, je eins pro Leerlauf: sonst ein Hänger von fast 2 s auf einmal
     figurBilder() {
       const s = new Set(); if (!F.figur) return [];
@@ -968,6 +1250,7 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
     bildHoch(t) { try { renderer.initTexture(t); } catch (e) { /* dann beim ersten Bild */ } },
     vorwaermen(was) {
       if (flug || (was === 'figur' && !F.figur)) return false;
+      const vorStart = performance.now();
       const pos = kamera.position.clone(), bl = blick.clone(), name = kapitelName, sicht = [tafelGruppe.visible, huelle.visible, F.figur ? F.figur.gruppe.visible : false];
       const ziele = was === 'figur' ? [['guide', KAMERA.guide]] : [['drohne', KAMERA.drohne], ['studio', KAMERA.studio]];   // nicht „gym“: dort setzt zeichneHalle die Marken auf der Seite
       renderer.toneMappingExposure = hallenBelichtung;
@@ -984,17 +1267,26 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
       tafelGruppe.visible = sicht[0]; huelle.visible = sicht[1]; if (F.figur) F.figur.gruppe.visible = F.schatten.visible = sicht[2];
       oben.visible = kamera.position.y < H.hoehe - 0.3;
       zeichne();
+      welt3d.pruef.zeiten['vor-' + was] = [Math.round(vorStart - bauStart), Math.round(performance.now() - vorStart)];   // [wann nach Baubeginn, wie lange] in ms
       return true;
     },
-    entsorgen() { if (L) L.weg(); renderer.dispose(); szene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m.map) m.map.dispose(); if (m.envMap) m.envMap.dispose(); m.dispose(); }); } }); },
+    entsorgen() { entsorgt = true; if (L) L.weg(); if (spiegel) spiegel.rt.dispose(); umgebung.dispose(); renderer.dispose(); szene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m.map) m.map.dispose(); if (m.envMap) m.envMap.dispose(); m.dispose(); }); } }); },
     // für Prüfungen
     info: () => ({ kamera: kamera.position.toArray().map((v) => +v.toFixed(2)), blick: blick.toArray().map((v) => +v.toFixed(2)), kapitel: kapitelName, flug: !!flug, figur: !!F.figur, form: F.formBereit, aufrufe: renderer.info.render.calls, dreiecke: renderer.info.render.triangles, pr: renderer.getPixelRatio() })
   };
-  welt3d.szene = szene;
+  welt3d.szene = szene; welt3d.pruef = { renderer, kamera, spiegel, zeiten: { bau: Math.round(performance.now() - bauStart) } };   // nur für Prüfungen
   window.dkStart3d = welt3d;
   kamera.position.copy(VA(KAMERA.drohne.pos)); blick.copy(VA(KAMERA.drohne.ziel)); kamera.lookAt(blick);
   tafelnStellen();
-  if (L) { try { if (renderer.compileAsync) renderer.compileAsync(szene, kamera).catch(() => {}); else renderer.compile(szene, kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
+  // Programme im Hintergrund übersetzen, solange das Logo steht (blockiert das Bild nicht): erst die für das Bild, dann die für die Boden-Spiegelung
+  // (eigene Fassungen, weil das Spiegelbild ohne Tonwert-Kurve gerechnet wird). Bis die fertig sind, bleibt die Spiegelung aus
+  if (L) { try {
+    if (renderer.compileAsync) {
+      const warten = [renderer.compileAsync(szene, kamera)];
+      if (spiegel) { spiegel.bereit = false; renderer.setRenderTarget(spiegel.rt); warten.push(renderer.compileAsync(szene, kamera).then(() => { spiegel.bereit = true; })); renderer.setRenderTarget(null); }
+      welt3d.uebersetzt = Promise.all(warten).catch(() => { if (spiegel) spiegel.bereit = true; }).then(() => { welt3d.pruef.zeiten.uebersetzt = Math.round(performance.now() - bauStart); });
+    } else renderer.compile(szene, kamera);
+  } catch (e) { renderer.setRenderTarget(null); if (spiegel) spiegel.bereit = true; /* zeichnet dann beim ersten Bild */ } }
   return welt3d;
 }
 
@@ -1022,6 +1314,38 @@ function himmelKuppel(THREE, S) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
   m.renderOrder = -10; m.frustumCulled = false; return m;
+}
+// Umgebung der Halle für den Glanz (gerechnet, kein Bild): dunkler Raum, Lichtbänder an der Decke, Himmel hinter der Glasfront (+z), warmer Schein vom Eingang (−z)
+function hallenUmgebung(THREE, renderer, S, nacht) {
+  const env = new THREE.Scene(); env.background = new THREE.Color(nacht ? 0x06080d : 0x2b2723);
+  const fl = (c, st, b, h, pos, rx = 0, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(st), side: THREE.DoubleSide })); m.position.set(...pos); m.rotation.set(rx, ry, 0); env.add(m); };
+  for (const x of [-3.4, -1.2, 1.2, 3.4]) for (const z of [-4.2, -1.4, 1.4, 4.2]) fl(0xfff1dc, nacht ? 10 : 5, 0.14, 1.6, [x, 3.6, z], Math.PI / 2);   // Lichtbänder
+  fl(S.himmel[2], nacht ? 1.5 : 2.2, 10, 3, [0, 1.2, 6.5]); fl(S.himmel[1], nacht ? 0.9 : 1.5, 10, 2.6, [0, 4, 6.5]);   // Glasfront zum Meer
+  fl(S.warm, nacht ? 0.9 : 0.6, 8, 2.4, [0, 0.4, -6.5]);   // Eingang
+  fl(S.warm, nacht ? 0.3 : 0.25, 6, 1.6, [-6.5, 0.2, 0], 0, Math.PI / 2); fl(S.warm, nacht ? 0.3 : 0.25, 6, 1.6, [6.5, 0.2, 0], 0, Math.PI / 2);
+  fl(nacht ? 0x0b0d12 : 0x3a3936, 1, 40, 40, [0, -3, 0], Math.PI / 2);   // Boden
+  const pm = new THREE.PMREMGenerator(renderer), tex = pm.fromScene(env, 0.02).texture; pm.dispose();
+  env.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  return tex;
+}
+// Wolken: ein Band aus weichen, flachen Flecken auf einer halben Kugel (gerechnet, kein Bild). Nachts dunkle Wolken mit hellerer Unterkante, abends rosa-orange angestrahlt
+function wolkenKuppel(THREE, nacht, deckkraft) {
+  const t = zeichneTextur(THREE, 1024, 256, (x, b, h) => {
+    x.clearRect(0, 0, b, h);
+    let s = 29; const z = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    const fleck = (cx, cy, rx, ry, farbe) => { for (const dx of [-b, 0, b]) { x.save(); x.translate(cx + dx, cy); x.scale(rx, ry); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, farbe); g.addColorStop(1, farbe.replace(/[\d.]+\)$/, '0)')); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 6.3); x.fill(); x.restore(); } };
+    for (let i = 0; i < 34; i++) {
+      const hoehe = Math.pow(z(), 1.5), cy = h * (0.955 - 0.4 * hoehe), cx = z() * b, gr = (40 + z() * 110) * (0.5 + 0.9 * hoehe), flach = 0.07 + 0.2 * hoehe;   // die meisten Wolken tief über dem Horizont, dort flach und klein
+      for (let k = 0; k < 5; k++) {
+        const ox = (z() - 0.5) * gr * 1.6, oy = (z() - 0.5) * gr * flach * 0.8, r = gr * (0.5 + z() * 0.6), a = 0.2 + z() * 0.25;
+        fleck(cx + ox, cy + oy + r * flach * 0.35, r, r * flach, nacht ? 'rgba(96,118,170,' + (a * 0.45).toFixed(3) + ')' : 'rgba(255,176,122,' + (a * 0.8).toFixed(3) + ')');   // helle Unterkante
+        fleck(cx + ox, cy + oy, r, r * flach, nacht ? 'rgba(7,12,28,' + a.toFixed(3) + ')' : 'rgba(126,98,128,' + (a * 0.8).toFixed(3) + ')');
+      }
+    }
+  });
+  t.wrapS = THREE.RepeatWrapping;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(470, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: deckkraft, side: THREE.BackSide, fog: false, depthWrite: false }));
+  m.renderOrder = -9; m.frustumCulled = false; return m;
 }
 // Flug auf einer Kurve: Zeit → Wegstück. Nahe am Punkt (der Glastür) fliegt die Kamera langsamer, Anfang und Ende bleiben weich
 function zeitTabelle(kurve, punkt) {
