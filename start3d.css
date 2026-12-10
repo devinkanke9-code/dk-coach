@@ -25,13 +25,15 @@
 .s3-liste { position: relative; z-index: 1; margin-top: -100vh; margin-top: -100svh; pointer-events: none; }
 .s3-kapitel { min-height: 100vh; min-height: 100svh; display: flex; align-items: flex-end; justify-content: center; padding: 0 max(14px, env(safe-area-inset-right)) max(18px, calc(env(safe-area-inset-bottom) + 14px)) max(14px, env(safe-area-inset-left)); box-sizing: border-box; }
 .s3-kapitel[hidden] { display: none; }
-/* Einrasten (Devin 09.12.2026): Der 3D-Teil ist ein eigener Roll-Bereich, so hoch wie der freie Bildschirm unter Kopf und Login-Leiste. Jede Seite rastet ein,
-   ein Wisch führt genau eine Seite weiter (scroll-snap-stop). Nach der letzten Seite rollt die Startseite darunter wie gewohnt weiter. */
-.s3.s3-rast { height: calc(100vh - var(--s3-start, 0px)); height: calc(100svh - var(--s3-start, 0px)); overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+/* Einrasten (Devin 09./10.12.2026): Der 3D-Teil ist ein eigener Bereich, so hoch wie der freie Bildschirm unter Kopf und Login-Leiste. Er rollt nie mit dem Finger:
+   start3d.js fährt bei jedem Wisch genau eine Seite weiter, in einem Zug. Nach der letzten Seite kommt die Startseite darunter. Zur Seite wischen (Tafeln, Bilderleiste) bleibt frei. */
+.s3.s3-rast { height: calc(100vh - var(--s3-start, 0px)); height: calc(100svh - var(--s3-start, 0px)); overflow: hidden; touch-action: none; overscroll-behavior: contain; scrollbar-width: none; }
 .s3.s3-rast::-webkit-scrollbar { display: none; }
+.s3.s3-rast .s3-buehne canvas { touch-action: none; }
+.s3.s3-rast .s3-bilder { touch-action: pan-x; }
 .s3.s3-rast .s3-buehne { height: 100%; }
 .s3.s3-rast .s3-liste { margin-top: calc(var(--s3-start, 0px) - 100vh); margin-top: calc(var(--s3-start, 0px) - 100svh); }
-.s3.s3-rast .s3-kapitel, .s3.s3-rast .s3-kapitel[data-k="drohne"] { min-height: calc(100vh - var(--s3-start, 0px)); min-height: calc(100svh - var(--s3-start, 0px)); scroll-snap-align: start; scroll-snap-stop: always; }
+.s3.s3-rast .s3-kapitel, .s3.s3-rast .s3-kapitel[data-k="drohne"] { min-height: calc(100vh - var(--s3-start, 0px)); min-height: calc(100svh - var(--s3-start, 0px)); }
 .s3-kapitel[data-k="drohne"] { min-height: calc(100vh - var(--s3-start, 0px)); min-height: calc(100svh - var(--s3-start, 0px)); }
 .s3-karte { pointer-events: auto; width: 100%; max-width: 560px; box-sizing: border-box; padding: 20px 20px 18px; border-radius: 28px; background: var(--s3-karte); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); border: 1px solid color-mix(in srgb, var(--text) 12%, transparent); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); }
 .s3-karte h2 { margin: 0 0 8px; font-size: clamp(26px, 7vw, 38px); line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }

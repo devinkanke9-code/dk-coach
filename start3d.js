@@ -199,15 +199,15 @@ export function einstieg(halter, o = {}) {
   /* ---------- Kapitel-Karten ---------- */
   const eigenerAnalyseKnopf = () => { const k = o.analyseKnopf ? o.analyseKnopf('') : null; if (k && k.dataset) k.dataset.s3Analyse = '1'; return k; };   // markiert: solange so ein Knopf zu sehen ist, braucht es die Schnell-Leiste der App nicht
   // QA 09.12.2026: unteres Ende des Kapitels an den unteren Bildrand (vorher scrollIntoView: scroll-padding-top 76 px schob die Karte unter Leiste und Menü-Knopf)
-  // Einrasten (Devin 09.12.2026: „kein Zwischenpunkt, es geht immer weiter zur nächsten Animation“): Der 3D-Teil ist ein eigener Roll-Bereich mit festen Seiten
-  // (CSS scroll-snap in start3d.css, Klasse s3-rast). Ein Wisch führt genau eine Seite weiter; die Seite darunter rollt erst nach der letzten 3D-Seite.
+  // Einrasten (Devin 09./10.12.2026: „kein Zwischenpunkt“, „nicht mitten in der Transformation stehen bleiben“): Der 3D-Teil ist ein eigener Bereich mit festen Seiten
+  // (Klasse s3-rast, start3d.css). Ein Wisch fährt genau eine Seite weiter (blaettern weiter unten); die Startseite darunter kommt erst nach der letzten 3D-Seite.
   const rast = o.rast !== false;
   const kapitelOben = (k) => Math.round(k.getBoundingClientRect().top - halter.getBoundingClientRect().top + halter.scrollTop);   // Rollstand, an dem diese Seite einrastet
   // Steht der 3D-Teil nicht genau an seinem Platz (die Seite wurde ein Stück gerollt), holt ihn das zurück – nur solange er noch größtenteils zu sehen ist
   const seiteHolen = () => { const versatz = halter.getBoundingClientRect().top - (parseFloat(halter.style.getPropertyValue('--s3-start')) || 0); if (Math.abs(versatz) > 2 && Math.abs(versatz) < buehne.clientHeight * 0.7) window.scrollTo({ top: Math.max(0, window.scrollY + versatz), behavior: still ? 'auto' : 'smooth' }); };
   const zuKapitel = (i) => {
     const k = kapitel[i]; if (!k) return;
-    if (rast) { rastZiel = i; rastFest = true; halter.scrollTo({ top: kapitelOben(k), behavior: still ? 'auto' : 'smooth' }); seiteHolen(); kapitelPruefen(); return; }
+    if (rast) { geheZu(i); return; }
     window.scrollTo({ top: Math.max(0, window.scrollY + k.getBoundingClientRect().bottom - window.innerHeight), behavior: still ? 'auto' : 'smooth' });
   };
   // 1 Drohne
@@ -344,29 +344,98 @@ export function einstieg(halter, o = {}) {
   gymZeichnen();
 
   /* ---------- Welches Kapitel ist dran? ---------- */
-  // Einrasten: rastVon = Seite, auf der zuletzt Ruhe war. Hat der Finger sie mehr als 40 px bewegt, steht das Ziel fest (rastZiel) – auch wenn er früh loslässt
-  // und der Browser zurückfedert: dann schiebt rastEnde die Seite trotzdem weiter. So startet der Flug sofort und kehrt nie mittendrin um.
-  // rastFest: das Ziel kam von einem Knopf (zuKapitel) und gilt, bis die Seite steht oder der Finger wieder anfasst.
-  let rastVon = 0, rastZiel = -1, rastFest = false, rastUhr = 0, rastVersuche = 0, finger = false;
+  // Blättern (Devin 10.12.2026: „dass man nicht mitten in der Transformation stehen bleiben kann … einfach reinfliegt“): Im 3D-Teil rollt nichts mehr mit dem Finger.
+  // Ab 24 px Wischen steht die Richtung fest: Die Seite fährt in einem Zug weiter (0,7 s) und der Flug startet sofort, auch wenn der Finger liegen bleibt.
+  // Mausrad und Trackpad: eine Geste = eine Seite. Nach der letzten Seite fährt die Startseite darunter in den Blick; von dort holt ein Wisch nach unten den 3D-Teil ganz zurück.
+  // Während eine Seite fährt, wartet höchstens ein weiterer Schritt (schnell zweimal wischen = zwei Seiten). Vorher (bis 10.12.): CSS scroll-snap, dabei rollten die Karten mit dem Finger.
+  const BLAETTERN_MS = 700;
+  const sanft = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  let anim = null, vormerk = 0, rastUhr = 0, randUhr = 0, fingerDa = false, tz = null;
+  const rad = { summe: 0, zuletzt: -1e9, genutzt: false, betrag: 0 };
   const seitenDa = () => kapitel.map((k, i) => (k.hidden ? -1 : i)).filter((i) => i >= 0);
-  function rastStand() {
-    const hh = halter.clientHeight, pos = halter.scrollTop, da = seitenDa(), oben = da.map((i) => kapitelOben(kapitel[i]));
-    let hier = 0; oben.forEach((y, n) => { if (y <= pos + hh * 0.45) hier = n; });
-    if (!rastFest) {
-      const vonN = Math.max(0, da.indexOf(rastVon)), d = pos - oben[vonN];
-      if (Math.abs(d) > hh + 40) rastVon = da[hier];   // weit weg von der letzten Ruhe-Seite (der Browser hat einen alten Rollstand wiederhergestellt): hier ist jetzt Ruhe
-      else if (Math.abs(d) > 40) rastZiel = da[klemme(vonN + Math.sign(d), 0, da.length - 1)];
+  const startOben = () => parseFloat(halter.style.getPropertyValue('--s3-start')) || 0;
+  const versatz = () => halter.getBoundingClientRect().top - startOben();   // 0 = der 3D-Teil steht an seinem Platz; negativ = die Seite ist weiter unten
+  function naechsteSeite() {
+    const pos = halter.scrollTop; let beste = 0, abst = Infinity;
+    seitenDa().forEach((i) => { const d = Math.abs(kapitelOben(kapitel[i]) - pos); if (d < abst) { abst = d; beste = i; } });
+    return beste;
+  }
+  const aktuelleSeite = () => (anim ? anim.i : Z.kapitel >= 0 ? Z.kapitel : naechsteSeite());
+  function rollen(i) {   // die Karten in einem Zug zur Seite i fahren (eigene Bewegung, kein Browser-Rollen: nichts kann sie anhalten)
+    if (anim) cancelAnimationFrame(anim.raf);
+    const von = halter.scrollTop, nach = kapitelOben(kapitel[i]);
+    if (still || Math.abs(nach - von) < 2) { anim = null; halter.scrollTop = nach; rollEnde(); return; }
+    anim = { i, von, nach, t0: performance.now(), raf: 0 };
+    const lauf = (jetzt) => {
+      if (!anim || Z.aus) return;
+      const t = klemme((jetzt - anim.t0) / BLAETTERN_MS, 0, 1);
+      halter.scrollTop = anim.von + (anim.nach - anim.von) * sanft(t);
+      if (t < 1) anim.raf = requestAnimationFrame(lauf); else { anim = null; rollEnde(); }
+    };
+    anim.raf = requestAnimationFrame(lauf);
+  }
+  function rollEnde() { eigenKnopf(); const r = vormerk; vormerk = 0; if (r) blaettern(r); }
+  function geheZu(i) {
+    const k = kapitel[i]; if (!k || k.hidden || Z.aus) return;
+    if (i !== Z.kapitel) kapitelWechsel(i);
+    seiteHolen(); rollen(i);
+  }
+  const anDenPlatz = () => window.scrollTo({ top: Math.max(0, window.scrollY + versatz()), behavior: still ? 'auto' : 'smooth' });
+  const verlassen = () => window.scrollTo({ top: Math.max(0, window.scrollY + halter.getBoundingClientRect().bottom - startOben()), behavior: still ? 'auto' : 'smooth' });
+  function blaettern(r) {   // r = 1 weiter, −1 zurück
+    if (Z.aus || !r) return;
+    if (anim) { vormerk = r; return; }
+    const v = versatz(), da = seitenDa(), hier = aktuelleSeite(), n = da.indexOf(hier) + r;
+    if (Math.abs(v) > 4) {   // der 3D-Teil steht nicht an seinem Platz (die Startseite darunter ist im Blick)
+      if (r < 0) { const h = naechsteSeite(); if (Math.abs(halter.scrollTop - kapitelOben(kapitel[h])) > 2) halter.scrollTop = kapitelOben(kapitel[h]); if (h !== Z.kapitel) kapitelWechsel(h); anDenPlatz(); return; }
+      if (v < -halter.clientHeight * 0.3 || n >= da.length) { verlassen(); return; }
     }
-    return da[hier];
+    if (n < 0) return;
+    if (n >= da.length) { verlassen(); return; }
+    geheZu(da[n]);
   }
-  function rastEnde() {
-    if (Z.aus) return;
-    if (finger) { rastUhr = setTimeout(rastEnde, 140); return; }
-    const hier = rastStand();
-    if (rastZiel >= 0 && rastZiel !== hier && rastVersuche < 3) { rastVersuche++; const z = rastZiel; halter.scrollTo({ top: kapitelOben(kapitel[z]), behavior: still ? 'auto' : 'smooth' }); return; }
-    rastVon = hier; rastZiel = -1; rastFest = false; rastVersuche = 0;
-    if (hier !== Z.kapitel) kapitelWechsel(hier);
+  // Finger: nur die Richtung zählt. Zur Seite gewischt (Tafeln drehen, Bilderleiste) bleibt es beim Browser und bei der 3D-Welt.
+  const tippAn = (e) => { fingerDa = true; const t = e.touches[0]; tz = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, t: performance.now(), fertig: false, quer: false } : null; };
+  const tippZug = (e) => {
+    if (!tz || e.touches.length !== 1 || tz.quer) return;
+    const t = e.touches[0], dx = t.clientX - tz.x, dy = t.clientY - tz.y;
+    if (!tz.fertig) {
+      if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.2) { tz.quer = true; return; }
+      if (Math.abs(dy) > 24) { tz.fertig = true; blaettern(dy < 0 ? 1 : -1); }
+    }
+    if (e.cancelable && Math.abs(dy) >= Math.abs(dx)) e.preventDefault();
+  };
+  const tippAus = (e) => {
+    const t = e.changedTouches && e.changedTouches[0];
+    if (tz && t && !tz.fertig && !tz.quer) { const dx = t.clientX - tz.x, dy = t.clientY - tz.y; if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.2 && performance.now() - tz.t < 320) blaettern(dy < 0 ? 1 : -1); }   // kurzer schneller Schnipser
+    tz = null;
+  };
+  // Am Rand zur Startseite: Bleibt die Seite stehen, während der 3D-Teil noch mehr als halb zu sehen ist, rückt er ganz an seinen Platz
+  function randPruefen() {
+    if (Z.aus || anim || fingerDa) return;
+    const v = versatz(); if (v < -4 && v > -halter.clientHeight * 0.5) anDenPlatz();
   }
+  const fingerAn = () => { fingerDa = true; }, fingerAus = (e) => { fingerDa = !!(e.touches && e.touches.length); if (!fingerDa) { clearTimeout(randUhr); randUhr = setTimeout(randPruefen, 220); } };
+  // Mausrad und Trackpad: eine Geste = eine Seite. Der Nachlauf des Trackpads gehört zur Geste: Er wird immer schwächer, auch wenn der Browser ihn mit Lücken liefert.
+  // Neue Geste erst nach einer Pause von 0,22 s mit kräftigem, mindestens gleich starkem Ausschlag (neue Raste, neuer Wisch) oder nach 0,6 s Ruhe. Der Nachlauf nimmt ab;
+  // seine letzten, gerundeten Werte (5, 5, 4, 4 …) zählen nie als neue Geste, auch wenn sie mit Lücken kommen (gemessen 10.12.2026, während die Figur lädt).
+  const beiRad = (e) => {
+    if (Z.aus || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // Strg + Rad und Zwei-Finger-Zoom bleiben beim Browser
+    const jetzt = e.timeStamp || performance.now(), d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? halter.clientHeight : 1), b = Math.abs(d), pause = jetzt - rad.zuletzt;
+    if (pause > 600 || (pause > 220 && b >= rad.betrag && b >= 10)) { rad.summe = 0; rad.genutzt = false; }
+    rad.zuletzt = jetzt; rad.betrag = b;
+    e.preventDefault();
+    if (rad.genutzt) return;
+    rad.summe += d;
+    if (Math.abs(rad.summe) < 40) return;
+    rad.genutzt = true; blaettern(rad.summe > 0 ? 1 : -1);
+  };
+  // Fremdes Rollen im 3D-Teil (Fokus mit der Tab-Taste, Sprungmarke, wiederhergestellter Stand): danach auf die nächste ganze Seite
+  const beiHalterRoll = () => {
+    if (anim || Z.aus) return;
+    clearTimeout(rastUhr);
+    rastUhr = setTimeout(() => { if (anim || Z.aus) return; const h = naechsteSeite(); if (h !== Z.kapitel || Math.abs(halter.scrollTop - kapitelOben(kapitel[h])) > 2) geheZu(h); }, 120);
+  };
   // Tastatur: Bild-ab, Pfeil und Leertaste blättern die 3D-Seiten, solange der 3D-Teil an seinem Platz steht; auf der ersten und letzten Seite rollt die Seite wie gewohnt
   const beiTaste = (e) => {
     if (!rast || Z.aus || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -374,18 +443,17 @@ export function einstieg(halter, o = {}) {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (z && z.isContentEditable) || (z && z.getAttribute && z.getAttribute('role') === 'slider')) return;
     const vor = e.key === 'PageDown' || e.key === 'ArrowDown' || (e.key === ' ' && !e.shiftKey && !knopf), zurueck = e.key === 'PageUp' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey && !knopf);
     if (!vor && !zurueck) return;
-    if (Math.abs(halter.getBoundingClientRect().top - (parseFloat(halter.style.getPropertyValue('--s3-start')) || 0)) > buehne.clientHeight * 0.3) return;   // der 3D-Teil ist nicht im Blick
-    const da = seitenDa(), ziel = da[da.indexOf(Math.max(0, Z.kapitel)) + (vor ? 1 : -1)];
-    if (ziel == null) return;
-    e.preventDefault(); zuKapitel(ziel);
+    if (Math.abs(versatz()) > buehne.clientHeight * 0.3) return;   // der 3D-Teil ist nicht im Blick
+    const da = seitenDa(), n = da.indexOf(aktuelleSeite()) + (vor ? 1 : -1);
+    if (n < 0 || n >= da.length) return;
+    e.preventDefault(); blaettern(vor ? 1 : -1);
   };
   function kapitelPruefen() {
     scrollRaf = 0;
     if (Z.aus) return;
-    if (rast) {
-      const hier = rastStand(), k = rastZiel >= 0 ? rastZiel : hier;
-      if (k !== Z.kapitel) kapitelWechsel(k);
-      eigenKnopf(); clearTimeout(rastUhr); rastUhr = setTimeout(rastEnde, 140);
+    if (rast) {   // hier nur noch: erstes Kapitel festlegen, Knopf-Leiste, Rand zur Startseite (das Blättern selbst steuert blaettern)
+      if (Z.kapitel < 0 && !anim) { const h = naechsteSeite(); if (Math.abs(halter.scrollTop - kapitelOben(kapitel[h])) > 2) halter.scrollTop = kapitelOben(kapitel[h]); kapitelWechsel(h); }
+      eigenKnopf(); clearTimeout(randUhr); randUhr = setTimeout(randPruefen, 220);
       return;
     }
     const vh = buehne.clientHeight || window.innerHeight, oben = halter.getBoundingClientRect().top;
@@ -397,8 +465,11 @@ export function einstieg(halter, o = {}) {
   }
   const beiScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(kapitelPruefen); };
   window.addEventListener('scroll', beiScroll, { passive: true });
-  const fingerAn = () => { finger = true; if (rastFest) { rastFest = false; rastZiel = -1; rastVersuche = 0; rastVon = rastStand(); } }, fingerAus = () => { finger = false; if (rast) { clearTimeout(rastUhr); rastUhr = setTimeout(rastEnde, 140); } };
-  if (rast) { window.addEventListener('keydown', beiTaste); halter.addEventListener('scroll', beiScroll, { passive: true }); halter.addEventListener('touchstart', fingerAn, { passive: true }); halter.addEventListener('touchend', fingerAus, { passive: true }); halter.addEventListener('touchcancel', fingerAus, { passive: true }); }
+  if (rast) {
+    window.addEventListener('keydown', beiTaste); halter.addEventListener('scroll', beiHalterRoll, { passive: true }); halter.addEventListener('wheel', beiRad, { passive: false });
+    halter.addEventListener('touchstart', tippAn, { passive: true }); halter.addEventListener('touchmove', tippZug, { passive: false }); halter.addEventListener('touchend', tippAus, { passive: true }); halter.addEventListener('touchcancel', tippAus, { passive: true });
+    window.addEventListener('touchstart', fingerAn, { passive: true }); window.addEventListener('touchend', fingerAus, { passive: true }); window.addEventListener('touchcancel', fingerAus, { passive: true });
+  }
   function eigenKnopf() {
     const vh = window.innerHeight, da = !Z.ruhe && !Z.aus && [...halter.querySelectorAll('[data-s3-analyse]')].some((b) => { const r = b.getBoundingClientRect(); return r.height > 0 && r.bottom > 60 && r.top < vh - 20; });
     if (document.documentElement.classList.contains('s3-eigenknopf') !== da) document.documentElement.classList.toggle('s3-eigenknopf', da);
@@ -534,6 +605,7 @@ export function einstieg(halter, o = {}) {
     halter.style.setProperty('--s3-start', Math.round(Math.max(0, Math.min(hh * 0.4, halter.getBoundingClientRect().top + window.scrollY))) + 'px');
     logoStellen();
     if (W) { W.groesse(b, hh, kartenHoehe(), kopfOben()); wecken(); }
+    if (rast && !anim && Z.kapitel >= 0 && kapitel[Z.kapitel]) halter.scrollTop = kapitelOben(kapitel[Z.kapitel]);   // Drehen oder neue Größe: die Seite bleibt ganz im Bild
   };
   const ro = window.ResizeObserver ? new ResizeObserver(neuGroesse) : null;
   if (ro) ro.observe(buehne); else window.addEventListener('resize', neuGroesse);
@@ -545,8 +617,10 @@ export function einstieg(halter, o = {}) {
     ruhe(r) { Z.ruhe = !!r; if (!r) wecken(); },
     weg() {
       Z.aus = true; cancelAnimationFrame(raf); cancelAnimationFrame(scrollRaf); document.documentElement.classList.remove('s3-sicht', 's3-eigenknopf');
-      window.removeEventListener('scroll', beiScroll); document.removeEventListener('visibilitychange', sichtbar); clearTimeout(rastUhr);
-      window.removeEventListener('keydown', beiTaste); halter.removeEventListener('scroll', beiScroll); halter.removeEventListener('touchstart', fingerAn); halter.removeEventListener('touchend', fingerAus); halter.removeEventListener('touchcancel', fingerAus); halter.classList.remove('s3-rast');
+      window.removeEventListener('scroll', beiScroll); document.removeEventListener('visibilitychange', sichtbar); clearTimeout(rastUhr); clearTimeout(randUhr); if (anim) cancelAnimationFrame(anim.raf); anim = null;
+      window.removeEventListener('keydown', beiTaste); halter.removeEventListener('scroll', beiHalterRoll); halter.removeEventListener('wheel', beiRad);
+      halter.removeEventListener('touchstart', tippAn); halter.removeEventListener('touchmove', tippZug); halter.removeEventListener('touchend', tippAus); halter.removeEventListener('touchcancel', tippAus);
+      window.removeEventListener('touchstart', fingerAn); window.removeEventListener('touchend', fingerAus); window.removeEventListener('touchcancel', fingerAus); halter.classList.remove('s3-rast');
       if (sicht) sicht.disconnect(); if (ro) ro.disconnect(); else window.removeEventListener('resize', neuGroesse);
       if (W) { W.entsorgen(); W = null; }
     }
