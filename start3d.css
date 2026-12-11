@@ -1,7 +1,8 @@
 /* DK Coach — 3D-Einstieg der Startseite (08.12.2026, start3d.js). Farben nur aus den Variablen der Farbwelt (sport.css), mit Rückfall.
    Bühne klebt oben (sticky), die Kapitel-Karten laufen darüber. Bewegung nur über transform und opacity. Tippflächen mindestens 44 px, Safe Area beachtet. */
 .s3 { position: relative; isolation: isolate; color: var(--text); --s3-karte: color-mix(in srgb, var(--seite) 82%, transparent); --s3-akzent: var(--verlauf-a); --s3-akzent2: var(--verlauf-b); }
-.s3-buehne { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; z-index: 0; background: var(--seite); }
+/* --s3-vh: am Handy die feste Höhe aus start3d.js (Browser-Leisten ändern sie nicht), sonst 100svh (10.12.2026) */
+.s3-buehne { position: sticky; top: 0; height: 100vh; height: var(--s3-vh, 100svh); overflow: hidden; z-index: 0; background: var(--seite); }
 .s3-buehne canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; opacity: 0; transition: opacity .5s ease; }
 .s3-buehne.bereit canvas { opacity: 1; }
 .s3-buehne.wechsel canvas { opacity: .15; transition: opacity .18s ease; }
@@ -22,19 +23,19 @@
 @keyframes s3-lade-spaet { from { opacity: 0; } to { opacity: 1; } }
 
 /* Kapitel: so hoch wie der Bildschirm, die Karte unten im Daumenbereich */
-.s3-liste { position: relative; z-index: 1; margin-top: -100vh; margin-top: -100svh; pointer-events: none; }
-.s3-kapitel { min-height: 100vh; min-height: 100svh; display: flex; align-items: flex-end; justify-content: center; padding: 0 max(14px, env(safe-area-inset-right)) max(18px, calc(env(safe-area-inset-bottom) + 14px)) max(14px, env(safe-area-inset-left)); box-sizing: border-box; }
+.s3-liste { position: relative; z-index: 1; margin-top: -100vh; margin-top: -var(--s3-vh, 100svh); pointer-events: none; }
+.s3-kapitel { min-height: 100vh; min-height: var(--s3-vh, 100svh); display: flex; align-items: flex-end; justify-content: center; padding: 0 max(14px, env(safe-area-inset-right)) max(18px, calc(env(safe-area-inset-bottom) + 14px)) max(14px, env(safe-area-inset-left)); box-sizing: border-box; }
 .s3-kapitel[hidden] { display: none; }
 /* Einrasten (Devin 09./10.12.2026): Der 3D-Teil ist ein eigener Bereich, so hoch wie der freie Bildschirm unter Kopf und Login-Leiste. Er rollt nie mit dem Finger:
    start3d.js fährt bei jedem Wisch genau eine Seite weiter, in einem Zug. Nach der letzten Seite kommt die Startseite darunter. Zur Seite wischen (Tafeln, Bilderleiste) bleibt frei. */
-.s3.s3-rast { height: calc(100vh - var(--s3-start, 0px)); height: calc(100svh - var(--s3-start, 0px)); overflow: hidden; touch-action: none; overscroll-behavior: contain; scrollbar-width: none; }
+.s3.s3-rast { height: calc(100vh - var(--s3-start, 0px)); height: calc(var(--s3-vh, 100svh) - var(--s3-start, 0px)); overflow: hidden; touch-action: none; overscroll-behavior: contain; scrollbar-width: none; }
 .s3.s3-rast::-webkit-scrollbar { display: none; }
 .s3.s3-rast .s3-buehne canvas { touch-action: none; }
 .s3.s3-rast .s3-bilder { touch-action: pan-x; }
 .s3.s3-rast .s3-buehne { height: 100%; }
-.s3.s3-rast .s3-liste { margin-top: calc(var(--s3-start, 0px) - 100vh); margin-top: calc(var(--s3-start, 0px) - 100svh); }
-.s3.s3-rast .s3-kapitel, .s3.s3-rast .s3-kapitel[data-k="drohne"] { min-height: calc(100vh - var(--s3-start, 0px)); min-height: calc(100svh - var(--s3-start, 0px)); }
-.s3-kapitel[data-k="drohne"] { min-height: calc(100vh - var(--s3-start, 0px)); min-height: calc(100svh - var(--s3-start, 0px)); }
+.s3.s3-rast .s3-liste { margin-top: calc(var(--s3-start, 0px) - 100vh); margin-top: calc(var(--s3-start, 0px) - var(--s3-vh, 100svh)); }
+.s3.s3-rast .s3-kapitel, .s3.s3-rast .s3-kapitel[data-k="drohne"] { min-height: calc(100vh - var(--s3-start, 0px)); min-height: calc(var(--s3-vh, 100svh) - var(--s3-start, 0px)); }
+.s3-kapitel[data-k="drohne"] { min-height: calc(100vh - var(--s3-start, 0px)); min-height: calc(var(--s3-vh, 100svh) - var(--s3-start, 0px)); }
 .s3-karte { pointer-events: auto; width: 100%; max-width: 560px; box-sizing: border-box; padding: 20px 20px 18px; border-radius: 28px; background: var(--s3-karte); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); border: 1px solid color-mix(in srgb, var(--text) 12%, transparent); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); }
 .s3-karte h2 { margin: 0 0 8px; font-size: clamp(26px, 7vw, 38px); line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }
 .s3-karte p { margin: 0 0 12px; font-size: 16px; line-height: 1.5; color: var(--text2); }

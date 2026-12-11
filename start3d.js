@@ -235,6 +235,19 @@ export function einstieg(halter, o = {}) {
   const kapitel = [k1, k2, k3, k4, k5];
   const liste = el('div', { class: 's3-liste' }, kapitel);
   halter.classList.add('s3'); if (rast) halter.classList.add('s3-rast');
+  // Browser-Leisten (Safari, Google-App, Chrome) blenden beim Rollen ein und aus und ändern dabei die sichtbare Höhe. In manchen Apps ändert sich dann sogar 100svh:
+  // Das 3D-Bild wurde gestaucht oder neu aufgebaut (Ruckeln, „zoomt raus“) und die Seiten verrutschten (gemessen 10.12.2026). Am Handy steht die Höhe deshalb fest:
+  // die kleinste Höhe, die es bei dieser Breite gab (die Leiste ist dann eingeblendet, nichts liegt darunter). Neu nur bei anderer Breite (Drehen) oder über 30 % Unterschied.
+  const fingerGeraet = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  let festB = 0, festH = 0;
+  const hoeheFest = () => {
+    if (!fingerGeraet || Z.aus) return;
+    if (window.visualViewport && Math.abs(window.visualViewport.scale - 1) > 0.01) return;   // mit zwei Fingern hineingezoomt: Safari meldet dann die Höhe des Ausschnitts
+    const b = document.documentElement.clientWidth || window.innerWidth, h = window.innerHeight; if (!b || !h) return;
+    if (!festH || b !== festB || Math.abs(h - festH) > festH * 0.3) { festB = b; festH = h; } else if (h < festH) festH = h; else return;
+    halter.style.setProperty('--s3-vh', festH + 'px');
+  };
+  hoeheFest(); window.addEventListener('resize', hoeheFest);
   halter.append(buehne, liste);
 
   /* ---------- Tafeln öffnen ---------- */
@@ -538,7 +551,7 @@ export function einstieg(halter, o = {}) {
       if (Z.aus) return;
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.setSize(buehne.clientWidth, buehne.clientHeight, false);
+      renderer.setSize(buehne.clientWidth, buehne.clientHeight, false); canvas.style.height = buehne.clientHeight + 'px';
       if (Z.kapitel <= 0) {   // erster Bildschirm: das Logo zuerst
         L = logoBauen(THREE, renderer, Object.assign(logoArt(THREE), { still }));
         logoStellen(); renderer.toneMappingExposure = L.belichtung; L.blende(1); renderer.render(L.szene, L.kamera);
@@ -622,7 +635,11 @@ export function einstieg(halter, o = {}) {
   let groesseAlt = { b: 0, h: 0 };
   const neuGroesse = () => {
     const b = buehne.clientWidth, hh = buehne.clientHeight;
-    if (b === groesseAlt.b && Math.abs(hh - groesseAlt.h) < 90 && groesseAlt.b) return;   // Adressleiste in Safari: kleine Höhenänderungen nicht neu rechnen
+    const anPlatz = () => { if (rast && !anim && Z.kapitel >= 0 && kapitel[Z.kapitel]) halter.scrollTop = kapitelOben(kapitel[Z.kapitel]); };   // die Seite bleibt ganz im Bild
+    if (b === groesseAlt.b && hh === groesseAlt.h) { anPlatz(); return; }   // wieder genau die alte Größe (nach „nur niedriger“)
+    // Nur niedriger geworden, Breite gleich (Browser-Leiste eingeblendet): Das 3D-Bild bleibt genau so, oben fest, und wird unten nur abgeschnitten – nicht gestaucht
+    // (vorher: bis 90 px gestaucht, darüber neu gebaut = Ruckeln und Sprung). Die Seite bleibt an ihrem Platz. Am Handy bis 30 %, sonst bis 90 px.
+    if (groesseAlt.b && b === groesseAlt.b && hh < groesseAlt.h && groesseAlt.h - hh <= (fingerGeraet ? groesseAlt.h * 0.3 : 90)) { anPlatz(); return; }
     groesseAlt = { b, h: hh };
     halter.style.setProperty('--s3-start', Math.round(Math.max(0, Math.min(hh * 0.4, halter.getBoundingClientRect().top + window.scrollY))) + 'px');
     logoStellen();
@@ -639,7 +656,7 @@ export function einstieg(halter, o = {}) {
     ruhe(r) { Z.ruhe = !!r; if (!r) wecken(); },
     weg() {
       Z.aus = true; cancelAnimationFrame(raf); cancelAnimationFrame(scrollRaf); document.documentElement.classList.remove('s3-sicht', 's3-eigenknopf');
-      window.removeEventListener('scroll', beiScroll); document.removeEventListener('visibilitychange', sichtbar); clearTimeout(rastUhr); clearTimeout(randUhr); if (anim) cancelAnimationFrame(anim.raf); anim = null;
+      window.removeEventListener('scroll', beiScroll); window.removeEventListener('resize', hoeheFest); document.removeEventListener('visibilitychange', sichtbar); clearTimeout(rastUhr); clearTimeout(randUhr); if (anim) cancelAnimationFrame(anim.raf); anim = null;
       window.removeEventListener('keydown', beiTaste); halter.removeEventListener('scroll', beiHalterRoll); halter.removeEventListener('wheel', beiRad);
       halter.removeEventListener('touchstart', tippAn); halter.removeEventListener('touchmove', tippZug); halter.removeEventListener('touchend', tippAus); halter.removeEventListener('touchcancel', tippAus);
       window.removeEventListener('touchstart', fingerAn); window.removeEventListener('touchend', fingerAus); window.removeEventListener('touchcancel', fingerAus); halter.classList.remove('s3-rast');
@@ -1292,7 +1309,7 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   }
   function groesse(b, h, karte, oben = 0) {   // oben: so viel deckt der Kopf der App oben ab (Reparatur 09.12.2026, Nr. 10 und 18)
     const gleich = b === breite && h === hoehe; breite = b; hoehe = h;
-    if (!gleich) renderer.setSize(b, h, false);   // Reparatur 09.12.2026: nur bei neuer Größe (groesse läuft jetzt auch bei jedem Kapitelwechsel; setSize setzt die Zeichenfläche sonst jedes Mal zurück)
+    if (!gleich) { renderer.setSize(b, h, false); renderer.domElement.style.height = h + 'px'; }   // feste Höhe statt 100 %: wird die Bühne niedriger, schneidet sie das Bild unten ab, statt es zu stauchen   // Reparatur 09.12.2026: nur bei neuer Größe (groesse läuft jetzt auch bei jedem Kapitelwechsel; setSize setzt die Zeichenfläche sonst jedes Mal zurück)
     // Hochkant ist das Bild schmal: etwas weiter Blickwinkel, und der Blickpunkt rückt in die freie Fläche über der Karte
     let fov = b / h < 0.7 ? (h < 600 ? 74 : 70) : 48;   // hochkant weit, damit man links und rechts mehr vom Gym sieht (vorher 58/64)   // Reparatur 09.12.2026 (Nr. 18): auf sehr kurzen Handys (iPhone SE, 568 px) etwas weiter, sonst liegt die Tafel oben unter dem Kopf
     // Reparatur 09.12.2026 (Nr. 10 und 18): Blickpunkt in die freie Fläche zwischen Kopf der App und Karte, auf sehr kurzen Handys etwas tiefer (65 %), sonst liegen Mütze und Tafelrand unter dem Kopf. Vorher: Mitte zwischen Bildrand und Karte.
