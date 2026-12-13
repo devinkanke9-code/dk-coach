@@ -434,8 +434,15 @@ function weltStil() {
     '.raum.live .live-plan.klein .live-plan-titel b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
     '.raum.live .live-plan.klein .live-plan-liste { width: min(262px, calc(100vw - 150px)); max-height: min(46vh, 320px); overflow-y: auto; overscroll-behavior: contain; }',
     // Knüppel am Handy (Stufe 2b, Devin: „dass man nicht den direkt sieht … durchsichtbar. Sieht man nur leicht“): in Ruhe 40 % Deckkraft, beim Anfassen 85 %
-    '.raum.live .raum-stick { opacity: .4; transition: opacity .18s ease; }',
-    '.raum.live .raum-stick.an { opacity: .85; }'
+    '.raum.live .raum-stick { opacity: .5; transition: opacity .18s ease, transform .22s cubic-bezier(.2,.8,.2,1); }',
+    '.raum.live .raum-stick.an { opacity: .96; }',
+    // Stufe 2k (13.12.2026, Devin: „schöner Joystick, der besser aussieht und besser funktioniert“): Ring mit Richtungsmarken, Knopf mit Glanz; beim Ziehen ohne Verzögerung, beim Loslassen federt er zurück
+    '.raum.live .raum-stick { width: 118px; height: 118px; background: radial-gradient(circle, rgba(255,255,255,.04) 0 40%, rgba(255,255,255,.13) 41% 100%); border: 1.5px solid rgba(255,255,255,.36); box-shadow: 0 12px 30px -14px rgba(0,0,0,.6), inset 0 0 0 9px rgba(255,255,255,.05), inset 0 1px 0 rgba(255,255,255,.3); }',
+    '.raum.live .raum-stick::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; pointer-events: none; background: conic-gradient(from -11deg, rgba(255,255,255,.95) 0 22deg, transparent 22deg 90deg, rgba(255,255,255,.55) 90deg 112deg, transparent 112deg 180deg, rgba(255,255,255,.55) 180deg 202deg, transparent 202deg 270deg, rgba(255,255,255,.55) 270deg 292deg, transparent 292deg); -webkit-mask: radial-gradient(circle, transparent 0 78%, #000 80% 92%, transparent 94%); mask: radial-gradient(circle, transparent 0 78%, #000 80% 92%, transparent 94%); }',
+    '.raum.live .raum-stick i { width: 54px; height: 54px; background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.6), rgba(255,255,255,0) 46%), var(--akzent-verlauf); box-shadow: 0 6px 16px -6px rgba(0,0,0,.6), inset 0 -3px 8px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.5); transition: transform .2s cubic-bezier(.2,.8,.2,1); }',
+    '.raum.live .raum-stick.an i { transition: none; }',
+    '.raum.live .raum-stick.frei { transition: opacity .18s ease; }',
+    '@media (prefers-reduced-motion: reduce) { .raum.live .raum-stick, .raum.live .raum-stick i { transition: opacity .18s ease; } }'
   ].join('\n');
   document.head.append(s);
 }
@@ -923,6 +930,61 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     for (let z = zAnfang - FACH / 2; z > zEnde; z -= FACH) { const b = new THREE.Mesh(new THREE.BoxGeometry(BREITE, bh, 0.26), balkenM); b.position.set(0, by, z); raum.add(b); }
     for (const x of [...SCHIENEN_X, ...SCHIENEN_X.map((v) => -v)]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, bh, LAENGE), balkenM); b.position.set(x, by + 0.002, zMitte); raum.add(b); }
   }
+  /* Stufe 2l (13.12.2026, Devin: „dass die Decke aus Natur besteht, aus Blättern und Pflanzen, wenn man nach oben guckt“): Blätterdach unter dem Glasdach.
+     Büschel aus Blättern als flache Karten (ein Bild, selbst gemalt, Farben der Welt wie die Palmen), dicht an der Decke (über der höchsten Kamera: sie hängen nie im Bild), mit Lücken,
+     durch die der Himmel schaut; das Lichtband über dem Gang bleibt frei. Ranken hängen an Glasfront, Rück- und Eingangswand von der Decke (näher an der Wand, als die Kamera kommt).
+     Auf dem Boden liegen am Tag weiche Sonnenflecken (Licht fällt durch die Blätter), nachts sind sie aus. Ebene 2: Der Marmorboden spiegelt das Dach nicht (kein zweiter Durchgang).
+     Keine Bewegung. 3 Zeichenaufrufe. laubM und fleckenM folgen Tag und Nacht (siehe tagNacht). */
+  let laubM = null, fleckenM = null, laubTest = null;
+  if (LIVE && LOOKL) {
+    const gruen = TAGP.palme || ['#1C8458', '#66D48F'], q4 = new THREE.Quaternion(), e4 = new THREE.Euler(), m4l = new THREE.Matrix4(), c4 = new THREE.Color();
+    const blatt = (c, l, br, ton) => { c.fillStyle = hexMisch(gruen[0], gruen[1], ton); c.beginPath(); c.moveTo(-l / 2, 0); c.quadraticCurveTo(0, -br, l / 2, 0); c.quadraticCurveTo(0, br, -l / 2, 0); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-l / 2 + 3, 0); c.lineTo(l / 2 - 3, 0); c.stroke(); };
+    const laubT = tex(zeichne(256, 256, (c, b, h) => {   // ein Büschel: 30 spitze Blätter mit Mittelrippe in den Grüntönen der Welt, dazwischen bleibt es durchsichtig
+      c.clearRect(0, 0, b, h);
+      for (let i = 0; i < 30; i++) { const l = 44 + ruheL(i, 5.2) * 52; c.save(); c.translate(30 + ruheL(i, 3.1) * (b - 60), 30 + ruheL(i, 7.7) * (h - 60)); c.rotate(ruheL(i, 1.3) * Math.PI * 2); blatt(c, l, l * (0.3 + ruheL(i, 9.4) * 0.14), 0.12 + ruheL(i, 2.2) * 0.8); c.restore(); }
+    }));
+    const rankeT = tex(zeichne(128, 512, (c, b, h) => {   // Ranke: drei geschwungene Triebe von oben nach unten, links und rechts kleine Blätter
+      c.clearRect(0, 0, b, h);
+      for (let s = 0; s < 3; s++) { const x0 = 26 + s * 38, lang = h * (0.62 + ruheL(s, 4.4) * 0.36), wx = (y) => x0 + Math.sin(y / 46 + s * 2.1) * 11;
+        c.strokeStyle = hexMisch(gruen[0], '#3A2A1C', 0.35); c.lineWidth = 2.2; c.beginPath(); for (let y = 0; y <= lang; y += 8) c[y ? 'lineTo' : 'moveTo'](wx(y), y); c.stroke();
+        for (let y = 10, k = 0; y < lang; y += 17, k++) { c.save(); c.translate(wx(y), y); c.rotate((k % 2 ? 1 : -1) * (0.9 + ruheL(k, s) * 0.5) + Math.PI / 2); c.translate(13, 0); blatt(c, 26 - 8 * (y / lang), 7.5, 0.15 + ruheL(k + 9, s) * 0.8); c.restore(); } }
+    }));
+    laubM = new THREE.MeshBasicMaterial({ map: laubT, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false });
+    const karte = new THREE.PlaneGeometry(1, 1); karte.rotateX(-Math.PI / 2);
+    const orte = [], yL = WAND - 0.17;
+    for (let z = zEnde + 0.9; z < zAnfang - 0.6; z += 1.25) for (let x = -BREITE / 2 + 0.8; x < BREITE / 2 - 0.5; x += 1.25) {
+      if (Math.abs(x) < 2.7) continue;   // Lichtband über dem Gang
+      const r = ruheL(x * 1.7 + 0.3, z * 0.9); if (r < 0.2) continue;   // Lücken
+      orte.push([x + (ruheL(x, z) - 0.5) * 0.9, yL + ruheL(z, x) * 0.1, z + (ruheL(x + 3, z) - 0.5) * 0.9, r]);
+    }
+    const dach = new THREE.InstancedMesh(karte, laubM, orte.length);
+    orte.forEach(([x, y, z, r], i) => { const g = 2.0 + r * 0.9; e4.set((ruheL(i, 0.7) - 0.5) * 0.07, r * 6.283, (ruheL(i, 1.9) - 0.5) * 0.07); q4.setFromEuler(e4); m4l.compose(V(x, y, z), q4, V(g, 1, g)); dach.setMatrixAt(i, m4l); dach.setColorAt(i, c4.setScalar(0.72 + ruheL(i, 6.1) * 0.36)); });
+    dach.instanceMatrix.needsUpdate = true; if (dach.instanceColor) dach.instanceColor.needsUpdate = true; dach.frustumCulled = false; dach.layers.set(2); raum.add(dach);
+    // Ranken: stehende Karten dicht an der Wand, oben an der Decke
+    const rankeM = new THREE.MeshBasicMaterial({ map: rankeT, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false }), rOrte = [];
+    for (let z = zEnde + 1.2; z < zAnfang - 1.2; z += 1.3) if (ruheL(z, 2.5) > 0.25) rOrte.push([BREITE / 2 - WAND_D / 2 - 0.16, z, -Math.PI / 2, ruheL(z, 8.8)]);   // Glasfront
+    for (let x = -BREITE / 2 + 1.2; x < BREITE / 2 - 1.2; x += 1.3) { if (ruheL(x, 5.1) > 0.3) rOrte.push([x, zEnde + WAND_D / 2 + 0.16, 0, ruheL(x, 1.1)]); if (ruheL(x, 9.3) > 0.3) rOrte.push([x, zAnfang - WAND_D / 2 - 0.16, Math.PI, ruheL(x, 4.2)]); }   // Rückwand, Eingangswand
+    const ranken = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), rankeM, rOrte.length);
+    rOrte.forEach(([x, z, w, r], i) => { const hh = 1.2 + r * 1.0, bb = 0.55 + ruheL(i, 3.3) * 0.25; q4.setFromAxisAngle(Y, w); m4l.compose(V(x, WAND - 0.12 - hh / 2, z), q4, V(bb, hh, 1)); ranken.setMatrixAt(i, m4l); ranken.setColorAt(i, c4.setScalar(0.75 + ruheL(i, 7.4) * 0.3)); });
+    ranken.instanceMatrix.needsUpdate = true; if (ranken.instanceColor) ranken.instanceColor.needsUpdate = true; ranken.frustumCulled = false; ranken.layers.set(2); raum.add(ranken); laubM.userData.ranke = rankeM;
+    // Sonnenflecken auf dem Boden: weiche helle Flecken (ein Bild, gekachelt), addiert; nur am Tag
+    const fleckT = tex(zeichne(512, 512, (c, b, h) => { c.clearRect(0, 0, b, h);
+      for (let i = 0; i < 46; i++) { const x = ruheL(i, 11.3) * b, y = ruheL(i, 17.9) * h, r = 16 + ruheL(i, 23.1) * 44;
+        for (const [ox, oy] of [[0, 0], [b, 0], [-b, 0], [0, h], [0, -h]]) { const g = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); g.addColorStop(0, 'rgba(255,240,205,.75)'); g.addColorStop(0.55, 'rgba(255,236,196,.3)'); g.addColorStop(1, 'rgba(255,236,196,0)'); c.fillStyle = g; c.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r); } }
+    }), true);
+    fleckT.repeat.set(BREITE / 13, LAENGE / 13);
+    fleckenM = new THREE.MeshBasicMaterial({ map: fleckT, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+    const flecken = new THREE.Mesh(new THREE.PlaneGeometry(BREITE - 1.2, LAENGE - 1.2), fleckenM); flecken.rotation.x = -Math.PI / 2; flecken.position.set(0, 0.02, zMitte); flecken.renderOrder = 1; flecken.layers.set(2); raum.add(flecken);
+    // Pflanztröge an der Rückwand, links und rechts der Zieltür: Holzkasten mit Farn (stehende Blätter-Karten über Kreuz). Sie stehen hinter der Linie, bis zu der die Figur läuft (kein Hindernis nötig).
+    const farn = [], zt = zEnde + WAND_D / 2 + 0.36, trogM = grund(GOLD ? '#3B2A1D' : '#8A6B4A');
+    for (const sx of [-1, 1]) { const x0 = Math.min(sx * 2.9, sx * 12.3), x1 = Math.max(sx * 2.9, sx * 12.3), trog = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.42, 0.46), trogM); trog.position.set((x0 + x1) / 2, 0.21, zt); raum.add(trog);
+      for (let x = x0 + 0.3; x < x1 - 0.2; x += 0.42) farn.push([x, zt + (ruheL(x, 2.2) - 0.5) * 0.12, ruheL(x, 6.6)]); }
+    const farnI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), laubM, farn.length * 2);
+    farn.forEach(([x, z, r], i) => { for (let k = 0; k < 2; k++) { const g = 0.8 + r * 0.45; q4.setFromAxisAngle(Y, r * 3.1 + k * Math.PI / 2); m4l.compose(V(x, 0.4 + g * 0.42, z), q4, V(g, g, 1)); farnI.setMatrixAt(i * 2 + k, m4l); farnI.setColorAt(i * 2 + k, c4.setScalar(0.7 + ruheL(i, k + 3.3) * 0.4)); } });
+    farnI.instanceMatrix.needsUpdate = true; if (farnI.instanceColor) farnI.instanceColor.needsUpdate = true; farnI.frustumCulled = false; raum.add(farnI);
+    laubTest = { karten: orte.length, ranken: rOrte.length, farn: farn.length, yMin: yL - 0.1, dach, flecken };
+  }
   const randM = grund(ST.fassade);
   for (const [bx, bz, px, pz] of [[BREITE + 2 * WAND_D, 0.2, 0, zAnfang + WAND_D - 0.1], [BREITE + 2 * WAND_D, 0.2, 0, zEnde - WAND_D + 0.1], [0.2, LAENGE + 2 * WAND_D, -BREITE / 2 - WAND_D + 0.1, zMitte], [0.2, LAENGE + 2 * WAND_D, BREITE / 2 + WAND_D - 0.1, zMitte]]) {
     const r = new THREE.Mesh(new THREE.BoxGeometry(bx, 0.45, bz), randM); r.position.set(px, WAND + 0.35 + 0.225, pz); raum.add(r);
@@ -1319,6 +1381,71 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         g.add(flach(new THREE.PlaneGeometry(3.4, 3.4), matteM, 0, 0.004, 0), vorlagen[k++ % vorlagen.length].clone()); raum.add(g); deko.push(g); if (LIVE) hindernisse.push({ x, z, r: 1.7 });
       }
     }
+  }
+  /* ---------- Stufe 2m (13.12.2026, Devin: „mehr Deko“, „sehr realistisch“): Deko-Inseln und Licht. ----------
+     Inseln: gegenüber jeder Station (auf der anderen Seite des Gangs) ist der Boden frei; dort stehen ab der zweiten Station abwechselnd vier Inseln. Alle Teile liegen in EINEM Netz;
+     das Licht ist eingerechnet (Farbe × Neigung zur Sonne von der Glasfront), darum sehen sie nicht flach aus und kosten keinen Lichtrechner. Die Figur läuft um sie herum (Hindernis).
+     Schatten: weiche dunkle Flecken unter Stationen, Deko-Geräten und Inseln; dunklere Bodenränder an den Wänden und unter der Galerie. Sonnenstrahlen von der Glasfront nur am Tag. */
+  let strahlenM = null, test2m = null;
+  if (LIVE && LOOKL) {
+    const q0 = new THREE.Quaternion(), qX = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2), qZ = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2), SONNE = V(0.5, 0.8, 0.33).normalize();
+    const pos = [], col = [], idx = [], v3 = new THREE.Vector3(), n3 = new THREE.Vector3(), c3 = new THREE.Color(), nm = new THREE.Matrix3();
+    const dazu = (geo, m, farbe) => { const p = geo.attributes.position, nn = geo.attributes.normal, n0 = pos.length / 3, gi = geo.index; nm.getNormalMatrix(m);
+      for (let i = 0; i < p.count; i++) { v3.fromBufferAttribute(p, i).applyMatrix4(m); pos.push(v3.x, v3.y, v3.z); n3.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize();
+        c3.set(farbe).multiplyScalar(0.5 + 0.62 * Math.max(0, n3.dot(SONNE)) + 0.1 * Math.max(0, n3.y)); col.push(c3.r, c3.g, c3.b); }
+      if (gi) for (let i = 0; i < gi.count; i++) idx.push(gi.getX(i) + n0); else for (let i = 0; i < p.count; i++) idx.push(n0 + i); geo.dispose(); };
+    const insel = (cx, cz, yaw) => { const M0 = new THREE.Matrix4().compose(V(cx, 0, cz), new THREE.Quaternion().setFromAxisAngle(Y, yaw), V(1, 1, 1));
+      return (geo, x, y, z, farbe, q) => dazu(geo, new THREE.Matrix4().copy(M0).multiply(new THREE.Matrix4().compose(V(x, y, z), q || q0, V(1, 1, 1))), farbe); };
+    const EISEN = '#2A2C33', CHROM = '#C9CCD3', HOLZA = GOLD ? '#8A6540' : '#C39A6B', HOLZB = GOLD ? '#6E4E30' : '#A9824F', GUMMI = '#1C1D21', AKZ = hexMisch(WA, '#FFFFFF', 0.1), MATTE2 = hexMisch(WA, '#20222A', 0.55);
+    const kugel = (r) => new THREE.SphereGeometry(r, 12, 8), rolle = (r, l) => new THREE.CylinderGeometry(r, r, l, 14), kiste = (b, h, t) => new THREE.BoxGeometry(b, h, t);
+    const ARTEN = [
+      (T) => {   // Kettlebells: niedrige Ablage mit fünf Kugelhanteln, drei schwere davor am Boden
+        T(kiste(1.7, 0.05, 0.46), 0, 0.42, 0, EISEN); for (const [x, z] of [[-0.8, -0.19], [0.8, -0.19], [-0.8, 0.19], [0.8, 0.19]]) T(kiste(0.05, 0.42, 0.05), x, 0.21, z, EISEN);
+        const kb = (x, y, z, r, f) => { T(kugel(r), x, y + r, z, f); T(new THREE.TorusGeometry(r * 0.62, r * 0.16, 6, 12, Math.PI), x, y + r * 1.75, z, CHROM); };
+        for (let i = 0; i < 5; i++) kb(-0.66 + i * 0.33, 0.445, 0, 0.1 + i * 0.012, i % 2 ? GUMMI : AKZ);
+        for (let i = 0; i < 3; i++) kb(-0.45 + i * 0.45, 0, 0.55, 0.15 + i * 0.012, GUMMI); },
+      (T) => {   // Sprungboxen aus Holz, daneben ein Ständer mit Medizinbällen
+        T(kiste(0.75, 0.75, 0.75), -0.55, 0.375, 0, HOLZA); T(kiste(0.6, 0.6, 0.6), 0.2, 0.3, 0.05, HOLZB); T(kiste(0.5, 0.45, 0.5), -0.5, 0.975, 0, HOLZB);
+        T(kiste(0.5, 0.04, 1.1), 0.95, 0.3, 0, EISEN); for (const z of [-0.5, 0.5]) T(kiste(0.5, 0.3, 0.04), 0.95, 0.15, z, EISEN);
+        for (let i = 0; i < 3; i++) T(kugel(0.17), 0.95, 0.49, -0.36 + i * 0.36, i === 1 ? AKZ : GUMMI); T(kugel(0.19), 0.35, 0.19, 0.62, AKZ); },
+      (T) => {   // Matten-Ecke: zwei Matten, Korb mit gerollten Matten, Faszienrolle, zwei Kurzhanteln
+        T(kiste(0.66, 0.014, 1.8), -0.5, 0.007, 0, MATTE2); T(kiste(0.66, 0.014, 1.8), 0.28, 0.007, 0.05, '#3A3D46');
+        T(kiste(0.5, 0.36, 0.5), 1.0, 0.18, -0.55, HOLZA); for (const [x, z, f] of [[0.9, -0.62, MATTE2], [1.08, -0.6, '#3A3D46'], [1.0, -0.45, AKZ]]) T(rolle(0.085, 0.66), x, 0.5, z, f);
+        T(rolle(0.075, 0.45), 0.28, 0.09, -0.55, AKZ, qZ);
+        for (const z of [0.5, 0.72]) { T(rolle(0.02, 0.3), 1.0, 0.07, z, CHROM, qZ); for (const dx of [-0.13, 0.13]) T(rolle(0.07, 0.08), 1.0 + dx, 0.07, z, GUMMI, qZ); } },
+      (T) => {   // Scheibenständer: Pfosten auf Kreuzfuß, sechs Dorne mit Hantelscheiben
+        T(kiste(0.09, 1.3, 0.09), 0, 0.65, 0, EISEN); T(kiste(1.0, 0.06, 0.12), 0, 0.03, 0, EISEN); T(kiste(0.12, 0.06, 1.0), 0, 0.03, 0, EISEN);
+        [[0.38, 0.225], [0.72, 0.19], [1.06, 0.16]].forEach(([y, r], k) => { for (const sx of [-1, 1]) { T(rolle(0.025, 0.34), sx * 0.2, y, 0, CHROM, qZ); for (let j = 0; j < 3 - k % 2; j++) T(rolle(r, 0.045), sx * (0.1 + j * 0.055), y, 0, j % 2 ? EISEN : GUMMI, qZ); } });
+        T(kiste(1.1, 0.42, 0.3), 0.2, 0.21, 0.85, HOLZB); T(kiste(1.14, 0.05, 0.34), 0.2, 0.445, 0.85, GUMMI); }
+    ];
+    const inseln = [], schatten = [];
+    for (let i = 1; i < uebungen.length && inseln.length < 5; i++) { const cx = -halle.stationX(i), cz = halle.zStation(i);
+      if (cz < zEnde + 5 || (halle.treppe && cx < 0 && cz > halle.treppe.zOben - 3)) continue;   // nicht vor der Zieltür, nicht an der Treppe
+      ARTEN[(i - 1) % ARTEN.length](insel(cx, cz, (ruheL(i, 4.4) - 0.5) * 1.2 + (cx > 0 ? Math.PI : 0))); inseln.push([cx, cz]); hindernisse.push({ x: cx, z: cz, r: 1.15 }); schatten.push([cx, cz, 3.1]); }
+    if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere();
+      const me = new THREE.Mesh(g, wandM); me.matrixAutoUpdate = false; raum.add(me); }
+    // weiche Schatten unter Stationen, Deko-Geräten und Inseln
+    for (let i = 0; i < uebungen.length; i++) schatten.push([halle.stationX(i), halle.zStation(i), 4.0]); for (const g of deko) schatten.push([g.position.x, g.position.z, 3.6]);
+    const rund = tex(zeichne(128, 128, (c, b, h) => { c.clearRect(0, 0, b, h); const g = c.createRadialGradient(64, 64, 6, 64, 64, 64); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.55, 'rgba(0,0,0,.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, b, h); }));
+    const flach = new THREE.PlaneGeometry(1, 1); flach.rotateX(-Math.PI / 2);
+    const schI = new THREE.InstancedMesh(flach, new THREE.MeshBasicMaterial({ map: rund, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, fog: false }), schatten.length), m4s = new THREE.Matrix4();
+    schatten.forEach(([x, z, s], i) => { m4s.compose(V(x, 0.016, z), q0, V(s, 1, s)); schI.setMatrixAt(i, m4s); }); schI.instanceMatrix.needsUpdate = true; schI.frustumCulled = false; schI.layers.set(2); raum.add(schI);
+    // dunklere Ränder am Boden (an den Wänden) und unter der Galerie
+    const randT = tex(zeichne(256, 256, (c, b, h) => { c.clearRect(0, 0, b, h); for (const [x0, y0, x1, y1] of [[0, 0, 40, 0], [b, 0, b - 40, 0], [0, 0, 0, 22], [0, h, 0, h - 22]]) { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, b, h); } }));
+    const randM2 = new THREE.MeshBasicMaterial({ map: randT, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, fog: false });
+    const rand = new THREE.Mesh(new THREE.PlaneGeometry(BREITE - 0.3, LAENGE - 0.3), randM2); rand.rotation.x = -Math.PI / 2; rand.position.set(0, 0.012, zMitte); rand.layers.set(2); raum.add(rand);
+    if (halle.galerie) { const G2 = halle.galerie, gt = tex(zeichne(64, 8, (c, b, h) => { const g = c.createLinearGradient(0, 0, b, 0); g.addColorStop(0, 'rgba(0,0,0,.42)'); g.addColorStop(0.75, 'rgba(0,0,0,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.clearRect(0, 0, b, h); c.fillStyle = g; c.fillRect(0, 0, b, h); }));
+      const ug = new THREE.Mesh(new THREE.PlaneGeometry(G2.xMax - G2.xMin + 1.2, G2.zMax - G2.zMin), new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, toneMapped: false, fog: false })); ug.rotation.x = -Math.PI / 2; ug.position.set((G2.xMin + G2.xMax + 1.2) / 2, 0.014, (G2.zMin + G2.zMax) / 2); ug.layers.set(2); raum.add(ug); }
+    // Sonnenstrahlen von der Glasfront (nur am Tag): fünf schräge, durchscheinende Bahnen, oben am Fenster hell, zum Boden hin aus
+    { const sp = [], su = [], si = [], xt = BREITE / 2 - 0.5, yt = WAND - 0.9, xb = BREITE / 2 - 10.5, n = Math.min(5, Math.max(2, Math.floor(LAENGE / 9)));
+      for (let k = 0; k < n; k++) { const z = zAnfang - 4 - k * (LAENGE - 9) / Math.max(1, n - 1), w = 1.5 + ruheL(k, 8.2) * 0.9, o = sp.length / 3;
+        sp.push(xt, yt, z - w, xt, yt, z + w, xb, 0.05, z + w + 1.3, xb, 0.05, z - w - 1.3); su.push(0, 1, 1, 1, 1, 0, 0, 0); si.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); sg.setIndex(si);
+      const st = tex(zeichne(64, 128, (c, b, h) => { c.clearRect(0, 0, b, h); const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,236,196,1)'); g.addColorStop(1, 'rgba(255,236,196,0)'); c.fillStyle = g; c.fillRect(0, 0, b, h);
+        c.globalCompositeOperation = 'destination-in'; const s2 = c.createLinearGradient(0, 0, b, 0); s2.addColorStop(0, 'rgba(0,0,0,0)'); s2.addColorStop(0.5, 'rgba(0,0,0,1)'); s2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = s2; c.fillRect(0, 0, b, h); }));
+      strahlenM = new THREE.MeshBasicMaterial({ map: st, transparent: true, opacity: 0.11, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false });
+      const sm = new THREE.Mesh(sg, strahlenM); sm.frustumCulled = false; sm.layers.set(2); sm.renderOrder = 3; raum.add(sm); test2m = { strahlen: n }; }
+    test2m = Object.assign(test2m || {}, { inseln, schatten: schatten.length, dreiecke: idx.length / 3 });
   }
   /* ---------- Haus (Strand-Gym Stufe 2a, 30.11.2026): Galerie an der linken Wand auf Stahlstützen mit Glasgeländer, gerade Treppe aus Beton vom Eingang hinauf, unten ein geschlossenes Glastor
      (die Treppe ist in 2a nicht begehbar). Wenige Zeichenaufrufe: Platte 1 Netz (Farben je Seite), Stufen, Geländer und Handläufe 1 Netz (Farben je Punkt), Glas 1 Netz, Stützen 1 Netz (einzeln
@@ -2059,7 +2186,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   let waageAktiv = false, waageGesperrt = false, waageZeit = 0, kreisSperre = null, kreisZeit = 0;
   // G19 (16.11., Vorgaben von 3D-Ablauf, Devin: „lass den Charakter viel natürlicher wirken“): Gehen 1,5 m/s, Joggen (Sprint, Weg zum Gerät) 2,6–2,8 m/s, Schritte aus dem zurückgelegten Weg,
   // Anlaufen und Anhalten weich, Drehen höchstens 265 °/s, im Stand Atmen und Gewichtsverlagerung
-  let gangX = 0, gangZ = -1, gangVX = 0, gangVZ = 0, haltSperre = 0, drehT = 0, zugJetzt = 1, gehV = 0, gehVx = 0, gehVz = 0, gehDx = 0, gehDz = -1, vGlatt = 0, ankommt = false, gegenEingabe = false; const fussFest = { l: { an: false, x: 0, z: 0, dx: 0, dz: 0, ab: 0 }, r: { an: false, x: 0, z: 0, dx: 0, dz: 0, ab: 0 } }, fussZuletzt = { l: null, r: null }, fussAus = { l: null, r: null }; let fussAusT = 0, warLauf = false, standT = 0, standSchritt = null, standLetzt = null, warAktiv = false; const standAnker = { l: { an: false, x: 0, z: 0, h: 0 }, r: { an: false, x: 0, z: 0, h: 0 } }, fussWeltZuletzt = { l: null, r: null }; const GEH = 1.5, GEH_V = 2.2, JOGG = 2.7 /* 30.11. (Stufe 2b, Devin: „ich würde sogar 50 % schneller machen. Oder, 35 wäre am besten“): 35 % schneller. GEH und GEH_V (Bezug für Schrittlänge und Armschwung) bleiben: Die Schritte werden länger statt nur schneller, so gleiten die Füße beim Anhalten, Wenden und in Kurven weniger (gemessen mit werkzeug/messe-fuss.js, im Bericht 2b). Davor: 27.11. (Strand-Gym Stufe 1): ruhiges Gehen 2 m/s statt Sprint 4 m/s; der Name bleibt, es ist das höchste Tempo */, FV = V(0, 0, 0), LEINE = 0.07; let selbstBewegt = false, kamWVor = null; /* Gang 3 (20.11.): selbstBewegt = in diesem Bild selbst gelaufen; kamWVor = Kamerawinkel im letzten Bild */ const armVers = { l: { v: 0, y: 0, s: 0 }, r: { v: 0, y: 0, s: 0 } }; let armK = 0, armVor = 1, armVX = 0, armVZ = 0, armFX = null, armFZ = 0;   // lockerer Gang (18.11.)   // kreis*: in den Kreis einer Station laufen startet sie (16.11.)
+  let gangX = 0, gangZ = -1, gangVX = 0, gangVZ = 0, haltSperre = 0, drehT = 0, zugJetzt = 1, gehV = 0, gehVx = 0, gehVz = 0, gehDx = 0, gehDz = -1, vGlatt = 0, ankommt = false, gegenEingabe = false; const fussFest = { l: { an: false, x: 0, z: 0, dx: 0, dz: 0, ab: 0 }, r: { an: false, x: 0, z: 0, dx: 0, dz: 0, ab: 0 } }, fussZuletzt = { l: null, r: null }, fussAus = { l: null, r: null }; let fussAusT = 0, warLauf = false, standT = 0, standSchritt = null, standLetzt = null, warAktiv = false; const standAnker = { l: { an: false, x: 0, z: 0, h: 0 }, r: { an: false, x: 0, z: 0, h: 0 } }, fussWeltZuletzt = { l: null, r: null }; const GEH = 1.5, GEH_V = 2.2, JOGG_OBEN = 2.7, JOGG = 3.4 /* Stufe 2k (13.12.2026, Devin: „dass der Charakter noch schneller geht“): unten 3,4 statt 2,7 m/s (26 % schneller); oben auf der Galerie bleibt es bei 2,7 (JOGG_OBEN: Geländer, Sauna, Liegen, Tür). Davor: */ /* 30.11. (Stufe 2b, Devin: „ich würde sogar 50 % schneller machen. Oder, 35 wäre am besten“): 35 % schneller. GEH und GEH_V (Bezug für Schrittlänge und Armschwung) bleiben: Die Schritte werden länger statt nur schneller, so gleiten die Füße beim Anhalten, Wenden und in Kurven weniger (gemessen mit werkzeug/messe-fuss.js, im Bericht 2b). Davor: 27.11. (Strand-Gym Stufe 1): ruhiges Gehen 2 m/s statt Sprint 4 m/s; der Name bleibt, es ist das höchste Tempo */, FV = V(0, 0, 0), LEINE = 0.07; let selbstBewegt = false, kamWVor = null; /* Gang 3 (20.11.): selbstBewegt = in diesem Bild selbst gelaufen; kamWVor = Kamerawinkel im letzten Bild */ const armVers = { l: { v: 0, y: 0, s: 0 }, r: { v: 0, y: 0, s: 0 } }; let armK = 0, armVor = 1, armVX = 0, armVZ = 0, armFX = null, armFZ = 0;   // lockerer Gang (18.11.)   // kreis*: in den Kreis einer Station laufen startet sie (16.11.)
   function zurWaage() {
     if (!waage || modus === 'draussen' || waageAktiv || spiegelAktiv) return;
     tipp.classList.add('weg'); karte.classList.remove('offen'); orbit = null;
@@ -2412,12 +2539,37 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     finger.weit = true; tipp.classList.add('weg');
     pinch = { a: p[0][0], b: p[1][0], d0: d, z0: modus === 'station' && orbit ? (orbit.r0 == null ? 1 : orbit.r / orbit.r0) : kamZ };
   };
+  /* Stufe 2k (13.12.2026): freier Knüppel. Wer am Handy links unten irgendwo auf das Bild tippt und zieht, bekommt den Knüppel genau unter den Daumen (Mitte = Aufsetzpunkt), statt ihn treffen zu müssen.
+     Ein kurzer Tipp ohne Ziehen bleibt ein Tipp (Station, Wand, Treppe antippen). Der zweite Daumen sieht sich gleichzeitig um: Der Knüppel-Finger zählt nicht zu den Fingern fürs Umsehen und Zoomen. */
+  const blickFinger = () => Math.max(0.0065, 3.9 / Math.max(280, bild.clientWidth || 390)), STICK_TOT = 0.14, knFrei = { id: null, sx: 0, sy: 0, zeit: 0, weit: false };
+  const stickWert = (x, y) => {   // Ausschlag −1 … 1 mit totem Bereich in der Mitte (kein Zittern, wenn der Daumen ruht); über den Rand gezogen bleibt er am Rand
+    const l = Math.hypot(x, y); sprint = l > 1.12; if (l < STICK_TOT) return [0, 0, x, y];   // der Knopf folgt dem Daumen auch im toten Bereich
+    const k = Math.min(1, l) / l, s = (Math.min(1, l) - STICK_TOT) / (1 - STICK_TOT) / Math.min(1, l);
+    return [x * k * s, y * k * s, x * k, y * k];   // [gehX, gehY, Knopf x, Knopf y]
+  };
+  const freiZone = (e) => { const r = bild.getBoundingClientRect(); return e.pointerType === 'touch' && (LIVE || PRK) && (modus === 'gehen' || modus === 'lauf') && stickId == null && knFrei.id == null && stick.offsetParent !== null && e.clientX - r.left < r.width * 0.46 && e.clientY - r.top > r.height * 0.42; };
+  const freiSetzen = (e) => {
+    const gr = 45, [gx, gy, kx, ky] = stickWert((e.clientX - knFrei.sx) / gr, (e.clientY - knFrei.sy) / gr);
+    if (!stick.classList.contains('frei')) {   // den Ring unter den Daumen legen (im Bild bleiben)
+      stick.style.transform = ''; const h = stick.getBoundingClientRect(), w = bild.getBoundingClientRect(), ox = klemme(knFrei.sx, w.left + 64, w.right - 64), oy = klemme(knFrei.sy, w.top + 64, w.bottom - 64);
+      knFrei.sx = ox; knFrei.sy = oy; stick.classList.add('frei', 'an'); stick.style.transform = 'translate(' + Math.round(ox - h.left - h.width / 2) + 'px,' + Math.round(oy - h.top - h.height / 2) + 'px)';
+      if (selbstGehen()) gang = null; tipp.classList.add('weg'); if (livePlan && livePlan.zuklappen) livePlan.zuklappen();
+    }
+    gehX = gx; gehY = gy; stickK.style.transform = 'translate(' + kx * gr + 'px,' + ky * gr + 'px)';
+  };
+  const freiLos = (e, tippen) => {
+    const war = knFrei.weit; knFrei.id = null; knFrei.weit = false;
+    if (war) { gehX = gehY = 0; sprint = false; stickK.style.transform = ''; stick.classList.remove('an', 'frei'); stick.style.transform = ''; }
+    else if (tippen && performance.now() - knFrei.zeit < 450) angetippt(e.clientX, e.clientY);
+  };
   bild.addEventListener('pointerdown', (e) => {
+    if (freiZone(e)) { knFrei.id = e.pointerId; knFrei.sx = e.clientX; knFrei.sy = e.clientY; knFrei.zeit = performance.now(); knFrei.weit = false; try { bild.setPointerCapture(e.pointerId); } catch (x) {} return; }
     zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (finger.id != null) { if (!pinch && zeiger.size === 2) { pinchStart(); try { bild.setPointerCapture(e.pointerId); } catch (x) {} } return; }
     finger.id = e.pointerId; finger.x = finger.sx = e.clientX; finger.y = finger.sy = e.clientY; finger.zeit = performance.now(); finger.weit = false; try { bild.setPointerCapture(e.pointerId); } catch (x) {}
   });
   bild.addEventListener('pointermove', (e) => {
+    if (e.pointerId === knFrei.id) { if (!knFrei.weit && Math.hypot(e.clientX - knFrei.sx, e.clientY - knFrei.sy) > 8) knFrei.weit = true; if (knFrei.weit) freiSetzen(e); return; }   // Stufe 2k: freier Knüppel
     if (zeiger.has(e.pointerId)) zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch) {   // zwei Finger: auseinander = hineinzoomen, zusammen = herauszoomen
       if (e.pointerId === finger.id) { finger.x = e.clientX; finger.y = e.clientY; }
@@ -2433,13 +2585,14 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     if (modus === 'station' && orbit) { orbitZiel = null; orbit.w -= dx * 0.008; orbit.y = klemme(orbit.y - dy * 0.008, ORBIT_Y_MIN, ORBIT_Y_MAX); }
     else if (modus === 'gehen' || modus === 'lauf') {   // Live-Gym: ziehen = umsehen und drehen (wie im Spiel: Finger oder Maus nach rechts = nach rechts drehen, nach oben = nach oben sehen); Zoom mit Mausrad oder zwei Fingern
       const maus = e.pointerType === 'mouse';
-      kamHand = performance.now(); kamDreh = null; kamW -= dx * (maus ? 0.005 : 0.0065);
-      if (LIVE || PRK) kamNick = klemme(kamNick - dy * (maus ? 0.003 : 0.004), -0.6, 1); else kamZ = klemme(kamZ + dy * 0.004, 0.55, 2.3);   // PR-Raum (29.11.): nach oben und unten sehen wie in der Halle (vorher zoomte es)
+      kamHand = performance.now(); kamDreh = null; kamW -= dx * (maus ? 0.005 : blickFinger());   // Stufe 2k: am Handy nach der Breite des Bildes (vorher fest 0,0065 rad je Bildpunkt): ein Wisch über 85 % der Breite dreht 190°, einmal umdrehen
+      if (LIVE || PRK) kamNick = klemme(kamNick - dy * (maus ? 0.003 : 0.005), -0.6, 1); else kamZ = klemme(kamZ + dy * 0.004, 0.55, 2.3);   // PR-Raum (29.11.): nach oben und unten sehen wie in der Halle (vorher zoomte es)
       tipp.classList.add('weg');
     }
   });
   bild.addEventListener('contextmenu', (e) => e.preventDefault());   // rechte Maustaste ziehen dreht auch
   const loslassen = (e) => {
+    if (e.pointerId === knFrei.id) return freiLos(e, e.type === 'pointerup');   // Stufe 2k: freier Knüppel (kurzer Tipp bleibt ein Tipp)
     zeiger.delete(e.pointerId);
     if (pinch && (e.pointerId === pinch.a || e.pointerId === pinch.b)) { pinch = null; finger.weit = true; }   // nach dem Zoomen kein Antippen
     if (e.pointerId !== finger.id) return; finger.id = null;
@@ -2457,8 +2610,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   let stickId = null;
   const stickSetzen = (e) => {
     const r = stick.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2, gr = r.width / 2 - 14;
-    let x = (e.clientX - mx) / gr, y = (e.clientY - my) / gr; const l = Math.hypot(x, y); sprint = l > 1.12; if (l > 1) { x /= l; y /= l; }   // über den Rand gezogen: rennen
-    gehX = x; gehY = y; stickK.style.transform = 'translate(' + x * gr + 'px,' + y * gr + 'px)';
+    const [gx, gy, kx, ky] = stickWert((e.clientX - mx) / gr, (e.clientY - my) / gr);   // Stufe 2k: toter Bereich in der Mitte, gleiche Kurve wie der freie Knüppel
+    gehX = gx; gehY = gy; stickK.style.transform = 'translate(' + kx * gr + 'px,' + ky * gr + 'px)';
   };
   stick.addEventListener('pointerdown', (e) => { stickId = e.pointerId; stick.classList.add('an'); try { stick.setPointerCapture(e.pointerId); } catch (x) {} stickSetzen(e); if (selbstGehen()) gang = null; tipp.classList.add('weg'); if (livePlan && livePlan.zuklappen) livePlan.zuklappen(); });
   stick.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) stickSetzen(e); });
@@ -3215,7 +3368,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const FLEISCH = { kopf: 0.19, brust: 0.26, becken: 0.23, schulter: 0.17, ellbogen: 0.12, handgelenk: 0.09, hand: 0.16, huefte: 0.18, knie: 0.13, ferse: 0.11, zehe: 0.16 };   // gemessen (pruefe-glas.js): reicht überall mindestens 3 cm weiter als das echte Netz (Reserve für Stoff und Muskelspiel, die erst der Grafikchip rechnet)
   // Wie weit der Körper von der Figurmitte aus in Richtung (nx, nz) reicht. g: Gelenkpunkte aus gelenke(), um die Figurmitte, in Hallenrichtung (beim Gehen liegt die Halle ungedreht). unten: auch Beine und Füße
   const koerperWeite = (g, nx, nz, unten) => {
-    let w = -1e9; const p = (v, r) => { if (v) { const e = v.x * nx + v.z * nz + r; if (e > w) w = e; } };
+    let w = -1e9; const p = (v, r) => { if (v) { const e = v.x * nx + v.z * nz + r + 0.05 * klemme((vGlatt - JOGG_OBEN) / (JOGG - JOGG_OBEN), 0, 1); if (e > w) w = e;   /* Stufe 2k: im schnellen Lauf bis 5 cm mehr */ } };
     p(g.kopf, FLEISCH.kopf); p(g.brust, FLEISCH.brust); p(g.becken, FLEISCH.becken);
     for (const s of ['l', 'r']) {
       p(g.schulter && g.schulter[s], FLEISCH.schulter); p(g.ellbogen && g.ellbogen[s], FLEISCH.ellbogen); p(g.handgelenk && g.handgelenk[s], FLEISCH.handgelenk); p(g.hand && g.hand[s], FLEISCH.hand);
@@ -3563,7 +3716,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     lerpV(meerU.nah.value, 'meerNah', z); lerpV(meerU.fern.value, 'meerFern', z); lerpV(meerU.schaum.value, 'schaum', z); lerpV(meerU.glitzer.value, 'glitzer', z); meerU.nebel.value.copy(himmelU.horizont.value);
     meerU.lichtC.value.copy(himmelU.sonne.value).multiplyScalar((TAGP.lichtStark || 1) * (1 - z) + (NACHTP.lichtStark || 0.8) * z);
     szene.fog.color.copy(nebelZ[0]).lerp(nebelZ[1], z); glasM.color.copy(glasTonZ[0]).lerp(glasTonZ[1], z);
-    palmen.material.color.copy(tonWeiss).lerp(tonPalme, z); for (const m of holzMats) m.color.copy(tonWeiss).lerp(tonHolz, z);
+    palmen.material.color.copy(tonWeiss).lerp(tonPalme, z);
+    if (laubM) { laubM.color.copy(tonWeiss).lerp(tonPalme, z); laubM.userData.ranke.color.copy(laubM.color); } if (fleckenM) { fleckenM.opacity = 0.2 * (1 - z); fleckenM.visible = z < 0.97; } if (strahlenM) { strahlenM.opacity = 0.11 * (1 - z); strahlenM.visible = z < 0.97; }   /* Stufe 2m: Sonnenstrahlen nur am Tag */   // Stufe 2l: Blätterdach und Sonnenflecken for (const m of holzMats) m.color.copy(tonWeiss).lerp(tonHolz, z);
     if (LOOKL) deckeM.opacity = 0.18 + 0.8 * z;
     ledM.color.copy(ledBasis).multiplyScalar((LOOKL ? 0.6 : 1) * (0.55 + 0.45 * z)); scheinM.opacity = P.haloStark * (0.45 + 0.55 * z); scheinML.opacity = scheinM.opacity;
     if (wolken) { wolken.material.color.copy(wolken.userData.tag).lerp(wolken.userData.nacht, z); wolken.material.opacity = 0.92 - 0.55 * z; } if (voegel) { voegel.tag = z < 0.5; voegel.netz.visible = voegel.tag && voegel.an; }   // Gym-Grafik d
@@ -3747,7 +3901,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       else if (nachWarte) { const f = nachWarte; nachWarte = null; f(); }
       if (aktiv == null) {
         if (gang) {
-          const vMax = gang.tempo || (LOOKL ? JOGG : TEMPO); /* Gang 3 (20.11.): zum Gerät so schnell wie der Sprint (vorher 3,2 m/s) */ let vG = vMax; zugJetzt = 1;
+          const vMax = gang.tempo || (LOOKL ? (ebene === 'oben' ? JOGG_OBEN : JOGG) : TEMPO);   /* Stufe 2k: oben wie bisher */ /* Gang 3 (20.11.): zum Gerät so schnell wie der Sprint (vorher 3,2 m/s) */ let vG = vMax; zugJetzt = 1;
           if (LOOKL && !STILL) {   // 17.11. (Fuß rutschte beim Losgehen und beim Ankommen bis 10 cm): auf dem Weg zum Gerät oder zum angetippten Punkt weich anlaufen (rund 0,4 s) und vor dem Ziel abbremsen
             let bis = 0, p = F; for (let j = gang.i; j < gang.punkte.length; j++) { bis += Math.hypot(gang.punkte[j].x - p.x, gang.punkte[j].z - p.z); p = gang.punkte[j]; }
             gang.v = Math.min(vMax, (gang.v || 0) + 7 * dt, Math.max(0.6, Math.sqrt(2 * 4 * bis))); vG = gang.v;
@@ -3779,7 +3933,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
             const fV = !STRAFE ? 1 : rv >= 0 ? rv * rv + rs2 * 0.5 : rv * rv * 0.6 + rs2 * 0.5;
             // Gang 3 (20.11.): immer Sprint, schon ab gut einem Drittel Knüppel-Ausschlag volles Tempo (Devin: „lieber den Sprinten die ganze Zeit anhaben“, die Kunden sollen nicht lange am Handy sitzen)
             // 27.11. (Strand-Gym Stufe 1): ruhiges Tempo. Knüppel wenig gedrückt = schlendern (halbes Tempo), ganz gedrückt = zügig gehen (JOGG); Tasten gehen immer zügig
-            const vZiel = st > 0.01 ? (0.5 + 0.5 * klemme((st - 0.3) / 0.55, 0, 1)) * JOGG * (STRAFE ? 1 : fV) : 0, zx = st > 0.01 ? dx / st * vZiel : 0, zz = st > 0.01 ? dz / st * vZiel : 0;
+            const vZiel = st > 0.01 ? (0.5 + 0.5 * klemme((st - 0.3) / 0.55, 0, 1)) * (ebene === 'oben' ? JOGG_OBEN : JOGG) * (STRAFE ? 1 : fV) : 0, zx = st > 0.01 ? dx / st * vZiel : 0, zz = st > 0.01 ? dz / st * vZiel : 0;
             gegenEingabe = st > 0.01 && gehV > 0.05 && (dx / st * gehDx + dz / st * gehDz) < -0.3;
             const kv = Math.min(1, dt * (vZiel > gehV ? 9 : 12)); gehVx += (zx - gehVx) * kv; gehVz += (zz - gehVz) * kv; gehV = Math.hypot(gehVx, gehVz);
             if (gehV < 0.02 && !vZiel) gehV = gehVx = gehVz = 0;
@@ -4256,6 +4410,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       hinweis: sauna.hinweis && sauna.hinweis.style.display !== 'none' ? sauna.hinweis.textContent : null, sand: sanduhrTeile ? { oben: sanduhrTeile.sOben.visible ? +sanduhrTeile.sOben.scale.x.toFixed(3) : 0, unten: sanduhrTeile.sUnten.visible ? +sanduhrTeile.sUnten.scale.x.toFixed(3) : 0, strahl: sanduhrTeile.strahl.visible, kipp: +sanduhrTeile.kipp.rotation.x.toFixed(3) } : null }),
     rekord2j: () => ({ wand: rekordWand, offen: !!rekord.blatt && rekord.blatt.classList.contains('offen'), vergleich: rekord.blatt ? rekord.vergleich : null, offenIn: rekord.offenIn, sperre: rekord.sperre,
       boxen: rekord.blatt ? [...rekord.blatt.querySelectorAll('[data-rekord]')].map((x) => ({ id: x.dataset.rekord, art: x.dataset.vergleich || null, text: x.innerText })) : [], text: rekord.blatt && rekord.blatt.classList.contains('offen') ? rekord.blatt.innerText : null }),
+    natur2l: () => (laubTest ? { karten: laubTest.karten, ranken: laubTest.ranken, farn: laubTest.farn, yMin: laubTest.yMin, kameraMax: halle.kasten.yMax, laub: '#' + laubM.color.getHexString(), flecken: +fleckenM.opacity.toFixed(3), sichtbar: laubTest.dach.visible } : null),
+    natur2m: () => (test2m ? Object.assign({ strahlenAn: !!strahlenM && strahlenM.visible, hindernisse: hindernisse.length }, test2m) : null),
+    steuerung2k: () => ({ jogg: JOGG, joggOben: JOGG_OBEN, blickFinger: blickFinger(), tot: STICK_TOT, gehX, gehY, frei: { id: knFrei.id, weit: knFrei.weit }, stickFrei: stick.classList.contains('frei'), stickAn: stick.classList.contains('an'), kamW, kamZ, v: gehV }),
     rekordTippen: () => zurSauna('rekord'), rekordBlatt: (an) => rekordBlatt(an),
     saunaDauer: (m) => dauerSetzen(m), saunaTestDauer: (s) => { sauna.testDauer = s; }, sanduhrTippen: () => zurSauna('sanduhr'), saunaBlatt: (an) => blattZeigen(an),
     // Stufe 2i (Prüfseite): echtes Netz gegen die Tür im Rahmen der Tür: tief = wie weit ein Hautpunkt in Blatt bzw. Griffstange steckt (m), griffNah = kleinster Abstand eines Hautpunkts zur Stange des Griffs, an dem die Hand ist
