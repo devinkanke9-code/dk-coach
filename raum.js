@@ -934,7 +934,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
      Büschel aus Blättern als flache Karten (ein Bild, selbst gemalt, Farben der Welt wie die Palmen), dicht an der Decke (über der höchsten Kamera: sie hängen nie im Bild), mit Lücken,
      durch die der Himmel schaut; das Lichtband über dem Gang bleibt frei. Ranken hängen an Glasfront, Rück- und Eingangswand von der Decke (näher an der Wand, als die Kamera kommt).
      Auf dem Boden liegen am Tag weiche Sonnenflecken (Licht fällt durch die Blätter), nachts sind sie aus. Ebene 2: Der Marmorboden spiegelt das Dach nicht (kein zweiter Durchgang).
-     Keine Bewegung. 3 Zeichenaufrufe. laubM und fleckenM folgen Tag und Nacht (siehe tagNacht). */
+     Bewegung seit Stufe 2o über windAn (Wind). 3 Zeichenaufrufe. laubM und fleckenM folgen Tag und Nacht (siehe tagNacht). */
   let laubM = null, fleckenM = null, laubTest = null;
   if (LIVE && LOOKL) {
     const gruen = TAGP.palme || ['#1C8458', '#66D48F'], q4 = new THREE.Quaternion(), e4 = new THREE.Euler(), m4l = new THREE.Matrix4(), c4 = new THREE.Color();
@@ -951,7 +951,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         for (let y = 10, k = 0; y < lang; y += 17, k++) { c.save(); c.translate(wx(y), y); c.rotate((k % 2 ? 1 : -1) * (0.9 + ruheL(k, s) * 0.5) + Math.PI / 2); c.translate(13, 0); blatt(c, 26 - 8 * (y / lang), 7.5, 0.15 + ruheL(k + 9, s) * 0.8); c.restore(); } }
     }));
     laubM = new THREE.MeshBasicMaterial({ map: laubT, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false });
-    const karte = new THREE.PlaneGeometry(1, 1); karte.rotateX(-Math.PI / 2);
+    const karte = new THREE.PlaneGeometry(1, 1, 3, 3); karte.rotateX(-Math.PI / 2);   // Stufe 2o: 3 × 3 Felder, damit sich die Karte im Wind wellen kann
     const orte = [], yL = WAND - 0.17;
     for (let z = zEnde + 0.9; z < zAnfang - 0.6; z += 1.25) for (let x = -BREITE / 2 + 0.8; x < BREITE / 2 - 0.5; x += 1.25) {
       if (Math.abs(x) < 2.7) continue;   // Lichtband über dem Gang
@@ -965,7 +965,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const rankeM = new THREE.MeshBasicMaterial({ map: rankeT, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false }), rOrte = [];
     for (let z = zEnde + 1.2; z < zAnfang - 1.2; z += 1.3) if (ruheL(z, 2.5) > 0.25) rOrte.push([BREITE / 2 - WAND_D / 2 - 0.16, z, -Math.PI / 2, ruheL(z, 8.8)]);   // Glasfront
     for (let x = -BREITE / 2 + 1.2; x < BREITE / 2 - 1.2; x += 1.3) { if (ruheL(x, 5.1) > 0.3) rOrte.push([x, zEnde + WAND_D / 2 + 0.16, 0, ruheL(x, 1.1)]); if (ruheL(x, 9.3) > 0.3) rOrte.push([x, zAnfang - WAND_D / 2 - 0.16, Math.PI, ruheL(x, 4.2)]); }   // Rückwand, Eingangswand
-    const ranken = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), rankeM, rOrte.length);
+    const ranken = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 1, 4), rankeM, rOrte.length);
     rOrte.forEach(([x, z, w, r], i) => { const hh = 1.2 + r * 1.0, bb = 0.55 + ruheL(i, 3.3) * 0.25; q4.setFromAxisAngle(Y, w); m4l.compose(V(x, WAND - 0.12 - hh / 2, z), q4, V(bb, hh, 1)); ranken.setMatrixAt(i, m4l); ranken.setColorAt(i, c4.setScalar(0.75 + ruheL(i, 7.4) * 0.3)); });
     ranken.instanceMatrix.needsUpdate = true; if (ranken.instanceColor) ranken.instanceColor.needsUpdate = true; ranken.frustumCulled = false; ranken.layers.set(2); raum.add(ranken); laubM.userData.ranke = rankeM;
     // Sonnenflecken auf dem Boden: weiche helle Flecken (ein Bild, gekachelt), addiert; nur am Tag
@@ -980,7 +980,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const farn = [], zt = zEnde + WAND_D / 2 + 0.36, trogM = grund(GOLD ? '#3B2A1D' : '#8A6B4A');
     for (const sx of [-1, 1]) { const x0 = Math.min(sx * 2.9, sx * 12.3), x1 = Math.max(sx * 2.9, sx * 12.3), trog = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.42, 0.46), trogM); trog.position.set((x0 + x1) / 2, 0.21, zt); raum.add(trog);
       for (let x = x0 + 0.3; x < x1 - 0.2; x += 0.42) farn.push([x, zt + (ruheL(x, 2.2) - 0.5) * 0.12, ruheL(x, 6.6)]); }
-    const farnI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), laubM, farn.length * 2);
+    const farnM = new THREE.MeshBasicMaterial({ map: laubT, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false }); laubM.userData.farn = farnM;   // Stufe 2o: eigener Stoff, der Farn bewegt sich anders als das Dach
+    const farnI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 2, 3), farnM, farn.length * 2);
     farn.forEach(([x, z, r], i) => { for (let k = 0; k < 2; k++) { const g = 0.8 + r * 0.45; q4.setFromAxisAngle(Y, r * 3.1 + k * Math.PI / 2); m4l.compose(V(x, 0.4 + g * 0.42, z), q4, V(g, g, 1)); farnI.setMatrixAt(i * 2 + k, m4l); farnI.setColorAt(i * 2 + k, c4.setScalar(0.7 + ruheL(i, k + 3.3) * 0.4)); } });
     farnI.instanceMatrix.needsUpdate = true; if (farnI.instanceColor) farnI.instanceColor.needsUpdate = true; farnI.frustumCulled = false; raum.add(farnI);
     laubTest = { karten: orte.length, ranken: rOrte.length, farn: farn.length, yMin: yL - 0.1, dach, flecken };
@@ -1024,19 +1025,45 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   /* Gym-Grafik a (09.12.2026, Auftrag: „Palmen und Pflanzen mit leichter Windbewegung“): Wind im Vertex-Shader, keine neuen Zeichenaufrufe (Instancing bleibt), kein Rechnen je Bild auf dem Prozessor.
      Der Stamm schwingt kaum (oben rund 4 cm), die Wedel wippen (Spitzen rund 8 cm), jede Pflanze in eigener Phase (aus ihrem Platz in der Halle, die Halle bewegt sich um die Figur, darum windRaum).
      Drinnen (Zimmerpalmen, Kübelpflanzen, Agaven) nur ein Hauch. Bei „Bewegung reduzieren“ ist windStark 0: genau die alte Form, nichts bewegt sich. */
-  const windU = { zeit: { value: 0 }, stark: { value: STILL ? 0 : 1 }, innen: { value: BREITE / 2 }, raum: { value: new THREE.Matrix4() } };
+  const windU = { zeit: { value: 0 }, stark: { value: STILL ? 0 : 1 }, innen: { value: BREITE / 2 }, raum: { value: new THREE.Matrix4() }, fein: { value: 1 }, arten: [] };
+  /* Stufe 2o „Wind“ (14.12.2026, Devin: „dass die Pflanzen so ein kleines Bewegen haben … nicht alle gleichzeitig, aber alle so in entgegengesetzten Richtungen. Ein Blatt hat vier verschiedene Bewegungen“):
+     - Jede Pflanze hat ihren eigenen Takt und ihre eigene Richtung (Zufall aus ihrem Platz, bis rund 115 Grad zum Hauptwind verdreht; Palmen draußen nur bis 40 Grad).
+     - Böen laufen als Welle durch die Halle (rund 20 m lang, 1,8 m/s), dazu eine langsamere quer.
+     - Je Blatt vier Bewegungen übereinander: Schwanken, Flattern, Drehen, Biegen. Neu bewegt: Blätterdach ('dach'), Ranken ('ranke'), Farn ('farn').
+     - windU.fein ist 0, wenn das Gerät zu langsam ist (wie Wolken und Möwen): dann kein Flattern und nur 60 % Ausschlag.
+     Alles bleibt im Vertex-Shader, keine neuen Zeichenaufrufe. Bei „Bewegung reduzieren“ ist windStark 0: nichts bewegt sich. */
   const windAn = (mat, art) => {
+    const KARTE = {
+      dach: `wV = wDir * 0.07 * sin(wT * 0.9 * wTakt + wPh) * wBoe
+          + wN * (0.012 * wF * sin(wT * 5.3 + wPh * 3.0 + uv.x * 11.0 + uv.y * 7.0) * (0.35 + 0.65 * wBoe)
+            + 0.05 * (uv.x - 0.5) * sin(wT * 1.3 * wTakt + wPh * 1.7)
+            + 0.02 * cos((uv.y - 0.5) * 3.1416) * sin(wT * 0.62 + wPh * 0.8) * wBoe);`,
+      ranke: `float wH = 1.0 - uv.y;
+        wV = wX * 0.07 * wH * sin(wT * 0.9 * wTakt + wPh) * wBoe
+          + wN * (0.06 * wH * wH * (0.55 + 0.45 * sin(wT * 0.7 * wTakt + wPh * 0.6)) * wBoe
+            + 0.07 * (uv.x - 0.5) * wH * sin(wT * 1.4 * wTakt + wPh * 1.3)
+            + 0.01 * wF * wH * sin(wT * 6.1 + wPh * 4.0 + uv.y * 14.0));`,
+      farn: `float wH = uv.y;
+        wV = wDir * wH * wH * (0.045 * sin(wT * 1.1 * wTakt + wPh) + 0.06 * wBoe * sin(wT * 0.5 + wPh * 0.7))
+          + wN * wH * (0.06 * (uv.x - 0.5) * sin(wT * 1.6 * wTakt + wPh * 2.1) + 0.012 * wF * sin(wT * 6.5 + wPh * 5.0 + uv.x * 9.0));`,
+    };
     const bewegung = art === 'palme'
       ? `float wH = clamp(position.y / 4.6, 0.0, 1.0), wB = windB * windB;
-        float wStamm = wH * wH * 0.04 * (sin(wT * 0.8 + wPh) + 0.35 * sin(wT * 1.9 + wPh * 1.7));
-        float wWedel = wB * 0.08 * sin(wT * 2.1 + wPh * 2.0 + dot(position.xz, vec2(1.3, 1.1)));
-        transformed += wR * (wStamm + wB * 0.03) * wBoe * wSt; transformed.y += wWedel * wBoe * wSt;`
+        float wStamm = wH * wH * 0.04 * (sin(wT * 0.8 * wTakt + wPh) + 0.35 * sin(wT * 1.9 + wPh * 1.7));
+        float wWedel = wB * (0.08 * sin(wT * 2.1 * wTakt + wPh * 2.0 + dot(position.xz, vec2(1.3, 1.1))) + 0.02 * wF * sin(wT * 5.7 + wPh + dot(position.xz, vec2(3.1, 2.7))));
+        transformed += wR * (wStamm + wB * 0.03) * wBoe * wSt; transformed.y += wWedel * wBoe * wSt;
+        transformed.xz += vec2(-position.z, position.x) * wB * 0.02 * sin(wT * 0.9 * wTakt + wPh * 1.3) * wBoe * wSt;`
       : art === 'segel' ? `transformed.z += position.z * 0.22 * sin(wT * 1.3 + wPh * 3.0) * wSt;`   // Segel: der Bauch atmet mit dem Wind (Gym-Grafik d)
-      : `float wB = uv.y * uv.y, wBl = wB * 0.03 * sin(wT * 1.5 + wPh * 2.0 + dot(position.xz, vec2(2.1, 1.7)));
-        transformed += wR * wBl * wSt; transformed.y += 0.4 * wBl * wSt;`;
+      : KARTE[art] ? `vec3 wX = normalize(wL[0].xyz), wN = normalize(wL[${art === 'dach' ? 1 : 2}].xyz), wDir = vec3(wD.x, 0.0, wD.y), wV;
+        ${KARTE[art]}
+        transformed += (transpose(mat3(wL)) * wV) / max(vec3(dot(wL[0].xyz, wL[0].xyz), dot(wL[1].xyz, wL[1].xyz), dot(wL[2].xyz, wL[2].xyz)), vec3(1e-6)) * wSt;`
+      : `float wB = uv.y * uv.y, wBl = wB * (0.032 * sin(wT * 1.5 * wTakt + wPh * 2.0 + dot(position.xz, vec2(2.1, 1.7))) + 0.035 * wBoe * sin(wT * 0.55 + wPh));
+        transformed += wR * wBl * wSt; transformed.y += (0.4 * wBl + uv.y * 0.007 * wF * sin(wT * 6.3 + dot(position, vec3(7.0, 5.0, 6.0)))) * wSt;
+        transformed.xz += vec2(-position.z, position.x) * wB * 0.035 * sin(wT * 1.1 * wTakt + wPh * 3.0) * wSt;`;
+    windU.arten.push(art);
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.windZeit = windU.zeit; sh.uniforms.windStark = windU.stark; sh.uniforms.windInnen = windU.innen; sh.uniforms.windRaum = windU.raum;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float windZeit, windStark, windInnen;\nuniform mat4 windRaum;' + (art === 'palme' ? '\nattribute float windB;' : ''))
+      sh.uniforms.windZeit = windU.zeit; sh.uniforms.windStark = windU.stark; sh.uniforms.windInnen = windU.innen; sh.uniforms.windRaum = windU.raum; sh.uniforms.windFein = windU.fein;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float windZeit, windStark, windInnen, windFein;\nuniform mat4 windRaum;' + (art === 'palme' ? '\nattribute float windB;' : ''))
         .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
           #ifdef USE_INSTANCING
@@ -1044,14 +1071,18 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
           #else
             mat4 wL = windRaum * modelMatrix;
           #endif
-          vec2 wO = wL[3].xz; float wSk = max(length(wL[0].xyz), 1e-4), wPh = wO.x * 0.37 + wO.y * 0.29, wT = windZeit;
-          float wSt = windStark * (abs(wO.x) < windInnen ? ${art === 'palme' ? '0.6' : '1.0'} : 1.0), wBoe = 0.75 + 0.25 * sin(wT * 0.31 + wPh * 0.5);
-          vec3 wR = transpose(mat3(wL)) * vec3(0.8, 0.0, 0.6) / wSk;
+          vec2 wO = wL[3].xz; float wSk = max(length(wL[0].xyz), 1e-4), wPh = wO.x * 0.37 + wO.y * 0.29, wT = windZeit, wF = windFein;
+          float wZ = fract(sin(wPh * 12.9898) * 43758.5453), wTakt = 0.8 + 0.45 * wZ;
+          float wBoe = 0.3 + 0.7 * smoothstep(-0.35, 1.0, 0.65 * sin(dot(wO, vec2(0.17, 0.26)) - wT * 0.55) + 0.35 * sin(dot(wO, vec2(-0.21, 0.09)) - wT * 0.31 + 1.7));
+          float wSt = windStark * (0.6 + 0.4 * wF) * (abs(wO.x) < windInnen ? ${art === 'palme' ? '0.6' : '1.0'} : 1.0);
+          float wA = (wZ - 0.5) * ${art === 'palme' ? '1.4' : '4.0'}; vec2 wD = vec2(0.8 * cos(wA) - 0.6 * sin(wA), 0.8 * sin(wA) + 0.6 * cos(wA));
+          vec3 wR = transpose(mat3(wL)) * vec3(wD.x, 0.0, wD.y) / wSk;
           ${bewegung}
         }`);
     };
-    mat.customProgramCacheKey = () => 'dk-wind-' + art;
+    mat.customProgramCacheKey = () => 'dk-wind2-' + art;
   };
+  if (laubM) { windAn(laubM, 'dach'); windAn(laubM.userData.ranke, 'ranke'); windAn(laubM.userData.farn, 'farn'); }
   const palmenOrte = [];
   for (let z = zAnfang - 2, i = 0; z > zEnde + 4; z -= 11, i++) for (const s of [-1, 1]) palmenOrte.push([s * (BREITE / 2 + 4.6 + ((i * 7 + (s > 0 ? 3 : 0)) % 3) * 0.45), z - (s > 0 ? 4 : 0), 0.9 + ((i * 13 + (s > 0 ? 2 : 0)) % 5) * 0.08]);   // Stufe 2a: 4,6 m vor der Wand, die Wedel (bis rund 3,9 m weit) reichten sonst durch Wand und Glas in die Halle
   palmenOrte.push([-(BREITE / 2 + 3.5), zAnfang + 5.5, 1.1], [BREITE / 2 + 3.5, zAnfang + 5, 1.0], [-(BREITE / 2 + 2.5), zEnde - 5, 1.0], [BREITE / 2 + 2.5, zEnde - 5.5, 1.15]);
@@ -3717,7 +3748,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     meerU.lichtC.value.copy(himmelU.sonne.value).multiplyScalar((TAGP.lichtStark || 1) * (1 - z) + (NACHTP.lichtStark || 0.8) * z);
     szene.fog.color.copy(nebelZ[0]).lerp(nebelZ[1], z); glasM.color.copy(glasTonZ[0]).lerp(glasTonZ[1], z);
     palmen.material.color.copy(tonWeiss).lerp(tonPalme, z);
-    if (laubM) { laubM.color.copy(tonWeiss).lerp(tonPalme, z); laubM.userData.ranke.color.copy(laubM.color); } if (fleckenM) { fleckenM.opacity = 0.2 * (1 - z); fleckenM.visible = z < 0.97; } if (strahlenM) { strahlenM.opacity = 0.11 * (1 - z); strahlenM.visible = z < 0.97; }   /* Stufe 2m: Sonnenstrahlen nur am Tag */   // Stufe 2l: Blätterdach und Sonnenflecken for (const m of holzMats) m.color.copy(tonWeiss).lerp(tonHolz, z);
+    if (laubM) { laubM.color.copy(tonWeiss).lerp(tonPalme, z); laubM.userData.ranke.color.copy(laubM.color); laubM.userData.farn.color.copy(laubM.color); } if (fleckenM) { fleckenM.opacity = 0.2 * (1 - z); fleckenM.visible = z < 0.97; } if (strahlenM) { strahlenM.opacity = 0.11 * (1 - z); strahlenM.visible = z < 0.97; }   /* Stufe 2m: Sonnenstrahlen nur am Tag */   // Stufe 2l: Blätterdach und Sonnenflecken for (const m of holzMats) m.color.copy(tonWeiss).lerp(tonHolz, z);
     if (LOOKL) deckeM.opacity = 0.18 + 0.8 * z;
     ledM.color.copy(ledBasis).multiplyScalar((LOOKL ? 0.6 : 1) * (0.55 + 0.45 * z)); scheinM.opacity = P.haloStark * (0.45 + 0.55 * z); scheinML.opacity = scheinM.opacity;
     if (wolken) { wolken.material.color.copy(wolken.userData.tag).lerp(wolken.userData.nacht, z); wolken.material.opacity = 0.92 - 0.55 * z; } if (voegel) { voegel.tag = z < 0.5; voegel.netz.visible = voegel.tag && voegel.an; }   // Gym-Grafik d
@@ -3834,7 +3865,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const q = QS[qStufe]; a.renderer.setPixelRatio(Math.max(0.75, Math.min(q.pr, FEIN ? Math.max(DPR, 1.25) : DPR))); a.groesse();
     if (bodenSp) { bodenOpt.skala = q.boden; bodenSp.mesh.material.uniforms.an.value = q.boden > 0 ? 1 : 0; }
     if (leuchten) leuchten.an = q.schein;
-    const reich = qStufe >= (FEIN ? 2 : 3); if (wolken) wolken.visible = reich; if (voegel) { voegel.an = reich; voegel.netz.visible = voegel.tag && reich; }   // Gym-Grafik d: Wolken und Möwen gehen als Erstes, wenn das Gerät zu langsam wird (Handy ab QS 2, PC ab QS 1)
+    const reich = qStufe >= (FEIN ? 2 : 3); windU.fein.value = reich ? 1 : 0; if (wolken) wolken.visible = reich; if (voegel) { voegel.an = reich; voegel.netz.visible = voegel.tag && reich; }   // Gym-Grafik d: Wolken und Möwen gehen als Erstes, wenn das Gerät zu langsam wird (Handy ab QS 2, PC ab QS 1)
   };
   const qMessen = (dt) => {
     if (!(dt > 0.002 && dt < 0.25) || document.hidden || qFest || qStart.an || performance.now() < qAb) return;   // Grafik (20.11.): nicht während der Start-Messung und 2 s danach
@@ -4242,7 +4273,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     strichLegen(dt); naechstTakt(); zsTakt();   // Stufe 2e: Zeile zur nächsten Station
     wegU.bis.value += (bisZiel - wegU.bis.value) * Math.min(1, dt * 1.5);   // der Weg zur nächsten Station leuchtet nach und nach auf
     meerU.zeit.value = STILL ? 0 : zeit;   // das Meer steht still bei „Bewegung reduzieren“
-    windU.zeit.value = STILL ? 0 : zeit; windU.raum.value.copy(raum.matrixWorld).invert();   // Gym-Grafik a: Wind (Pflanzen kennen so ihren Platz in der Halle)
+    windU.zeit.value = STILL ? 0 : zeit; windU.raum.value.copy(raum.matrixWorld).invert(); if (fleckenM && !STILL) fleckenM.map.offset.set(0.011 * Math.sin(zeit * 0.47), 0.011 * Math.sin(zeit * 0.36 + 1.3));   // Stufe 2o: die Sonnenflecken wandern mit dem Blätterdach (rund 14 cm)   // Gym-Grafik a: Wind (Pflanzen kennen so ihren Platz in der Halle)
     if (!STILL && wolken) wolken.userData.dreh.rotation.y = zeit * 0.004; if (!STILL && voegel && voegel.netz.visible) voegel.setzen(zeit);   // Gym-Grafik d: Wolken ziehen, Möwen kreisen
     zeitTick(dt);
     const n = naechste(), puls = 0.5 + 0.5 * Math.sin(zeit * 3), schweben = (sp, ph) => (STILL ? 0.5 : 0.5 + 0.04 / sp.scale.y * Math.sin(zeit * 1.0 + ph));
@@ -4488,7 +4519,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     haus: () => ({ galerie: halle.galerie, treppe: halle.treppe, wand: WAND, saeulen: saeulenOrte.length, lebenK }), leben: () => letzteL, pflanzen: () => pflanzenTest,
     halle: () => ({ breite: BREITE, fach: FACH, zAnfang, zEnde, laenge: LAENGE, tempo: JOGG, figurRand: FIGUR_RAND }), plan: () => (livePlan ? { klein: livePlan.klein } : null), naheZiel: () => naheZiel, kamera: () => ({ x: K.pos.x, y: K.pos.y, z: K.pos.z }),
     zaehler: () => ({ ...zaehler }),
-    bewegung: () => ({ wind: windU.zeit.value, windStark: windU.stark.value, wolken: wolken ? +wolken.userData.dreh.rotation.y.toFixed(6) : null, moewe: voegel ? Array.from(voegel.netz.instanceMatrix.array.slice(12, 15)).map((v) => +v.toFixed(4)) : null, schilder: stationen.map((s) => +s.schild.center.y.toFixed(5)).concat(spiegel.schild ? [+spiegel.schild.center.y.toFixed(5)] : []) }),   // Gym-Grafik (09.12.): Stand der Bewegungen (bei „Bewegung reduzieren“ alles fest)
+    bewegung: () => ({ wind: windU.zeit.value, windStark: windU.stark.value, windFein: windU.fein.value, windArten: windU.arten.slice(), wolken: wolken ? +wolken.userData.dreh.rotation.y.toFixed(6) : null, moewe: voegel ? Array.from(voegel.netz.instanceMatrix.array.slice(12, 15)).map((v) => +v.toFixed(4)) : null, schilder: stationen.map((s) => +s.schild.center.y.toFixed(5)).concat(spiegel.schild ? [+spiegel.schild.center.y.toFixed(5)] : []) }),   // Gym-Grafik (09.12.): Stand der Bewegungen (bei „Bewegung reduzieren“ alles fest)
     zustand: () => ({ sL: +schrittL.toFixed(3), vG: +vGlatt.toFixed(2), gv: +gehV.toFixed(2), fa: +fussAusT.toFixed(2), ss: standSchritt ? standSchritt.sd + standSchritt.t.toFixed(2) : '', wl: warLauf, st: +standT.toFixed(2), kw: +kamW.toFixed(4), ow: orbit ? +orbit.w.toFixed(4) : null, or: orbit ? +orbit.r.toFixed(3) : null, erk: !erkKnopf.hidden, erkLauf: !!erkLauf, tipp: letzterTipp }),
     tippe(x, z) { if (selbstGehen()) lauf([V(x, 0, z)], null); }, zur: (i) => zurStation(i), direkt: (i) => direktZur(i), zurueck: () => zurueckZurKarte(false), knueppel(x, y) { if (x || y) { if (selbstGehen()) gang = null; } gehX = x; gehY = y; } } } : {};
   return { zeigeAntwort: (z) => zeigeAntwortStation(z), schliessen, stationFertig, stationTauschen, zumSpiegel, scheibenSetzen, jubel, karteRunter: () => karteUnten(true), zurKarte: () => (waageAktiv ? statusZu() : spiegelAktiv ? spiegelZu() : zurueckZurKarte(false)), ...zugang };
