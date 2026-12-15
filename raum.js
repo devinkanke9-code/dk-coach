@@ -381,13 +381,11 @@ FARBEN_LIVE.sprosse = '#1E1C19'; FARBEN_LIVE.ringAus = 0x4a4130; FARBEN_LIVE.tel
 // und sind hier fest eingetragen, weil die App diese Datei nicht ausliefert (ändert LOOK die Farben, hier nachziehen). Technische Namen: champagner = Ozean (Start), gold = Sherry (seit 07.12.2026, vorher Abendrot),
 // sport = Dämmerung, lagune = Lagune, klar = Morgenrot. Die drei dunklen Welten bauen auf dem Look der Vorlage auf (schwarzer Marmor), die zwei hellen auf dem hellen Stein.
 // Gym-Welten (09.12.2026): sechs Welten aus arbeit-design/farben/farben.json (Block gym). Hell ist nur noch DK Hell (lagune), „klar“ = Wasser ist dunkel.
+// Devins Verläufe (15.12.2026): Licht und Akzente aus arbeit-farbverlauf/farben.json (Block gym). champagner = Wald, klar = Meer, gold = Sand
 const GYM_WELT = {
-  champagner: { himmelOben: '#312B20', himmelUnten: '#433821', licht: '#E7D7B6', lichtStaerke: 0.75, schein: '#E3C88E', akzent: '#E3C88E', akzent2: '#C9A55C', led: '#C9A55C', nacht: true },
-  lagune: { himmelOben: '#B7D7FD', himmelUnten: '#BAD3FC', licht: '#E7F0FE', lichtStaerke: 1.15, schein: '#60A5FA', akzent: '#60A5FA', akzent2: '#3B82F6', led: '#3B82F6', nacht: false },
-  sport: { himmelOben: '#312342', himmelUnten: '#543352', licht: '#FFD2ED', lichtStaerke: 0.75, schein: '#DCA8FF', akzent: '#DCA8FF', akzent2: '#FF9BD8', led: '#FF9BD8', nacht: true },
-  wild: { himmelOben: '#283B1C', himmelUnten: '#47462C', licht: '#F2E2C2', lichtStaerke: 0.75, schein: '#C6F36A', akzent: '#C6F36A', akzent2: '#E2BE78', led: '#E2BE78', nacht: true },
-  klar: { himmelOben: '#1C3C47', himmelUnten: '#234B62', licht: '#BDE8FF', lichtStaerke: 0.75, schein: '#8CF2FF', akzent: '#8CF2FF', akzent2: '#6CCBFF', led: '#6CCBFF', nacht: true },
-  gold: { himmelOben: '#3E2C23', himmelUnten: '#543E29', licht: '#F2E2C2', lichtStaerke: 0.75, schein: '#F0D7A0', akzent: '#F0D7A0', akzent2: '#E2BE78', led: '#E2BE78', nacht: true }
+  champagner: { himmelOben: '#1E382A', himmelUnten: '#1F4933', licht: '#A7D9BE', lichtStaerke: 0.75, schein: '#8BE3AE', akzent: '#8BE3AE', akzent2: '#4FB27C', led: '#4FB27C', nacht: true },
+  klar: { himmelOben: '#203142', himmelUnten: '#213C57', licht: '#A7C9E6', lichtStaerke: 0.75, schein: '#8CC8F5', akzent: '#8CC8F5', akzent2: '#4E92CC', led: '#4E92CC', nacht: true },
+  gold: { himmelOben: '#373025', himmelUnten: '#4E3D28', licht: '#E4CBAD', lichtStaerke: 0.75, schein: '#F0CB8C', akzent: '#F0CB8C', akzent2: '#C9975A', led: '#C9975A', nacht: true }
 };
 const hexZahl = (h) => parseInt(h.slice(1), 16), hexTeile = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const hexMisch = (a, b, t) => { const x = hexTeile(a), y = hexTeile(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };

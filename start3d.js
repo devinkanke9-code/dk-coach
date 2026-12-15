@@ -159,7 +159,8 @@ export function einstieg(halter, o = {}) {
   // Logo-Art aus den Farben der App: Grund = --seite (hell oder dunkel), Glühen = --logo-glut, sonst Devins Wunsch (dunkel goldbraun, hell blau)
   const logoArt = (THREE) => {
     const c = (n, f) => new THREE.Color().setStyle(farbeLesen(n, f));
-    return { hell: seiteHell, grund: c('--seite', seiteHell ? '#ffffff' : '#05070b'), glut: c('--logo-glut', seiteHell ? '#3b82f6' : '#cc8f42') };
+    const voll = (getComputedStyle(document.documentElement).getPropertyValue('--verlauf-voll').match(/#[0-9a-f]{6}/gi) || []);   // Devins Verläufe (15.12.2026): der ganze Verlauf steht hinter dem Logo
+    return { verlauf: voll.length > 2 ? voll : null, hell: seiteHell, grund: c('--seite', seiteHell ? '#ffffff' : '#05070b'), glut: c('--logo-glut', seiteHell ? '#3b82f6' : '#cc8f42') };
   };
   // freie Fläche für das Logo auf der Bühne: unter dem Kopf der App, über der ersten Karte (breit: rechts neben der Karte)
   const logoRand = () => {
@@ -173,7 +174,7 @@ export function einstieg(halter, o = {}) {
   const logoStellen = () => {
     const r = logoRand(), frei = Math.max(80, r.h - r.oben - r.unten), breite = Math.min((r.b - r.links) * 0.62, 520, frei * LOGO_B * 0.82);
     buehne.style.setProperty('--s3-logo-x', Math.round(r.links + (r.b - r.links) / 2) + 'px'); buehne.style.setProperty('--s3-logo-y', Math.round(r.oben + frei / 2) + 'px'); buehne.style.setProperty('--s3-logo-b', Math.round(breite) + 'px');
-    if (L) L.groesse(r.b, r.h, r.oben, r.unten, r.links);
+    if (L) L.groesse(r.b, r.h, r.oben, r.unten, r.links, parseFloat(halter.style.getPropertyValue('--s3-start')) || 0);
   };
   let raf = 0, vorher = 0, scrollRaf = 0;   // Zeichnen und Scrollen (vor allem anderen angelegt: wecken() läuft schon beim Aufbau)
 
@@ -498,7 +499,9 @@ export function einstieg(halter, o = {}) {
     if (k !== Z.kapitel) kapitelWechsel(k);
     eigenKnopf();
   }
-  const beiScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(kapitelPruefen); };
+  let weich = 0;   // Devins Verläufe (15.12.2026): solange das Logo steht, läuft die Unterkante beim Wegwischen weich aus (--s3-rand in start3d.css); in Ruhe steht der volle Verlauf da
+  const randWeich = () => { if (!buehne.classList.contains('k0')) return; const u = Math.max(0, Math.min(96, Math.round(window.innerHeight - buehne.getBoundingClientRect().bottom))); if (u !== weich) { weich = u; buehne.style.setProperty('--s3-rand', u + 'px'); } };
+  const beiScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { randWeich(); kapitelPruefen(); }); };
   window.addEventListener('scroll', beiScroll, { passive: true });
   if (rast) {
     window.addEventListener('keydown', beiTaste); halter.addEventListener('scroll', beiHalterRoll, { passive: true }); halter.addEventListener('wheel', beiRad, { passive: false });
@@ -1607,10 +1610,20 @@ function logoUmgebung(THREE, renderer, glut, hell) {
   return tex;
 }
 // Eigene kleine Szene: hell (weißer Grund, weißes Relief) oder dunkel (schwarzer Grund, Mattgold). grund und glut sind THREE.Color (aus den Farben der App).
-export function logoBauen(THREE, renderer, { hell = false, grund, glut, still = false } = {}) {
+export function logoBauen(THREE, renderer, { hell = false, grund, glut, still = false, verlauf = null } = {}) {
   const szene = new THREE.Scene(); szene.background = grund.clone();
+  // Grund als Verlauf (135 Grad wie im CSS: von Ecke zu Ecke, gezeichnet im Seitenverhältnis der Bühne, damit das flache Logo davor ohne Sprung ins 3D-Logo übergeht)
+  const vBild = verlauf ? document.createElement('canvas') : null, vTex = vBild ? new THREE.CanvasTexture(vBild) : null;
+  if (vTex) { vTex.colorSpace = THREE.SRGBColorSpace; vTex.generateMipmaps = false; vTex.minFilter = THREE.LinearFilter; }
+  const vMalen = (b, h, o = 0) => {   // o = so viel Bildschirm liegt über der Bühne (Kopf und Login-Zeile): der Verlauf gilt für den ganzen Bildschirm, hier steht der Ausschnitt darunter
+    const n = 512 / Math.max(b, h), w = Math.max(2, Math.round(b * n)), hh = Math.max(2, Math.round(h * n)), oo = o * n, k = w + 'x' + hh + 'x' + Math.round(oo); if (vBild.k === k) return;
+    vBild.k = k; vTex.dispose(); vBild.width = w; vBild.height = hh;
+    const x = vBild.getContext('2d'), gh = hh + oo, my = gh / 2 - oo, l = (w + gh) / 4, g = x.createLinearGradient(w / 2 - l, my - l, w / 2 + l, my + l); verlauf.forEach((f, i) => g.addColorStop(i / (verlauf.length - 1), f));
+    x.fillStyle = g; x.fillRect(0, 0, w, hh); vTex.needsUpdate = true;
+  };
+  if (vTex) { vMalen(390, 844); szene.background = vTex; }
   const kamera = new THREE.PerspectiveCamera(32, 1, 0.1, 60); szene.add(kamera);
-  const deckel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: grund, transparent: true, depthWrite: false, toneMapped: false }));   // Grund als Fläche, damit das Logo über der Halle ausblenden kann
+  const deckel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ ...(vTex ? { map: vTex } : { color: grund }), transparent: true, depthWrite: false, toneMapped: false }));   // Grund als Fläche, damit das Logo über der Halle ausblenden kann
   deckel.renderOrder = -2; kamera.add(deckel);
   const form = logoForm(THREE);
   const geo = new THREE.ExtrudeGeometry(form, { depth: LOGO.tiefe, bevelEnabled: true, bevelThickness: LOGO.fase, bevelSize: LOGO.fase * 0.75, bevelSegments: 6, curveSegments: 32 });
@@ -1633,16 +1646,17 @@ export function logoBauen(THREE, renderer, { hell = false, grund, glut, still = 
   lage();
   return {
     szene, kamera, logo, schein, belichtung: hell ? 1.05 : 1.2,
-    groesse(b, h, oben = 0, unten = 0, links = 0) {   // Logo in die freie Fläche zwischen Kopf und Karte (breit: rechts neben der Karte), rund 62 % der Breite, höchstens 520 px
+    groesse(b, h, oben = 0, unten = 0, links = 0, ueberBuehne = 0) {   // Logo in die freie Fläche zwischen Kopf und Karte (breit: rechts neben der Karte), rund 62 % der Breite, höchstens 520 px
       ziel = { b, h }; kamera.aspect = b / h;
       const frei = Math.max(80, h - oben - unten), breitePx = Math.min((b - links) * 0.62, 520, frei * LOGO_B * 0.82), d = LOGO_B * h / (breitePx * 2 * Math.tan(16 * RAD));
       kamera.position.set(0, 0, d); kamera.setViewOffset(b, h, -links / 2, (unten - oben) / 2, b, h); kamera.near = d * 0.2; kamera.far = d * 4; kamera.updateProjectionMatrix();
       deckel.position.set(0, 0, -d * 1.8); deckel.scale.set(d * 12, d * 12, 1);
+      if (vTex) { vMalen(b, h, ueberBuehne); const vh = 2 * d * 1.8 * Math.tan(16 * RAD); deckel.scale.set(vh * b / h, vh, 1); deckel.position.set(links / 2 / h * vh * -1, (unten - oben) / 2 / h * vh * -1, -d * 1.8); }   // Verlauf: genau so groß wie der Bildschirm
     },
     blende(a) {   // 1 = Logo mit vollem Grund, kleiner = durchsichtig über der Halle
-      const voll = a >= 0.999; szene.background = voll ? grund : null; deckel.visible = !voll; deckel.material.opacity = a; mat.opacity = a; schein.material.opacity = a;
+      const voll = a >= 0.999; szene.background = voll ? vTex || grund : null; deckel.visible = !voll; deckel.material.opacity = a; mat.opacity = a; schein.material.opacity = a;
     },
     schritt(dt) { if (still) return false; zeit += dt; lage(); return true; },
-    weg() { deckel.geometry.dispose(); deckel.material.dispose(); geo.dispose(); mat.dispose(); if (mat.envMap) mat.envMap.dispose(); glutTex.dispose(); schein.geometry.dispose(); schein.material.dispose(); },
+    weg() { if (vTex) vTex.dispose(); deckel.geometry.dispose(); deckel.material.dispose(); geo.dispose(); mat.dispose(); if (mat.envMap) mat.envMap.dispose(); glutTex.dispose(); schein.geometry.dispose(); schein.material.dispose(); },
   };
 }

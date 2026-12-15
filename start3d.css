@@ -2,7 +2,12 @@
    Bühne klebt oben (sticky), die Kapitel-Karten laufen darüber. Bewegung nur über transform und opacity. Tippflächen mindestens 44 px, Safe Area beachtet. */
 .s3 { position: relative; isolation: isolate; color: var(--text); --s3-karte: color-mix(in srgb, var(--seite) 82%, transparent); --s3-akzent: var(--verlauf-a); --s3-akzent2: var(--verlauf-b); }
 /* --s3-vh: am Handy die feste Höhe aus start3d.js (Browser-Leisten ändern sie nicht), sonst 100svh (10.12.2026) */
-.s3-buehne { position: sticky; top: 0; height: 100vh; height: var(--s3-vh, 100svh); overflow: hidden; z-index: 0; background: var(--seite); }
+.s3-buehne { position: sticky; top: 0; height: 100vh; height: var(--s3-vh, 100svh); overflow: hidden; z-index: 0; background: var(--verlauf-voll, var(--seite)) 0 calc(-1 * var(--s3-start, 0px)) / 100vw var(--s3-vh, 100svh) no-repeat, var(--seite); }   /* Devins Verläufe (15.12.2026): der Verlauf gilt für den ganzen Bildschirm, die Bühne zeigt ihren Ausschnitt (keine Kante zur Login-Zeile darüber) */
+/* Solange das Logo zu sehen ist: kein dunkler Schleier, der Verlauf bleibt rein. Beim Flug ins Gym kommt er zurück */
+.s3-buehne.k0 .s3-schleier { opacity: 0; }
+/* Ober- und Unterkante der Bühne laufen weich in den Seitengrund aus, nur solange das Logo steht */
+.s3-buehne.k0 { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - var(--s3-rand, 0px)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - var(--s3-rand, 0px)), transparent 100%); }
+.s3-schleier { transition: opacity .4s ease; }
 .s3-buehne canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; opacity: 0; transition: opacity .5s ease; }
 .s3-buehne.bereit canvas { opacity: 1; }
 .s3-buehne.wechsel canvas { opacity: .15; transition: opacity .18s ease; }

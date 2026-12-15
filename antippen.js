@@ -95,17 +95,15 @@
   /* Stufe 4 (07.12.2026, Devin: „Auf der Startseite gibt es nur 2 Farben zum Wechseln, also hell und dunkel“, eingeloggt „vielleicht 4 Farboptionen“):
      Eingeloggt vier Welten: Ozean und Sherry (dunkel), Lagune und Morgenrot (hell, gedämpft). Auf der Startseite (body.start) zeigt und wechselt der Knopf nur
      Dunkel (Ozean) und Hell (Lagune). Dämmerung (sport) steht nicht mehr zur Wahl: Wer sie gemerkt hatte, sieht Ozean. */
-  /* Gym-Welten (09.12.2026, Devins Wahl): eingeloggt sechs Welten in dieser Reihenfolge; die Startseite bleibt bei Dunkel (champagner) und Hell (lagune). „klar“ ist jetzt die dunkle Welt Wasser. */
-  var WELTEN = NEU ? [['champagner', 'DK Dunkel'], ['lagune', 'DK Hell'], ['sport', 'Galaxie'], ['wild', 'Dschungel'], ['klar', 'Wasser'], ['gold', 'Düne']] : [['gold', 'Schwarz-Gold'], ['lagune', 'Lagune'], ['klar', 'Lounge-Weiß']];
-  var LEISTE = NEU ? { champagner: '#0A0908', lagune: '#FFFFFF', sport: '#0B0618', wild: '#05120B', klar: '#03141F', gold: '#170707' } : { klar: '#F5F5F7', gold: '#060608', lagune: '#86CBEE' };   // Farbe der Handy-Leiste, wie im frühen Skript in index.html
+  /* Devins Verläufe (15.12.2026): drei Welten, jede aus einem seiner Farbverläufe. Überall dieselben drei, auch auf der Startseite (vorher dort nur Hell und Dunkel). */
+  var WELTEN = NEU ? [['champagner', 'Wald'], ['klar', 'Meer'], ['gold', 'Sand']] : [['gold', 'Schwarz-Gold'], ['lagune', 'Lagune'], ['klar', 'Lounge-Weiß']];
+  var LEISTE = NEU ? { champagner: '#091711', klar: '#0C1420', gold: '#141311' } : { klar: '#F5F5F7', gold: '#060608', lagune: '#86CBEE' };   // Farbe der Handy-Leiste, wie im frühen Skript in index.html
   var root = document.documentElement, schild = null, schildUhr = 0, bald = 0;
   function gilt(w) { return WELTEN.some(function (x) { return x[0] === w; }); }
   function lies() { var w = ''; try { w = localStorage.getItem(SCHLUESSEL) || ''; } catch (e) {} return w; }
   function jetzt() { return root.dataset.look || (NEU ? 'champagner' : 'lagune'); }
-  function istHell(w) { return w === 'lagune' || (!NEU && w === 'klar'); }
-  function aufStart() { return NEU && !!document.body && document.body.classList.contains('start'); }
-  function name(w) { if (aufStart()) return istHell(w) ? 'Hell' : 'Dunkel'; for (var i = 0; i < WELTEN.length; i++) if (WELTEN[i][0] === w) return WELTEN[i][1]; return w; }
-  function hinweis(w) { return aufStart() ? (istHell(w) ? 'Hell. Tippen zeigt Dunkel' : 'Dunkel. Tippen zeigt Hell') : 'Farbwelt: ' + name(w) + '. Tippen zeigt die nächste'; }
+  function name(w) { for (var i = 0; i < WELTEN.length; i++) if (WELTEN[i][0] === w) return WELTEN[i][1]; return w; }
+  function hinweis(w) { return 'Farbwelt: ' + name(w) + '. Tippen zeigt die nächste'; }
   function zeigeSchild(text) {
     if (!schild) {
       schild = document.createElement('div'); schild.className = 'look-schild'; schild.setAttribute('role', 'status'); schild.setAttribute('aria-live', 'polite');
@@ -132,13 +130,12 @@
     zeigen(w); zeigeSchild(name(w));
   }
   function naechste() {
-    if (aufStart()) return istHell(jetzt()) ? 'champagner' : 'lagune';   // Startseite: nur Hell und Dunkel
     var i = 0; while (i < WELTEN.length && WELTEN[i][0] !== jetzt()) i++; return WELTEN[(i + 1) % WELTEN.length][0];
   }
-  // Startseite: nur Ozean (dunkel) oder Lagune (hell), je nachdem ob die gemerkte Welt dunkel oder hell ist. Eingeloggt: die gemerkte Welt.
+  // Beim Laden und beim Wechsel zwischen Startseite und App: die gemerkte Welt zeigen
   function angleichen() {
     var gemerkt = lies(); if (!gilt(gemerkt)) gemerkt = 'champagner';
-    var soll = aufStart() ? (istHell(gemerkt) ? 'lagune' : 'champagner') : gemerkt;
+    var soll = gemerkt;
     if (soll !== root.dataset.look) zeigen(soll);
     else { var b = document.querySelector('.look-wahl'); if (b) { b.setAttribute('aria-label', hinweis(soll)); b.title = hinweis(soll); } }
   }

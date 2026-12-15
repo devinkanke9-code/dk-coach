@@ -774,7 +774,7 @@ function farbeNachLogin() {
   const root = document.documentElement;
   if (root.dataset.look === 'champagner') return;
   root.dataset.look = 'champagner';
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = '#131416';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = '#091711';
   try { window.dispatchEvent(new CustomEvent('dk-look', { detail: 'champagner' })); } catch (e) {}
 }
 // QA 25.11.2026 (Rolle 10): Wer Code oder Nachricht verloren hat, fand Devin nur im Impressum. Jetzt direkt am Code-Feld.
@@ -3904,8 +3904,8 @@ function infoUeber() {
 const NEUE_ADRESSE = KONTAKT.adresse;
 const ALTE_ADRESSE = /\.github\.io$/.test(location.hostname) && location.origin !== new URL(NEUE_ADRESSE).origin;
 // Look 5 (27.11.2026): fünf Farbwelten, technische Namen wie bisher (champagner = Ozean, gold = Abendrot, sport = Dämmerung, lagune = Lagune, klar = Morgenrot). Farben in sport.css.
-const LOOKS = ['champagner', 'lagune', 'sport', 'wild', 'klar', 'gold'];   // Gym-Welten (09.12.2026): DK Dunkel, DK Hell, Galaxie, Dschungel (wild, neu), Wasser (klar, jetzt dunkel), Düne
-const LOOK_LEISTE = { champagner: '#0A0908', lagune: '#FFFFFF', sport: '#0B0618', wild: '#05120B', klar: '#03141F', gold: '#170707' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
+const LOOKS = ['champagner', 'klar', 'gold'];   // Devins Verläufe (15.12.2026): Wald (champagner), Meer (klar), Sand (gold)
+const LOOK_LEISTE = { champagner: '#091711', klar: '#0C1420', gold: '#141311' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
 const UMZUG_JE = /^dk_(?:(?:tage|analyse)_[A-Za-z][A-Za-z0-9_-]{0,40}|laeufe|spiel_stand|bestleistung)$/;   // seit 09.11.2026 auch der Spielstand (genau dieser eine Schlüssel, spiel.js), seit 04.12.2026 die Läufe (lauf-daten.js), sonst nichts
 async function umzugPruefen() {
   if (!ALTE_ADRESSE || S.umzug || navigator.onLine === false) return;
@@ -3996,9 +3996,9 @@ async function umzugEinlesen(teil) {
     if (!UMZUG_JE.test(k) || speicher.lies(k, null) != null) continue;
     if (k.startsWith('dk_tage_') ? Array.isArray(w) && w.length <= 7 && w.every((i) => Number.isInteger(i) && i >= 0 && i < 7) : ist(w) && JSON.stringify(w).length < 50000) speicher.schreib(k, w);
   }
-  if (d.look && d.lookV !== '6') d.look = {'gold': 'champagner', 'sport': 'champagner', 'klar': 'lagune'}[d.look] || d.look;   // alte Bedeutung (vor den Gym-Welten): klar war hell
+  if (d.look && d.lookV !== '7') d.look = 'champagner';   // Farbwahl aus der Zeit vor Devins Verläufen: neuer Start
   if (leer && LOOKS.includes(d.look)) {   // Farbwelt nur auf einem leeren Handy übernehmen
-    try { localStorage.setItem('dk_look', d.look); localStorage.setItem('dk_look_v', '6'); } catch (e) {}   // mit Merker: beim nächsten Laden nicht noch einmal umstellen
+    try { localStorage.setItem('dk_look', d.look); localStorage.setItem('dk_look_v', '7'); } catch (e) {}   // mit Merker: beim nächsten Laden nicht noch einmal umstellen
     document.documentElement.dataset.look = d.look;
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = LOOK_LEISTE[d.look];
   }
