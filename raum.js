@@ -381,11 +381,12 @@ FARBEN_LIVE.sprosse = '#1E1C19'; FARBEN_LIVE.ringAus = 0x4a4130; FARBEN_LIVE.tel
 // und sind hier fest eingetragen, weil die App diese Datei nicht ausliefert (ändert LOOK die Farben, hier nachziehen). Technische Namen: champagner = Ozean (Start), gold = Sherry (seit 07.12.2026, vorher Abendrot),
 // sport = Dämmerung, lagune = Lagune, klar = Morgenrot. Die drei dunklen Welten bauen auf dem Look der Vorlage auf (schwarzer Marmor), die zwei hellen auf dem hellen Stein.
 // Gym-Welten (09.12.2026): sechs Welten aus arbeit-design/farben/farben.json (Block gym). Hell ist nur noch DK Hell (lagune), „klar“ = Wasser ist dunkel.
-// Devins Verläufe (15.12.2026): Licht und Akzente aus arbeit-farbverlauf/farben.json (Block gym). champagner = Wald, klar = Meer, gold = Sand
+// Devins Verläufe (15.12.2026): Licht und Akzente aus arbeit-farbverlauf/farben.json (Block gym). champagner = Wald, klar = Meer, gold = Sand, wild = Beere
 const GYM_WELT = {
   champagner: { himmelOben: '#1E382A', himmelUnten: '#1F4933', licht: '#A7D9BE', lichtStaerke: 0.75, schein: '#8BE3AE', akzent: '#8BE3AE', akzent2: '#4FB27C', led: '#4FB27C', nacht: true },
   klar: { himmelOben: '#203142', himmelUnten: '#213C57', licht: '#A7C9E6', lichtStaerke: 0.75, schein: '#8CC8F5', akzent: '#8CC8F5', akzent2: '#4E92CC', led: '#4E92CC', nacht: true },
-  gold: { himmelOben: '#373025', himmelUnten: '#4E3D28', licht: '#E4CBAD', lichtStaerke: 0.75, schein: '#F0CB8C', akzent: '#F0CB8C', akzent2: '#C9975A', led: '#C9975A', nacht: true }
+  gold: { himmelOben: '#373025', himmelUnten: '#4E3D28', licht: '#E4CBAD', lichtStaerke: 0.75, schein: '#F0CB8C', akzent: '#F0CB8C', akzent2: '#C9975A', led: '#C9975A', nacht: true },
+  wild: { himmelOben: '#3B283A', himmelUnten: '#4C2C48', licht: '#DEB5D3', lichtStaerke: 0.75, schein: '#F2A9DA', akzent: '#F2A9DA', akzent2: '#BC6AA6', led: '#BC6AA6', nacht: true }
 };
 const hexZahl = (h) => parseInt(h.slice(1), 16), hexTeile = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const hexMisch = (a, b, t) => { const x = hexTeile(a), y = hexTeile(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };

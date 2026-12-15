@@ -95,9 +95,9 @@
   /* Stufe 4 (07.12.2026, Devin: „Auf der Startseite gibt es nur 2 Farben zum Wechseln, also hell und dunkel“, eingeloggt „vielleicht 4 Farboptionen“):
      Eingeloggt vier Welten: Ozean und Sherry (dunkel), Lagune und Morgenrot (hell, gedämpft). Auf der Startseite (body.start) zeigt und wechselt der Knopf nur
      Dunkel (Ozean) und Hell (Lagune). Dämmerung (sport) steht nicht mehr zur Wahl: Wer sie gemerkt hatte, sieht Ozean. */
-  /* Devins Verläufe (15.12.2026): drei Welten, jede aus einem seiner Farbverläufe. Überall dieselben drei, auch auf der Startseite (vorher dort nur Hell und Dunkel). */
-  var WELTEN = NEU ? [['champagner', 'Wald'], ['klar', 'Meer'], ['gold', 'Sand']] : [['gold', 'Schwarz-Gold'], ['lagune', 'Lagune'], ['klar', 'Lounge-Weiß']];
-  var LEISTE = NEU ? { champagner: '#091711', klar: '#0C1420', gold: '#141311' } : { klar: '#F5F5F7', gold: '#060608', lagune: '#86CBEE' };   // Farbe der Handy-Leiste, wie im frühen Skript in index.html
+  /* Devins Verläufe (15.12.2026): vier Welten, jede aus einem seiner Farbverläufe. Überall dieselben vier, auch auf der Startseite (vorher dort nur Hell und Dunkel). */
+  var WELTEN = NEU ? [['champagner', 'Wald'], ['klar', 'Meer'], ['gold', 'Sand'], ['wild', 'Beere']] : [['gold', 'Schwarz-Gold'], ['lagune', 'Lagune'], ['klar', 'Lounge-Weiß']];
+  var LEISTE = NEU ? { champagner: '#091711', klar: '#0C1420', gold: '#141311', wild: '#180F1C' } : { klar: '#F5F5F7', gold: '#060608', lagune: '#86CBEE' };   // Farbe der Handy-Leiste, wie im frühen Skript in index.html
   var root = document.documentElement, schild = null, schildUhr = 0, bald = 0;
   function gilt(w) { return WELTEN.some(function (x) { return x[0] === w; }); }
   function lies() { var w = ''; try { w = localStorage.getItem(SCHLUESSEL) || ''; } catch (e) {} return w; }

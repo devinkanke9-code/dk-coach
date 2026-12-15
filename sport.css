@@ -13,7 +13,7 @@
 /* Helle Welt: dieselbe Haarlinie dunkel */
 /* zurzeit keine helle Welt */
 /* 1 Wald (Tannengrün → Salbei, dunkel, ohne Bild, Standard für alle anderen Namen) */
-:root:root:root:root:not([data-look="klar"], [data-look="gold"]) {
+:root:root:root:root:not([data-look="klar"], [data-look="gold"], [data-look="wild"]) {
   --verlauf-a: #B9D4C0;
   --verlauf-b: #97BBA2;
   --verlauf-winkel: 135deg;
@@ -309,6 +309,105 @@
   --vorschau-grund: #292625;
   --logo-glut: #75603F;
 }
+/* 4 Beere (Pflaume → Rosé, dunkel, ohne Bild) */
+:root:root:root[data-look="wild"] {
+  --verlauf-a: #DFC3D5;
+  --verlauf-b: #C8A4BC;
+  --verlauf-winkel: 135deg;
+  --akzent: #DFC3D5;
+  --akzent-hell: #E3CBDA;
+  --auf-akzent: #180F1C;
+  --blatt-akzent: #E3CBDA;
+  --verlauf-schrift: linear-gradient(135deg, #DFC3D5 0%, #C8A4BC 100%);
+  --akzent-verlauf: linear-gradient(135deg, #DFC3D5 0%, #C8A4BC 100%);
+  --welt-verlauf: linear-gradient(135deg, #DFC3D5 0%, #C8A4BC 100%);
+  --schwarz: #332034;
+  --anthrazit: #3F2D40;
+  --flaeche: #251727;
+  --linie: #4F314C;
+  --text: #FEF7FB;
+  --text2: #F3E4ED;
+  --auf-grund: #FEF7FB;
+  --auf-grund2: #F3E4ED;
+  --gut: #A8F0C4;
+  --warn: #FFD48A;
+  --stopp: #FFB9B2;
+  color-scheme: dark;
+  --seite: #180F1C;
+  --flaechen: linear-gradient(135deg, #180F1C, #382338, #6B4264, #D7B4CA);
+  --wellen: none;
+  --karte: rgba(37, 23, 39, 0.8);
+  --flaeche-verlauf: #251727;
+  --rand-weich: rgba(255, 255, 255, 0.08);
+  --schatten: 0 14px 34px -20px rgba(0, 0, 0, .55);
+  --akzent-glanz: none;
+  --blatt: #2A1D2C;
+  --blatt-text: #FEF7FB;
+  --blatt-text2: #F3E4ED;
+  --blatt-linie: #4F314C;
+  --blatt-feld: #372438;
+  --glas: rgba(24, 15, 28, 0.82);
+  --glas-rand: rgba(255, 255, 255, 0.09);
+  --glas-dicht: rgba(31, 22, 35, 0.95);
+  --knopf-grund: #52334E;
+  --knopf-grund2: #633D5D;
+  --knopf-text: #FEF7FB;
+  --feld: #332034;
+  --reihe: #332034;
+  --chip-grund: #332034;
+  --platzhalter: #E6D2DE;
+  --blatt-hg: rgba(0, 0, 0, .6);
+  --tm-grund: #180F1C;
+  --buehne-grund: radial-gradient(80% 55% at 50% 100%, rgba(200, 164, 188, 0.22), transparent 72%), radial-gradient(70% 50% at 12% 0%, rgba(223, 195, 213, 0.2), transparent 72%), #211422;
+  --buehne-rand: 0 0 0 1px rgba(255, 255, 255, 0.07) inset;
+  --rund-grund: rgba(59, 41, 60, 0.94);
+  --rund-rand: rgba(255, 255, 255, 0.12);
+  --mini-grund: #372438;
+  --raum-grund: #180F1C;
+  --lila: #C8A4BC;
+  --knopf-voll: linear-gradient(135deg, #DFC3D5 0%, #C8A4BC 100%);
+  --auf-voll: #180F1C;
+  --zweit-text: #FEF7FB;
+  --zweit-rand: rgba(254, 247, 251, 0.3);
+  --kachel: rgba(37, 23, 39, 0.8);
+  --kachel-text: #FEF7FB;
+  --kachel-text2: #F3E4ED;
+  --kachel-frei: transparent;
+  --kachel-frei-text: #FEF7FB;
+  --kachel-frei-text2: #F3E4ED;
+  --zweit-frei-text: #FEF7FB;
+  --zweit-frei-rand: rgba(254, 247, 251, 0.3);
+  --held-grund: transparent;
+  --held-text: #FEF7FB;
+  --held-text2: #F3E4ED;
+  --sp-fokus: 0 0 0 2px #180F1C, 0 0 0 4px #E7D2E0;
+  --knopf-voll-hover: linear-gradient(135deg, #E3CBDB 0%, #D0B1C5 100%);
+  --knopf-voll-druck: linear-gradient(135deg, #C9B0C0 0%, #B494A9 100%);
+  --akzent-hover: #E9D5E1;
+  --akzent-schimmer: rgba(223, 195, 213, 0.45);
+  --akzent-ring: rgba(223, 195, 213, 0.34);
+  --akzent-schein: rgba(223, 195, 213, 0.07);
+  --fokus: #E7D2E0;
+  --feld-rand: #9E8E9D;
+  --wahl: #4A394A;
+  --wahl-rand: #DFC3D5;
+  --gesperrt: #322534;
+  --gesperrt-text: #E6D2DE;
+  --fehler-grund: #48313D;
+  --erfolg-grund: #3A3A40;
+  --warn-grund: #483537;
+  --kopf-grund: rgba(24, 15, 28, 0.88);
+  --leiste-grund: rgba(44, 30, 45, 0.94);
+  --verlauf-voll: linear-gradient(135deg, #180F1C, #382338, #6B4264, #D7B4CA);
+  --verlauf-start: linear-gradient(135deg, #180F1C, #382338, #5A3755, #684062);
+  --unterlage: transparent;
+  --hauch: rgba(255, 255, 255, 0.1);
+  --hauch2: rgba(255, 255, 255, 0.16);
+  --schein-a: rgba(223, 195, 213, 0.2);
+  --schein-b: rgba(200, 164, 188, 0.15);
+  --vorschau-grund: #302332;
+  --logo-glut: #694A63;
+}
 /* Hintergrund: --flaechen steht still hinter allem (Szenenbild oder ruhiges Glühen; keine Bewegung, kein filter, kein Weichzeichner).
    Schwerer als die Regel in Teil 2 (:root:root::before, position: fixed, 100vw × 100lvh), erbt von ihr Lage, animation: none und transform: none. */
 :root:root:root::before { background: var(--flaechen), var(--seite); }
@@ -322,6 +421,7 @@
 .look-probe.champagner { background: linear-gradient(135deg, #091711, #173A2D, #31664C, #A8C9B0); }
 .look-probe.klar { background: linear-gradient(135deg, #0C1420, #192C43, #355A7A, #ACC9DE); }
 .look-probe.gold { background: linear-gradient(135deg, #141311, #2C2824, #6A5742, #DCC095); }
+.look-probe.wild { background: linear-gradient(135deg, #180F1C, #382338, #6B4264, #D7B4CA); }
 /* LOOK5-TOKEN-ENDE */
 
 /* LOOK5-TEIL2-ANFANG */

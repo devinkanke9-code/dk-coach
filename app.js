@@ -3904,8 +3904,8 @@ function infoUeber() {
 const NEUE_ADRESSE = KONTAKT.adresse;
 const ALTE_ADRESSE = /\.github\.io$/.test(location.hostname) && location.origin !== new URL(NEUE_ADRESSE).origin;
 // Look 5 (27.11.2026): fünf Farbwelten, technische Namen wie bisher (champagner = Ozean, gold = Abendrot, sport = Dämmerung, lagune = Lagune, klar = Morgenrot). Farben in sport.css.
-const LOOKS = ['champagner', 'klar', 'gold'];   // Devins Verläufe (15.12.2026): Wald (champagner), Meer (klar), Sand (gold)
-const LOOK_LEISTE = { champagner: '#091711', klar: '#0C1420', gold: '#141311' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
+const LOOKS = ['champagner', 'klar', 'gold', 'wild'];   // Devins Verläufe (15.12.2026): Wald (champagner), Meer (klar), Sand (gold), Beere (wild)
+const LOOK_LEISTE = { champagner: '#091711', klar: '#0C1420', gold: '#141311', wild: '#180F1C' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
 const UMZUG_JE = /^dk_(?:(?:tage|analyse)_[A-Za-z][A-Za-z0-9_-]{0,40}|laeufe|spiel_stand|bestleistung)$/;   // seit 09.11.2026 auch der Spielstand (genau dieser eine Schlüssel, spiel.js), seit 04.12.2026 die Läufe (lauf-daten.js), sonst nichts
 async function umzugPruefen() {
   if (!ALTE_ADRESSE || S.umzug || navigator.onLine === false) return;
