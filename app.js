@@ -2007,9 +2007,65 @@ function ausdauerBlock(p, t) {
     !hart && c.h && au.hv ? h('p', { class: 'klein leise', text: au.hv }) : null,
     !hart && au.s ? h('p', { class: 'klein leise', text: au.s }) : null);
 }
+/* Aufwärmen in 3D (14.12.2026, Devin: „die Aufwärmübungen, dass man sieht, was man machen muss, also noch mal 3D-Übung“): Gibt es die Bewegung einer Aufwärmübung schon als 3D-Übung,
+   lässt sie sich antippen und öffnet ein Blatt mit der Figur, wie „Übung in 3D ansehen“: kein Training, kein Haken, keine Statistik. Zuordnung über den Namen aus dem Plan
+   (wissen/daten/aufwaermen_cardio.json, Routinen und Tagestypen). Ohne passende 3D-Übung bleibt der Eintrag Text: Die Figur zeigt nie eine andere Bewegung als die genannte
+   (darum nicht: Ausfallschritt mit Rumpfdrehung oder mit Armen über dem Kopf, tiefe Hocke, 90/90-Sitz, Buch öffnen, Knie zur Wand, Hängen, „gleiche Bewegung wie im Training“). */
+const AUFWAERMEN_3D = [
+  [/hampelmann/i, 'hampelmann'],                                   // „Marschieren auf der Stelle oder Hampelmann“, „Hampelmann oder Marschieren“
+  [/armkreisen/i, 'armkreisen'],                                   // „Armkreisen vor und zurück“, „Marschieren mit großem Armkreisen“
+  [/^marschieren auf der stelle$/i, 'abkuehlen_gehen_auf_der_stelle'],
+  [/beinpendel seitlich/i, 'beinpendel_seitlich'],
+  [/beinpendel/i, 'beinpendel_vor_zurueck'],
+  [/glute bridge|hüftheben/i, 'glute_bridge'],
+  [/^ausfallschritt rückwärts$/i, 'ausfallschritt_rueckwaerts'],
+  [/kniebeuge mit körpergewicht/i, 'kniebeuge_kg'],
+  [/^wadenheben/i, 'wadenheben_kg'],
+  [/katze-kuh/i, 'katze_kuh'],
+  [/(brustwirbelsäulen|brustwirbel|bws)[- ]?drehung/i, 'bws_drehung_vierfuessler'],
+  [/wandengel/i, 'wandengel'],
+  [/schulterblatt-liegestütz/i, 'schulterblatt_liegestuetz'],
+  [/y-heben/i, 'bauchlage_ytw'],
+  [/liegestütz leicht/i, 'schraeg_liegestuetz'],
+  [/raupe|inchworm/i, 'inchworm_raupe'],
+  [/hüftbeuger-dehnung/i, 'hueftbeuger_dehnung_halbkniend'],
+  [/beinbeuger-dehnung/i, 'beinbeuger_dehnung_liegend'],
+  [/brustdehnung/i, 'brustdehnung_tuerrahmen'],
+  [/kindhaltung|kindshaltung/i, 'kindshaltung'],
+  [/wadendehnung/i, 'wadendehnung_wand'],
+  [/hüftkreisen/i, 'hueftkreisen_stehend'],
+  [/miniband/i, 'seitlicher_bandgang'],
+  [/pull-aparts|band-zieher/i, 'band_pull_apart'],
+  [/außendrehen mit band/i, 'aussenrotation_band'],
+  [/schulterblatt-ziehen/i, 'schulterblatt_klimmzug'],
+  [/^rudern mit band/i, 'band_rudern'],
+  [/hüftbeuge ohne gewicht|stock am rücken/i, 'hip_hinge_wand']
+];
+function aufwaermen3d(name) {
+  for (const [muster, id] of AUFWAERMEN_3D) if (muster.test(String(name || '').trim())) return UEBUNGEN[id] && UEBUNGEN[id].a ? id : null;
+  return null;
+}
+function oeffneAufwaermen(name, menge, id) {
+  const d = UEBUNGEN[id];
+  let zu = false;
+  const b = buehne({ lade3d, fotoGross });
+  oeffneBlatt(name, ['Aufwärmen', menge].filter(Boolean).join(' · '), [
+    b.el,
+    d.n && d.n.toLowerCase() !== String(name).toLowerCase() ? h('p', { class: 'klein leise', text: 'Die Figur zeigt: ' + d.n }) : null,
+    d.t && d.t.length ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'So geht’s' }), h('ul', null, d.t.map((x) => h('li', { text: x })))) : null,
+    d.v && d.v.length ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Vorsicht' }), h('p', { text: d.v.join(' ') })) : null
+  ], () => { zu = true; b.weg(); });
+  if (!zu) Promise.resolve(b.zeige(d)).catch(() => {});
+}
 function aufwaermen(t) {
-  return t.a && t.a.u && t.a.u.length ? h('details', null, h('summary', { class: 'klein', text: 'Aufwärmen' + (t.a.d ? ' · ' + t.a.d + ' min' : '') }),
-    h('ul', { class: 'klein' }, t.a.u.map(([n, x]) => h('li', { text: n + (x ? ' — ' + x : '') })))) : null;
+  if (!(t.a && t.a.u && t.a.u.length)) return null;
+  const eintraege = t.a.u.map(([n, x]) => ({ n, x, id: aufwaermen3d(n) }));
+  return h('details', null, h('summary', { class: 'klein', text: 'Aufwärmen' + (t.a.d ? ' · ' + t.a.d + ' min' : '') }),
+    eintraege.some((e) => e.id) ? h('p', { class: 'klein leise', text: 'Tipp auf eine Übung mit ▶, dann zeigt die Figur sie dir in 3D.' }) : null,
+    h('ul', { class: 'klein' }, eintraege.map((e) => (e.id
+      ? h('li', { role: 'button', tabindex: '0', 'aria-haspopup': 'dialog', 'aria-label': e.n + ' in 3D ansehen', onclick: () => oeffneAufwaermen(e.n, e.x, e.id),
+          onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); oeffneAufwaermen(e.n, e.x, e.id); } }, text: '▶ ' + e.n + (e.x ? ' — ' + e.x : '') })
+      : h('li', { text: e.n + (e.x ? ' — ' + e.x : '') })))));
 }
 function ruhetagKarte(p, wt, heute) {
   const naechster = naechstesTraining(p, wt);
