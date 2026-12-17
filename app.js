@@ -592,11 +592,13 @@ function zustand() {
 function zeichne() {
   Rang.aufraeumen();   // die 3D-Figur der Rang-Seite nicht weiterlaufen lassen
   const z = zustand();
+  const skVorher = skelettVorher(z);   // Ladebild (14.12.2026): Skelett bleibt stehen, solange geladen wird; danach blendet es über der neuen Ansicht aus. Vor „start“ messen, sonst rutscht es beim Ausblenden
   S.konto = aktivesKonto();
   document.body.classList.toggle('start', z === 'willkommen' && !installiert());
   if (z !== 'willkommen') { startWeg(); if (z !== 'laedt') BasicPlan.weg(); }   // B3
   S.plan = z === 'plan' ? aktiverPlan() : null;
   $('#wer').textContent = S.plan ? (navigator.onLine === false ? 'Offline · alles da' : S.plan.id === 'beispiel' ? 'Beispieldaten' /* B18 */ : vorname(S.plan.n || (S.konto && S.konto.id === S.plan.id ? S.konto.n : ''))) : '';   // Plan aus dem Briefkasten: ohne Namen
+  if (skVorher === 'bleibt') { menue(z); return; }
   const ziel = $('#ansicht'); ziel.textContent = '';
   // Ruhig und schön (19.11.2026): nur der echte Seitenwechsel blendet ein; Neuzeichnen derselben Seite (Haken, Farbwelt) bleibt ruhig
   const ansichtSchluessel = z + '|' + (z === 'plan' ? S.ansicht : '');
@@ -611,6 +613,7 @@ function zeichne() {
     ziel.append(h('section', { class: 'block willkommen' }, logo(), h('h1', { text: 'Hier stimmt etwas nicht' }),
       h('p', { class: 'leise', text: 'Die gespeicherten Daten passen nicht zusammen. Füg Devins letzte Nachricht nochmal ein, dann geht es weiter.' }), einfuegenBlock('Link von Devin einfügen')));
   }
+  if (skVorher) skelettAusblenden(ziel, skVorher);
   standbilder(lade3d, [...document.querySelectorAll('[data-vorschau]')].filter((el) => el.dataset.vorschau && !el.querySelector('img')), (id) => UEBUNGEN[id]).catch(() => {});
   // laufendes Training nach Neuladen wieder zeigen. Seit 24.11.2026 nur, wenn der letzte Schritt keine 30 Minuten her ist und es nicht ausgeblendet wurde:
   // Wer Stunden später öffnet, sieht auf „Heute“ zuerst das offene Training mit Stand und „Training fortsetzen“.
@@ -760,15 +763,91 @@ async function codeLinkEinlesen(ziffern) {
   // Klarer (02.12.2026): Mit diesem Code hat sich jemand auf diesem Handy abgemeldet. Steht der Link noch in der Adresse oder im Verlauf (Neuladen, Zurück-Taste),
   // loggt er nicht von selbst wieder ein: Die Code-Leiste zeigt den Code, erst „Einloggen“ holt den Plan.
   if ((speicher.lies('dk_abgemeldet', []) || []).includes(await pruefsummeVon('dk-abgemeldet|', ziffern))) { S.codeLink = ziffern; S.codeFehler = 'abgemeldet'; S.laedt = false; return true; }
-  S.codeLink = ziffern; S.codeFehler = null; S.laedt = true; zeichne();
+  S.codeLink = ziffern; S.codeFehler = null; S.laedt = true;
+  if (typeof farbeVorab === 'function') farbeVorab(ziffern);   // Ladebild (14.12.2026): schon beim Laden die Farbwelt nach dem Login (das frühe Skript in index.html tut das beim Öffnen)
+  zeichne();
   let aus = await codeHolen(ziffern);
   for (let i = 0; i < 2 && aus === 'unbekannt'; i++) { await new Promise((ok) => setTimeout(ok, 4000)); aus = await codeHolen(ziffern); }
+  if (typeof ladebildEnde === 'function') await ladebildEnde();   // Ladebild: Mindestzeit, Farbwelt zurück, wenn kein neues Konto dazukam
   S.laedt = false;
   if (aus === 'ok') { S.codeLink = null; fotosVorladen(); return true; }
   S.codeFehler = aus;   // die Code-Leiste zeigt den Code und den Grund; kommt das Internet wieder, versucht die App es von selbst nochmal
   return true;
 }
-function laedtAnsicht() { return [skelett('Dein Plan wird geladen. Das dauert nur ein paar Sekunden.')]; }
+function laedtAnsicht() { SK_SEIT = performance.now(); return [planSkelett()]; }   // Ladebild (14.12.2026): die Form von „Heute“ statt der allgemeinen Formen
+/* Ladebild (14.12.2026, Devin: „… wenn du dann sozusagen lädst, dass da der Skelett-Ladebildschirm entsteht und du sozusagen die Grundstruktur siehst von einem Plan“):
+   Kurzer Link (#c=) und „Einloggen“ auf der Startseite zeigen sofort die Form von „Heute“. Fassung 4 (17.12.2026): die Form des neuen Designs mit Gruß, Karte „Dein Training heute“, Warnhinweis,
+   rundem START und „Deine Übungen“ als schwebenden Karten. „Zusammen trainieren“ ist nur dabei, wenn es das danach auch gibt (partner_server in kontakt.json; build.js schreibt dann data-partner an <html>).
+   Das erste Bild zeigt nur drei leere Flächen an ihrer endgültigen Stelle (.sk-vorab: Gruß, Karte, START), ohne Text und Verlauf: Text setzen und viele Elemente kosteten dort messbar Zeit.
+   Erst wenn der Browser meldet, dass es da ist (first-contentful-paint; kennt er das nicht, einfach ein Bild später; zur Sicherheit nach 1,5 s), kommt der Rest dazu (frühes Skript in index.html).
+   Das frühe Skript greift nicht, wenn das Konto schon auf dem Handy ist (der Plan geht ohne Laden auf) oder sich jemand abgemeldet hat (Code-Leiste). Beim ersten Konto zeigt es schon Obsidian, merkt es aber nicht.
+   FORM ÄNDERN: alles in index.html. CSS „Ladebild“ = Lage und Größe der drei Flächen. Die Rechenwege sind dieselben wie in start-knopf.css (Höhe des Bereichs, --sk-mass, --sk-zeile, Regeln nach Breite und Höhe):
+   Ändert sich dort etwas, muss es hier mitgehen, pruefe-ladebild.js wird sonst rot. Was sonst dazugehört: einmal in der Vorlage „sk-form“, mit eigenem kleinen <style>, das der Browser erst nach dem ersten Bild liest.
+   Der Schimmer ist EINE Licht-Ebene (.skp-licht): 4 Durchgänge, nur transform, aus bei „Bewegung reduzieren“. In index.html stehen nur kurze Kommentare, damit die Seite klein bleibt.
+   Beim „Einloggen“ kommt zuerst wie bisher „Prüfe …“, ein Bild später das Skelett. Der echte Plan erscheint an derselben Stelle: Das Skelett liegt noch kurz darüber, beide blenden in 240 ms über
+   (nur Deckkraft, nichts rutscht), bei „Bewegung reduzieren“ sofort. Mindestens 400 ms Skelett, damit eine schnelle Antwort nicht nur aufblitzt. Der Satz „Dein Plan wird geladen …“ steht genau dort, wo danach
+   „Dein Training heute“ steht (role="status"). Ob heute ein Trainingstag ist, weiß die Seite beim Laden noch nicht: Am Ruhetag blendet statt START der Ruhetag ein. */
+const SK_MINDEST = 400, SK_AUSBLENDEN = 240;
+let SK_SEIT = 0;   // seit wann das Skelett zu sehen ist (performance.now); das aus index.html steht seit dem Seitenstart (0)
+function planSkelett() {   // die Form steht einmal in index.html (Vorlage „sk-form“); fehlt sie, bleibt das allgemeine Skelett
+  const v = document.getElementById('sk-form');
+  return v && v.content && v.content.firstElementChild ? v.content.firstElementChild.cloneNode(true) : skelett('Dein Plan wird geladen. Das dauert nur ein paar Sekunden.');
+}
+// Steht das Skelett schon (aus index.html oder vom Einloggen)? Dann bleibt es beim Neuzeichnen stehen ('bleibt': kein zweites Einblenden, der Schimmer läuft weiter).
+// Kommt etwas anderes (Plan, Startseite mit Grund, Analyse …), gibt es das Skelett zurück, damit zeichne() es über der neuen Ansicht ausblenden kann.
+function skelettVorher(z) {
+  const ziel = $('#ansicht'), sk = ziel ? [...ziel.children].find((el) => el.classList.contains('sk-plan')) : null;
+  if (!sk || (sk.classList.contains('sk-vorab') && document.documentElement.dataset.laden !== 'plan')) return null;
+  if (z === 'laedt') { S.letzteAnsicht = 'laedt|'; return 'bleibt'; }
+  const r = sk.getBoundingClientRect();   // Lage jetzt merken: Die neue Ansicht (z. B. die Startseite) kann #ansicht anders breit machen
+  return { sk, x: r.left + window.scrollX, y: r.top + window.scrollY, b: r.width };
+}
+function skelettAusblenden(ziel, vorher) {
+  delete document.documentElement.dataset.laden;
+  ziel.classList.add('still');   // der Plan steht sofort an seiner Stelle, ohne das übliche Hochgleiten der Seite
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // „Bewegung reduzieren“: direkt wechseln
+  const sk = vorher.sk, st = sk.querySelector('[role=status]');
+  if (st) st.removeAttribute('role');
+  sk.classList.remove('sk-vorab'); sk.removeAttribute('aria-busy');
+  const geist = h('div', { class: 'inhalt still sk-geist', 'aria-hidden': 'true', style: 'left:' + vorher.x + 'px;top:' + vorher.y + 'px;width:' + vorher.b + 'px' }, sk);
+  ziel.classList.add('sk-ein');   // echtes Überblenden: der Plan geht von 0 auf 1, während das Skelett von 1 auf 0 geht (kein doppelter Text in voller Stärke)
+  document.body.append(geist);
+  requestAnimationFrame(() => requestAnimationFrame(() => { ziel.classList.add('sk-ein-lauf'); ziel.classList.remove('sk-ein'); geist.classList.add('sk-aus'); }));
+  setTimeout(() => { geist.remove(); ziel.classList.remove('sk-ein', 'sk-ein-lauf'); }, SK_AUSBLENDEN + 160);   // auch ohne Bilder (Hintergrund-Tab): nie unsichtbar stehen bleiben
+}
+// Erstes Einloggen auf diesem Handy: schon beim Laden die Farbwelt nach dem Login (farbeNachLogin: Obsidian), so springt die Farbe nicht, wenn der Plan kommt.
+// Steht schon ein Konto auf dem Handy (z. B. neuer Code fürs selbe Konto), bleibt die eigene Farbwelt: anmelden() stellt dann auch nicht um.
+// Nur zeigen, nicht merken; geht es nicht weiter, kommt die vorige Farbwelt zurück (farbeZurueck).
+function farbeVorab(ziffern) {   // ziffern: für später (Code bekannt), heute zählt nur, ob schon ein Konto da ist
+  const r = document.documentElement;
+  if (r.dataset.look === 'obsidian' || Object.values(konten()).some((k) => k && k.id)) return;
+  r.dataset.lookVorher = r.dataset.look || ''; r.dataset.look = 'obsidian';
+  const m = $('meta[name=theme-color]'); if (m) m.content = LOOK_LEISTE.obsidian;
+  try { window.dispatchEvent(new CustomEvent('dk-look', { detail: 'obsidian' })); } catch (e) {}   // Vorschaubilder neu in dieser Farbwelt
+}
+function farbeZurueck() {
+  const r = document.documentElement, vorher = r.dataset.lookVorher;
+  if (vorher == null) return;
+  delete r.dataset.lookVorher;
+  let gemerkt = null; try { gemerkt = localStorage.getItem('dk_look'); } catch (e) {}
+  if (!vorher || gemerkt === r.dataset.look) return;   // farbeNachLogin hat sie gemerkt: neues Konto, die Farbwelt bleibt
+  r.dataset.look = vorher;
+  const m = $('meta[name=theme-color]'); if (m && LOOK_LEISTE[vorher]) m.content = LOOK_LEISTE[vorher];
+  try { window.dispatchEvent(new CustomEvent('dk-look', { detail: vorher })); } catch (e) {}
+}
+// Ende des Ladens: Mindestzeit abwarten, Farbwelt klären. Läuft, solange S.laedt noch steht (das Neuzeichnen durch „dk-look“ lässt das Skelett dann stehen).
+async function ladebildEnde() {
+  const rest = SK_MINDEST - (performance.now() - SK_SEIT);
+  if (rest > 0) await new Promise((ok) => setTimeout(ok, rest));
+  farbeZurueck();
+}
+// „Einloggen“ auf der Startseite: „Prüfe …“ kommt wie bisher im ersten Bild nach dem Tipp, das Skelett ein Bild später (unter Infos, „Einlösen“, ist der Plan schon da: dort bleibt es beim Knopf).
+// Das Holen läuft schon, während gezeichnet wird. Im Hintergrund-Tab kommen keine Bilder: dort sofort weiter, zur Sicherheit sonst nach 1 s.
+const bildZuerst = () => new Promise((ok) => { setTimeout(ok, document.hidden ? 0 : 1000); requestAnimationFrame(() => setTimeout(ok, 0)); });
+function ladebildAn(code) {
+  S.laedt = true; farbeVorab(K.appCodeNormal(code)); zeichne(); window.scrollTo(0, 0);
+  return true;
+}
 // Skelett beim Laden (13.12.2026, Devin: „Skelett-Ladescreen“): dieselben ruhigen Formen wie in index.html (große Karte, zwei Zeilen, drei Karten), Farben aus der Farbwelt.
 // Der Satz steht nur für Screenreader da. Der Schimmer läuft kurz und nur, solange das Skelett zu sehen ist (CSS in index.html)
 function skelett(satz) {
@@ -809,7 +888,14 @@ function codeLeiste(art) {   // art 'zugang': schon eingeloggt (Infos), dann hei
     if (!K.appCodeGueltig(feld.value)) { status.textContent = codeFalsch(feld.value); return; }
     laeuft = true; knopf.disabled = true; knopf.textContent = 'Prüfe …'; status.textContent = 'Einen Moment, das dauert ein paar Sekunden.';
     try { const s = await pruefsummeVon('dk-abgemeldet|', K.appCodeNormal(feld.value)); speicher.schreib('dk_abgemeldet', (speicher.lies('dk_abgemeldet', []) || []).filter((x) => x !== s)); } catch (e) { /* egal */ }   // selbst eingeloggt: der Code gilt wieder
-    const aus = await codeHolen(feld.value);
+    if (!art) S.laedt = true;   // ab jetzt zeichnet jede Neuzeichnung das Ladebild
+    const holt = codeHolen(feld.value).catch(() => 'netz');   // nie im Skelett hängen bleiben
+    if (!art) await bildZuerst();
+    const skelett = !art && ladebildAn(feld.value);   // Ladebild (14.12.2026): Einloggen zeigt die Form des Plans
+    const aus = await holt;
+    if (skelett) { await ladebildEnde(); S.laedt = false; }
+    // Ging es nicht: dieselbe Startseite wie vorher, Code-Leiste offen mit dem Code und dem Grund (wie beim kurzen Link), Feld markiert. Code und Grund gelten nur für dieses Zeichnen.
+    if (skelett && aus !== 'ok') { S.codeOffen = true; S.codeLink = K.appCodeNormal(feld.value); S.codeFehler = aus; zeichne(); S.codeLink = null; S.codeFehler = null; window.scrollTo(0, 0); const f = document.getElementById('code-start'); if (f) f.select(); return; }
     if (aus === 'ok') { S.codeLink = null; S.codeFehler = null; zeichne(); window.scrollTo(0, 0); fotosVorladen(); toast(art === 'zugang' ? 'Fertig, dein Plan ist auf dem neuesten Stand.' : 'Fertig, du bist eingeloggt.'); return; }
     laeuft = false; knopf.disabled = false; knopf.textContent = knopfText;
     status.textContent = CODE_TEXTE[aus] || CODE_TEXTE.netz;

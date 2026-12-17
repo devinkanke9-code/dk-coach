@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-partner>
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-0kHb4XYvAkXy/tUUqBb4hDXwXzi+fM/vh4l9e+M5zUE=' 'sha256-dWhIS/WUKoI1rbSAh8dHJt6b9K44KxAvU27k5z7Ir2c=' 'sha256-47SYuv52ST9yQ76ncm8OHvWn4zem0EXrZt9l4WuC2XY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' wss://dk-partner.devinkanke9.workers.dev https://search.openfoodfacts.org https://world.openfoodfacts.org https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-0kHb4XYvAkXy/tUUqBb4hDXwXzi+fM/vh4l9e+M5zUE=' 'sha256-dWhIS/WUKoI1rbSAh8dHJt6b9K44KxAvU27k5z7Ir2c=' 'sha256-K3HPndpUmqXob2L/HytIlRCr9KJPGIOy/Ts+MdopYCI=' 'sha256-47SYuv52ST9yQ76ncm8OHvWn4zem0EXrZt9l4WuC2XY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' wss://dk-partner.devinkanke9.workers.dev https://search.openfoodfacts.org https://world.openfoodfacts.org https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Coach Devin Kanke – dein persönlicher Trainingsplan</title>
 <meta name="description" content="Coach Devin Kanke: Persönlicher Trainingsplan für Muskelaufbau, Kraft und Fitness, von deinem Coach Devin Kanke. Mit 3D-Übungen, Fortschritts-Statistik und Plan auf dem Handy, auch ohne Internet.">
@@ -18,6 +18,8 @@
 <!-- manifest setzt app.js (nicht auf dem iPhone: dort soll „Zum Home-Bildschirm“ den Link mit dem Plan behalten) -->
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
+<!-- Ladebild: Öffnen mit Code (#c=) zeigt sofort drei leere Flächen (.sk-vorab), nach dem ersten Bild den Rest (Vorlage sk-form). Erklärung in app.js bei planSkelett -->
+<script>try{var c=/[#&]c=([0-9-]{8,14})(?![0-9])/.exec(location.hash),z=c?c[1].replace(/\D/g,''):'';if(z.length===12||z.length===8){var ab=JSON.parse(localStorage.getItem('dk_abgemeldet')||'[]'),ko=JSON.parse(localStorage.getItem('dk_konten')||'{}')||{},da=null,n=0;for(var k in ko){var x=ko[k];if(x&&x.id)n++;if(x&&x.code&&String(x.code).replace(/\D/g,'')===z)da=x}if(!(ab&&ab.length)&&!(da&&!da.aus)){var r=document.documentElement;r.dataset.laden='plan';if(!n&&r.dataset.look!=='obsidian'){r.dataset.lookVorher=r.dataset.look||'';r.dataset.look='obsidian';var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#0C0E10'}var rest=function(){var v=document.querySelector('#ansicht>.sk-vorab'),t=document.getElementById('sk-form');if(v&&t&&t.nextElementSibling){if(!v.children[1]){var f=t.content.firstElementChild.cloneNode(true);v.textContent='';while(f.firstElementChild)v.append(f.firstElementChild)}}else if(document.readyState==='loading')requestAnimationFrame(rest)},po=window.PerformanceObserver;setTimeout(rest,1500);if(po&&(po.supportedEntryTypes||[]).indexOf('paint')>=0)new po(function(){if(performance.getEntriesByName('first-contentful-paint').length)rest()}).observe({type:'paint',buffered:true});else requestAnimationFrame(function(){requestAnimationFrame(rest)})}}}catch(e){}</script>
 <!-- QA 25.11.2026 (Rolle 16): Grundfarbe der Farbwelt sofort (vorher bei langsamem Netz sekundenlang weiß) -->
 <style>:where(html){background:#0C0E10}:where(html[data-look="champagner"]){background:#091711}:where(html[data-look="klar"]){background:#0C1420}:where(html[data-look="gold"]){background:#141311}:where(html[data-look="wild"]){background:#180F1C}</style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
@@ -391,6 +393,33 @@ body:has(.tm) .blatt { z-index: 41; }
 .erst-hinweis-karte b { color: var(--akzent-hell, var(--text)); font-weight: 600; }
 .erst-hinweis-zu { flex: none; width: 44px; height: 44px; margin: -8px -2px -8px 0; border: 0; border-radius: 12px; background: none; color: var(--text2, var(--text)); font-size: 26px; line-height: 1; cursor: pointer; }
 @media (min-width: 900px) { .erst-hinweis-karte { left: auto; right: max(48px, calc((100vw - 1280px) / 2 + 24px)); width: 440px; top: 12px; } }
+/* Ladebild „Heute“, nur das erste Bild: Gruß, Karte, START. Rechenwege wie in start-knopf.css (pruefe-ladebild.js vergleicht sie), der Rest steht in der Vorlage sk-form. Erklärung in app.js bei planSkelett */
+#ansicht > .sk-vorab, html[data-laden="plan"] #ansicht > .skelett { display: none; }
+html[data-laden="plan"] #ansicht > .sk-vorab { display: block; }
+.sk-plan { --skh-ton: color-mix(in srgb, var(--text, #888) 11%, transparent); --skh-mass: clamp(136px, min(39vw, calc(var(--svh-fest, 100svh) * .25)), 160px); --skh-zeile: 78px; --skh-warn: 90px; --skh-luecke: var(--dw-ab-3); --skh-innen: 48px; --skh-h1: calc(clamp(32px, 8.5vw, 40px) * 1.1);
+  position: relative; pointer-events: none; -webkit-user-select: none; user-select: none; }
+html[data-partner] .sk-plan { --skh-zeile: 174px; }
+.inhalt > .sk-plan { animation: none; }
+.skh-buehne { position: relative; display: flex; flex-direction: column; gap: var(--skh-luecke);
+  min-height: calc(var(--svh-fest, 100svh) - 53px - 20px - 18px - var(--skh-zeile) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+.sk-plan i { display: block; border-radius: 999px; background: var(--skh-ton); }
+.sk-plan .skh-gruss { flex: none; width: 250px; height: 20px; margin: calc(23.4px + (var(--skh-h1) - 20px) / 2) 0 calc((var(--skh-h1) - 20px) / 2); }
+.skh-karte { box-sizing: border-box; contain: content; padding: 16px 18px 18px; border: 1px solid var(--hauch); border-radius: var(--dw-rund-karte); background: var(--karte, transparent); }
+.skh-heute { flex: none; height: calc(var(--skh-innen) + (var(--dw-klein) + var(--dw-wichtig)) * 1.47 + var(--dw-karte) * 1.15); }
+.skh-platz { position: relative; box-sizing: border-box; flex: none; height: calc(var(--skh-warn) + var(--skh-luecke) + var(--skh-mass) * 1.4); margin-top: auto; }
+.skh-platz::after { content: ""; position: absolute; left: 50%; bottom: calc(var(--skh-mass) * .2); width: var(--skh-mass); height: var(--skh-mass); margin-left: calc(var(--skh-mass) / -2); border-radius: 50%; background: var(--skh-ton); }
+@media (max-width: 488px) { .sk-plan { --skh-warn: 111px; } }
+@media (max-width: 356px) { .sk-plan { --skh-warn: 132px; } }
+@media (max-width: 353px) { .skh-heute { height: calc(var(--skh-innen) + 6px + (var(--dw-klein) + var(--dw-wichtig) * 2) * 1.47 + var(--dw-karte) * 1.15); } }
+@media (max-height: 779px) and (max-width: 899px) { html[data-partner] .sk-plan { --skh-zeile: 82px; } }
+@media (max-height: 700px) and (max-width: 899px) { .sk-plan { --skh-luecke: 10px; --skh-innen: 40px; } .skh-heute { padding: 12px 18px 14px; } }
+@media (max-height: 680px) and (max-width: 899px) { .sk-plan .skh-gruss { margin-top: calc((var(--skh-h1) - 20px) / 2); } }
+@media (min-width: 900px) { .skh-buehne { min-height: 0; } .skh-platz { margin-top: 12px; } }
+@media (prefers-reduced-transparency: reduce) { .sk-plan { --skh-ton: color-mix(in srgb, var(--text, #888) 24%, var(--seite, #111)); } .skh-karte { background: var(--flaeche, #111); } }
+.sk-geist { position: absolute; z-index: 4; margin: 0; pointer-events: none; transition: opacity .24s ease; }
+.sk-geist.sk-aus { opacity: 0; }
+#ansicht.sk-ein { opacity: 0; }
+#ansicht.sk-ein-lauf { transition: opacity .24s ease; }
 </style>
 </head>
 <body>
@@ -399,9 +428,39 @@ body:has(.tm) .blatt { z-index: 41; }
     <div class="marke">Devin Kanke Coach</div>
     <div class="rechts" id="wer"></div>
   </div></header>
-  <main><div class="inhalt" id="ansicht"><div class="skelett" aria-busy="true"><p class="sk-sr" role="status">Lädt …</p><div class="sk-form sk-gross" aria-hidden="true"></div><div class="sk-form sk-zeile" aria-hidden="true"></div><div class="sk-form sk-zeile sk-kurz" aria-hidden="true"></div><div class="sk-liste" aria-hidden="true"><div class="sk-form sk-karte"></div><div class="sk-form sk-karte"></div><div class="sk-form sk-karte"></div></div></div></div></main>
+  <main><div class="inhalt" id="ansicht"><div class="skelett" aria-busy="true"><p class="sk-sr" role="status">Lädt …</p><div class="sk-form sk-gross" aria-hidden="true"></div><div class="sk-form sk-zeile" aria-hidden="true"></div><div class="sk-form sk-zeile sk-kurz" aria-hidden="true"></div><div class="sk-liste" aria-hidden="true"><div class="sk-form sk-karte"></div><div class="sk-form sk-karte"></div><div class="sk-form sk-karte"></div></div></div><div class="sk-plan sk-vorab" aria-busy="true"><div class="skh-buehne"><i class="skh-gruss"></i><div class="skh-karte skh-heute"></div><div class="skh-platz"></div></div></div></div></main>
 </div>
 <noscript><p style="padding:16px">Devin Kanke Coach braucht JavaScript.</p></noscript>
+<template id="sk-form"><div class="sk-plan" aria-busy="true"><div class="skh-buehne"><i class="skh-datum"></i><i class="skh-gruss"></i><div class="skh-karte skh-heute"><p class="skh-satz" role="status">Dein Plan wird geladen …</p><i class="skh-titel"></i><i class="skh-fakt"></i></div><div class="skh-platz"><i class="skh-schild"></i><i class="skh-w"></i><i class="skh-w"></i><i class="skh-w"></i><i class="skh-nicht"></i><i class="skh-ring"></i><i class="skh-wort"></i><i class="skh-unter"></i></div></div><div class="skh-karte skh-zu"><i></i><i></i><i></i><i></i></div><div class="skh-karte skh-kopf"><i></i><i></i></div><div class="skh-karte skh-warm"><i></i></div><div class="skh-karte skh-stand"><i></i><i></i></div><div class="skh-karte skh-ueb"><i></i><i></i></div><div class="skh-karte skh-ueb"><i></i><i></i></div><div class="skh-karte skh-ueb"><i></i><i></i></div><div class="skp-licht" aria-hidden="true"><i></i></div><style>
+.sk-plan .skh-karte { box-shadow: var(--schatten); }
+.sk-plan .skh-datum { position: absolute; top: 5px; left: 0; width: 150px; height: 11px; }
+.skh-satz { margin: 0; font-size: var(--dw-klein); font-weight: 600; line-height: 1.47; color: var(--text2, var(--text)); }
+.sk-plan .skh-titel { width: 46%; height: 18px; margin-top: calc(4px + (var(--dw-karte) * 1.15 - 18px) / 2); } .sk-plan .skh-fakt { width: 84%; height: 12px; margin-top: calc(8px + (var(--dw-karte) * 1.15 - 18px) / 2 + (var(--dw-wichtig) * 1.47 - 12px) / 2); }
+.sk-plan .skh-schild { position: absolute; left: 0; top: 2px; width: 24px; height: 24px; }
+.sk-plan .skh-w { position: relative; top: 5px; width: calc((100% - 34px) * .82); height: 10px; margin: 0 0 11px 34px; } .sk-plan .skh-w + .skh-w { width: calc((100% - 34px) * .95); } .sk-plan .skh-w + .skh-w + .skh-w { width: calc((100% - 34px) * .7); }
+.sk-plan .skh-nicht { position: absolute; left: 34px; top: calc(var(--skh-warn) - 29px); width: 145px; height: 10px; }
+.sk-plan .skh-ring { position: absolute; left: 50%; bottom: calc(var(--skh-mass) * .07); box-sizing: border-box; width: calc(var(--skh-mass) * 1.26); height: calc(var(--skh-mass) * 1.26); margin-left: calc(var(--skh-mass) * -.63); border: calc(var(--skh-mass) * .065) solid var(--skh-ton); border-radius: 50%; background: none; opacity: .7; }
+.sk-plan .skh-wort, .sk-plan .skh-unter { position: absolute; z-index: 1; left: 50%; bottom: calc(var(--skh-mass) * .66); width: calc(var(--skh-mass) * .6); height: calc(var(--skh-mass) * .14); margin-left: calc(var(--skh-mass) * -.3); } .sk-plan .skh-unter { bottom: calc(var(--skh-mass) * .52); height: 10px; }
+.skh-zu { display: none; position: relative; height: calc(93px + min(var(--dw-karte), 5.7vw) * 1.15 + var(--dw-klein) * 1.35 * 2); margin-top: 18px; } html[data-partner] .skh-zu { display: block; }
+.skh-zu > i { position: absolute; left: 16px; top: 25px; width: 48px; height: 48px; } .skh-zu > i + i { left: 63px; top: 33px; width: 34px; height: 34px; } .skh-zu > i + i + i { left: 114px; top: 20px; width: 54%; height: 16px; box-shadow: -3px 26px 0 -3px var(--skh-ton); } .skh-zu > i + i + i + i { left: 16px; top: auto; bottom: 11px; width: calc(100% - 98px); height: 50px; border-radius: 18px; box-shadow: none; }
+.skh-kopf, .skh-warm, .skh-stand, .skh-ueb { margin-top: 14px; } .skh-kopf { margin-top: 18px; height: calc(36.5px + var(--dw-klein) * 1.47 + var(--dw-karte) * 1.15); }
+.skh-kopf > i { width: 52%; height: 11px; margin-top: 5px; } .skh-kopf > i + i { width: 60%; height: 18px; margin-top: 11px; }
+.skh-warm { height: 54px; } .skh-warm > i { width: 40%; height: 12px; margin-top: 4px; } .skh-stand { height: 65px; } .skh-stand > i { height: 8px; } .skh-stand > i + i { width: 46%; height: 10px; margin-top: 12px; }
+.skh-ueb { position: relative; height: 102px; } .skh-ueb::before, .skh-ueb::after { content: ""; position: absolute; top: 33px; left: 12px; width: 34px; height: 34px; border-radius: 12px; background: var(--skh-ton); } .skh-ueb::after { top: 23px; left: auto; right: 14px; width: 54px; height: 54px; border-radius: 16px; }
+.skh-ueb > i { width: 48%; height: 13px; margin: 12px 0 0 40px; } .skh-ueb > i + i { width: 24%; height: 10px; margin-top: 20px; }
+@media (max-width: 356px) { .sk-plan .skh-w + .skh-w + .skh-w { box-shadow: 0 21px 0 var(--skh-ton); } } @media (min-width: 489px) { .sk-plan .skh-w + .skh-w + .skh-w { display: none; } }
+@media (max-width: 369px) { .skh-zu { height: calc(93px + 5.7vw * 1.15 * 2 + var(--dw-klein) * 1.35 * 2); } } @media (max-width: 351px) { .skh-zu { height: calc(93px + 5.7vw * 1.15 * 2 + var(--dw-klein) * 1.35 * 3); } } @media (min-width: 516px) { .skh-zu { height: calc(93px + var(--dw-karte) * 1.15 + var(--dw-klein) * 1.35); } .skh-zu > i { top: 18px; } .skh-zu > i + i { top: 25px; } } @media (min-width: 900px) { .skh-zu > i + i + i + i { width: calc(100% - 32px); } }
+@media (max-height: 680px) and (max-width: 899px) { .sk-plan .skh-datum { display: none; } }
+@media (max-height: 779px) and (max-width: 899px) { .skh-zu { width: calc(100% - 70px); height: 62px; border-radius: 20px; } .skh-zu > i { left: 14px; top: 13px; width: 34px; height: 34px; } .skh-zu > i + i { left: 47px; top: 18px; width: 24px; height: 24px; } .skh-zu > i + i + i { left: 87px; top: 13px; width: 48%; height: 12px; box-shadow: none; } .skh-zu > i + i + i + i { left: 87px; top: 36px; bottom: auto; width: 36%; height: 10px; } }
+@media (max-height: 779px) and (max-width: 358px) { .skh-zu { height: 72px; } } @media (max-height: 779px) and (max-width: 341px) { .skh-zu { height: 86px; } }
+.skp-licht { position: absolute; inset: -20px -16px 0; z-index: 2; overflow: hidden; }
+.sk-plan .skp-licht > i { position: absolute; top: 0; bottom: 0; left: 0; width: 45%; border-radius: 0; visibility: hidden; transform: translateX(-100%);
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.06), rgba(255,255,255,0));
+  animation: sk-licht-an .01s linear .35s forwards, sk-licht 1.6s ease-in-out .35s 4 forwards; }
+@keyframes sk-licht-an { to { visibility: visible; } }
+@keyframes sk-licht { from { transform: translateX(-100%); } to { transform: translateX(225%); } }
+@media (prefers-reduced-motion: reduce) { .skp-licht { display: none; } }
+</style></div></template>
 <script src="kompakt.js" defer></script>
 <script src="gefuehl.js" defer></script>
 <script src="knoepfe.js" defer></script>

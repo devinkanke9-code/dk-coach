@@ -156,7 +156,11 @@
     var i = 0; while (i < WELTEN.length && WELTEN[i][0] !== jetzt()) i++; return WELTEN[(i + 1) % WELTEN.length][0];
   }
   // Beim Laden und beim Wechsel zwischen Startseite und App: die gemerkte Welt zeigen
+  // Ladebild (14.12.2026): Beim ersten Einloggen zeigt die Seite schon beim Laden die Farbwelt nach dem Login (frühes Skript in index.html, farbeVorab in app.js).
+  // Solange data-look-vorher steht, ist das nur gezeigt: nicht auf die gemerkte Welt zurückstellen. app.js (farbeZurueck) räumt danach auf.
+  function vorschau() { return root.dataset.lookVorher != null; }
   function angleichen() {
+    if (vorschau()) return;
     var gemerkt = lies(); if (!gilt(gemerkt)) gemerkt = OBSIDIAN ? 'obsidian' : 'champagner';
     var soll = gemerkt;
     if (soll !== root.dataset.look) zeigen(soll);
@@ -172,7 +176,7 @@
     b.addEventListener('click', function (e) { e.stopPropagation(); setzen(naechste()); });
     rahmen.appendChild(b); kopf.appendChild(rahmen);
   }
-  if (lies()) root.dataset.look = lies();
+  if (lies() && !vorschau()) root.dataset.look = lies();
   if (NEU) {   // Stufe 4: beim Laden und immer, wenn die Seite zwischen Startseite und App wechselt (app.js setzt body.start), die Farbwelt angleichen
     var bereit = function () {
       angleichen();
