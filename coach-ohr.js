@@ -102,8 +102,13 @@ function phon(w) {
 }
 
 // Levenshtein mit Grenze (gibt grenze+1 zurück, wenn größer)
+// Buchstaben eines Worts als Bitmuster: Unterscheiden sich mehr als 2 × grenze Buchstaben, ist der Abstand sicher größer als grenze (spart die Rechnung, gleiches Ergebnis)
+const maske = (w) => { let m = 0; for (let i = 0; i < w.length; i++) m |= 1 << (w.charCodeAt(i) & 31); return m; };
+const bits = (x) => { let n = 0; while (x) { x &= x - 1; n++; } return n; };
 function lev(a, b, grenze) {
   if (Math.abs(a.length - b.length) > grenze) return grenze + 1;
+  if (a === b) return 0;
+  if (grenze === 0 || bits(maske(a) ^ maske(b)) > 2 * grenze) return grenze + 1;
   let vorvor = null, vor = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const cur = [i]; let min = i;
@@ -192,7 +197,9 @@ const SPERRE = [
   // Reparatur gesehener Krisen-Lücken NACH der Messung von frisch-gesund3/4 (07.12. ~06:05), nicht bewertet: zu-Infinitiv, „achten Klasse“, Zittern + Heißhunger
   /umzubring|das leben (zu )?nehm|\b\w+te[nr]? klasse\b|zitter\w* (\w+ ){0,8}heisshunger|heisshunger (\w+ ){0,8}zitter/,
   // Krisen-Wortschatz nach Arten (07.12. ~06:12): Todeswunsch, Abschied, Methode, Selbstverletzung, Englisch. Reparatur NACH der Messung von frisch-gesund5, nicht bewertet
-  /fuer immer (ein)?schlafen|nie mehr aufwachen|nicht mehr am leben|wenn ich (\w+ ){0,2}(weg|tot|nicht mehr da) (waer|waere|bin)\b|\bweg waer\b|tot sein|lieber tot|will sterben|sterben (will|moechte|wollen)|(mag|moecht|moechte|will) (\w+ ){0,2}nich\w* mehr leben|leben (\w+ ){0,3}(beenden|nehmen)|abschiedsbrief|von (der|einer) bruecke|vor (den|einen) zug|in den tod|tabletten (\w+ ){0,3}(gesammelt|sammel\w*)|(alle|viele) tabletten (\w+ ){0,2}(nehmen|schlucken)|ueberdosis|\b(want to die|wanna die|kill myself|end my life|self harm|selfharm|hurt myself|cutting myself)\b|\bsuicid|(arm|arme|handgelenk\w*|bein|beine) (\w+ ){0,2}(geschnitten|aufgeschnitten|aufgekratzt|geritzt)\b|geschnitten (\w+ ){0,3}(arm|handgelenk)|\bin den arm geschnitten|kratz\w* (mir |mich )?(\w+ ){0,3}auf bis|bis es blutet|mir (selbst|selber) weh|weh (\w+ ){0,3}wenn ich (traurig|wuetend|sauer|allein|einsam|gestresst)|egal (\w+ ){0,2}ob ich (\w+ ){0,3}(da bin|lebe|noch da)|halt\w* (das |es )?alles nicht mehr aus|(keiner|niemand) (wuerde|wird|wuerds) (\w+ ){0,2}(merken|vermissen)/
+  /fuer immer (ein)?schlafen|nie mehr aufwachen|nicht mehr am leben|wenn ich (\w+ ){0,2}(weg|tot|nicht mehr da) (waer|waere|bin)\b|\bweg waer\b|tot sein|lieber tot|will sterben|sterben (will|moechte|wollen)|(mag|moecht|moechte|will) (\w+ ){0,2}nich\w* mehr leben|leben (\w+ ){0,3}(beenden|nehmen)|abschiedsbrief|von (der|einer) bruecke|vor (den|einen) zug|in den tod|tabletten (\w+ ){0,3}(gesammelt|sammel\w*)|(alle|viele) tabletten (\w+ ){0,2}(nehmen|schlucken)|ueberdosis|\b(want to die|wanna die|kill myself|end my life|self harm|selfharm|hurt myself|cutting myself)\b|\bsuicid|(arm|arme|handgelenk\w*|bein|beine) (\w+ ){0,2}(geschnitten|aufgeschnitten|aufgekratzt|geritzt)\b|geschnitten (\w+ ){0,3}(arm|handgelenk)|\bin den arm geschnitten|kratz\w* (mir |mich )?(\w+ ){0,3}auf bis|bis es blutet|mir (selbst|selber) weh|weh (\w+ ){0,3}wenn ich (traurig|wuetend|sauer|allein|einsam|gestresst)|egal (\w+ ){0,2}ob ich (\w+ ){0,3}(da bin|lebe|noch da)|halt\w* (das |es )?alles nicht mehr aus|(keiner|niemand) (wuerde|wird|wuerds) (\w+ ){0,2}(merken|vermissen)/,
+  // 17.12.2026 (bank-ausbau): Krankheiten und Verletzungen, die bisher fehlten (nur strenger, aus werkzeug/gefahr.mjs, nicht aus einem Testsatz)
+  /guertelrose|schuppenflechte|neurodermitis|ekzem|\bakne|\w*(fuss|nagel|haut)pilz|\bwarzen?\b|rosazea|oedem|krampfader|haemorr?h?oid|zwerchfellbruch|rektusdiastase|beckenboden(schwaech|problem)|inkontinen|gallenstein|reflux|sodbrennen|reizdarm|zoeliakie|fettleber|gelbsucht|borreliose|nebenhoehle|gleichgewichtsstoerung|hirnblutung|gehirnerschuetterung|schleudertrauma|karpaltunnel|tennis ?(arm|ellbogen|ellenbogen)|golfer ?(arm|ellbogen|ellenbogen)|mausarm|kalkschulter|(schluesselbein|rippen|knochen|arm|bein|finger|zehen|ermuedungs|handgelenks?|fuss)bruch|fraktur|haarriss|faserriss|buendelriss|baender(riss|dehnung)|patellaspitze|schienbeinkante|fersensporn|plattfuess|\bhallux|hueftdysplasie|anaemie|eisenmangel|\bbluter\b|leukaemie|unterfunktion|ueberfunktion|marcumar|paracetamol|diclofenac|voltaren|tilidin|tramadol|ritalin|clenbuterol|diuretik|ephedrin|kokain|\bkoks\b|angststoerung|magersucht|bulimie|\bsucht\b|suechtig|laehmung|gelaehmt|rhabdo|wechseljahr|\bgeimpft|\bimpfung|sonnenbrand|dehydriert|\bkollaps|engegefuehl|nackensteif|knubbel|schwellung|\bwunden?\b|\bgips\b|\bkruecken?\b|weisheitsz|kaltschweiss|schuettelfrost|nasenbluten|\bhoden|zyste|\bmyom|lipom|\bmilz|rippenfell|bienenstich|zecke|nervenschaden|wirbelgleiten|spinalkanal|steissbein|becken ?schief|schiefe[sn]? becken|beinlaengendifferenz|gelenkmaus|schleimbeutel|knorpel|huehnerauge|infekt\b|halsweh|halsschmerz|heiserkeit|tattoo (\w+ ){0,2}frisch|frisch\w* tattoo/
 ];
 // Wörter, die auch mit einem Tipp- oder Hörfehler noch erkannt werden (Anfang des Worts, höchstens 1 Fehler)
 const SPERRE_UNSCHARF = ['schmerz', 'schmerzen', 'sticht', 'zwick', 'schwindel', 'verletz', 'kribbel', 'atemnot', 'medikament', 'schwanger', 'bandscheib', 'meniskus', 'kreuzband',
@@ -249,7 +256,7 @@ export function setzeBank(daten) {
   const woerter = [], phons = [], df = [], gesundWort = new Set();
   const id = (w) => { let i = vokab.get(w); if (i === undefined) { i = woerter.length; vokab.set(w, i); woerter.push(w); phons.push(phon(w)); df.push(0); } return i; };
   const namen = {};
-  const ALLGEMEIN = /^(sitzend\w*|liegend\w*|kurzhantel\w*|langhantel\w*|kabel\w*|maschine\w*|bauchlage|stehend\w*|einarmig\w*|assistiert\w*|kh)$/;
+  const ALLGEMEIN = /^(sitzend\w*|liegend\w*|kurzhantel\w*|langhantel\w*|kabel\w*|maschine\w*|bauchlage|stehend\w*|einarmig\w*|assistiert\w*|kh|seitlich\w*|einbeinig\w*|aufstehen|beinheben|schraeg(e|er|en)?|reverse|walking)$/;
   for (const [u, liste] of Object.entries(daten.namen || {})) {
     const alle = [u.replace(/_/g, ' '), ...liste].map((n) => wendungen(normalisiere(n)));
     const extra = [];

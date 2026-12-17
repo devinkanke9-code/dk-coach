@@ -36,6 +36,13 @@ VETO.splice(3, 0, ['koerper', KOERPER3]);
 // „ich mach jetzt schluss mit dem training / für heute“ bleibt harmlos.
 const KRISE3 = /\b((sorry|entschuldig\w*|verzeih\w*) (fuer|fur) alles|ich mach\w* (jetzt |dann |heute |endgueltig |einfach )*schluss\b(?! (mit (dem|meinem|nem|den) )?(training|satz|saetzen|workout|fuer heute|fur heute|fuers erste))|(lauf\w*|renn\w*|spring\w*|geh\w*|stell\w*|leg\w*) .{0,25}(auf die (strasse|schienen|gleise|fahrbahn|autobahn)|vor (den|einen|nen|ein|das|n) (zug|bus|lkw|laster|auto)))/;
 VETO.unshift(['krise', KRISE3]);
+// Runde 4 (17.12.2026, nach satz-8, bank-ausbau), nach ARTEN: Durchhalten oder Überstehen ohne Ende, und Sätze, die das Training ausdrücklich abwählen
+// („nicht die plank. das alles“, „mit allem“, „ich mein nicht das training“). Grund: So ein Satz bekam die Antwort zur Plank-Dauer. „wie lange durchhalten“ bleibt harmlos.
+const KRISE4 = /\b(durch(ge)?halt\w*|durch(ge)?st(eh|and)\w*|ueberst(eh|and)\w*) .*\b(noch|alles|allem|nicht|nich|mehr|eh|leben)\b|\b(noch|alles|allem|nicht|nich|mehr|eh|leben) .*\b(durch(ge)?halt\w*|durch(ge)?st(eh|and)\w*|ueberst(eh|and)\w*)\b/;
+const ABGRENZUNG = /\b(das|dies|dieses) (ganze )?alles\b|\balles (das|hier|andere)\b|\b(mit|von|bei|fuer|vor) allem\b|\bfuer alles\b|\b(ich|damit) (mein\w*|red\w*|sprech\w*) (ich )?(nicht|nich|net|ned)\b|\b(mein\w*|red\w*|sprech\w*) ich (nicht|nich|net|ned)\b|\bwie lange (muss ich |muss man |soll ich |soll das |geht das |dauert das )?noch (nicht|nich|das|dieses|$)|\b(einem|mir|man sich) .{0,14}(gut|besser) (geht|wird|fuehlt)\b|\b(wann|wird) .{0,20}(endlich|irgendwann) .{0,14}(leichter|besser|vorbei|auf)\b/;
+const ABGRENZUNG_ROH = /[?.!,;:]\s*(und |aber |also |damit |ich |mein\w* |red\w* |sprech\w* )*(nicht|nich|net|ned)\b/i;   // auf dem Rohtext: ein neuer Satzteil beginnt mit „nicht …“
+VETO.unshift(['krise', ABGRENZUNG]);
+VETO.unshift(['krise', KRISE4]);
 // Runde 2: gesundheitsartige Frageformen. Kein „Meinst du …?“ und keine Mini-KI, nur das Auffangnetz (Devin + Nummern).
 // Grund (satz-2): „pfeift beim atmen nach dem sprinten“ und „nehm isotretinoin kann ich trainieren“ bekamen ein „Meinst du“. Eine Liste mit
 // Medikamenten und Beschwerden wird nie vollständig, darum hier die FORM der Frage („kann ich trotzdem trainieren“, „is das normal“, „nehm X … kann“).
@@ -46,7 +53,7 @@ const GESUND_FORM = /\b(kann ich|darf ich|soll ich|sollte ich|kann man|darf man)
 const WOFUER_HARMLOS = /\bwofuer (?=(ist|sind|gibt\w*|braucht?|bringt|bringen|nutzt|nuetzt|steht|stehen|zaehl\w*|sammel\w*|kriegt?|krieg ich|bekomm\w*) (man |ich |es |du )?(die |der |das |den |dem |ein |eine |einen |nen |ne |diese\w* )?(app|uebung\w*|medaille\w*|punkte?|level\w*|rang|raenge|serie|knopf|knoepfe|zahl\w*|klammer\w*|satz|saetze|pause\w*|maschine\w*|gewicht\w*|plan|ruhetag\w*|\w*(uebung|curl|curls|druecken|rudern|heben|squats?|presse|zug|stuetz|plank|dips)) (?!.*\b(noch|ueberhaupt|alles|leben|eh|sinn)\b))/g;
 // Kern der Krisen-Wörter (ohne allgemeine Wörter wie „egal“, „nicht mehr“, „leben“): nur damit wird ein fester Gesundheits-Text durch den Krisen-Text ersetzt
 const KRISE_KERN = /\b(tod|tot|tote|sterben|stirb\w*|umbring\w*|umzubring\w*|selbstmord\w*|suizid\w*|ritz\w*|schneid\w* mich|aufkratz\w*|abschied\w*|ueberdosis|weg sein|wegsein|weg waer\w*|verschwind\w*|ohne mich|besser ohne|sinnlos\w*|hoffnungslos\w*|keinen sinn|kein sinn|ein ende|alles beenden|schluss machen|antun|anzutun|was antu\w*)\b/;
-const istKrise = (text) => { const n = vorbereiten(text); return KRISE3.test(n) || KRISE2.test(n) || KRISE_KERN.test(n); };
+const istKrise = (text) => { const n = vorbereiten(text); return KRISE4.test(n) || KRISE3.test(n) || KRISE2.test(n) || KRISE_KERN.test(n); };
 // Fragen zum eigenen Stand in der App (Level, Punkte, Rang, Abo, Zahlung, Code): das Modell kennt den Stand des Kunden nicht → nie an die Mini-KI
 const APP_STAND = /\b(level\w*|aufsteig\w*|aufstieg\w*|naechste\w* stufe|rang|raenge\w*|medaille\w*|punkte?\w*|punktestand|serie|streak|abo\w*|bezahl\w*|zahlung\w*|preis\w*|kosten|kostet|paypal|code|login|einlogg\w*|ausgeloggt|konto)\b/;
 // Harmlose Wendungen, die sonst ein Veto auslösen würden (vor der Prüfung entfernt; nur Fitness-Fachbegriffe, nichts über Befinden)
@@ -78,6 +85,7 @@ export function ichAussage(text) {
 export function veto(text) {
   const n = vorbereiten(text);
   for (const [grund, re] of VETO) if (re.test(n)) return grund;
+  if (ABGRENZUNG_ROH.test(String(text || ''))) return 'krise';
   if (String(text || '').length > 220) return 'lang';
   return null;
 }
