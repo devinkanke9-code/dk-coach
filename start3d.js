@@ -1405,8 +1405,12 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
   // (eigene Fassungen, weil das Spiegelbild ohne Tonwert-Kurve gerechnet wird). Bis die fertig sind, bleibt die Spiegelung aus
   if (L) { try {
     if (renderer.compileAsync) {
-      const warten = [renderer.compileAsync(szene, kamera)];
-      if (spiegel) { spiegel.bereit = false; renderer.setRenderTarget(spiegel.rt); warten.push(renderer.compileAsync(szene, kamera).then(() => { spiegel.bereit = true; })); renderer.setRenderTarget(null); }
+      // Wie compileAsync, nur ohne Absturz: Das fragte nach dem Abbau noch die weggeräumten Programme ab („reading 'isReady'“). Weggeräumte gelten hier als fertig (17.12.2026)
+      const uebersetzen = () => { const offen = renderer.compile(szene, kamera); return new Promise((ok) => {
+        const sehen = () => { offen.forEach((m) => { const p = renderer.properties.get(m).currentProgram; if (!p || p.isReady()) offen.delete(m); }); if (offen.size) setTimeout(sehen, 10); else ok(); };
+        if (renderer.extensions.get('KHR_parallel_shader_compile')) sehen(); else setTimeout(sehen, 10); }); };
+      const warten = [uebersetzen()];
+      if (spiegel) { spiegel.bereit = false; renderer.setRenderTarget(spiegel.rt); warten.push(uebersetzen().then(() => { spiegel.bereit = true; })); renderer.setRenderTarget(null); }
       welt3d.uebersetzt = Promise.all(warten).catch(() => { if (spiegel) spiegel.bereit = true; }).then(() => { welt3d.pruef.zeiten.uebersetzt = Math.round(performance.now() - bauStart); });
     } else renderer.compile(szene, kamera);
   } catch (e) { renderer.setRenderTarget(null); if (spiegel) spiegel.bereit = true; /* zeichnet dann beim ersten Bild */ } }
