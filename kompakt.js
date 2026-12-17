@@ -70,7 +70,32 @@
     if (Array.isArray(p.wenn_es_hakt) && p.wenn_es_hakt.length) aus.wh = p.wenn_es_hakt.slice(0, 3).map(function (x) { return String(x || ''); }).filter(Boolean);   // „Wenn es hakt“ (A-Lizenz B46)
     if (Array.isArray(p.ziel_zeilen) && p.ziel_zeilen.length) aus.zl = p.ziel_zeilen.slice(0, 2).map(function (x) { return String(x || ''); }).filter(Boolean);   // „Dein Ziel“ mit Verhaltens- und Übungsziel (A-Lizenz B45/B47b)
     if (p.tages_check && typeof p.tages_check === 'object') aus.tc = { b: p.tages_check.blutdruck ? 1 : 0, z: p.tages_check.zucker ? 1 : 0 };   // Tages-Check (A-Lizenz 01.12.2026): Blutdruck/Zucker fragen?
+    var pg = steigerungKompakt(kunde, p); if (pg) aus.pg = pg;   // Steigerungs-Vorschlag (11.12.2026): Modell, Ziel, Level, Alter für die App
     return aus;
+  }
+  // Steigerungs-Vorschlag (11.12.2026): m = Modell-id, z = Ziel (Athletik eigens), l = Level, a = 'j' unter 18 / 'v' volljährig (fehlt: unbekannt, die App rechnet dann wie unter 18).
+  // Alter aus dem Kunden (aktuell) und dem Plan; sagt eins „unter 18“, gilt unter 18. Volljährig nur, wenn ein Alter ab 18 bekannt ist.
+  function steigerungKompakt(kunde, p) {
+    var pr = p.progression || {}, pg = {};
+    var alter = [kunde && kunde.alter, p.kunde && p.kunde.alter].filter(function (a) { return a != null && a !== '' && isFinite(+a); }).map(Number);
+    var al = alter.length ? Math.min.apply(null, alter) : pr.jung === false ? 18 : null;
+    if (typeof pr.id === 'string' && /^[a-z_]{2,40}$/.test(pr.id)) pg.m = pr.id;
+    var z = typeof pr.ziel === 'string' && pr.ziel ? pr.ziel : p.kunde && p.kunde.ziel;
+    if (typeof z === 'string' && /^[a-z_]{2,40}$/.test(z)) pg.z = z;
+    var l = Number.isInteger(pr.level) ? pr.level : p.kunde ? +p.kunde.level : NaN;
+    if (Number.isInteger(l) && l >= 1 && l <= 5) pg.l = l;
+    if ((al != null && al < 18) || pr.jung === true) pg.a = 'j';
+    else if (al != null && al >= 18) pg.a = 'v';
+    return pg.m || pg.z || pg.l || pg.a ? pg : null;
+  }
+  function steigerungSauber(pg) {   // beim Einlesen in der App: nur bekannte Felder mit passenden Werten
+    if (!pg || typeof pg !== 'object') return null;
+    var aus = {};
+    if (typeof pg.m === 'string' && /^[a-z_]{2,40}$/.test(pg.m)) aus.m = pg.m;
+    if (typeof pg.z === 'string' && /^[a-z_]{2,40}$/.test(pg.z)) aus.z = pg.z;
+    if (Number.isInteger(pg.l) && pg.l >= 1 && pg.l <= 5) aus.l = pg.l;
+    if (pg.a === 'j' || pg.a === 'v') aus.a = pg.a;
+    return aus.m || aus.z || aus.l || aus.a ? aus : null;
   }
   function base64url(bytes) {
     var s = ''; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
@@ -211,6 +236,44 @@
     }).catch(function () { return 'falsch'; });
   }
 
+  /* ---------- Siegel am Training (11.12.2026, Restfunde) ----------
+   * Die App schickt ein Training (DK-Lauf) über den Kunden-Eingang. Die Kunden-Nummer darin (p) kann jeder abtippen, der sie kennt. Darum trägt das Training
+   * ein Siegel: HMAC-SHA-256 über kanon(Training ohne siegel), Schlüssel aus dem Zugangs-Code (PBKDF2 wie beim Link, Salz mit der Kunden-Nummer).
+   * Den Code kennen nur die App des Kunden und Devins Trainer-Seite. Ein Siegel macht den Code nicht leichter zu erraten als der Link selbst.
+   * Das Login-Siegel oben geht nur Trainer → App (die App hat nur den öffentlichen Schlüssel), für App → Trainer taugt es nicht.
+   * Feld im Training: siegel (43 Zeichen base64url). Ohne Siegel (alte App, WhatsApp, Mail-App) ordnet Devin das Training selbst zu. */
+  var LAUF_SCHLUESSEL = Object.create(null);
+  function laufSchluessel(code, p) {   // je Code und Kunden-Nummer nur einmal rechnen (PBKDF2 dauert)
+    var id = appCodeNormal(code) + '|' + p;
+    if (!LAUF_SCHLUESSEL[id]) {
+      LAUF_SCHLUESSEL[id] = crypto.subtle.importKey('raw', new TextEncoder().encode(appCodeNormal(code)), 'PBKDF2', false, ['deriveKey']).then(function (basis) {
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: new TextEncoder().encode('dk-lauf-siegel|1|' + p), iterations: APP_RUNDEN, hash: 'SHA-256' }, basis,
+          { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign', 'verify']);
+      });
+      LAUF_SCHLUESSEL[id].catch(function () { delete LAUF_SCHLUESSEL[id]; });
+    }
+    return LAUF_SCHLUESSEL[id];
+  }
+  function laufSiegelForm(r, code) { return !!r && typeof r === 'object' && !Array.isArray(r) && typeof r.p === 'string' && /^k[A-Za-z0-9]{1,16}$/.test(r.p) && appCodeGueltig(code); }
+  function laufSiegelText(r) {   // ohne Prototyp wie bei ohneSiegel: ein Feld „__proto__“ bleibt ein Feld und ist mit gesiegelt
+    var o = Object.create(null); Object.keys(r).forEach(function (k) { if (k !== 'siegel') o[k] = r[k]; });
+    return new TextEncoder().encode('dk-lauf|1|' + kanon(o));
+  }
+  // App: Siegel für ein Training, genau so, wie es als JSON verschickt wird (vorher einmal JSON.parse(JSON.stringify(r))). Promise → 43 Zeichen
+  function laufSiegeln(r, code) {
+    return Promise.resolve().then(function () {
+      if (!laufSiegelForm(r, code)) throw new Error('kein Training mit Kunden-Nummer oder kein Code');
+      return laufSchluessel(code, r.p);
+    }).then(function (key) { return crypto.subtle.sign('HMAC', key, laufSiegelText(r)); }).then(function (sig) { return base64url(new Uint8Array(sig)); });
+  }
+  // Trainer-Seite: true nur, wenn das Siegel mit diesem Code genau zu diesem Training passt (Kunden-Nummer und jeder Wert mit gesiegelt). Nie ein Fehler, sonst false
+  function laufSiegelPruefen(r, code) {
+    return Promise.resolve().then(function () {
+      if (!laufSiegelForm(r, code) || typeof r.siegel !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(r.siegel)) return false;
+      return laufSchluessel(code, r.p).then(function (key) { return crypto.subtle.verify('HMAC', key, vonBase64url(r.siegel), laufSiegelText(r)); });
+    }).then(function (ok) { return ok === true; }, function () { return false; });
+  }
+
   /* ---------- Plan aus einem Link prüfen (Sicherheitsprüfung 4.11.2026) ----------
    * Ein Link kann gefälscht sein: Durch kommt nur, was die Form eines echten Plans hat. Angezeigt wird ohnehin nur als Text,
    * hier geht es darum, dass falsche Typen die App nicht abstürzen lassen und riesige Zahlen sie nicht lahmlegen.
@@ -336,6 +399,7 @@
       if (p.au.hn) { aus.au.hn = text(p.au.hn, 80); aus.au.hp = text(p.au.hp, 900); aus.au.hi = text(p.au.hi, 600); aus.au.hw = Math.round(zahl(p.au.hw, 1, 52) || 1); aus.au.hv = text(p.au.hv, 400); }
     }
     if (p.tc && typeof p.tc === 'object') aus.tc = { b: p.tc.b === 1 ? 1 : 0, z: p.tc.z === 1 ? 1 : 0 };   // Tages-Check (A-Lizenz 01.12.2026): nur 0 oder 1
+    var pgS = steigerungSauber(p.pg); if (pgS) aus.pg = pgS;   // Steigerungs-Vorschlag (11.12.2026)
     if (Array.isArray(p.wh)) { var wh = p.wh.slice(0, 3).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return text(x, 300); }).filter(Boolean); if (wh.length) aus.wh = wh; }   // „Wenn es hakt“: nur Texte
     if (Array.isArray(p.zl)) { var zl = p.zl.slice(0, 2).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return text(x, 200); }).filter(Boolean); if (zl.length) aus.zl = zl; }   // „Dein Ziel“: Verhaltens- und Übungsziel, nur Texte
     return aus;
@@ -475,6 +539,7 @@
     verpacken: verpacken, entpacken: entpacken, kanon: kanon, siegeln: siegeln, siegelPruefen: siegelPruefen, siegelListeOk: siegelListeOk, analyseAbschnitte: analyseAbschnitte, analyseUebernehmen: analyseUebernehmen,
     analyseSeiteLesen: analyseSeiteLesen, ZG_NUR_TRAINER: ZG_NUR_TRAINER, planSauber: planSauber, idOk: idOk,
     ausDeflate: function (b) { return strom(b, DecompressionStream); } };
+  API.laufSiegeln = laufSiegeln; API.laufSiegelPruefen = laufSiegelPruefen;   // Siegel am Training (11.12.2026, Restfunde)
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.DKKompakt = API;
 })(this);

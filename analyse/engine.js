@@ -106,7 +106,12 @@
     });
     arr(k.zielgruppen).concat(arr(extra)).forEach(function (id) { ids[id] = true; });
     arr(k.beschwerden).forEach(function (bid) { if (BESCHWERDE_GRUPPE[bid]) ids[BESCHWERDE_GRUPPE[bid]] = true; });
-    return arr(W.zielgruppen && W.zielgruppen.zielgruppen).filter(function (z) { return ids[z.id]; });
+    // A-Lizenz-Check 09.12.2026: Gruppen mit nur_ab_alter (Wettkampfdiät erst ab 18) gelten bei Jüngeren nicht; die Jugend-Regeln sind dort in jeder Zahl strenger
+    return arr(W.zielgruppen && W.zielgruppen.zielgruppen).filter(function (z) { return ids[z.id] && !zuJungFuer(z, k); });
+  }
+  function zuJungFuer(z, k) { return z.nur_ab_alter != null && k.alter != null && k.alter !== '' && +k.alter < z.nur_ab_alter; }
+  function zuJungeGruppen(W, k) {
+    return arr(W.zielgruppen && W.zielgruppen.zielgruppen).filter(function (z) { return arr(k.zielgruppen).indexOf(z.id) >= 0 && zuJungFuer(z, k); });
   }
 
   /* ---------- Wiedereinstieg nach OP oder Verletzung (seit 09.11.2026, Wissensbasis wiedereinstieg.json) ----------
@@ -238,6 +243,86 @@
     } else runde(volS.ziel, false, normalMin, boden, !!+sr.satz_weniger);
     return weg;
   }
+  /* ---------- Vorsichtiger Start (13.12.2026, Auftrag 16 „neue kurze Analyse“, regeln_training.json → dranbleiben_plan) ----------
+   * Devin: „Hindernis und Bereitschaft machen den Umfang eher vorsichtig.“ Bereitschaft bis 7 (anamnese.json → bereitschaft.warum) oder ein angetipptes Hindernis
+   * aus dranbleiben_plan.hindernisse: Der Plan startet am unteren Rand der Satz-Spanne des Levels, genau wie bei der Schlaf-Stufe „Etwas knapp“ und mit derselben Kürzung
+   * am fertigen Plan (schlafAnpassen): dieselben Übungen, es fallen nur Sätze weg, nie unter die Mindestzahl Sätze pro Übung, nie unter die Mindestdosis pro Muskel
+   * und Woche, nie so weit, dass die Plan-Prüfung „wenig Reiz“ meldet. Nur weniger, nie mehr. Die Trainingstage ändert der Generator nicht: Will der Kunde mehr Tage als
+   * tage_hinweis_ab, bekommt Devin einen Hinweis. Hat Devin mehr Krafttage freigegeben (krafttage_freigabe), entscheidet er selbst: keine Kürzung, nur der Hinweis.
+   * Ohne Angabe oder ohne den Block: null, dann ändert sich nichts am Plan. */
+  function dranbleibenStufe(W, k) {
+    var D = W.regeln && W.regeln.dranbleiben_plan;
+    if (!D || !k || !D.regel || D.regel.volumen !== 'unten') return null;
+    var b = k.bereitschaft == null || k.bereitschaft === '' ? NaN : +k.bereitschaft, bis = +D.bereitschaft_bis || 7;
+    var niedrig = isFinite(b) && b >= 1 && b <= bis;
+    var hz = arr(k.hindernisse_auswahl).filter(function (x, i, l) { return arr(D.hindernisse).indexOf(x) >= 0 && l.indexOf(x) === i; });
+    if (!niedrig && !hz.length) return null;
+    return { bereitschaft: niedrig ? b : null, hindernisse: hz, regel: { volumen: 'unten', min_saetze_muskel_woche: +D.regel.min_saetze_muskel_woche || 4 }, tage_hinweis_ab: +D.tage_hinweis_ab || 0 };
+  }
+  function dranbleibenEintragen(W, plan, d, weg, frei, k, schlaf) {   // schlaf: die Schlaf-Kürzung hat den Plan schon an den unteren Rand gesetzt
+    var D = W.regeln.dranbleiben_plan || {}, T = D.texte || {}, namen = {};
+    arr(D.hindernis_namen).forEach(function (x) { namen[x[0]] = x[1]; });
+    var grund = [d.bereitschaft != null ? String(T.grund_bereitschaft || '').replace('{n}', d.bereitschaft) : '',
+      d.hindernisse.length ? String(T.grund_hindernis || '').replace('{liste}', d.hindernisse.map(function (x) { return namen[x] || x; }).join(', ')) : ''].filter(Boolean).join(' · ');
+    plan.dranbleiben = { bereitschaft: d.bereitschaft, hindernisse: d.hindernisse.slice(), saetze_weniger: weg, freigabe: !!frei };
+    if (!Array.isArray(plan.hinweise)) plan.hinweise = [];
+    if (!Array.isArray(plan.warnungen)) plan.warnungen = [];
+    if (!frei && weg > 0 && T.kunde) plan.hinweise.push(T.kunde + ' ' + (weg === 1 ? T.gekuerzt_1 : String(T.gekuerzt_n || '').replace('{n}', weg)));   // dem Kunden nur sagen, was wirklich kleiner ist
+    if (frei && T.trainer_freigabe) plan.warnungen.push(String(T.trainer_freigabe).replace('{grund}', grund));
+    else if (weg > 0 || schlaf) { if (T.trainer) plan.warnungen.push(String(T.trainer).replace('{grund}', grund).replace('{weg}', weg ? String((weg === 1 && T.trainer_weg_1) || T.trainer_weg || '').replace('{n}', weg) : '')); }
+    else if (T.trainer_schon) plan.warnungen.push(String(T.trainer_schon).replace('{grund}', grund));
+    var tage = +k.tage || +k.tage_pro_woche || 0;
+    if (d.tage_hinweis_ab && tage > d.tage_hinweis_ab && T.trainer_tage) plan.warnungen.push(String(T.trainer_tage).replace('{tage}', tage));
+    if (plan.status === 'ok') plan.status = 'angepasst';
+  }
+  function dranbleibenPlan(W, kundeIn, optionen, d) {
+    var plan = erstellePlanRoh(W, kundeIn, optionen);
+    if (!plan || plan.status === 'stopp' || plan.status === 'fehler' || !arr(plan.tage).length) return plan;
+    var ctx = kontext(W, kundeIn), frei = freigabeKrafttage(W, ctx.kunde) > 0, weg = 0;
+    if (!frei) {
+      var g = Object.assign({}, ctx.grenzen, { schlaf: { regel: d.regel } }), volS = wochenVolumen(W, ctx.kunde, g);
+      weg = schlafAnpassen(W, ctx.kunde, plan.tage, g, volS);
+      if (plan.volumen) plan.volumen.ziel_pro_muskel = volS.ziel;
+    }
+    dranbleibenEintragen(W, plan, d, weg, frei, ctx.kunde);
+    planNachrechnen(W, plan);
+    return plan;
+  }
+  /* Kurz nachgefragt (13.12.2026, Auftrag 16 zweite Fassung, regeln_training.json → anfrage_nachfrage, status vorschlag): Antworten aus der Coaching-Anfrage
+   * (Kunde.anfrage.nachfrage, nur mit Einwilligung übernommen). Daraus Warnzeichen (wie A-Lizenz Modul 09 und sicherheit.json) und Hinweise an Devin, frisch oder lange.
+   * Nur Text an Devin: Übungen, Sätze und Status bleiben, wie der Generator sie aus den Beschwerden rechnet. Ohne Antworten ändert sich nichts. */
+  function nachfrageStufe(W, nf) {
+    var R = W && W.regeln && W.regeln.anfrage_nachfrage;
+    if (!R || !nf || typeof nf !== 'object' || Array.isArray(nf)) return null;
+    var T = R.texte || {}, WZ = R.warnzeichen || {}, warn = [];
+    var lab = function (liste, id) { var o = arr(liste).filter(function (x) { return x[0] === id; })[0]; return o ? o[1] : ''; };
+    var dazu = arr(nf.dazu).filter(function (d) { return typeof d === 'string' && d; }), st = +nf.staerke;
+    var roh = function (v) { return typeof v === 'string' && /^x:/.test(v) ? v.slice(2, 82) : ''; };   // x:… = Text, den die Trainer-Seite nicht kennt
+    if (!lab(R.seit, nf.seit) && !roh(nf.seit) && !lab(R.wann, nf.wann) && !roh(nf.wann) && !dazu.length && !(st >= 1 && st <= 10)) return null;
+    var wn = R.warn_namen || {}, wname = function (id, liste) { return typeof wn[id] === 'string' && wn[id] ? wn[id] : lab(liste, id); };
+    if (arr(WZ.wann).indexOf(nf.wann) >= 0) warn.push(wname(nf.wann, R.wann));
+    else if (roh(nf.wann)) warn.push(String(T.unklar || '').replace('{text}', roh(nf.wann)));   // unbekannt bei „Wann“: lieber als Warnzeichen (strenger)
+    if (Number.isInteger(st) && st >= (+WZ.staerke_ab || 6) && st <= 10) warn.push(String(T.stark || '').replace('{n}', st));
+    dazu.forEach(function (d) {   // unbekannte Angabe zählt als Warnzeichen (strenger), „Nichts davon“ nie
+      if (d === 'nichts') return;
+      var l = arr(WZ.dazu).indexOf(d) >= 0 ? wname(d, R.dazu) : String(T.unklar || '').replace('{text}', d.replace(/^x:/, '').slice(0, 80));   // x:… = Text, den die Trainer-Seite nicht kennt
+      if (l && warn.indexOf(l) < 0) warn.push(l);
+    });
+    var stellen = arr(nf.stellen).filter(function (s) { return typeof s === 'string' && s; }).slice(0, 16).join(', ') || 'Körperstellen aus der Anfrage';
+    var frisch = nf.seit === R.seit_frisch, lang = nf.seit === R.seit_lang, hinweise = [];
+    if (warn.length && T.trainer_warn) hinweise.push(String(T.trainer_warn).replace('{liste}', warn.join(', ')).replace('{kunde}', T.kunde_arzt || ''));
+    if (frisch && T.trainer_frisch) hinweise.push(String(T.trainer_frisch).replace('{stellen}', stellen));
+    if (lang && T.trainer_lang) hinweise.push(String(T.trainer_lang).replace('{stellen}', stellen));
+    return { warn: warn, frisch: frisch, lang: lang, seit: lab(R.seit, nf.seit) || roh(nf.seit), wann: lab(R.wann, nf.wann) || roh(nf.wann), staerke: Number.isInteger(st) && st >= 1 && st <= 10 ? st : null,
+      dazu: dazu.map(function (d) { return lab(R.dazu, d) || String(T.unklar || '').replace('{text}', d.replace(/^x:/, '').slice(0, 80)); }), hinweise: hinweise };
+  }
+  function nachfrageEintragen(W, plan, k) {
+    var n = k && k.anfrage && typeof k.anfrage === 'object' ? nachfrageStufe(W, k.anfrage.nachfrage) : null;
+    if (!n || !n.hinweise.length || !plan || typeof plan !== 'object' || plan.status === 'fehler') return plan;
+    if (!Array.isArray(plan.warnungen)) plan.warnungen = [];
+    n.hinweise.forEach(function (t) { if (plan.warnungen.indexOf(t) < 0) plan.warnungen.push(t); });
+    return plan;
+  }
   function einschraenkungen(W, k, gruppen, scr) {
     scr = scr || { beschwerden: [], zusatz: [], rirMin: 0 };
     var lim = {}; GELENKE.forEach(function (g) { lim[g] = 2; });
@@ -267,6 +352,7 @@
         gelenke(d.gelenke);
         arr(d.muster_meiden).forEach(function (m) { meiden[m] = d.name; });
         arr(d.muster_anpassen).forEach(function (m) { anpassen[m] = d.name; });
+        arr(d.uebungen_meiden_ids).forEach(function (id) { idsMeiden[id] = d.name; });   // A-Lizenz-Check 09.12.2026: einzelne Übungen je Beschwerde (z. B. Kettlebell-Swing bei Handgelenk)
         hinweise = hinweise.concat(arr(d.hinweise));
         if (d.arzt) arzt.push(d.name + ': ' + d.arzt);
       } else if (BESCHWERDE_GELENK[bid]) {
@@ -1032,6 +1118,9 @@
     if (srI && srI.rir_min_frei_grund != null && ex.rolle === 'grund' && !maschinenUebung(ex)) rir = [Math.max(rir[0], srI.rir_min_frei_grund), Math.max(rir[1], srI.rir_min_frei_grund)];
     // A-Lizenz 01.12.2026 (B01): 0 Reserve (Versagen) nur ab Level 5 und nur an Maschine oder Isolation; freie Grundübungen behalten mindestens 1
     if (rir[0] < 1 && (+k.level < 5 || (ex.rolle === 'grund' && !maschinenUebung(ex)))) rir = [1, Math.max(rir[1], 1)];
+    // A-Lizenz-Check 09.12.2026 (regeln_training.json → rir_regeln.leichte_lasten, strenger seit 06.11.2026): freie Grundübung, die bis ab_wdh Wiederholungen geht → mindestens rir_min Reserve, auch ab Level 4
+    var llZ = W.regeln.rir_regeln && W.regeln.rir_regeln.leichte_lasten_zahlen;
+    if (llZ && ex.rolle === 'grund' && !maschinenUebung(ex) && (ex.einheit || 'wdh') === 'wdh' && hi >= llZ.ab_wdh) rir = [Math.max(rir[0], llZ.rir_min), Math.max(rir[1], llZ.rir_min)];
     var pause = (R.pause_sek && (R.pause_sek[ex.rolle === 'grund' ? 'grund' : 'isolation'])) || [60, 120];
     var vpI = vorlagePlanVon(W, k), pk = vpI && vpI.def.pause_kraft;   // Plan-Vorlage Athletik: Kraft-Grundübungen mit 2–3 Minuten Pause (vorlagen_plan.athletik.pause_kraft)
     if (pk && ex.rolle === 'grund' && Array.isArray(pk.grund)) pause = pk.grund.slice();
@@ -1409,8 +1498,11 @@
   // Schlaf (22.11.2026): Bei wenig Schlaf entsteht der Plan erst genau so wie ohne Schlaf-Angabe (gleiche Übungen, gleiche Zeit-Kürzung, gleiches „Plan verbessern“),
   // nur Reserve, Hinweise und Warnungen sind schon dabei. Ganz zum Schluss fallen Sätze weg (schlafAnpassen). So bleiben die Übungen gleich, und die Zahl der
   // gestrichenen Sätze im Hinweis stimmt. Ohne Schlaf-Angabe oder ausgeschlafen: unverändert der alte Weg.
-  function erstellePlan(W, kundeIn, optionen) {
+  function erstellePlan(W, kundeIn, optionen) { return nachfrageEintragen(W, erstellePlanStufen(W, kundeIn, optionen), kundeIn); }   // Kurz nachgefragt (13.12.2026): nur Hinweise an Devin
+  function erstellePlanStufen(W, kundeIn, optionen) {
     var s = kundeIn && !kundeIn.schlaf_kuerzung_aus ? schlafStufe(W, kundeIn) : null;
+    var d = kundeIn && !kundeIn.schlaf_kuerzung_aus ? dranbleibenStufe(W, kundeIn) : null;   // vorsichtiger Start (13.12.2026)
+    if ((!s || s.regel.volumen !== 'unten') && d) return dranbleibenPlan(W, kundeIn, optionen, d);
     if (!s || s.regel.volumen !== 'unten') return erstellePlanRoh(W, kundeIn, optionen);
     var kRoh = JSON.parse(JSON.stringify(kundeIn)); kRoh.schlaf_kuerzung_aus = true;
     var plan = erstellePlanRoh(W, kRoh, optionen);
@@ -1424,8 +1516,17 @@
       var i = arr(plan.hinweise).indexOf(s.hinweise[0]);
       if (text && Array.isArray(plan.hinweise)) plan.hinweise.splice(i >= 0 ? i + 1 : plan.hinweise.length, 0, text);
     }
+    // Vorsichtiger Start (13.12.2026) und wenig Schlaf zugleich: Die Schlaf-Kürzung setzt den Plan schon an den unteren Rand oder tiefer, darum nur Hinweis und Grund dazu
+    if (d) dranbleibenEintragen(W, plan, d, 0, freigabeKrafttage(W, ctx.kunde) > 0, ctx.kunde, true);
     planNachrechnen(W, plan);
     return plan;
+  }
+  // Steigerung im Plan (11.12.2026, Steigerungs-Vorschlag): Modell-id, Ziel (Athletik-Vorlage eigens), Level und unter 18 für die Kunden-App (kompakt.js → pg),
+  // dazu der Satz aus progression.app_vorschlag für „So steigerst du“. Die Zahlen rechnet die App selbst aus derselben Quelle.
+  function progressionImPlan(R, prog, k, VP) {
+    var AV = R.progression && R.progression.app_vorschlag, satz = AV && AV.satz_so_steigerst_du;
+    return { id: prog.id, name: prog.name, regel: prog.regel + (satz ? ' ' + satz : ''), wann: R.progression.wann_steigern,
+      ziel: VP && VP.id === 'athletik' ? 'athletik' : k.ziel, level: k.level, jung: k.alter != null ? k.alter < ((AV && AV.normal && AV.normal.ab_alter) || 18) : null };
   }
   function erstellePlanRoh(W, kundeIn, optionen) {
     optionen = optionen || {};
@@ -1450,6 +1551,7 @@
       return { status: 'stopp', kunde: k, screening: scr, text: 'Kein Plan: ' + weStopp.frage };
     }
     var gruppen = ermittleZielgruppen(W, k, scr.zielgruppen);
+    zuJungeGruppen(W, k).forEach(function (z) { warnungen.push(z.name + ': gilt erst ab ' + z.nur_ab_alter + ' Jahren und wurde nicht angewendet. Unter 18 gelten die Regeln für Jugendliche.'); });
     var grenzen = einschraenkungen(W, k, gruppen, scr);
     if (!grenzen.we && arr(scr.anpassen).some(function (x) { return x.id === 'operation_verletzung'; }) && W.wiedereinstieg) {
       warnungen.push('OP oder Verletzung in den letzten 6 Monaten: Stelle im Plan-Schritt unter „Nach OP oder Verletzung“ einstellen.');
@@ -1844,7 +1946,7 @@
 
     // Aufwärmen + Cardio
     var weVorsichtig = grenzen.we && grenzen.we.stufe.id !== 'aufbau';   // Aufwärmen und Ausdauer belasten die Stelle oft mit: nur nach Vorgabe
-    tage.forEach(function (tag) { tag.aufwaermen = weVorsichtig ? null : aufwaermenFuer(W, k, tag.typ); });
+    tage.forEach(function (tag) { tag.aufwaermen = weVorsichtig ? null : aufwaermenFuer(W, k, tag.typ, scr); });
     var cardio = weVorsichtig ? [] : arr(W.aufwaermen_cardio && W.aufwaermen_cardio.cardio).filter(function (c) {
       return arr(c.ziel).indexOf(k.ziel) >= 0 && imLevel(c.level, k.level);
     });
@@ -1908,7 +2010,7 @@
         return o;
       }),
       wochen: wochen,
-      progression: prog ? { name: prog.name, regel: prog.regel, wann: R.progression.wann_steigern } : null,
+      progression: prog ? progressionImPlan(R, prog, k, VP) : null,
       deload: R.deload || null,
       aufwaermsaetze: aufw && aufw.aufwaermsaetze,
       cardio: cardio.slice(0, 2),
@@ -2439,7 +2541,8 @@
     else if (jung && mod && !imLevel(mod.fuer_level, 1) && !imLevel(mod.fuer_level, 2)) punkt('progression', 'rot', 'Unter 18 nur kleine Schritte wie Level 1–2, nicht „' + plan.progression.name + '“.');
     else if (mod && !imLevel(mod.fuer_level, lvl)) punkt('progression', 'gelb', '„' + plan.progression.name + '“ ist nicht für Level ' + lvl + ' gedacht.');
     else if (wo2.length >= 5 && !deload && !plan.wiedereinstieg) punkt('progression', 'gelb', wo2.length + ' Wochen ohne Entlastungswoche am Ende.');
-    else punkt('progression', 'gruen', plan.progression.name + ': immer nur eine Stellschraube, kleinste Sprünge' + (deload ? ', am Ende eine Entlastungswoche' : '') + '.');
+    else punkt('progression', 'gruen', plan.progression.name + ': immer nur eine Stellschraube, kleinste Sprünge' + (deload ? ', am Ende eine Entlastungswoche' : '') + '.'
+      + (R.progression && R.progression.app_vorschlag && R.progression.app_vorschlag.agent_text ? ' ' + R.progression.app_vorschlag.agent_text : ''));   // Steigerungs-Vorschlag (11.12.2026)
 
     // 19. Hinweise für den Kunden (Beschwerden, Zielgruppen, Alter; die Hinweise der Beschwerde-Art prüft Punkt 14)
     var artTexte = {};
@@ -2874,7 +2977,7 @@
   }
 
   /* ---------- 8. Eigene Pläne und Vorlagen ---------- */
-  function aufwaermenFuer(W, k, typ) {
+  function aufwaermenFuer(W, k, typ, scr) {
     var aufw = W.aufwaermen_cardio && W.aufwaermen_cardio.aufwaermen, routinen = arr(aufw && aufw.routinen);
     var art = /unter|bein/.test(typ) ? 'unterkoerper' : /ober|push|pull/.test(typ) ? 'oberkoerper' : 'ganzkoerper';
     if (istBausteinTyp(typ)) {
@@ -2882,9 +2985,42 @@
       art = arten.ober && arten.unter ? 'ganzkoerper' : arten.unter ? 'unterkoerper' : arten.ober ? 'oberkoerper' : 'ganzkoerper';
     }
     var orte = k.ort === 'beides' ? ['zuhause', 'gym'] : [k.ort];
-    return routinen.filter(function (r) {
+    // A-Lizenz-Check 09.12.2026 (Devin: „Aufwärmen je Tag“): Push-, Pull- und Beintage bekommen ihre eigene Routine aus aufwaermen_einheitstyp.je_einheitstyp
+    // (plattform_regeln: „Beine → beine, Push → push, Pull → pull; Ganzkörper und Ober-/Unterkörper bleiben bei aufwaermen.routinen“)
+    var et = istBausteinTyp(typ) ? null : /^push/.test(typ) ? 'push' : /^pull/.test(typ) ? 'pull' : /^beine/.test(typ) ? 'beine' : null;
+    var eigen = et && aufwaermenEinheitstyp(W, k, et, scr);
+    if (eigen) return eigen;
+    var passend = routinen.filter(function (r) {
       return arr(r.fuer).indexOf(art) >= 0 && (!r.ort || orte.some(function (o) { return arr(r.ort).indexOf(o) >= 0; }));
-    })[0] || routinen[0] || null;
+    });
+    // A-Lizenz-Check 09.12.2026: die Routine mit dem Namen der Art zuerst (Ganzkörper-Tage bekamen bisher die Unterkörper-Routine, weil sie zuerst in der Liste steht)
+    return passend.filter(function (r) { return r.id === 'aufwaermen_' + art; })[0] || passend[0] || routinen[0] || null;
+  }
+  function aufwaermenEinheitstyp(W, k, et, scr) {
+    var blk = W.aufwaermen_cardio && W.aufwaermen_cardio.aufwaermen_einheitstyp;
+    var x = arr(blk && blk.je_einheitstyp).filter(function (e) { return e.typ === et; })[0];
+    if (!x) return null;
+    var bes = {}; arr(k.beschwerden).concat(arr(scr && scr.beschwerden)).forEach(function (b) { bes[b && b.art || b] = true; });   // auch Beschwerden aus dem Gesundheits-Check
+    var aus = verfuegbareAusruestung(k);
+    var weg = function (u) {   // nur strenger: bedingte Teile weg; bei Schulter keine Überkopf-Teile, bei Knie keine Sprünge (plattform_regeln); nur, was an Geräten da ist
+      var n = u.name || '', t = n + ' ' + (u.hinweis || '');
+      if (/^(Nur an Tagen|Freiwillig)/.test(u.hinweis || '')) return true;
+      if (bes.schulter && /über Kopf|Überkopf|Wandengel|an der Stange|Latzug/i.test(t)) return true;
+      if (bes.knie && /Sprung(?!gelenk)|Sprünge|Hampelmann|Seilspring/i.test(t)) return true;
+      if ((bes.knie || bes.huefte) && /Tiefe Hocke/i.test(n)) return true;   // vorsicht im Block: bei Knie- oder Hüftbeschwerden nur schmerzfreie Tiefe
+      if (/Band/.test(n) && !aus.band && !(/Kabel/.test(n) && aus.kabel)) return true;
+      if (/Stange|Latzug/.test(n) && !aus.klimmzugstange && !(/Latzug/.test(n) && aus.maschine)) return true;
+      return false;
+    };
+    var teile = String(x.allgemein || '').split(/\s*Zuhause:\s*/), gym = teile[0] || '', heim = (teile[1] || '').replace(/\.\s*$/, '');
+    var m = /^(\d+–\d+ min)\s+(.+?)(?:, Anstrengung[^.]*)?\.?$/.exec(gym), dosis = m ? m[1] + ', locker' : '3–5 min, locker', gName = m ? m[2] : gym;
+    var name = k.ort === 'zuhause' ? (heim || gName) : k.ort === 'beides' && heim ? gName + ' (zuhause: ' + heim + ')' : gName;
+    var uebungen = [{ name: name || 'Locker warm werden', dosis: dosis, hinweis: 'Anstrengung 3–4 von 10, Reden geht noch.' }]
+      .concat(arr(x.dynamisch), arr(x.aktivieren))
+      .filter(function (u) { return u && u.name && !weg(u); })
+      .map(function (u) { var o = { name: u.name, dosis: u.dosis || '', hinweis: u.hinweis || '' }; if (u.id) o.id = u.id; return o; });
+    return { id: 'aufwaermen_' + et, name: x.name, fuer: arr(x.fuer), ort: ['zuhause', 'gym'], dauer_min: arr(x.dauer_min)[0] || 8, uebungen: uebungen,
+      danach: [x.aufwaermsaetze, x.danach].filter(Boolean).join(' '), vorsicht: x.vorsicht || '', evidenz: x.evidenz, q: x.q, quelle: 'aufwaermen_einheitstyp' };
   }
   // Tatsächliches Volumen (primär 1, sekundär 0,5); eigene Übungen zählen mit ihren eingetragenen Muskeln
   function volumenIst(W, tage) {
@@ -3301,6 +3437,8 @@
     startVorlagen: startVorlagen,
     maschinenUebung: maschinenUebung,
     schlafStufe: schlafStufe,   // Schlaf wirkt im Plan (22.11.2026)
+    dranbleibenStufe: dranbleibenStufe,   // vorsichtiger Start aus Bereitschaft und Hindernis (13.12.2026)
+    nachfrageStufe: nachfrageStufe,   // Kurz nachgefragt in der Coaching-Anfrage: Warnzeichen und Hinweise an Devin (13.12.2026)
     LEICHTER_TAG: LEICHTER_TAG,
     frageAktiv: frageAktiv,
     bmi: bmi,

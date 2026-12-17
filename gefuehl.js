@@ -5,13 +5,14 @@
  * - Vibration: Android über navigator.vibrate. Das iPhone kennt navigator.vibrate nicht; ab iOS 18 gibt Safari beim Umlegen eines
  *   Schalters (input type=checkbox switch) ein kurzes Klopfen. Das nutzt diese Datei, darum spürt man dort kurze Klopfer, keine langen Muster.
  *   Fehlt navigator.vibrate, setzt diese Datei einen Ersatz ein; so klopft es auch an den Stellen, die schon vibrieren (Gym, Medaille, Antippen).
+ * - Töne (Auftrag 19, Devin 13.12.2026: „die Töne weg, nur beim Beenden des Workouts der Applaus“): Nur noch „geschafft“ (Applaus nach dem Training) und „weiter“ (Signal, wenn die Pause vorbei ist,
+ *   Devin: „Signal bleibt“) klingen. Klicken, Haken, Start, Satz, Station, Rang und Bestleistung sind stumm; das Gefühl beim Tippen zeigt jetzt die Bewegung (antippen.js, sport.css). Die Vibration bleibt je Ereignis wie sie war.
  * - Steht das iPhone auf lautlos, bleibt es still (mit Absicht, das ist Sache des Handys).
  * - Einstellungen nur auf diesem Gerät: dk_ton und dk_vibration („0“ = aus). Kein Netz.
  * Kein Modul: index.html lädt die Datei vor antippen.js. Andere Teile rufen window.DKGefuehl.spiel('name').
  */
 (function () {
   'use strict';
-  var ZIEL = 'button, a[href], summary, .haken, .optionen label, .janein label, [role="button"]';
   var ctx = null, haupt = null, rauschen = null;
 
   /* ---------- Einstellungen ---------- */
@@ -115,29 +116,8 @@
   }
 
   var TOENE = {
-    // leises Klicken bei jedem Knopf
-    klick: function (t) { ton(t, 1650, 'sine', 0.09, 0.002, 0.03); rausch(t, 0.02, 'highpass', 3500, 0.7, 0.1, 0.001, 0.012); },
-    // Abhaken: ein kurzes „Plopp“ nach oben
-    haken: function (t) { var o = ton(t, 520, 'sine', 0.35, 0.004, 0.14); o.frequency.exponentialRampToValueAtTime(1180, t + 0.07); },
-    // Training startet: Schwung nach oben und ein tiefer Schlag
-    start: function (t) {
-      var o = ton(t, 70, 'sine', 0.5, 0.005, 0.28); o.frequency.exponentialRampToValueAtTime(48, t + 0.25);
-      rausch(t, 0.35, 'bandpass', 900, 0.8, 0.12, 0.2, 0.12);
-      akkord(t + 0.22, [523.25, 783.99], 'triangle', 0.12, 0.01, 0.35, 0.06);
-    },
-    // Satz fertig: Hantelscheibe klingt kurz an, dazu ein dumpfer Schlag
-    satz: function (t) {
-      var o = ton(t, 95, 'sine', 0.45, 0.003, 0.16); o.frequency.exponentialRampToValueAtTime(60, t + 0.14);
-      [523, 1347, 2215, 3120].forEach(function (f, k) { ton(t + 0.005, f, 'sine', 0.13 / (k + 1), 0.002, 0.5 - k * 0.08); });
-    },
     // Pause vorbei: zwei helle Töne, weiter geht’s
     weiter: function (t) { ton(t, 783.99, 'triangle', 0.22, 0.01, 0.22); ton(t + 0.18, 1174.66, 'triangle', 0.24, 0.01, 0.4); },
-    // Übung oder Station geschafft: drei Töne nach oben, mit Glanz
-    station: function (t) {
-      akkord(t, [523.25, 659.25, 783.99], 'triangle', 0.2, 0.008, 0.32, 0.09);
-      ton(t + 0.27, 1567.98, 'sine', 0.12, 0.01, 0.6);
-      klatscher(t + 0.3, 0.5, 200, 0.1);
-    },
     // Training geschafft: Klatschen im Takt, Applaus und ein heller Akkord
     geschafft: function (t) {
       klatscher(t, 0.9, 0, 0.05); klatscher(t + 0.24, 0.9, 120, 0.15); klatscher(t + 0.48, 1, 240, 0.25);
@@ -145,20 +125,6 @@
       akkord(a, [261.63, 329.63, 392, 523.25], 'sawtooth', 0.045, 0.06, 1.5, 0.05);
       akkord(a, [523.25, 659.25, 783.99, 1046.5], 'triangle', 0.13, 0.02, 1.4, 0.07);
       applaus(a + 0.05, 2.1, 0.55);
-    },
-    // Neuer Rang: kleine Fanfare, dann Applaus
-    aufstieg: function (t) {
-      [392, 523.25, 659.25].forEach(function (f, k) { ton(t + k * 0.12, f, 'square', 0.06, 0.005, 0.1); ton(t + k * 0.12, f, 'triangle', 0.16, 0.005, 0.12); });
-      var a = t + 0.4;
-      akkord(a, [523.25, 659.25, 783.99, 1046.5, 1318.5], 'triangle', 0.12, 0.02, 1.6, 0.03);
-      [2093, 2637, 3136, 4186].forEach(function (f, k) { ton(a + 0.15 + k * 0.08, f, 'sine', 0.05, 0.005, 0.5); });
-      applaus(a + 0.2, 1.8, 0.5);
-    },
-    // Neue Bestleistung: tiefer Schlag und Glanz
-    bestleistung: function (t) {
-      var o = ton(t, 80, 'sine', 0.5, 0.004, 0.3); o.frequency.exponentialRampToValueAtTime(50, t + 0.28);
-      akkord(t + 0.05, [659.25, 987.77, 1318.5], 'triangle', 0.14, 0.01, 0.9, 0.06);
-      [2637, 3520].forEach(function (f, k) { ton(t + 0.3 + k * 0.1, f, 'sine', 0.05, 0.005, 0.5); });
     }
   };
   // Vibration je Ereignis (Millisekunden, wie navigator.vibrate)
@@ -181,16 +147,12 @@
     }
   }
 
-  /* ---------- Antippen: leises Klicken und Klopfen, Abhaken mit Plopp ---------- */
-  var LEISE_KNOEPFE = '.raum-stick, .raum-kamstick';   // Knüppel im Gym: kein Klicken bei jeder Bewegung
-  document.addEventListener('click', function (e) {
+  /* ---------- Antippen: kein Klicken und kein Plopp mehr (Auftrag 19). Es bleibt: wartende Klopfer am iPhone nachholen und den Ton für später vorbereiten ---------- */
+  document.addEventListener('click', function () {
     var jetzt = Date.now();
-    if (offen && jetzt - offen.zeit < 900) { klopfer(offen.n); offen = null; }
-    else { offen = null; }
-    var el = e.target && e.target.closest ? e.target.closest(ZIEL) : null;
-    if (!el || el.disabled || el.closest(LEISE_KNOEPFE)) { bereit(); return; }
-    if (el.dataset && el.dataset.ton === 'aus') { bereit(); return; }   // Knöpfe mit eigenem Ton (z. B. Satz fertig) sagen das selbst
-    spiel(el.matches('.haken, .haken *') ? 'haken' : 'klick', true);   // die Vibration beim Drücken macht schon antippen.js
+    if (offen && jetzt - offen.zeit < 900) klopfer(offen.n);
+    offen = null;
+    bereit();
   }, true);
   // Das iPhone gibt Töne erst nach einer Berührung frei: beim ersten Antippen vorbereiten
   ['touchend', 'pointerup', 'keydown'].forEach(function (art) { document.addEventListener(art, function () { bereit(); }, { capture: true, passive: true }); });
@@ -200,7 +162,7 @@
     spiel: spiel,
     ton: function () { return tonAn(); },
     vibration: function () { return vibAn(); },
-    setzeTon: function (an) { setze('dk_ton', an); if (an) spiel('haken', true); },
+    setzeTon: function (an) { setze('dk_ton', an); },
     setzeVibration: function (an) { setze('dk_vibration', an); if (an) vibrieren(MUSTER.satz); },
     iphoneKlopfen: !nativ
   };

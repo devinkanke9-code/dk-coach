@@ -111,7 +111,7 @@ const KONZEPT = [
 // Tafeln (Devins Beispiele, Impressum ganz hinten). ziel: vorhandene Seite oder Abschnitt der Startseite
 const TAFELN = [
   { id: 'ueber', titel: 'Über mich', unter: 'Wer dich betreut', ziel: '#angebot' },
-  { id: 'infos', titel: 'Infos', unter: 'Beispielplan, Schwerpunkte, Gym', ziel: '#mehr' },
+  { id: 'infos', titel: 'Infos', unter: 'Probetraining, Schwerpunkte, Gym', ziel: '#mehr' },
   { id: 'impressum', titel: 'Impressum', unter: 'Anbieter und Kontakt', ziel: 'impressum/' }
 ];
 const FIGUREN = [
@@ -120,8 +120,8 @@ const FIGUREN = [
 ];
 // Guide-Schritte: Wortlaut aus angebotTeil, codeAnsicht und dem Hauptknopf (app.js)
 const SCHRITTE = [
-  { titel: 'Wähl deine Figur', text: 'Sie trainiert auf diesem Handy mit dir, zum Beispiel im Beispieltraining und im 3D-Gym. Du kannst sie später ändern.', figuren: true },
-  { titel: 'Du schickst mir die kurze Analyse.', text: 'Dein Ziel, wobei ich dir helfen soll, und deine Woche. Ohne Fragen zur Gesundheit. Kostenlos und unverbindlich: keine Buchung, keine Zahlungsdaten.' },
+  { titel: 'Wähl deine Figur', text: 'Sie trainiert auf diesem Handy mit dir, zum Beispiel im Probetraining und im 3D-Gym. Du kannst sie später ändern.', figuren: true },
+  { titel: 'Du schickst mir die kurze Analyse.', text: 'Dein Ziel, was dich gerade bremst, und wenn du willst deine Beschwerden. Kostenlos und unverbindlich.' },
   { titel: 'Ich melde mich bei dir.', text: 'Wir besprechen, welche Unterstützung zu deinem Ziel und deinem Alltag passt.' },
   { titel: 'Dann geht es richtig los.', text: 'Du füllst die ausführliche Analyse mit Gesundheits-Check aus, ich baue deinen Plan. Mit Link und Code öffnest du ihn auf deinem Handy.' },
   { titel: 'So loggst du dich ein.', text: 'Öffne den Link aus meiner Nachricht oder tipp oben auf „Schon Kunde? Einloggen“ und gib den Code ein. Danach bleibst du eingeloggt.', ende: true }
@@ -213,8 +213,8 @@ export function einstieg(halter, o = {}) {
   };
   // 1 Drohne
   const k1 = el('div', { class: 's3-kapitel', 'data-k': 'drohne' }, el('div', { class: 's3-karte' },
-    el('h2', { text: 'Das DK-Gym in 3D.' }),
-    el('p', { class: 's3-zeile', text: 'Persönliches Fitness-Coaching mit Devin.' }),
+    el('h2', { text: 'Persönliches Fitness-Coaching mit Devin.' }),
+    el('p', { class: 's3-zeile', text: 'Kostenlos und unverbindlich: keine Buchung, keine Zahlungsdaten.' }),
     el('p', { text: 'Wisch nach unten und flieg rein.' }),
     el('div', { class: 's3-aktionen' }, eigenerAnalyseKnopf(),
       el('button', { class: 's3-weiter', type: 'button', onclick: () => zuKapitel(1) }, 'Reinfliegen', el('i', { 'aria-hidden': 'true' })))));

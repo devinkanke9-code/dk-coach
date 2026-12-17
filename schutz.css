@@ -40,4 +40,7 @@
 .sz-tipp p { margin: 0; font-size: 15px; line-height: 1.4; }
 .sz-tipp-titel { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
 .sz-tipp .knopf { justify-self: end; }
+/* Auftrag 17: Die Karte liegt über dem Hauptknopf, lässt aber Tipps durch (nur „Okay“ fängt sie ab); sonst schluckte sie 9 s lang jeden Tipp darunter */
+.sz-tipp { pointer-events: none; }
+.sz-tipp .knopf { pointer-events: auto; }
 @media (max-width: 360px) { .sz-karte { padding-left: 12px; padding-right: 12px; } .sz-kopf h2 { font-size: 18px; } .sz-wahl-knopf { font-size: 14px; } }

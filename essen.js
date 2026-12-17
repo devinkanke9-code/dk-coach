@@ -234,7 +234,7 @@ export function ansicht(o) {
   const tagLesen = st.tage[tagKey] || { e: [], w: 0, hk: [] };
   const beispiel = p && p.id === 'beispiel';
   const teile = [h('div', { class: 'plan-kopf' }, h('h1', { text: 'Essen' }))];
-  if (beispiel) teile.push(h('p', { class: 'meldung klein', text: 'Beispiel mit erfundenen Zahlen. Mit deinem eigenen Plan stehen hier deine Werte.' }));
+  if (beispiel) teile.push(h('p', { class: 'meldung klein', text: 'Probetraining mit erfundenen Zahlen. Mit deinem eigenen Plan stehen hier deine Werte.' }));
 
   // Ohne Zahlen im Plan: kein Zählen, kein Teller. Das passiert bei älteren Plänen und immer dann, wenn engine.js keine Zahlen gibt
   // (Essstörung, Schwangerschaft, Krankheit, sehr starkes Unter- oder Übergewicht, keine Ernährungstipps gewünscht). Dann redet Devin selbst mit dem Kunden.
@@ -666,7 +666,7 @@ function trinkenKarte(o, c) {
   return h('section', { class: 'block es-trinken' }, h('h2', { text: 'Trinken' }),
     h('div', { class: 'es-trinken-reihe' },
       h('button', { class: 'knopf klein', type: 'button', 'aria-label': 'Ein Glas weniger', disabled: ml <= 0 || null, onclick: () => aendern(-250), text: '−' }),
-      h('div', { class: 'es-trinken-wert', role: 'status' }, h('b', { text: liter(ml) + ' l' }), ziel ? h('span', { text: 'von ab ' + komma(Math.round(ziel / 100) / 10, 1) + ' l' }) : null),
+      h('div', { class: 'es-trinken-wert', role: 'status' }, h('b', { text: liter(ml) + ' l' }), ziel ? h('span', { text: 'von ' + komma(Math.round(ziel / 100) / 10, 1) + ' l' }) : null),
       h('button', { class: 'knopf haupt klein', type: 'button', onclick: () => aendern(250), text: '+ 1 Glas' })),
     ziel ? h('div', { class: 'es-spur', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.min(100, Math.round(ml / ziel * 100)) + '%' })) : null,
     h('p', { class: 'leise klein', text: 'Ein Glas sind 250 ml. Wasser oder ungesüßter Tee, beim Sport und bei Hitze mehr.' }));

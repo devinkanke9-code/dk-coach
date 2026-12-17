@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-J4eXg7Aqj9TtZjI5F3MiVsMj4hmCExgKy97hlq04vl0=' 'sha256-soR5M0kTkhsMKLM/PIU8BAntdAuowzivg/FvWiW9rWE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-J4eXg7Aqj9TtZjI5F3MiVsMj4hmCExgKy97hlq04vl0=' 'sha256-ZrUD+a4vJIZG6iP8TqwVTKUnY8JibKXd9U9/IeCqa8A='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kurze Analyse · Devin Kanke Coach</title>
 <!-- Nie in einer fremden Seite (13.11.2026, wie app.js): In einem Rahmen (iframe) bleibt die Seite unsichtbar, das Skript unten startet nicht. frame-ancestors geht per <meta> nicht. -->
@@ -33,6 +33,7 @@ html, body { margin: 0; padding: 0; }
 .zu { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--rand-weich); background: var(--flaeche); color: var(--text); font-size: 18px; cursor: pointer; }
 .start { justify-items: center; text-align: center; padding: 28px 18px; }
 .start .logo { width: 72px; height: 72px; border-radius: 18px; }
+:root:not([data-look="lagune"]) .start .logo { filter: sepia(1) saturate(1.25) hue-rotate(-12deg) brightness(.92); }   /* Reparatur 09.12.2026 (Nr. 15): auf den dunklen Seiten das App-Symbol im warmen Ton der Seite statt Blau (nur Farbe, gleiche Datei) */
 .still > * { animation: none !important; }
 /* Fortschritt und Titel: was du gerade machst */
 .an-fortschritt { height: 4px; border-radius: 999px; background: var(--linie); overflow: hidden; }
@@ -180,6 +181,36 @@ nav.leiste button { font-size: 13px; letter-spacing: 0; }
 .fuss .af-ueberspringen { margin-left: auto; }
 .fuss .af-ueberspringen + .knopf.haupt { margin-left: 0; }
 .eingabe[aria-invalid="true"] { border-color: var(--stopp); box-shadow: 0 0 0 1px var(--stopp); }
+/* Neue kurze Analyse (13.12.2026, Auftrag 16): Zahl 1 bis 10, Körperstellen zum Antippen, Häkchen für Beschwerden */
+.af-skala { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 8px; }
+.af-skala span { justify-content: center !important; min-height: 48px; padding: 0 !important; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.af-skala input:checked + span::after { content: none !important; }
+.af-skala-hinweis { margin: 0 2px 8px; font-size: 15px; line-height: 1.4; font-weight: 600; color: var(--text2); }
+.af-ew span { font-size: 15px; }
+.af-beschwerden { display: grid; gap: 12px; margin-top: 14px; }
+.af-figuren { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.af-ansicht { display: grid; gap: 4px; justify-items: center; min-width: 0; }
+.af-ansicht-name { margin: 0; font-size: 14px; font-weight: 600; color: var(--text2); }
+.af-koerper { position: relative; width: 100%; max-width: 180px; aspect-ratio: 1 / 2; }
+.af-figur { position: absolute; inset: 0; width: 100%; height: 100%; }
+.af-figur rect, .af-figur circle { fill: var(--feld); stroke: var(--linie); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.af-punkt { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.af-punkt::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; border: 2px solid var(--akzent-hell); background: var(--flaeche); box-sizing: border-box; }
+.af-punkt[aria-pressed="true"]::before { inset: 4px; border-color: var(--flaeche); background: var(--stopp); box-shadow: 0 0 0 2px var(--stopp); }
+.af-punkt:focus-visible { outline: 3px solid var(--akzent-hell); outline-offset: 1px; }
+.af-gewaehlt { margin: 0; font-size: 16px; line-height: 1.4; color: var(--text); }
+/* Zweite Fassung (13.12.2026): Ziel mit kleiner Zeile (Athletisch, Bodybuilding), „Kurz nachgefragt“ mit Ja / Doch nicht und ruhigem Arzt-Hinweis */
+.af-kt { display: grid; gap: 3px; min-width: 0; font-style: normal; }
+.af-kt b { font-weight: 600; }
+.af-kt small { font-size: 14px; line-height: 1.35; opacity: .8; font-weight: 400; }
+.af-paar { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.af-paar span { justify-content: center !important; min-height: 48px; }
+.af-paar input:checked + span::after { content: none !important; }
+.af-nachfrage { display: grid; gap: 16px; margin-top: 8px; }
+.af-mehr { margin: 0; }
+.af-arzt { margin-top: 16px; }
+.af-arzt p, p.af-arzt { margin: 0; font-size: 16px; line-height: 1.45; font-weight: 600; }
+.af-fuss { z-index: 2; }   /* stil.css gibt jedem input z-index 1: ohne das läge ein unsichtbares Antwort-Feld über „Weiter“, wenn die Leiste über einer Antwort steht */
 /* Plan aus Vorlage (02.12.2026) */
 .vorlagen { display: grid; gap: 10px; margin: 16px 0; }
 .vorlage { display: grid; gap: 4px; width: 100%; min-height: 64px; padding: 14px 16px; text-align: left; border: 1.5px solid var(--feld-rand, rgba(255,255,255,.18)); border-radius: 16px; background: var(--karte); color: var(--text); font: inherit; cursor: pointer; }
@@ -454,18 +485,17 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
   // Angebot (21.11.2026): erst gratis und ohne Zahlungsdaten, danach ein Preis im Monat
   function euro(p) { return p + ' €'; }
   function gratisZeit() { return ABO.gratis === 1 ? '1 Monat' : ABO.gratis + ' Monate'; }
-  function aboPreis() {
-    return h('p', { class: 'abo-preis' }, h('b', { text: gratisZeit() + ' kostenlos' }),
-      h('span', { class: 'klein', text: ' · ohne Zahlungsdaten. Danach ' + euro(ABO.preis) + ' im Monat' + (ABO.monate ? ' bis zum ' + ABO.monate + '. Monat' : '') + ', jederzeit kündbar.' }));   // 27.11.2026: Laufzeit 6 Monate
+  function aboPreis() {   // Startseite klarer (13.12.2026, Devin): kein Preis auf öffentlichen Seiten, er bespricht ihn persönlich
+    return h('p', { class: 'leise' }, 'Den Preis besprechen wir persönlich im Gespräch.');
   }
   // Nach der Analyse bezahlt niemand: Die Gratis-Zeit startet mit dem Plan. Bezahlt wird erst danach in der App (Zugang abgelaufen)
   function aboBlock() {
     if (!ABO) return null;
     var c = checkAuswahl();
     if (c.ja.length + c.unsicher.length) return h('p', { class: 'meldung klein', text: 'Devin schaut sich zuerst deinen Gesundheits-Check an und meldet sich bei dir. Kosten entstehen dir dadurch keine.' });
-    return h('div', { class: 'abo stapel' }, h('h2', { text: ABO.gratis === 1 ? 'Dein Gratis-Monat' : 'Deine ' + ABO.gratis + ' Gratis-Monate' }),
-      h('p', { class: 'leise', text: 'Du zahlst jetzt nichts und gibst keine Zahlungsdaten an. Die Gratis-Zeit startet mit deinem Plan und endet von selbst, du musst nichts kündigen.' }),
-      h('p', { class: 'leise klein', text: 'Willst du danach weitermachen: ' + euro(ABO.preis) + ' im Monat über PayPal' + (ABO.monate ? ', höchstens ' + (ABO.monate - ABO.gratis) + ' Monate, dann endet es von selbst' : '') + ', jederzeit zum Monatsende kündbar.' + (unter18() ? ' Weil du noch nicht 18 bist, brauchst du dafür deine Eltern.' : '') }));
+    return h('div', { class: 'abo stapel' }, h('h2', { text: 'Wie es weitergeht' }),   // ohne Preis und Gratis-Zeit (13.12.2026)
+      h('p', { class: 'leise', text: 'Du zahlst jetzt nichts und gibst keine Zahlungsdaten an. Den Preis besprechen wir persönlich im Gespräch.' }),
+      unter18() ? h('p', { class: 'leise klein', text: 'Weil du noch nicht 18 bist, brauchst du für das Coaching deine Eltern.' }) : null);
   }
   function start() {
     var angefangen = S.schritt > 0 || [S.g, S.a, S.s].some(function (o) { return Object.keys(o).some(function (k) { return !leer(o[k]); }); });

@@ -8,7 +8,24 @@
   'use strict';
   var ZIEL = 'button, a[href], summary, .haken, .optionen label, .janein label, [role="button"]';
   var ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var druck = null;   // { el, x, y, an, uhr }
+  var druck = null;   // { el, x, y, an, uhr, p }
+  /* Tipp-Gefühl (Auftrag 19, Devin 13.12.2026: „wie bei Apples Code-Eingabe: die Taste wird größer und heller, glatt und schnell“): Nur in der Kunden-App (sport.css) und nicht im Gym.
+     Beim Aufsetzen des Fingers, ohne Wartezeit, setzt pop() die Klasse dk-p und misst --dk-s (kleine Knöpfe wachsen stärker, breite Flächen weniger). Das Aussehen steht in sport.css (scale und filter, kein Layout).
+     Größer und heller, nie kleiner: So rutscht der Rand nicht unter dem Finger weg, und das Antippen kommt immer an. Es setzt weder Zeigerfang noch Neuzeichnen noch pointer-events. */
+  var KUNDE = !!document.querySelector('link[href$="sport.css"]');
+  function pop(el) {
+    var r = el.getBoundingClientRect(), m = Math.max(r.width, r.height) || 1;
+    el.style.setProperty('--dk-s', (1 + Math.min(0.1, Math.max(0.025, 12 / m))).toFixed(3));
+    var tr = el.classList.contains('kg-schwebt') ? 'none' : getComputedStyle(el).transform;
+    if (tr !== 'none' && tr !== 'matrix(1, 0, 0, 1, 0, 0)') el.setAttribute('data-dk-t', '');   // hat schon eine eigene Verschiebung (z. B. mittig) und sein eigenes Drücken: das bleibt, nur heller
+    el.classList.remove('dk-pl'); el.classList.add('dk-p');
+  }
+  function popWeg(el, zurueck) {
+    el.classList.remove('dk-p'); el.removeAttribute('data-dk-t');
+    if (!zurueck) { el.style.removeProperty('--dk-s'); return; }
+    void el.offsetWidth; el.classList.add('dk-pl');   // federt zurück (sport.css)
+    setTimeout(function () { el.classList.remove('dk-pl'); if (!el.classList.contains('dk-p')) el.style.removeProperty('--dk-s'); }, 460);
+  }
 
   function welle(el, x, y) {
     var r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
@@ -35,6 +52,7 @@
     if (!druck) return;
     clearTimeout(druck.uhr);
     druck.el.classList.remove('dk-druck');
+    if (druck.p) popWeg(druck.el, !ruhig);   // Finger wandert (Scrollen): weich zurück statt springen
     druck = null;
   }
   function los() {
@@ -42,8 +60,10 @@
     var el = druck.el;
     if (!druck.an) an();
     clearTimeout(druck.uhr);
+    var mitPop = druck.p;
     druck = null;
     el.classList.remove('dk-druck');
+    if (mitPop) popWeg(el, !ruhig);
     if (ruhig) return;
     void el.offsetWidth;
     el.classList.add('dk-los');
@@ -57,6 +77,7 @@
     abbrechen();
     // kurz warten: wer scrollt, bewegt den Finger gleich weiter, dann bleibt alles ruhig
     druck = { el: el, x: e.clientX, y: e.clientY, an: false };
+    if (KUNDE && !el.closest('.raum')) { druck.p = true; pop(el); }   // sofort größer und heller
     druck.uhr = setTimeout(an, 70);
   }, { passive: true });
   document.addEventListener('pointermove', function (e) {

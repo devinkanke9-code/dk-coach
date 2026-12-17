@@ -583,3 +583,13 @@ html:has(.raum), html:has(.raum) body { overflow: hidden; }
 :root:root .rund.spiel-glas:active, :root:root .rund.spiel-glas.dk-druck { transform: scale(.93); filter: brightness(1.18); }
 :root:root .rund.spiel-glas:focus-visible { outline: 2px solid #fff; outline-offset: 3px; -webkit-mask-box-image: none; }
 @media (prefers-reduced-motion: reduce) { :root:root .rund.spiel-glas { transition: none; } :root:root .rund.spiel-glas:active, :root:root .rund.spiel-glas.dk-druck { transform: none; } }
+
+/* „Ich hab eine Frage“ in der Erklär-Blase (Devin 11.12.2026): nur in der Kunden-App im Training (buehne.js frage) */
+.eb-frage { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; margin: 2px 0 0; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 15px; font-weight: 700; color: #fff; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .10); }
+.eb-frage:active { transform: scale(.98); }
+.eb-frage:focus-visible { outline: 2px solid var(--akzent-hell, #35c6d4); outline-offset: 2px; }
+.eb-frage-zeichen { width: 20px; height: 20px; flex: none; }
+.eb-frage-zeichen path { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+:root:root .erklaer-blase.zu .eb-frage { display: none; }
+@media (prefers-reduced-motion: reduce) { .eb-frage:active { transform: none; } }

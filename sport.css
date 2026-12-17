@@ -474,7 +474,7 @@
   :root:root .st-block:not(.st-held):hover { transform: none; box-shadow: none; }   /* das Heben übernimmt sport.js, ruhiger und nur bis 3 px */
 }
 
-/* Knöpfe: der Verlauf der Welt für das Wichtigste, sonst eine ruhige Fläche. Zustände: Maus darüber (heller), gedrückt (dunkler und 3 % kleiner), gesperrt (grau, ohne Verlauf). */
+/* Knöpfe: der Verlauf der Welt für das Wichtigste, sonst eine ruhige Fläche. Zustände: Maus darüber (heller), gedrückt (größer und heller, siehe „Tipp-Gefühl“ unten), gesperrt (grau, ohne Verlauf). */
 :root:root .knopf, :root:root .knopf:hover, :root:root .blatt .knopf, :root:root .blatt .knopf:hover { border: 1px solid transparent; box-shadow: none; background: var(--knopf-grund); color: var(--knopf-text); font-weight: 600; text-shadow: none; filter: none;
   transition: transform .16s var(--sp-ruhig), color .16s var(--sp-ruhig), box-shadow .2s var(--sp-ruhig); }
 :root:root .knopf.haupt, :root:root .knopf.haupt:hover, :root:root .blatt .knopf.haupt, :root:root .blatt .knopf.haupt:hover { background: var(--knopf-voll); color: var(--auf-voll); border-color: transparent; box-shadow: none; }
@@ -486,16 +486,25 @@
   :root:root .chip:hover { border-color: var(--akzent-schimmer); }
 }
 :root:root .knopf:active, :root:root .knopf.kg-drueckt, :root:root .knopf.kg-zieht { background: var(--knopf-grund2); filter: none; }
-:root:root .knopf.haupt:active, :root:root .knopf.haupt.kg-drueckt, :root:root .knopf.haupt.kg-zieht { background: var(--knopf-voll-druck); }
+:root:root .knopf.haupt:active, :root:root .knopf.haupt.kg-drueckt, :root:root .knopf.haupt.kg-zieht { background: var(--knopf-voll); }
 :root:root .knopf.text:active, :root:root .knopf.text.kg-drueckt, :root:root .knopf.text.kg-zieht { background: var(--akzent-schein); }
 :root:root .knopf:disabled, :root:root .knopf[disabled], :root:root .knopf[aria-disabled="true"] { background: var(--gesperrt); color: var(--gesperrt-text); border-color: transparent; box-shadow: none; opacity: 1; cursor: default; transform: none; }
 :root:root .knopf.text:disabled, :root:root .knopf.text[disabled] { background: none; }
-/* Knopf-Gefühl aus antippen.js, leise: höchstens 3 px mitziehen, nicht dehnen, kein Wackeln, nur ein sanftes Einrasten. Die Rückmeldung beginnt sofort und ist nach 100 ms da. */
+/* Knopf-Gefühl aus antippen.js, leise: höchstens 4 px mitziehen, nicht dehnen, kein Wackeln. Die Größe beim Drücken kommt vom Tipp-Gefühl (dk-p, unten): .kg-drueckt und .kg-zieht schieben nur noch. */
 :root:root .kg-schwebt { transform: translate3d(clamp(-3px, var(--kx, 0px), 3px), clamp(-3px, var(--ky, 0px), 3px), 0) scale(1.02) !important; transition: transform .3s var(--sp-ruhig), box-shadow .25s var(--sp-ruhig) !important; }
-:root:root .kg-zieht { transform: translate3d(clamp(-4px, var(--kx, 0px), 4px), clamp(-4px, var(--ky, 0px), 4px), 0) scale(.98) !important; transition: transform .12s var(--sp-ruhig) !important; }
-:root:root .kg-drueckt { transform: scale(.97) !important; transition: transform .1s var(--sp-ruhig) !important; }
-:root:root .kg-plopp { animation: sp-einrasten .26s var(--sp-ruhig) both !important; }
-@keyframes sp-einrasten { from { transform: scale(.97); } to { transform: none; } }
+:root:root .kg-drueckt { transform: none !important; }
+:root:root .kg-zieht.kg-zieht { transform: translate3d(clamp(-4px, var(--kx, 0px), 4px), clamp(-4px, var(--ky, 0px), 4px), 0) !important; transition: transform .12s var(--sp-ruhig) !important; }
+/* Tipp-Gefühl (14.12.2026, Auftrag 19; Devin: „wie bei Apples Code-Eingabe: die Taste wird größer und heller, glatt und schnell“).
+   antippen.js setzt beim Aufsetzen des Fingers sofort dk-p (ohne Wartezeit) und misst --dk-s; beim Loslassen läuft dk-pl und federt zurück. Das Gym hat sein eigenes Gefühl (dort gibt es dk-p nicht).
+   Nur scale und filter: läuft auf der Grafikkarte, nichts im Layout rutscht. Größer und heller, nie kleiner: So wandert der Rand nicht unter dem Finger weg. In DK Hell kann Weiß nicht heller werden, dort werden helle Flächen einen Hauch tiefer getönt, kräftig gefüllte Knöpfe (blau) aber heller. */
+:root { --dk-f: brightness(1.18) saturate(1.05); }
+:root[data-look="lagune"] { --dk-f: brightness(.94) saturate(1.12); }
+:root[data-look="lagune"] :is(.knopf.haupt, .wt.an, .fs-wahl-knopf[aria-pressed="true"], .nz-wahl-knopf[aria-pressed="true"], .erklaer-knopf) { --dk-f: brightness(1.16) saturate(1.05); }   /* kräftig gefüllte Knöpfe können auch in Hell heller werden */
+:root:root .dk-p { scale: var(--dk-s, 1.05) !important; filter: var(--dk-f) !important; transition: scale .07s cubic-bezier(.2, .9, .3, 1), filter .07s linear !important; }
+:root:root .dk-p:not([data-dk-t]) { transform: none !important; }
+:root:root .dk-p[data-dk-t] { scale: none !important; }   /* Elemente mit eigener Verschiebung (z. B. mittig per translate) behalten ihr eigenes Drücken und werden nur heller */   /* die älteren „kleiner beim Drücken“-Regeln (:active) fallen hier weg */
+:root:root .dk-pl, :root:root .kg-plopp { animation: dk-zurueck .34s cubic-bezier(.2, .8, .25, 1) both !important; }
+@keyframes dk-zurueck { 0% { scale: var(--dk-s, 1.05); filter: var(--dk-f); } 55% { scale: .992; } 100% { scale: 1; filter: none; } }
 :root:root .kg-licht { background: radial-gradient(140px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 60%); }
 :root:root .kg-licht::after { display: none; }   /* kein Lichtstreifen quer über den Knopf */
 
@@ -569,6 +578,8 @@
   .sp-karte, .sp-karte.sp-aktiv { transform: none !important; transition: none; }
   :root:root .knopf { transition: color .15s linear; }
   :root:root .kg-drueckt, :root:root .kg-zieht, :root:root .kg-schwebt, :root:root .look-wahl:active { transform: none !important; }
+  :root:root .dk-p { scale: none !important; transition: filter .07s linear !important; }   /* Tipp-Gefühl: nur heller, nicht größer */
+  :root:root .dk-pl, :root:root .kg-plopp { animation: none !important; }
   :root:root .block:active, :root:root .naechstes:active, :root:root .kunde:active { transform: none; }
 }
 
@@ -649,6 +660,8 @@ body.start .inhalt { gap: 0 !important; max-width: none !important; grid-templat
 /* QA 25.11.2026: „Code oder Nachricht verloren? Schreib Devin“ an Code-Leiste und Code-Ansicht */
 .code-verloren { margin: 0; }
 .code-verloren a { color: var(--akzent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.code-verloren .zus { white-space: nowrap; }   /* Reparatur 09.12.2026 (Nr. 17): „Schreib Devin“ und das Komma bleiben zusammen, ohne Lücke */
+:root:root .code-verloren .knopf.text { padding-inline: 0; }
 /* Bild: optimiertes Standbild mit reserviertem Platz (Seitenverhältnis), das warme Licht läuft weich in den Grund über */
 .rg-held-bild { position: relative; margin: 0; aspect-ratio: 16 / 10; overflow: hidden; background: var(--flaeche); }
 .rg-held-bild img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 46%; }
@@ -694,7 +707,7 @@ body.start .inhalt { gap: 0 !important; max-width: none !important; grid-templat
 .rg-leistung li { position: relative; padding-left: 28px; line-height: 1.4; }
 .rg-leistung li::before { content: ""; position: absolute; left: 2px; top: .3em; width: 14px; height: 8px; border-left: 2px solid var(--akzent); border-bottom: 2px solid var(--akzent); transform: rotate(-45deg); }
 .rg-betrag { margin: 0; display: flex; align-items: baseline; gap: 6px; }
-.rg-betrag b { font-size: 40px; line-height: 1; letter-spacing: -.02em; }
+.rg-betrag b { font-size: 40px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; flex-shrink: 0; }   /* Reparatur 09.12.2026 (Nr. 7): „5 €“ bricht nicht mehr um */
 .rg-betrag span { color: var(--text2); }
 .rg-preis-karte > p { margin: 0; }
 .rg-preis-karte .knopf { justify-self: start; }
@@ -980,6 +993,7 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
 /* Tippflächen (Look 5): Auswahl-Knöpfe waren 40 px hoch, die sieben Wochentage am Handy nur 40 px breit. Jetzt 44 px hoch; bei den Wochentagen reicht die
    unsichtbare Trefferfläche 2 px in die 6 px breite Lücke (die Nachbarn berühren sich nicht). */
 :root:root .optionen span, :root:root .janein span { min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+:root:root .optionen.af-karten span { display: flex; justify-content: space-between; text-align: left; }   /* Reparatur 09.12.2026 (Nr. 14): Antwortkarten der kurzen Analyse alle links, Haken immer rechts (wie analyse.html gedacht) */
 :root:root .optionen input { inset: 0 -2px; margin: 0; }   /* ohne den Standard-Rand des Kästchens, sonst bleibt es schmaler als sein Knopf */
 /* Farbwelt-Knopf: 32 px groß, mit dem unsichtbaren Rand aus index.html 44 × 44 Trefferfläche (vorher 28 px und 40 × 40) */
 :root:root .look-wahl { width: 32px; height: 32px; }
@@ -1045,6 +1059,8 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
 }
 /* Hinweise („Nur heute: …“) liegen über dem Training (das Training liegt auf Ebene 30, der Hinweis sonst auf 9) */
 body:has(.tm) .toast { z-index: 60; }
+/* Auftrag 17: Ein Hinweis fängt nie einen Tipp ab (er lag 2,6 s über der unteren Hälfte des Hauptknopfs und schluckte den Tipp) */
+:root:root .toast { pointer-events: none; }
 
 /* ---------- Training: „‹ Zurück“ und „Vor ›“ (Kundenfeedback 30.11.2026) ---------- */
 :root:root .tm-schritte { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: -4px; }
@@ -1305,3 +1321,182 @@ body:has(.tm) .toast { z-index: 60; }
 :root .blatt-hg.cf-zeigt { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 @media (prefers-reduced-motion: reduce) { .cf-schnell:active { transform: none; } }
 /* COACH-FRAGE-ENDE */
+
+/* ---------- Aufgeräumtes Training (Kundenfeedback 09.12.2026 über Devin: „viel zu viel … hinter Knöpfen … Knöpfe, die eindeutig zeigen“) ---------- */
+/* Zeichen in Knöpfen */
+:root:root .dk-ikon { display: block; flex: none; width: 22px; height: 22px; }
+/* Heute: Zeichen auf „Training starten“ und „Im 3D-Gym trainieren“ */
+:root:root .knopf.mit-ikon { display: flex; align-items: center; justify-content: center; gap: 10px; }
+:root:root .knopf.mit-ikon .dk-ikon { width: 20px; height: 20px; }
+/* Knopfleiste im Timer-Blatt: Zeichen + ein Wort, gleich breit */
+:root:root .tm-wz { display: grid; grid-template-columns: repeat(var(--wz-n, 4), minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+:root:root .tm-wz-knopf { display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 62px; padding: 8px 4px; border-radius: 16px;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent); background: color-mix(in srgb, currentColor 6%, transparent); color: var(--text);
+  font: inherit; font-size: 12px; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+:root:root .tm-wz-knopf .dk-ikon { color: var(--akzent); }
+:root:root .tm-wz-knopf.tm-wz-hilfe .dk-ikon { color: var(--stopp-voll); }
+:root:root .tm-wz-knopf span { overflow-wrap: normal; word-break: keep-all; hyphens: manual; white-space: normal; }
+:root:root .tm-wz.eng { gap: 6px; }
+:root:root .tm-wz.eng .tm-wz-knopf { padding: 8px 1px; font-size: 11px; letter-spacing: -.01em; }
+:root:root .tm-wz-knopf:active { transform: scale(.96); }
+:root:root .tm-wz-knopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+/* Oben rechts auf der Figur: zwei runde Knöpfe mit Wort darunter (statt „Ausblenden“ und „Beenden“ als Text) */
+:root:root .tm-figur-kopf { max-width: calc(100% - 150px); }
+:root:root .tm-figur-rechts .tm-rund { position: static; display: grid; justify-items: center; gap: 4px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--text); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root:root .tm-rund-kreis { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--tm-grund, #000) 78%, transparent); color: var(--text); }
+:root:root .tm-rund-kreis .dk-ikon { width: 22px; height: 22px; }
+:root:root .tm-figur-stopp.tm-rund .tm-rund-kreis { background: var(--stopp-voll); color: #fff; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+:root:root .tm-figur-stopp.tm-rund .tm-rund-kreis .dk-ikon { width: 18px; height: 18px; }
+:root:root .tm-rund > span { padding: 1px 6px; border-radius: 8px; background: color-mix(in srgb, var(--tm-grund, #000) 78%, transparent); }
+:root:root .tm-rund:focus-visible { outline: none; }
+:root:root .tm-rund:focus-visible .tm-rund-kreis { outline: 2px solid var(--akzent); outline-offset: 2px; }
+@media (max-width: 379px) { :root:root .tm-figur-kopf { top: calc(env(safe-area-inset-top, 0px) + 10px); max-width: calc(100% - 140px); } }
+/* 3D im Training: nur Start/Pause und „⋯“; die vier Dreh-Knöpfe auf Tipp, kein Hinweistext (Drehen mit dem Finger geht weiter) */
+:root:root .tm-geteilt .tm-figur .buehne .tipp { display: none; }
+:root:root .tm-geteilt .tm-figur .steuer:not(.offen) .rund:not(.spiel-glas):not(.st-mehr) { display: none; }
+:root:root .st-mehr { display: grid; place-items: center; padding: 0; }
+:root:root .st-mehr .dk-ikon { width: 20px; height: 20px; }
+/* Hochgezogenes Blatt: was oben auf der Figur oder in der Knopfleiste steht, nicht noch einmal */
+:root:root .tm-geteilt .tm-mehr :is(.tm-kopf .tm-klein, .tm-kopf .tm-stopp, .tm-titel, .tm-ende, .sz-im-training, .tm-schritte, .tm-tausch-knopf, .tm-pm, .tm-tipp.tm-mitte, .tm-gespeichert, .tm-naechste:not(.neu), .tm-als-knopf) { display: none; }
+/* Tipps als Auswahl: ein Knopf je Tipp, einer offen */
+:root:root .tm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+:root:root .tm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent); background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root:root .tm-chip .dk-ikon { width: 18px; height: 18px; color: var(--akzent); }
+:root:root .tm-chip[aria-pressed="true"] { border-color: var(--akzent); background: color-mix(in srgb, var(--akzent) 16%, transparent); }
+:root:root .tm-chip:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+:root:root .tm-chip-text { margin: 12px 0 0; }
+:root:root .tm-letzt { display: flex; align-items: center; gap: 6px; }
+:root:root .tm-letzt .dk-ikon { width: 18px; height: 18px; color: var(--text2); }
+:root:root .tm-info .tm-tipps + .tm-warn { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { :root:root .tm-wz-knopf { transition: none; } :root:root .tm-wz-knopf:active { transform: none; } }
+/* AUFGERAEUMT-ENDE */
+
+/* ---------- Notiz für Devin je Übung (11.12.2026, Kundenwunsch über Devin) ---------- */
+/* Knopf in der Pause nach dem letzten Satz und auf dem Schluss-Bildschirm: klein, mit Stift, ruhig */
+:root:root .nz-knopf { display: inline-flex; align-items: center; justify-self: start; gap: 8px; min-height: 44px; max-width: 100%; padding: 0 16px 0 12px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent); background: color-mix(in srgb, currentColor 6%, transparent); color: var(--text);
+  font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+:root:root .nz-knopf .dk-ikon { width: 18px; height: 18px; color: var(--akzent); }
+:root:root .nz-knopf.da { border-color: color-mix(in srgb, var(--akzent) 55%, transparent); }
+:root:root .nz-knopf:active { transform: scale(.97); }
+:root:root .nz-knopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+:root:root .tm-in > .nz-knopf { justify-self: center; }
+:root:root .block .nz-knopf { margin-top: 12px; }
+/* Blatt: Schnell-Knöpfe (mehrere gehen), Feld mit Zähler, fester Sicherheitssatz */
+:root:root .nz-wahl { display: flex; flex-wrap: wrap; gap: 8px; }
+:root:root .nz-wahl-knopf { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--blatt-linie); background: var(--blatt-feld); color: var(--blatt-text);
+  font: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root:root .nz-wahl-knopf[aria-pressed="true"] { border-color: transparent; background: var(--knopf-voll); color: var(--auf-voll); }
+:root:root .nz-wahl-knopf:focus-visible { outline: 2px solid var(--blatt-akzent); outline-offset: 2px; }
+:root:root .nz-feld { min-height: 88px; resize: vertical; }
+:root:root .nz-zaehler { justify-self: end; margin-top: -4px; font-size: 12px; color: var(--blatt-text2); font-variant-numeric: tabular-nums; }
+.nz-sicher[hidden], .nz-meldung[hidden] { display: none !important; }
+:root:root .blatt .meldung.nz-sicher { display: grid; gap: 10px; justify-items: start; box-shadow: inset 4px 0 0 var(--stopp-voll); background: color-mix(in srgb, var(--stopp-voll) 12%, var(--blatt)); color: var(--blatt-text); }
+:root:root .nz-hinweis { margin: 0; }
+/* Tabelle im Training: Notiz unter der Übung, Schmerz rot markiert */
+:root:root table.lauf-tab tr.nz-zeile td { white-space: normal; text-align: left; padding-top: 2px; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+:root:root .nz-zeile-text b { font-weight: 600; color: var(--akzent-hell); }
+:root:root .blatt .nz-zeile-text b { color: var(--blatt-akzent); }
+:root:root table.lauf-tab tr.nz-zeile.schmerz td { box-shadow: inset 3px 0 0 var(--stopp-voll); padding-left: 10px; }
+:root:root table.lauf-tab tr.nz-zeile.schmerz .nz-zeile-text b { color: var(--stopp-voll); }
+:root:root .nz-aendern { margin-left: 6px; min-height: 32px; padding: 0 6px; vertical-align: baseline; }
+:root:root .nz-fest { margin: 10px 0 0; }
+@media (prefers-reduced-motion: reduce) { :root:root .nz-knopf { transition: none; } :root:root .nz-knopf:active { transform: none; } }
+/* NOTIZ-ENDE */
+/* FEINSCHLIFF-ANFANG (11.12.2026, Kundenfeedback 09.12.): Felder mit Namen darüber, Zusatzgewicht, Satz-Uhr anhalten, „Übung starten“, Schluss-Bildschirm änderbar */
+:root:root .tm-eingabe.tm-benannt { align-items: start; gap: 6px 10px; }
+:root:root .tm-eingabe.tm-benannt label { display: grid; gap: 4px; }
+:root:root .tm-feld-name { display: block; margin: 0 0 0 2px; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--text2); text-transform: none; letter-spacing: 0; }
+:root:root .tm-eingabe.tm-benannt .eingabe { padding-right: 12px; min-height: 48px; }
+:root:root .tm-feld-hilfe { grid-column: 1 / -1; margin: -2px 0 0 2px; font-size: 12px; line-height: 1.3; color: var(--text2); }
+:root:root .blatt .tm-feld-name, :root:root .blatt .tm-feld-hilfe { color: var(--blatt-text2); }
+/* KOERPERGEWICHT (13.12.2026, Devins Sprachnachricht): vor „Übung starten“ ruhig „Körpergewicht“ statt kg-Feld, danach der kleine Knopf „+ Zusatzgewicht“; keine Bewegung, Farben aus der Farbwelt */
+:root:root .tm-kw-feld { display: grid; gap: 4px; min-width: 0; }
+:root:root .tm-kw-ruhig { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 8px; border-radius: 14px; font-size: 15px; font-weight: 500; line-height: 1.2; text-align: center; overflow-wrap: anywhere;
+  color: var(--text2); background: color-mix(in srgb, var(--feld) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--feld-rand) 22%, transparent); }   /* blasser Rand als die Felder: kein Eingabefeld */
+:root:root .blatt .tm-kw-ruhig { color: var(--blatt-text2); }
+:root:root .raum .tm-kw-ruhig { min-height: 46px; }
+:root:root .tm-zg-knopf { grid-column: 1 / -1; justify-self: start; gap: 6px; min-height: 44px; margin: -2px 0 0; padding: 0 4px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+:root:root .tm-zg-plus { font-size: 18px; font-weight: 600; line-height: 1; }
+:root:root .nt-zg { margin: 0 0 2px; }
+/* Gym-Station: der Knopf nimmt die Zeile „Was du nicht weißt …“ (wie beim Steigerungs-Vorschlag), damit die klebende Leiste nicht höher wird und die Satz-Uhr frei bleibt */
+:root:root .raum .tm-aktion:has(.tm-zg-knopf) .tm-speichert { display: none; }
+:root:root .raum .tm-zg-knopf { margin: -10px 0 -8px; }   /* Tippfläche bleibt 44 px, ragt nur in den leeren Abstand */
+/* Satz-Uhr anhalten: Knopf mit Uhr-Zeichen und Wort bei der Uhr (die 3D-Figur hat ihren eigenen Glasknopf mit „Figur“ darunter) */
+:root:root .tm-uhr-halt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; margin: 6px 0 0; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+:root:root .tm-uhr-halt .dk-ikon { width: 18px; height: 18px; flex: none; }
+:root:root .tm-uhr-halt.an { border-color: var(--akzent); color: var(--akzent-hell, var(--akzent)); }
+:root:root .tm-in > .tm-uhr-halt { justify-self: center; margin-top: -6px; }
+:root:root .tm-satzuhr.angehalten b, :root:root .tm-satzuhr.wartet b { color: var(--text2); }
+:root:root .tm-satzuhr.angehalten small { color: var(--akzent-hell, var(--akzent)); font-weight: 700; }
+/* Echte Pause (Auftrag 17): Der Pause-Knopf steht auch bei der Pausen-Uhr; angehaltene Uhren sind gedämpft, die Beschriftung leuchtet */
+:root:root .tm-pausenuhr { display: grid; justify-items: center; gap: 0; }
+:root:root .tm-reihe .tm-pausenuhr { justify-items: start; }
+:root:root .tm-pausenuhr.angehalten .tm-zeit { color: var(--text2); }
+:root:root .tm-pausenuhr.angehalten .tm-ring small { color: var(--akzent-hell, var(--akzent)); font-weight: 700; }
+:root:root table.lauf-tab tr.zt-zeile td { white-space: normal; text-align: left; padding-top: 2px; font-size: 13px; line-height: 1.4; color: var(--text2); }
+:root:root .blatt table.lauf-tab tr.zt-zeile td { color: var(--blatt-text); }
+:root:root .raum .tm-satzuhr { flex-wrap: wrap; align-items: center; }
+:root:root .raum .tm-satzuhr .tm-uhr-halt { margin: 0; }
+:root:root .tm-start { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+:root:root .tm-start .dk-ikon { width: 20px; height: 20px; flex: none; }
+:root:root .steuer .st-figur-name { align-self: center; margin: 0 -2px 0 -4px; padding: 1px 6px; border-radius: 8px; font-size: 11px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--tm-grund, #000) 70%, transparent); pointer-events: none; }
+/* Schluss-Bildschirm: Zahlen antippen zum Ändern, übersprungene Übung nachtragen */
+:root:root .lt-hinweis { margin: 0 0 8px; }
+:root:root table.lauf-tab td.lt-zelle { padding-top: 0; padding-bottom: 0; }
+:root:root .lt-zahl { min-width: 44px; min-height: 40px; padding: 0 6px; border: 0; border-bottom: 1.5px dashed color-mix(in srgb, var(--akzent) 70%, transparent); border-radius: 0; background: none;
+  color: var(--akzent-hell, var(--akzent)); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root:root .blatt .lt-zahl { color: var(--blatt-akzent); }
+:root:root .lt-zahl:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+:root:root .lt-nachtragen { display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; }
+:root:root .lt-nachtragen .dk-ikon { width: 20px; height: 20px; flex: none; color: var(--akzent); }
+:root:root .nt-saetze { display: grid; gap: 12px; }
+:root:root .nt-satz { display: grid; gap: 6px; }
+:root:root .nt-nr { font-size: 14px; }
+/* FEINSCHLIFF-ENDE */
+/* Sprech-Kreis (Devin 11.12.2026, coach-mikro.js): großer Knopf „Frag mit deiner Stimme“, Mikro im Tippfeld, Kreis mit gemalter Welle.
+   Die Welle läuft nur, solange zugehört oder gesprochen wird (rAF in coach-mikro.js), bei „weniger Bewegung“ steht sie. */
+.cf-tippen.mit-mikro { grid-template-columns: auto 1fr auto; }
+.cf-mikro { display: grid; place-items: center; width: 52px; min-height: 52px; padding: 0; border-radius: 50%; cursor: pointer; color: var(--akzent);
+  border: 1px solid color-mix(in srgb, var(--akzent) 40%, transparent); background: color-mix(in srgb, var(--akzent) 12%, transparent); }
+.cf-mikro svg, .cf-sprechen-rund svg, .cf-nochmal-sprechen svg { width: 24px; height: 24px; flex: none; }
+.cf-sprechen { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 10px 16px 10px 10px; border-radius: 20px; cursor: pointer;
+  font: inherit; text-align: left; color: inherit; border: 1px solid color-mix(in srgb, var(--akzent) 42%, transparent); background: color-mix(in srgb, var(--akzent) 11%, transparent); }
+.cf-sprechen:active, .cf-mikro:active { transform: scale(.98); }
+.cf-sprechen-rund { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--knopf-voll, var(--akzent)); color: var(--auf-voll, #0b0d10); }
+.cf-sprechen-text { display: grid; gap: 2px; }
+.cf-sprechen-text b { font-size: 19px; }
+.cf-sprechen-text small { font-size: 14px; color: var(--text2); }
+.cf-sk { display: grid; justify-items: center; gap: 10px; padding: 4px 0 0; text-align: center; }
+.sk-kreis { --sk-farbe: var(--akzent); position: relative; display: grid; place-items: center; border-radius: 50%; color: var(--akzent);
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--akzent) 20%, transparent), color-mix(in srgb, var(--akzent) 5%, transparent) 72%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--akzent) 32%, transparent), 0 12px 40px color-mix(in srgb, var(--akzent) 18%, transparent); transition: box-shadow .3s ease; }
+.sk-kreis[data-zustand="hoert"], .sk-kreis[data-zustand="spricht"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--akzent) 80%, transparent), 0 12px 48px color-mix(in srgb, var(--akzent) 34%, transparent); }
+.sk-welle { display: block; }
+.sk-mitte { position: absolute; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; transition: opacity .25s ease;
+  background: color-mix(in srgb, var(--akzent) 16%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--akzent) 30%, transparent); }
+.sk-zeichen { width: 24px; height: 24px; }
+.sk-kreis[data-zustand="spricht"] .sk-mitte { opacity: 0; }
+.sk-kreis.klein .sk-mitte { width: 30px; height: 30px; }
+.sk-kreis.klein .sk-zeichen { width: 16px; height: 16px; }
+.cf-sk-status { margin: 0; font-size: 19px; font-weight: 700; }
+.cf-sk-live { margin: 0; min-height: 1.45em; max-width: 34ch; font-size: 18px; line-height: 1.45; color: var(--text2); }
+.cf-sk-hinweis { margin: 0; text-align: center; }
+.cf-sk-knoepfe { grid-template-columns: 1fr 1fr; }
+.cf-sk-kopf { display: flex; align-items: center; gap: 12px; }
+.cf-nochmal-sprechen { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.cf-sk-kopf .cf-nochmal-sprechen { min-height: 48px; padding: 0 16px; font-size: 16px; }
+.blatt.cf-zeigt .cf-sk-kopf { display: none; }
+@media (prefers-reduced-motion: reduce) { .cf-sprechen:active, .cf-mikro:active { transform: none; } .sk-kreis, .sk-mitte { transition: none; } }
+/* STEIGERUNG-ANFANG (11.12.2026, Steigerungs-Vorschlag): ruhige Zeile mit dem Grund unter den Feldern, daneben „Wie letztes Mal“; keine Bewegung, Farben aus der Farbwelt */
+:root:root .tm-vorschlag { display: flex; align-items: center; flex-wrap: wrap; gap: 0 10px; margin: -2px 0 0 2px; font-size: 13px; line-height: 1.35; color: var(--text2); }
+:root:root .tm-vorschlag .tm-vs-text { flex: 1 1 170px; min-width: 0; }
+:root:root .tm-vorschlag .tm-vs-knopf { flex: none; min-height: 40px; margin: 0; padding: 0 2px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+:root:root .blatt .tm-vorschlag { color: var(--blatt-text2); }
+/* 3D-Gym: an der Station ist wenig Platz, die Satz-Uhr darüber soll sichtbar bleiben. Solange die Zeile da ist (nur Satz 1), fällt der Satz „Was du nicht weißt …“ weg. */
+:root:root .raum .tm-aktion:has(.tm-vorschlag) .tm-speichert { display: none; }
+:root:root .raum .tm-vorschlag { font-size: 12px; line-height: 1.3; }
+:root:root .raum .tm-vorschlag .tm-vs-knopf { font-size: 12px; }
+/* STEIGERUNG-ENDE */

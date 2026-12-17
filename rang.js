@@ -112,7 +112,7 @@ export function ansicht(c) {
     h('div', { class: 'rang-zahlen' },
       h('div', null, h('b', { text: String(st.einheiten) }), h('small', { text: st.einheiten === 1 ? 'Training' : 'Trainings' })),
       h('div', null, h('b', { text: String(st.serieWochen) }), h('small', { text: 'Wochen am Stück' })),
-      h('div', null, h('b', { text: st.dieseWoche + '/' + st.wochenZiel }), h('small', { text: 'Diese Woche' }))));
+      h('div', null, h('b', { text: st.dieseWoche + '/' + (c.wochenZiel || st.wochenZiel) }), h('small', { text: 'Diese Woche' }))));   // Reparatur 09.12.2026 (Nr. 12): Trainingstage aus dem Plan wie auf „Heute“; gespeichert wird das Ziel erst mit der ersten fertigen Übung (Standard 1)
   const regeln = h('section', { class: 'block' }, h('h2', { text: 'So sammelst du Punkte' }),
     h('ul', { class: 'rang-regeln' }, [
       ['+' + P.station, 'je fertige Übung, wenn sie mindestens ' + P.mindestSekunden + ' Sekunden gelaufen ist'],

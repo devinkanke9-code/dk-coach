@@ -36,7 +36,8 @@ function zeichen(klasse, d) {
 }
 
 // Bühne: dreht per Finger oder Knopf, die Übung läuft dabei weiter. fotoGross(src) zeigt das Foto groß (optional).
-export function buehne({ lade3d, fotoGross }) {
+// frage() (optional, nur Kunden-App im Training, Devin 11.12.2026): Knopf „Ich hab eine Frage“ in der Erklär-Blase, öffnet „Coach DK fragen“ mit Sprech-Kreis.
+export function buehne({ lade3d, fotoGross, frage }) {
   const canvas = h('canvas', { 'aria-label': '3D-Figur, mit dem Finger drehen' });
   const knopf = (text, label, fn, extra) => h('button', Object.assign({ class: 'rund', type: 'button', 'aria-label': label, onclick: fn, text }, extra || {}));
   let ansicht = null, ruht = false;
@@ -58,7 +59,7 @@ export function buehne({ lade3d, fotoGross }) {
   const erklaerKnopf = h('button', { class: 'erklaer-knopf', type: 'button', hidden: true, onclick: () => {
     if (!ansicht || !gezeigt) return;
     if (erk) erk.ende();
-    erk = erklaerung(ansicht, gezeigt, el, () => { erk = null; ansicht.autoDrehen(auto.getAttribute('aria-pressed') === 'true'); spielStand(); });
+    erk = erklaerung(ansicht, gezeigt, el, () => { erk = null; ansicht.autoDrehen(auto.getAttribute('aria-pressed') === 'true'); spielStand(); }, frage);
   } }, h('span', { class: 'ek-welle', 'aria-hidden': 'true' }), 'Coach DK erklärt');
   const el = h('div', { class: 'buehne' }, h('div', { class: 'glanz' }), canvas, foto, erklaerKnopf,
     h('div', { class: 'steuer' }, links, auto, pause, langsam, rechts),
@@ -112,7 +113,7 @@ export function buehne({ lade3d, fotoGross }) {
 }
 
 // Erklärt eine Übung Punkt für Punkt auf der 3D-Bühne. fertig() kommt, wenn die Erklärung zu Ende ist oder abgebrochen wurde.
-export function erklaerung(ansicht, d, buehneEl, fertig) {
+export function erklaerung(ansicht, d, buehneEl, fertig, frage) {   // frage: optional, Knopf „Ich hab eine Frage“ (sonst wie bisher, z. B. Trainer-Seite und Gym-Station)
   const punkte = erklaerPunkte(d);
   // Stimme (01.12.2026, Devin wählte Stimme 3): d.s = Sprachdateien [Name, Punkt 1 … n, Schluss] aus build.js, 0 = fehlt (dann still wie bisher).
   // Ein einziges Audio-Element, angelegt im Tipp auf „Coach DK erklärt“ (iPhone spielt Ton nur nach einem Tipp). Ton aus/an merkt sich das Handy (dk_stimme).
@@ -168,6 +169,9 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
   // KI-Hinweis (07.12.2026): Die Stimme ist Devins Stimme, mit KI erzeugt (Devins Ja zur Hörprobe). Nur wenn wirklich gesprochen wird (d.s gibt es nur in der Kunden-App,
   // die Trainer-Seite bleibt ohne). Eigene Zeile, damit er auch eingeklappt (.zu blendet Text und Knöpfe aus) sichtbar bleibt.
   const kiHinweis = sDateien && ton ? h('p', { class: 'eb-ki' }, h('span', { class: 'eb-ki-zeichen', text: 'KI', 'aria-hidden': 'true' }), 'Stimme mit KI aus Devins Stimme erzeugt') : null;
+  // Ich hab eine Frage (Devin 11.12.2026): Erklärung beenden und „Coach DK fragen“ öffnen, das im selben Tipp zuhört (iPhone hört nur nach einem Tipp)
+  const frageKnopf = typeof frage === 'function' ? h('button', { class: 'eb-frage', type: 'button', onclick: () => { ende(); frage(); } },
+    zeichen('eb-frage-zeichen', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6'), 'Ich hab eine Frage') : null;
   const blase = h('div', { class: 'erklaer-blase', role: 'status', 'aria-live': 'polite' },
     ebGriff,
     h('div', { class: 'eb-kopf' }, art, tonKnopf, h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Erklärung beenden', text: '✕', onclick: () => ende() })),
@@ -176,7 +180,7 @@ export function erklaerung(ansicht, d, buehneEl, fertig) {
       h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Vorheriger Punkt', text: '◀', onclick: () => gehe(Math.max(0, i - 1)) }),
       leiste, pauseKnopf,
       h('button', { class: 'eb-knopf', type: 'button', 'aria-label': 'Nächster Punkt', text: '▶', onclick: () => gehe(i + 1) })),
-    zeit, kiHinweis);
+    zeit, kiHinweis, frageKnopf);
   buehneEl.append(pfeil, blase);
   buehneEl.classList.add('erklaert');
   ansicht.autoDrehen(false);
@@ -286,7 +290,15 @@ const standCache = new Map();
 let standAnsicht = null;
 // Farbwelt mit einem Tipp (18.11.2026, antippen.js „dk-look“): Die Vorschaubilder entstehen danach neu in den neuen Farben; vorher half dafür nur Neuladen
 window.addEventListener('dk-look', () => { standCache.clear(); if (standAnsicht) { try { standAnsicht.entsorgen(); } catch (e) { /* schon weg */ } if (standAnsicht.canvas) standAnsicht.canvas.remove(); standAnsicht = null; } });
-export async function standbilder(lade3d, ziele, datenZu) {
+// Reparatur 09.12.2026 (Beispiel friert 5,1 s ein): Die Bilder entstehen jetzt mit Pausen (Übersetzen in Portionen, Warten auf den Grafikchip ohne Anhalten).
+// Damit zwei Aufrufe sich dabei nicht in die Quere kommen (eine unsichtbare Bühne für alle), laufen sie nacheinander.
+let standKette = Promise.resolve();
+export function standbilder(lade3d, ziele, datenZu) {
+  const p = standKette.then(() => standbilderJetzt(lade3d, ziele, datenZu));
+  standKette = p.catch(() => {});
+  return p;
+}
+async function standbilderJetzt(lade3d, ziele, datenZu) {
   if (!ziele.length) return;
   const M = await lade3d();
   if (!standAnsicht) {
@@ -301,9 +313,12 @@ export async function standbilder(lade3d, ziele, datenZu) {
     if (!standCache.has(id)) {
       const a = M.animation(d.a);
       if (!a) continue;
-      standAnsicht.zeige(a, d.m);
-      standAnsicht.standbild(0.55);
-      standCache.set(id, standAnsicht.canvas.toDataURL('image/jpeg', 0.82));
+      const ansicht = standAnsicht, weg = () => ansicht !== standAnsicht;   // Farbwelt gewechselt: die Bühne ist dann neu
+      ansicht.zeige(a, d.m);
+      if (M.sanftUebersetzen) { await M.sanftUebersetzen(ansicht.renderer, ansicht.szene, ansicht.kamera, ansicht.szene, { abbruch: weg }); if (weg()) return; }   // Reparatur 09.12.2026
+      ansicht.standbild(0.55);
+      if (M.grafikFertig) { await M.grafikFertig(ansicht.renderer, weg); if (weg()) return; }   // Reparatur 09.12.2026: fertig zeichnen lassen, dann wartet das Lesen nicht mehr
+      standCache.set(id, ansicht.canvas.toDataURL('image/jpeg', 0.82));
       await new Promise((r) => setTimeout(r, 0));
     }
     if (!el.isConnected) continue;

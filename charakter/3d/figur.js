@@ -6,6 +6,45 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { koerper, FigurModell } from './figur-modell.js';
 import { baueEinleitung, kategorie } from './einleitung.js';
+// Reparatur 09.12.2026 (Hänger beim Öffnen von Gym, PR-Raum, Beispiel und beim Logo): Jede Abfrage an den Grafikchip wartet, bis er alles davor erledigt hat. Auch compileAsync fragt so
+// und hing darum am Stück (gemessen 4,7 s). grafikFertig setzt einen Zaun und schaut alle 16 ms ohne Warten nach, ob er durch ist (getSyncParameter blockiert nicht).
+// sanftUebersetzen übersetzt die Programme in kleinen Portionen und wartet nach jeder Portion so auf den Grafikchip: Die Seite bleibt bedienbar, der Lade-Hinweis zeigt den Fortschritt.
+const pauseKurz = () => new Promise((r) => setTimeout(r, 16));
+const mitZaun = (gl) => typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext && typeof gl.fenceSync === 'function';
+export async function grafikFertig(R, abbruch = () => false) {
+  const gl = R.getContext();
+  if (!mitZaun(gl)) { await pauseKurz(); return; }
+  const z = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!z) return;
+  gl.flush();
+  for (let i = 0; i < 900 && !abbruch(); i++) { await pauseKurz(); if (gl.getSyncParameter(z, gl.SYNC_STATUS) === gl.SIGNALED) break; }   // höchstens rund 15 s
+  gl.deleteSync(z);
+}
+export async function sanftUebersetzen(R, wurzel, kam, ziel = wurzel, { jeZaun = 2, fortschritt = null, abbruch = () => false } = {}) {
+  if (!mitZaun(R.getContext())) { try { R.compile(wurzel, kam, ziel); } catch (e) {} return !abbruch(); }   // ohne WebGL 2 wie bisher am Stück
+  const teile = []; wurzel.traverse((o) => { if (o.material) teile.push(o); });
+  let neu = 0, t0 = performance.now();
+  for (let i = 0; i < teile.length; i++) {
+    if (abbruch()) return false;
+    const o = teile[i], kinder = o.children, vor = R.info.programs.length;
+    o.children = [];   // nur dieses Teil (die Kinder kommen selbst dran); die Lichter liefert die ganze Szene (ziel), sonst zählten Lichter unter dem Teil doppelt
+    try { R.compile(o, kam, ziel); } catch (e) {} finally { o.children = kinder; }
+    neu += R.info.programs.length - vor;
+    if (neu >= jeZaun) { neu = 0; await grafikFertig(R, abbruch); t0 = performance.now(); if (fortschritt) fortschritt((i + 1) / teile.length); }
+    else if (performance.now() - t0 > 12) { await pauseKurz(); t0 = performance.now(); }
+  }
+  if (!(await programmeBereit(R, abbruch))) return false;
+  if (fortschritt) fortschritt(1);
+  return !abbruch();
+}
+// Wartet ohne Anhalten, bis alle Programme gelinkt sind, und benutzt sie dann einmal. Danach zeichnet ein Bild ohne eine einzige Abfrage an den Grafikchip, die Arbeit läuft im Hintergrund
+export async function programmeBereit(R, abbruch = () => false) {
+  await grafikFertig(R, abbruch);
+  for (let n = 0; n < 300 && !abbruch(); n++) { if (R.info.programs.every((p) => !p.isReady || p.isReady())) break; await pauseKurz(); }   // fertig gelinkt (fragt erst jetzt, davor steht nichts mehr an)
+  // Das erste Benutzen fragt den Grafikchip nach Fehlern und Namen. Mitten im Bild wartete das auf alles schon Gezeichnete, darum hier vorab, solange nichts ansteht
+  let t0 = performance.now();
+  for (const p of R.info.programs) { if (abbruch()) return false; try { if (p.getUniforms) { p.getUniforms(); p.getAttributes(); } } catch (e) {} if (performance.now() - t0 > 12) { await pauseKurz(); t0 = performance.now(); } }
+  return !abbruch();
+}
 
 // griff: Mitte der geschlossenen Faust (dort liegen Stange, Hantel, Griff) vom Handgelenk aus Richtung Finger; griffTief: so weit zur Handfläche hin.
 // Beim echten Körper (vermessen am 30.10.): Fingerknöchel des Mittelfingers 11,7 cm vor dem Handgelenk, Handfläche 1,5 cm unter der Knochenlinie;

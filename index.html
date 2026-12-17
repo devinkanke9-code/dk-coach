@@ -357,6 +357,35 @@ body:has(.tm) .blatt { z-index: 41; }
 .rg-mehr[open] > summary::after { content: "–"; }
 @supports (corner-shape: squircle) { .rg-mehr > summary { border-radius: calc(var(--e-knopf, 15px) * var(--e-mal, 1.5287)); corner-shape: var(--e-form, superellipse(1.74)); } }
 @media (min-width: 900px) { .rg-mehr > summary { max-width: 520px; margin-inline: max(48px, calc((100vw - 1280px) / 2 + 24px)); } }
+/* Skelett beim Laden (13.12.2026, Devin: „Skelett-Ladescreen“): oben eine große Karte, zwei Zeilen, drei Karten. Farben aus der Farbwelt (dunkel und hell).
+   Ein sanfter Schimmer, nur kurz (3 Durchgänge) und erst nach 0,3 s, aus bei „Bewegung reduzieren“. Die App ersetzt das Skelett beim ersten Zeichnen ganz */
+.skelett { display: grid; gap: 14px; padding: 16px 12px 24px; min-height: calc(100svh - 70px); align-content: start; box-sizing: border-box; }
+.skelett .sk-form { --sk-grund: color-mix(in srgb, var(--text, #888) 9%, transparent); --sk-licht: color-mix(in srgb, var(--text, #888) 16%, transparent);
+  background: var(--sk-grund) linear-gradient(100deg, transparent 30%, var(--sk-licht) 50%, transparent 70%) -150% 0 / 60% 100% no-repeat; border-radius: 22px;
+  animation: sk-schimmer 1.4s ease-in-out .3s 3 both; }
+.skelett .sk-gross { height: min(46svh, 420px); border-radius: 28px; }
+.skelett .sk-zeile { height: 18px; width: 82%; border-radius: 9px; margin-top: 6px; }
+.skelett .sk-zeile.sk-kurz { width: 56%; margin-top: 0; }
+.skelett .sk-liste { display: grid; gap: 12px; margin-top: 8px; }
+.skelett .sk-karte { height: 76px; border-radius: 18px; }
+@keyframes sk-schimmer { from { background-position: -150% 0; } to { background-position: 250% 0; } }
+.sk-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (min-width: 900px) { .skelett { max-width: 760px; margin-inline: auto; width: 100%; } }
+/* 3D-Übung lädt (demoBlock): dieselbe Form mit Schimmer hinter dem Satz „3D-Figur lädt …“, bis die Figur da ist */
+.demo-flaeche.sk-laedt .buehne.laedt { background: color-mix(in srgb, var(--text, #888) 9%, transparent) linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--text, #888) 16%, transparent) 50%, transparent 70%) -150% 0 / 60% 100% no-repeat;
+  animation: sk-schimmer 1.4s ease-in-out .3s 3 both; }
+@media (prefers-reduced-motion: reduce) { .skelett .sk-form, .demo-flaeche.sk-laedt .buehne.laedt { animation: none; background-image: none; } }
+/* Hinweis beim ersten Besuch (13.12.2026): liegt über dem oberen Rand des 3D-Bilds und schiebt nichts (Halter ohne Höhe). Ohne 3D-Teil (Modul fehlt) steht er normal im Fluss */
+.erst-hinweis { position: relative; z-index: 4; height: 0; padding: 0 12px; }
+.erst-hinweis:not(:has(+ .s3)) { height: auto; padding: 8px 12px 0; }
+.erst-hinweis-karte { position: absolute; top: 8px; left: 12px; right: 12px; display: flex; align-items: flex-start; gap: 6px; padding: 10px 6px 10px 14px; border-radius: 16px;
+  background: color-mix(in srgb, var(--seite, #111) 88%, transparent); border: 1px solid var(--akzent, #c9a96e); color: var(--text); box-shadow: 0 10px 28px -14px rgba(0, 0, 0, .55);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.erst-hinweis:not(:has(+ .s3)) .erst-hinweis-karte { position: static; }
+.erst-hinweis-karte p { margin: 0; flex: 1; font-size: 15px; line-height: 1.35; padding-top: 2px; }
+.erst-hinweis-karte b { color: var(--akzent-hell, var(--text)); font-weight: 600; }
+.erst-hinweis-zu { flex: none; width: 44px; height: 44px; margin: -8px -2px -8px 0; border: 0; border-radius: 12px; background: none; color: var(--text2, var(--text)); font-size: 26px; line-height: 1; cursor: pointer; }
+@media (min-width: 900px) { .erst-hinweis-karte { left: auto; right: max(48px, calc((100vw - 1280px) / 2 + 24px)); width: 440px; top: 12px; } }
 </style>
 </head>
 <body>
@@ -365,7 +394,7 @@ body:has(.tm) .blatt { z-index: 41; }
     <div class="marke">Devin Kanke Coach</div>
     <div class="rechts" id="wer"></div>
   </div></header>
-  <main><div class="inhalt" id="ansicht"><p class="leise">Lädt …</p></div></main>
+  <main><div class="inhalt" id="ansicht"><div class="skelett" aria-busy="true"><p class="sk-sr" role="status">Lädt …</p><div class="sk-form sk-gross" aria-hidden="true"></div><div class="sk-form sk-zeile" aria-hidden="true"></div><div class="sk-form sk-zeile sk-kurz" aria-hidden="true"></div><div class="sk-liste" aria-hidden="true"><div class="sk-form sk-karte"></div><div class="sk-form sk-karte"></div><div class="sk-form sk-karte"></div></div></div></div></main>
 </div>
 <noscript><p style="padding:16px">Devin Kanke Coach braucht JavaScript.</p></noscript>
 <script src="kompakt.js" defer></script>

@@ -9,6 +9,8 @@ const klemme = (x, a, b) => Math.min(b, Math.max(a, x));
 const winkelDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const ruheL = (u, v) => { const s = Math.sin(u * 12.9898 + v * 78.233) * 43758.5453; return s - Math.floor(s); };   // fester „Zufall“ (Live-Gym: Marmor, Pflanzen, Deko)
 const STILL = typeof window !== 'undefined' && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Reparatur 09.12.2026 (Hänger beim Öffnen von Gym und PR-Raum): Übersetzen in Portionen und Warten auf den Grafikchip ohne Anhalten, siehe figur.js
+import { grafikFertig, sanftUebersetzen } from './figur.js';
 
 // Halle und Kamera als reine Rechnung (ohne Browser): raumOeffnen baut die Halle damit, und messe-kamera.mjs prüft sie für jede Station und jeden Winkel.
 // Maße seit 07.11.2026 (Paket G1, Devin: „der Raum soll größer sein“, die Kamera ging beim Drehen durch die Wand): Breite 20 statt 12 m, Stationen 3,6 statt 3,2 m neben dem Gang,
@@ -503,6 +505,10 @@ function leuchtenBauen(THREE) {
         R.autoClear = false; lauf(R, mischM, null);
       } catch (e) { kaputt = true; }   // geht es auf einem Gerät nicht, bleibt das Bild ohne Schein
       finally { R.autoClear = klar; R.setRenderTarget(alt); }
+    },
+    vorbereiten(R) {   // Reparatur 09.12.2026: die drei Schein-Programme vorab übersetzen, je mit dem Ziel, in das sie zeichnen. Sonst wartete ihr erstes Benutzen mitten im ersten Bild auf alles schon Gezeichnete (gemessen 2,0 s)
+      const alt = R.getRenderTarget(), war = quad.material;
+      try { for (const [m, z] of [[hellM, r1], [weichM, r2], [mischM, null]]) { quad.material = m; R.setRenderTarget(z); R.compile(szeneQ, kam); } } catch (e) {} finally { quad.material = war; R.setRenderTarget(alt); }
     },
     entsorgen() { if (fb) fb.dispose(); for (const r of [r1, r2, r3, r4]) r.dispose(); }
   };
@@ -1757,7 +1763,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       x.fillStyle = hexMisch(WA, '#FFFFFF', 0.35); x.font = '700 14px ' + SCHRIFT; x.fillText(SPRUECHE[i % SPRUECHE.length], b / 2, h - 26, b - 26);
     });
   }
-  function posterMachen() {
+  async function posterMachen() {   // Reparatur 09.12.2026: asynchron, damit das Zeichnen der Poster das Gym nicht am Stück anhält
     if (pr) return;
     const R = a.renderer, gl = R.getContext(), pxr = R.getPixelRatio(), bw = 240, bh = 360, puffer = new Uint8Array(bw * bh * 4), leinwaende = [];
     const posterNr = (LIVE ? [0, 1, 2, 3, 6, 7] : [0, 2, 3, 7]).filter((n) => POSEN[n]);   // Stufe 2b: sechs Posen in der Halle   // Front Double Biceps, Side Chest, Back Double Biceps, Most Muscular
@@ -1766,11 +1772,14 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const hg = szene.background, nebel = szene.fog, altH = H, vp = new THREE.Vector4(); R.getViewport(vp);
     szene.background = new THREE.Color(0x15141c); szene.fog = null;
     try {
+      await sanftUebersetzen(R, a.figur.gruppe, kam, szene, { abbruch: () => !offen });   // Reparatur 09.12.2026: die Figur ohne Nebel vorab übersetzen
       for (const nr of posterNr) {
+        if (!offen) break;
         const p = POSEN[nr], legende = LEGENDEN[leinwaende.length % LEGENDEN.length]; H = p.dreh || 0;   // die Rückenposen zeigen den Rücken
         const pose = stehen(V(0, 0, 0), H); posAlt = posNr = nr; posT = 1; posMix = 1; posAn = true; posAuto = false; posAnwenden(pose, 0);
         a.figur.stelle(mitFaust(gelenke(pose), pose));
         R.setRenderTarget(null); R.setViewport(0, 0, bw / pxr, bh / pxr); R.render(szene, kam);
+        await grafikFertig(R, () => !offen);   // Reparatur 09.12.2026: erst ohne Warten fertig zeichnen lassen, dann lesen
         gl.readPixels(0, 0, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, puffer);
         const bild = new ImageData(bw, bh); for (let y = 0; y < bh; y++) bild.data.set(puffer.subarray((bh - 1 - y) * bw * 4, (bh - y) * bw * 4), y * bw * 4);   // von unten nach oben gelesen
         if (LIVE) { leinwaende.push(plakat(bild, nr, leinwaende.length)); continue; }   // Stufe 2b: eigene Legenden-Poster
@@ -4316,7 +4325,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // Grafik (20.11.): Teile draußen vor der Halle (Palmen, Meer, Boote, Autos, Stadt) zeichnet der Marmorboden nicht mit (Ebene 2): man sieht sie dort kaum, spart rund ein Fünftel seiner Zeichenaufrufe.
   // Die Kamera und der Wandspiegel sehen sie weiter. Danach alle Programme gleich am Anfang übersetzen (sonst ruckt es beim ersten Blick auf jedes neue Teil und die Messung denkt, das Handy sei zu langsam)
   if (LOOKL && bodenSp) { szene.updateMatrixWorld(true); const c = V(); szene.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); if (Math.abs(c.x) > BREITE / 2 + 0.2 || c.z > zAnfang + 0.2 || c.z < zEnde - 0.2) o.layers.set(2); }); a.kamera.layers.enable(2); }
-  if (LOOKL) { try { a.renderer.compile(szene, a.kamera); } catch (e) {} }
+  // Reparatur 09.12.2026: Das Übersetzen aller Programme (bisher hier am Stück mit compile) kommt jetzt nach Postern und Statuen, siehe unten
   stand();
   wegU.bis.value = 0;
   const ausPr = !!(abTuer && prT);   // zurück aus dem PR-Raum: Die Figur steht vor der Tür, ohne Einzug
@@ -4326,12 +4335,20 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   a.figur.gruppe.visible = true;
   legeKamera();
   a.groesse();
-  posterMachen();   // erst jetzt hat die Zeichenfläche ihre echte Größe
+  ladenT.textContent = 'Dein Gym wird vorbereitet …';
+  await posterMachen(); if (!offen) return;   // erst jetzt hat die Zeichenfläche ihre echte Größe
   statuenMachen();
+  // Reparatur 09.12.2026 (Hänger beim Gym-Start, bis 7,8 s): alle Programme in kleinen Portionen im Hintergrund übersetzen, solange der Lade-Hinweis steht (vorher am Stück mit compile)
+  if (LOOKL) { if (leuchten && leuchten.vorbereiten) leuchten.vorbereiten(a.renderer); await sanftUebersetzen(a.renderer, szene, a.kamera, szene, { fortschritt: (f) => { ladenT.textContent = 'Dein Gym wird vorbereitet … ' + Math.round(f * 100) + ' %'; }, abbruch: () => !offen }); if (!offen) return;
+    // einmal vorzeichnen, solange der Grafikchip nichts mehr vor sich hat: So entstehen die Schatten-Programme (die three.js selbst anlegt) ohne Warten auf schon Gezeichnetes (PR-Raum: gemessen 1,5 s)
+    try { a.renderer.render(szene, a.kamera); } catch (e) {} await grafikFertig(a.renderer, () => !offen); if (!offen) return; }
   if (typeof ResizeObserver !== 'undefined') { beobachter = new ResizeObserver(() => a.groesse()); beobachter.observe(bild); }
   a.start();
   // 17.11.: Ist das Gym nicht zu sehen (aus dem Bild gerollt, verdeckt), hält die 3D-Schleife an. Ist die App im Hintergrund, hält der Browser sie ohnehin an.
   if (typeof IntersectionObserver !== 'undefined') { let laeuft = true; sichtBeob = new IntersectionObserver((l) => { const da = l[l.length - 1].isIntersecting; if (da !== laeuft && offen) { laeuft = da; if (da) a.start(); else a.stopp(); } }); sichtBeob.observe(bild); }
+  // Reparatur 09.12.2026: Das erste Bild zeichnet der Grafikchip noch hinter dem Lade-Hinweis fertig (die Seite wartet darauf, ohne anzuhalten); erst dann kommt „So geht dein Gym“.
+  // Sonst fiel die Arbeit des ersten Bildes genau auf den Moment, in dem man „Los geht’s“ tippt. Nur wenn die Figur schon steht (kein Einzug, der hinter dem Hinweis verpasst würde)
+  if (ausPr || LIVE || PRK) { await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); await grafikFertig(a.renderer, () => !offen); if (!offen) return; }
   laden.classList.add('weg');
   setTimeout(() => laden.remove(), 500);
   if (LIVE) {
