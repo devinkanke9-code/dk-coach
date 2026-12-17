@@ -1,5 +1,5 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = '152e2852e1';
+const VERSION = '769da7ac5a';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
@@ -12,6 +12,7 @@ const OPTIONAL = ['skin-standard.jpg', 'skin-athlet.jpg', 'skin-kraftpaket.jpg',
   'start3d.js', 'start3d.css', 'raum.js', 'relief-athlet.png', 'figur.js', 'figur-modell.js', 'einleitung.js', 'bewegungen.js', 'vendor/three.module.min.js', 'vendor/OrbitControls.js',
   'koerper.bin', 'koerper-haut.jpg', 'koerper-haut-n.jpg', 'koerper-haar.jpg', 'koerper-augen.jpg'];
 KERN.push('steigerung.js', 'steigerung-daten.js');   // Steigerungs-Vorschlag (11.12.2026): app.js lädt beide fest, darum im Offline-Kern (eigene Zeile wie in build.js)
+OPTIONAL.push('partner.js', 'partner.css', 'partner-verbindung.js', 'partner-anzeige.js', 'qr-zeichnen.js', 'gast-regeln.js');   // Zusammen trainieren (15.12.2026): nicht im Kern, das Training allein geht auch ohne
 const DATEIEN = KERN.concat(OPTIONAL);   // alle zusammen: so viele Dateien wie vorher
 const NAME = 'dk-coach-' + VERSION;
 // Foto vom Essen (26.11.2026): Bild-Modell und Laufzeit (ki/, ca. 35 MB) in einem eigenen Speicher. Der überlebt App-Updates, sonst müsste jeder Kunde nach jedem Update
@@ -39,7 +40,7 @@ self.addEventListener('activate', (e) => {
       if (!c.navigate) return;
       const u = new URL(c.url);
       // Eigene Seiten: Analyse (eine Fassung vor dem 01.11.2026 hat dort die App gezeigt), Impressum und Datenschutz (seit 06.11.2026). Einmal echt laden.
-      if (/\/(analyse|impressum|datenschutz|widerruf|kuendigen)\//.test(u.pathname)) { c.navigate(u.href).catch(() => {}); return; }
+      if (/\/(analyse|partner|impressum|datenschutz|widerruf|kuendigen)\//.test(u.pathname)) { c.navigate(u.href).catch(() => {}); return; }
       if (!/[#&]z=/.test(c.url)) return;
       u.searchParams.set('neu', VERSION); c.navigate(u.href).catch(() => {});
     })));
@@ -51,7 +52,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   if (/\.mp4$/.test(url.pathname)) return;   // Wellen-Video: immer direkt vom Server, Safari holt es stückweise
   if (url.pathname.indexOf('/stimme/') >= 0) return;   // Stimme von Coach DK (01.12.2026): immer direkt vom Server (Safari holt Ton stückweise), ohne Netz bleibt die Erklärung still
-  if (/\/(analyse|impressum|datenschutz|widerruf|kuendigen)\//.test(url.pathname)) return;   // eigene Seiten (Analyse seit 31.10.2026, Impressum und Datenschutz seit 06.11.2026, Widerruf und Kündigen seit 20.11.2026): nie die App ausliefern
+  if (/\/(analyse|partner|impressum|datenschutz|widerruf|kuendigen)\//.test(url.pathname)) return;   // eigene Seiten (Seite des Trainingspartners seit 15.12.2026, Analyse seit 31.10.2026, Impressum und Datenschutz seit 06.11.2026, Widerruf und Kündigen seit 20.11.2026): nie die App ausliefern
   if (url.searchParams.has('umzug')) return;
   if (url.pathname.indexOf('/ki/') >= 0) {   // Foto vom Essen und Lauf einschicken (ki/lauf/, 04.12.2026): eigener Speicher (siehe KI oben)
     e.respondWith(caches.open(KI).then((c) => c.match(req).then((r) => r || fetch(req).then((antwort) => { if (antwort.ok) c.put(req, antwort.clone()); return antwort; }))));

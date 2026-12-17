@@ -94,7 +94,10 @@
      (gemessen bis 144 px). Darum wird die Höhe am Handy einmal gemessen und festgehalten, neu nur, wenn sich die Breite ändert (Drehen). In Safari und Chrome ist svh ohnehin fest, dort ändert sich nichts */
   var festBreite = 0;
   function hoeheFest() {
-    if (!window.matchMedia || !window.matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px)').matches) return;   // nur Handys, wie LEISTE-FEST
+    if (!window.matchMedia || !window.matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px)').matches) {   // nur Handys, wie LEISTE-FEST
+      if (festBreite) { festBreite = window.innerWidth; document.documentElement.style.removeProperty('--svh-fest'); }   // kleines Tablet quer gedreht: die Höhe vom Hochformat gilt nicht mehr (16.12.2026)
+      return;
+    }
     festBreite = window.innerWidth;
     var m = document.createElement('div'); m.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100svh;visibility:hidden'; document.body.appendChild(m);
     var h = m.offsetHeight; m.remove();

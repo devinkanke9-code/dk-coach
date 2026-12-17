@@ -4,7 +4,7 @@
    Bewegt werden nur transform und opacity. --svh-fest: die Bildschirmhöhe beim Öffnen in px, am Handy festgehalten von schweben.js (Browser-Leiste). */
 .sk-buehne { --sk-mass: clamp(136px, min(39vw, calc(var(--svh-fest, 100svh) * .25)), 160px); --sk-ring: calc(var(--sk-mass) * 1.4);
   display: flex; flex-direction: column; gap: var(--dw-ab-3); min-width: 0;
-  min-height: calc(var(--svh-fest, 100svh) - 53px - 20px - 18px - 78px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }   /* Kopf 53, Abstand oben 20, Lücke 18, Zeile darunter 58 + 20 */
+  min-height: calc(var(--svh-fest, 100svh) - 53px - 20px - 18px - var(--sk-zeile, 78px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }   /* Kopf 53, Abstand oben 20, Lücke 18, Zeile darunter 58 + 20 */
 .sk-buehne > .plan-kopf { gap: 2px; }
 .sk-heute { display: grid; gap: 4px; padding: 16px 18px 18px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--dw-rund-karte); box-shadow: var(--schatten); }
 @supports (corner-shape: squircle) { .sk-heute, .sk-zusammen { border-radius: calc(var(--dw-rund-karte) * var(--e-mal, 1.5287)); corner-shape: var(--e-form, superellipse(1.74)); } }
@@ -82,17 +82,32 @@
 .sk-fertig-text { margin: 0; text-wrap: balance; text-align: center; font-size: var(--dw-wichtig); color: var(--text); }
 .sk-fertig-karte { align-self: center; display: grid; justify-items: center; gap: 2px; padding: 12px 22px 4px; background: var(--karte); border-radius: var(--dw-rund-kachel); }   /* eigene Fläche: In Wald, Meer, Sand und Beere ist der Grund hier schon hell */
 
-/* Zusammen trainieren: lässt rechts Platz für den runden Menü-Knopf (58 + 16), auf dem ersten Bildschirm stehen beide in einer Zeile */
-.sk-zusammen { display: flex; align-items: center; gap: 12px; width: calc(100% - 70px); min-height: 58px; margin: 0; padding: 9px 16px; text-align: left; font: inherit; color: var(--text); background: var(--karte); border: 1px solid var(--hauch2); border-radius: var(--dw-rund-kachel); cursor: pointer; }
-.sk-zusammen > span { display: grid; min-width: 0; }
-.sk-zusammen b { font-size: var(--dw-wichtig); font-weight: 700; line-height: 1.2; }
-.sk-zusammen small { font-size: 14px; line-height: 1.3; color: var(--text2); }
-.sk-zusammen svg { flex: 0 0 auto; width: 26px; height: 26px; fill: none; stroke: var(--akzent-hell); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.sk-zusammen:disabled { cursor: default; border-style: dashed; }
+/* Zusammen trainieren: schwebende Karte unter START, auf dem ersten Bildschirm ganz zu sehen. Unten rechts bleibt Platz für den runden Menü-Knopf (58 + 16), Knopf und Menü stehen in einer Zeile.
+   Die Kreise tauschen einmal die Rollen (groß und hell = trainiert, klein = Pause) und stehen dann still. Bewegt wird nur transform. Auf niedrigen Bildschirmen wird daraus eine Zeile (.sk-flach, setzt start-knopf.js einmal je Bildschirmbreite. Keine Regel nach Höhe: Sonst springt START, wenn beim Scrollen die Browser-Leiste kommt oder geht) */
+.sk-zusammen { --k: 40px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 14px; width: 100%; margin: 0; padding: 15px 16px 11px; text-align: left; font: inherit; color: var(--text); background: var(--karte); border: 1px solid var(--hauch2); border-radius: var(--dw-rund-karte); box-shadow: var(--schatten); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform var(--dw-schnell) var(--dw-kurve); }
+.sk-zusammen:active { transform: scale(.985); }
+.sk-zu-text { display: grid; gap: 3px; min-width: 0; }
+.sk-zu-text b { font-size: min(var(--dw-karte), 5.7vw); font-weight: 700; line-height: 1.15; }
+.sk-zu-text small { font-size: var(--dw-klein); line-height: 1.35; color: var(--text2); text-wrap: pretty; }
+.sk-zu-los { grid-column: 1 / -1; display: grid; place-items: center; width: calc(100% - 66px); min-height: 50px; padding: 0 14px; text-align: center; font-size: var(--dw-wichtig); font-weight: 700; line-height: 1.2; color: var(--text); background: var(--hauch2); border: 1px solid var(--akzent-hell); border-radius: var(--dw-rund-knopf); }
+.sk-paar { position: relative; flex: 0 0 auto; width: calc(var(--k) * 2.1); height: calc(var(--k) * 1.2); }
+.sk-k { position: absolute; top: calc(var(--k) * .1); width: var(--k); height: var(--k); display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--akzent-hell); }
+.sk-k svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.sk-k-du { left: calc(var(--k) * .1); z-index: 1; color: #0A0B0C; background: #FFFFFF; border-color: #FFFFFF; transform: scale(1.2); animation: sk-dran 1.5s var(--dw-kurve) .9s 2 alternate backwards; }
+.sk-k-du svg { fill: currentColor; stroke-width: 1.6; }
+.sk-k-er { right: 0; color: var(--text); background: var(--seite); transform: scale(.84); animation: sk-pause 1.5s var(--dw-kurve) .9s 2 alternate backwards; }
+@keyframes sk-dran { 0%, 18% { transform: scale(1.2); } 62%, 100% { transform: scale(.84); } }
+@keyframes sk-pause { 0%, 18% { transform: scale(.84); } 62%, 100% { transform: scale(1.2); } }
+.inhalt.still .sk-k { animation: none; }
+.sk-buehne:has(+ .sk-zusammen) { --sk-zeile: 174px; }   /* die Karte samt Abstand unten. Ohne Partner-Server gibt es sie nicht, dann bleibt alles wie vorher */
+.sk-buehne:has(+ .sk-flach) { --sk-zeile: 82px; }
+.sk-flach { --k: 28px; width: calc(100% - 70px); min-height: 62px; padding: 8px 14px; gap: 1px 14px; border-radius: var(--dw-rund-kachel); }
+.sk-flach .sk-paar { grid-row: 1 / 3; } .sk-flach .sk-zu-text b { font-size: min(var(--dw-wichtig), 4.2vw); } .sk-flach .sk-zu-text small { display: none; }
+.sk-flach .sk-zu-los { grid-column: 2; display: block; width: auto; min-height: 0; padding: 0; border: 0; background: none; text-align: left; font-size: var(--dw-klein); color: var(--akzent-hell); } .sk-flach .sk-zu-los::after { content: " ›"; }
 
 /* Niedrige Bildschirme (kleine Handys, Safari mit Leisten): enger, damit START und die Zeile darunter ohne Scrollen zu sehen sind */
 @media (max-height: 700px) and (max-width: 899px) { .sk-buehne { gap: 10px; } .sk-heute { padding: 12px 18px 14px; } }
 @media (max-height: 680px) and (max-width: 899px) { .sk-buehne > .plan-kopf > .leise { display: none; } }   /* das Datum steht auch in der Handy-Leiste */
 
-@media (min-width: 900px) { .sk-buehne { min-height: 0; } .sk-warnung, .sk-fertig .sk-platz { margin-top: var(--dw-ab-2); } .sk-zusammen { width: 100%; } }
-@media (prefers-reduced-motion: reduce) { .sk-ring { animation: none; will-change: auto; } .sk-kappe, .sk-kappe::after, .sk-knopf::before, .sk-platz::before { transition: none !important; } .sk-platz.sk-druck .sk-kappe, .sk-knopf:active .sk-kappe { transform: none; } }
+@media (min-width: 900px) { .sk-buehne { min-height: 0; } .sk-warnung, .sk-fertig .sk-platz { margin-top: var(--dw-ab-2); } .sk-zu-los { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .sk-k { animation: none; } .sk-zusammen { transition: none; } .sk-ring { animation: none; will-change: auto; } .sk-kappe, .sk-kappe::after, .sk-knopf::before, .sk-platz::before { transition: none !important; } .sk-platz.sk-druck .sk-kappe, .sk-knopf:active .sk-kappe { transform: none; } }

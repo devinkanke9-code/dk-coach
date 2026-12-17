@@ -1900,7 +1900,7 @@ function ansichtHeute() {
   const istBeispiel = p.id === 'beispiel';
   const datum = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   const oben = startBereich(p, heute, datum);   // S3: START, WEITER oder „geschafft“. Beispiel, Ruhetag, anderer Tag und fehlende Trainingstage: null, dann bleibt alles wie bisher
-  const teile = [oben || kopf(datum, istBeispiel ? 'App mit Beispieldaten' : null), oben ? StartKnopf.zusammenPlatz({ h }) : null, oben ? Schutz.heuteKarte(schutzOpt(p)) : null, oben ? Schutz.bremsKarte(schutzOpt(p)) : null, figurHinweis()];   // figurHinweis: neue Figur von Devin (23.11.2026), meist null
+  const teile = [oben || kopf(datum, istBeispiel ? 'App mit Beispieldaten' : null), oben && !oben.classList.contains('sk-fertig') ? partnerLeiste(p) : null, oben ? Schutz.heuteKarte(schutzOpt(p)) : null, oben ? Schutz.bremsKarte(schutzOpt(p)) : null, figurHinweis()];   // figurHinweis: neue Figur von Devin (23.11.2026), meist null
   // Beispiel offen zeigen (Redesign 24.11.2026): was es ist, was nicht gespeichert wird, und der Weg zum eigenen Plan
   if (istBeispiel) teile.push(h('section', { class: 'rg-beispiel', 'aria-label': 'App mit Beispieldaten' },
     h('p', null, h('b', { text: 'Nur zum Ansehen, mit erfundenen Daten. ' }), 'Schau dir Plan, Übungen und Statistik in Ruhe an. Nichts davon geht an Devin.'),
@@ -2032,7 +2032,7 @@ function offenesTraining(p, unterWeiter) {   // S4 unterWeiter: Stand und „For
       // 27.11. (Wahl vor dem Training): mitten im Training wechseln, aus dem Gym in „Nur mein Plan“ oder zurück
       gymWechsel(p), beenden));
 }
-const gymWechsel = (p) => (LAUF.gym ? h('button', { class: 'knopf gym-knopf', type: 'button', onclick: laufAlsPlan, text: 'Ohne Gym weitermachen' })
+const gymWechsel = (p) => (LAUF.zuZweit ? null : LAUF.gym ? h('button', { class: 'knopf gym-knopf', type: 'button', onclick: laufAlsPlan, text: 'Ohne Gym weitermachen' })
   : !gymGeraet() ? h('button', { class: 'knopf gym-knopf', type: 'button', onclick: () => { speicher.schreib(ART_KEY, 'gym'); TM.klein = false; raumStarten(p, LAUF.tagNr - 1); }, text: 'Im Gym weitermachen' }) : null);
 // Als App aufs Handy (24.11.2026): hinter einer kompakten Aktion statt als große Karte; unter Infos steht sie immer
 function installKompakt() {
@@ -2508,7 +2508,7 @@ function abmelden(e) {
   const ko = aktivesKonto(), alle = konten(), plaene = speicher.lies('dk_plaene', {});
   delete alle[ko.id]; delete plaene[ko.id];
   speicher.schreib('dk_konten', alle); speicher.schreib('dk_plaene', plaene); speicher.schreib(entwurfKey(ko), null);
-  speicher.schreib(VERLAUF_KEY, null); speicher.schreib('dk_tage_' + ko.id, null); speicher.schreib('dk_ziel_' + ko.id, null); if (LAUF) laufSchliessen();   // der nächste auf diesem Handy soll nichts davon sehen
+  speicher.schreib(VERLAUF_KEY, null); speicher.schreib('dk_tage_' + ko.id, null); speicher.schreib('dk_ziel_' + ko.id, null); if (LAUF) laufSchliessen(); partnerLoesen('beenden');   // der nächste auf diesem Handy soll nichts davon sehen
   speicher.schreib(Statistik.SCHLUESSEL, null);   // Dein Fortschritt geht mit (wie der Verlauf)
   speicher.schreib(FRAGE_MAIL_KEY, null); speicher.schreib(LAUF_GESENDET_KEY, null);   // Adresse für Antworten und „schon gesendet“ gehen mit (23.11.2026)
   // 25.11.2026 (App-Store-Prüfung Punkt 8): Bestwerte und Gym-Punkte gehen mit wie Verlauf und Statistik, ebenso alles, was an diesem Konto hängt
@@ -2560,7 +2560,7 @@ function datenBlock() {
 function allesLoeschen(e) {
   const b = e.currentTarget;
   if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich alles löschen? Nochmal tippen'; return; }
-  if (LAUF) { LAUF = null; wach(false); }
+  partnerLoesen('beenden'); if (LAUF) { LAUF = null; wach(false); }
   schluesselWeg(localStorage, (k) => k.indexOf('dk_') === 0);
   schluesselWeg(sessionStorage, (k) => k.indexOf('dk_') === 0);
   try { sessionStorage.setItem('dk_geloescht', '1'); } catch (x) { /* dann ohne Hinweis */ }
@@ -2987,6 +2987,7 @@ function prRaumOeffnen(zurueck) {
 // welches es ist, und bietet an: fortsetzen (nur gleicher Plan), beenden und dann ins Gym, oder abbrechen. Gemachte Sätze bleiben im Verlauf.
 function laufVerwerfen() {
   if (!LAUF) return;
+  if (LAUF.zuZweit) partnerLoesen('beenden');
   if (LAUF.phase !== 'fertig' && LAUF.uebungen.some((u) => u.log.length)) {
     const r = ergebnis('abgebrochen');
     if (LAUF.plan !== 'beispiel') speicher.schreib(VERLAUF_KEY, [r].concat(verlaufListe().filter((x) => x.s !== r.s)).slice(0, 40));   // 25.11.2026: Beispiel nie in den echten Verlauf (wie laufBeenden)
@@ -3021,6 +3022,7 @@ function altesTraining(p, ti) {
 function raumStarten(p, ti, abTuer) {
   if (TOUR_AUS) TOUR_AUS();   // Tour zu, bevor das Gym aufgeht
   if (GYM || !p) return;
+  if (LAUF && LAUF.zuZweit) { toast('Das 3D-Gym geht nur allein. Beende erst das gemeinsame Training.'); return; }
   if (gymGeraet()) {   // 27.11.: zu schwaches Gerät. Läuft genau dieses Training im Gym-Modus, geht es als „Nur mein Plan“ weiter, sonst nur der Hinweis
     if (LAUF && LAUF.phase !== 'fertig' && LAUF.gym && LAUF.plan === p.id && LAUF.tagNr === ti + 1) laufAlsPlan();
     toast('Das Gym in 3D braucht ein stärkeres Gerät.' + (nurAnsehen(p) ? '' /* B17 */ : ' Tipp auf „Training starten“.')); return;
@@ -3184,7 +3186,7 @@ function steigerText(p) {
 function laufSlot(i) {
   if (i == null) i = LAUF.ue;
   const e = LAUF.uebungen[i];
-  if (!e || e.log.length) return null;
+  if (!e || e.log.length || LAUF.zuZweit) return null;   // zu zweit: kein Tausch, der Partner macht dieselbe Übung
   const p = aktiverPlan(), roh = p && p.id === LAUF.plan && (p.t[LAUF.tagNr - 1] || { u: [] }).u[e.pl != null ? e.pl : i];   // pl: Platz im Plan (A-Lizenz: pausierte Übung fehlt im Lauf)
   return roh && roh.z ? uebung(roh) : null;
 }
@@ -3265,19 +3267,102 @@ const schutzOpt = (p) => ({ h, plan: p || S.plan, toast, start: StartKnopf, neu:
 // B16 Das Beispiel ist nur zum Ansehen. Wer trainieren will, kommt zum Basic-Plan, mit eigenem Plan auf diesem Handy zu diesem
 const nurAnsehen = (p) => !!p && p.id === 'beispiel' && !p.basic;
 function direktTrainieren() { if (echterPlanId()) return meinPlan(); beispielEnde(); BasicPlan.oeffnen(); }
-function laufStarten(p, ti, gym) {
+function laufStarten(p, ti, gym, mitPartner) {   // mitPartner(ues): erst einladen, das Training entsteht, wenn der Partner da ist (partnerBeginnen)
   if (!gym && nurAnsehen(p)) return direktTrainieren();   // B16
-  if (!gym && !Schutz.vorTraining(p, () => laufStarten(p, ti, gym), schutzOpt(p))) return;
-  const jetzt = Date.now(), t = p.t[ti], ues = Schutz.ohnePause(t.u.map((roh, i) => Object.assign(laufEintrag(p, roh), { pl: i })), p);
+  if (!gym && !Schutz.vorTraining(p, () => laufStarten(p, ti, gym, mitPartner), schutzOpt(p))) return;
+  const t = p.t[ti], ues = Schutz.ohnePause(t.u.map((roh, i) => Object.assign(laufEintrag(p, roh), { pl: i })), p);
   if (!ues.length) { toast('Heute fällt jede Übung wegen deiner verletzten Stelle weg. Gute Besserung!'); return; }
+  if (mitPartner) { mitPartner(ues); return; }
+  laufAnlegen(p, ti, gym, ues);
+}
+function laufAnlegen(p, ti, gym, ues, zweit) {
+  const jetzt = Date.now(), t = p.t[ti];
   LAUF = { v: 1, ...(p.basic ? { basic: p.basic } : {}), plan: p.id, kunde: p.n || '', tagNr: ti + 1, tagName: t.n, start: jetzt, ue: 0, satz: 0, phase: 'satz', seit: jetzt, pauseZiel: 0,
     uebungen: ues, bs: (p.bs || []).filter(Boolean).slice(0, 8) };   // bs: Plan mit Beschwerden → nach dem Training nach den Schmerzen fragen
   TM.frage = false; TM.klein = false; TM.tausch = false; TM.tauschNaechste = false;
   if (gym) { LAUF.gym = true; LAUF.phase = 'frei'; }
   else LAUF.wartet = true;   // Feinschliff (11.12.2026, Kundenfeedback): die Satz-Uhr läuft erst ab „Übung starten“ (im Gym startet der Raum die Station)
+  if (zweit) LAUF.zuZweit = 1;   // Zusammen trainieren: den Takt gibt der Partner-Server vor
   laufSichern(); if (!document.documentElement.dataset.welle) piep(1); wach(true); if (!gym) timerZeigen();   // S7: die Welle hat schon geklopft
   Schutz.bremsTipp(p, { h, ansagen });   // A-Lizenz Paket 6 (B38): mehr Reserve / nicht steigern, solange der Wochen-Check es sagt
 }
+/* ---------- Zusammen trainieren („Dual-System“, 15.12.2026, Paket D:/DK-Coach/arbeit-redesign-1512/partner-runde-2) ----------
+   Der Kunde lädt jemanden per QR-Code ein, der ohne Konto im Browser mitmacht (/partner/). Einer trainiert, der andere hat Pause, dann wechseln sie.
+   partner.js und alles Weitere lädt erst beim Antippen der Leiste (oder wenn ein gemeinsames Training noch offen ist). Ohne partner_server in kontakt.json gibt es nichts davon.
+   LAUF bleibt die eine Wahrheit: LAUF.zuZweit = 1 heißt nur, dass der Partner-Server den Takt vorgibt (wer ist dran, wie lange Pause). Gewicht, Wiederholungen, Punkte,
+   Verlauf und Statistik schreibt wie immer nur diese Datei. Von außen kommt allein partnerStand an, mit geprüften Zahlen. */
+let PARTNER = null;   // die Steuerung aus partner.js, null = allein (oder sie lädt noch)
+const PARTNER_KEY = 'dk_partner', PARTNER_TAG = 'dk_partner_tag';   // Schlüssel der Sitzung (partner-verbindung.js) und das Training, das dazu gehört
+const zuZweit = () => !!(LAUF && LAUF.zuZweit);
+const partnerOffen = () => { try { return !!KONTAKT.partner && !!localStorage.getItem(PARTNER_KEY); } catch (e) { return false; } };
+let partnerModul = null;
+const partnerLaden = () => { if (!partnerModul) { partnerModul = import('./partner.js').then(async (m) => { await m.bereitMachen(); return m; }); partnerModul.catch(() => { partnerModul = null; }); } return partnerModul; };
+const partnerVergessen = () => { speicher.schreib(PARTNER_KEY, null); speicher.schreib(PARTNER_TAG, null); };
+// Ein Tipp auf die Leiste zählt wie START („Ich bin heute fit“, die Hinweise stehen darüber) und führt gleich zum QR-Code
+function partnerEinladen(p, ti) {
+  if (!KONTAKT.partner || PARTNER || nurAnsehen(p) || (LAUF && LAUF.phase !== 'fertig')) return;
+  if (navigator.onLine === false) { toast('Zum Einladen brauchst du kurz Internet.'); return; }
+  Schutz.fitMerken(p);
+  laufStarten(p, ti, false, (ues) => partnerLaden().then((m) => {
+    if (PARTNER || (LAUF && LAUF.phase !== 'fertig')) return;
+    speicher.schreib(PARTNER_TAG, { plan: p.id, ti, ues, wann: Date.now() });
+    PARTNER = partnerSteuerung(m);
+    return PARTNER.einladen(ues.map((e) => ({ i: e.id, s: e.saetze, w: uebung(p.t[ti].u[e.pl]).wdh, k: e.sek ? 1 : 0, p: e.pauseMax })));
+  }).catch(() => toast('Das lädt gerade nicht. Prüf kurz dein Internet.')));
+}
+const partnerSteuerung = (m) => m.steuerung({ h, server: KONTAKT.partner, ablage: localStorage, schluessel: PARTNER_KEY, seite: new URL('partner/', location.href.split('#')[0].split('?')[0]).href, toast, ansagen,
+  blatt: oeffneBlatt, blattZu: schliesseBlatt, nachDemBlatt, offen: zuZweit, vergessen: () => { PARTNER = null; partnerVergessen(); },
+  beginnen: partnerBeginnen, stand: partnerStand, neuZeichnen: () => { if (!TM.klein) timerZeigen(); }, ton: (x) => piep(x === 'dran' || x === 'los' ? 2 : 1), fertig: partnerFertig, allein: partnerAllein });
+// Beide sind da und der Kunde hat „Training starten“ getippt: Erst jetzt entsteht das Training, mit genau den Übungen aus der Einladung
+function partnerBeginnen() {
+  const g = speicher.lies(PARTNER_TAG, null), p = S.plan;
+  if (!g || !p || p.id !== g.plan || !p.t[g.ti] || !Array.isArray(g.ues) || !g.ues.length || (LAUF && LAUF.phase !== 'fertig')) { PARTNER = null; partnerVergessen(); toast('Das gemeinsame Training passt nicht mehr zu deinem Plan.'); return false; }
+  laufAnlegen(p, g.ti, false, g.ues, true); return true;
+}
+// Der Takt vom Partner-Server: x = { ue, satz, lage, lauf: ms seit Satzbeginn, rest: ms Pause oder null, halt: ms angehalten oder null }. Doppelt aufgerufen ändert es nichts
+function partnerStand(x) {
+  if (!zuZweit() || LAUF.phase === 'fertig' || TM.speichert) return;
+  const ziel = LAUF.uebungen[x.ue], bild = () => [LAUF.phase, LAUF.ue, LAUF.satz, !!LAUF.wartet, !!LAUF.angehalten].join('|'), vorher = bild(), pauseVorher = LAUF.pauseZiel || 0; if (!ziel) return;
+  if (x.halt != null) { if (!LAUF.angehalten) LAUF.angehalten = uhrJetzt() - x.halt; } else pauseBeenden();
+  const jetzt = uhrJetzt(), da = aktUe(), gleich = x.ue === LAUF.ue;
+  if (x.lage === 'satz') {
+    if (LAUF.phase !== 'satz' || LAUF.wartet || !gleich || LAUF.satz !== Math.min(x.satz, ziel.saetze - 1)) {
+      if (!gleich || LAUF.phase !== 'satz') LAUF.entwurf = null;
+      Object.assign(LAUF, { phase: 'satz', ue: x.ue, satz: Math.min(x.satz, ziel.saetze - 1), wartet: false, uebungFertig: false, gespeichert: null, getauscht: null, seit: jetzt - x.lauf }); sperre(450);
+    } else if (Math.abs(LAUF.seit - (jetzt - x.lauf)) > 400) LAUF.seit = jetzt - x.lauf;
+  } else if (gleich ? da.log.length : x.ue === LAUF.ue + 1 && da.log.length && LAUF.satz >= da.saetze - 1) {   // Pause nach einem eigenen Satz, auch schon vor der nächsten Übung („Als Nächstes“)
+    if (LAUF.phase === 'satz') { LAUF.phase = 'pause'; LAUF.wartet = false; LAUF.seit = da.log[da.log.length - 1].e; }
+    if (gleich && x.lage === 'raus' && LAUF.satz < da.saetze - 1) { LAUF.satz = da.saetze - 1; LAUF.uebungFertig = false; }   // Rest der Übung ausgelassen
+    if (LAUF.phase === 'pause' && LAUF.satz >= da.saetze - 1 && !LAUF.uebungen[LAUF.ue + 1]) LAUF.phase = 'letzter';
+    if (x.rest != null) LAUF.pauseZiel = (jetzt - LAUF.seit + x.rest) / 1000;
+  } else if (!gleich || LAUF.phase !== 'satz' || !LAUF.wartet) Object.assign(LAUF, { phase: 'satz', ue: x.ue, satz: Math.min(x.satz, ziel.saetze - 1), wartet: true, uebungFertig: false, gespeichert: null, getauscht: null, entwurf: null, seit: jetzt });
+  if (bild() === vorher) { if (Math.abs((LAUF.pauseZiel || 0) - pauseVorher) > 1) laufSichern(); return; }
+  laufSichern(); if (TM.el) timerZeigen();
+}
+// Beide sind durch: derselbe Abschluss wie mit dem Schieber
+function partnerFertig() { partnerLoesen('still'); if (!LAUF || LAUF.phase === 'fertig') return; TM.klein = false; const text = spielEinheit(S.plan); laufBeenden('fertig'); spielToast(text); }
+// Takt wieder vom eigenen Handy. Kurz Luft lassen (mindestens 10 s), damit die nächste Runde nicht im selben Moment von selbst losgeht
+function partnerLoesen(wie) {
+  const P = PARTNER, war = zuZweit(); PARTNER = null;
+  if (war) { delete LAUF.zuZweit; pauseBeenden(); if (LAUF.phase === 'pause') LAUF.pauseZiel = Math.max(LAUF.pauseZiel, (uhrJetzt() - LAUF.seit) / 1000 + 10); laufSichern(); }
+  if (P) P.loesen(wie);
+  if (P || war || partnerOffen()) speicher.schreib(PARTNER_TAG, null);
+  if (!P) speicher.schreib(PARTNER_KEY, null);
+}
+function partnerAllein(warum, wer) {
+  partnerLoesen(warum === 'selbst' ? 'allein' : 'still');
+  toast({ selbst: 'Du trainierst allein weiter.', gegangen: (wer || 'Dein Partner') + ' ist gegangen. Du trainierst allein weiter.', ersetzt: 'Das gemeinsame Training läuft in einem anderen Fenster. Hier geht es allein weiter.' }[warum] || 'Dein Partner ist nicht mehr verbunden. Du trainierst allein weiter.');
+  if (LAUF && LAUF.phase !== 'fertig' && TM.el) { TM.frage = false; timerZeigen(); }
+}
+// App neu geöffnet: gemeinsames Training oder offene Einladung wieder aufnehmen. Klappt es nicht, geht das Training allein weiter
+function partnerWieder() {
+  if (PARTNER || (!partnerOffen() && !zuZweit())) return;
+  if (!partnerOffen()) { partnerAllein('weg'); return; }
+  if (!S.plan || (LAUF && LAUF.phase !== 'fertig' && !zuZweit())) { partnerVergessen(); return; }
+  partnerLaden().then((m) => { if (PARTNER) return; PARTNER = partnerSteuerung(m); if (PARTNER.fortsetzen()) { if (TM.el) timerZeigen(); return; } PARTNER = null; if (zuZweit()) partnerAllein('weg'); else partnerVergessen(); }).catch(() => { if (zuZweit()) partnerAllein('weg'); });
+}
+// Die Leiste auf „Heute“: nur wenn auch START da ist
+const partnerLeiste = (p) => (KONTAKT.partner && !(LAUF && LAUF.phase !== 'fertig') ? StartKnopf.zusammen({ h, tun: () => partnerEinladen(p, tagFuer(p, heuteIndex())), vorladen: () => { partnerLaden().catch(() => {}); } }) : null);
 const aktUe = () => LAUF.uebungen[LAUF.ue];
 /* Zurück und Vor im Training (Kundenfeedback 30.11.2026): Vor jedem Schritt nach vorne (Satz speichern, weiter, auch wenn die Pause von selbst weitergeht)
    merkt sich das Training den Stand. „‹ Zurück“ holt ihn wieder: Sätze danach sind aus dem Bericht weg, die Uhr beginnt neu.
@@ -3288,7 +3373,7 @@ function schnappschuss() { const o = {}; SCHRITT_FELDER.forEach((k) => { o[k] = 
 function schrittRein(s) { LAUF.zurueck = (LAUF.zurueck || []).concat(s).slice(-20); LAUF.vor = []; }
 function schrittLaden(s) { const o = JSON.parse(s); SCHRITT_FELDER.forEach((k) => { LAUF[k] = o[k]; }); }
 function schrittGeht(liste) {
-  if (!LAUF || !Array.isArray(liste) || !liste.length || LAUF.phase === 'fertig') return false;
+  if (!LAUF || !Array.isArray(liste) || !liste.length || LAUF.phase === 'fertig' || LAUF.zuZweit) return false;
   if (!TM.gym) return true;
   try { return JSON.parse(liste[liste.length - 1]).ue === LAUF.ue; } catch (e) { return false; }   // im Gym nur innerhalb der Station
 }
@@ -3322,6 +3407,7 @@ const sperre = (ms) => { TM.sperreBis = Date.now() + ms; };
 const gesperrt = () => Date.now() < (TM.sperreBis || 0);
 function satzFertig() {
   if (!LAUF || LAUF.phase !== 'satz' || LAUF.wartet || TM.speichert || gesperrt()) return;   // Feinschliff: vor „Übung starten“ gibt es nichts zu speichern
+  if (LAUF && LAUF.zuZweit && !(PARTNER && PARTNER.darfSatz())) { toast('Einen kleinen Moment …'); return; }
   TM.speichert = true; TM.tausch = false; TM.tauschNaechste = false;
   const schritt = schnappschuss(), vorListen = { zurueck: LAUF.zurueck, vor: LAUF.vor };
   const u = aktUe(), jetzt = uhrJetzt(), vor = u.log[u.log.length - 1], ew = LAUF.entwurf || {};
@@ -3358,10 +3444,11 @@ function satzFertig() {
   } else LAUF.bonus = null;
   } catch (e) { LAUF.bonus = null; }
   laufSichern(); TM.speichert = false; timerZeigen();
+  if (LAUF && LAUF.zuZweit && PARTNER) PARTNER.satzFertig();   // erst ganz zum Schluss: Der Satz ist hier gespeichert, jetzt erfährt es der Partner
   try { gefuehl(!LAUF.gym && u.log.length >= u.saetze ? 'station' : 'satz'); } catch (e) { /* Ton und Vibration sind Beiwerk */ }
 }
 function naechsterSatz() {
-  if (!LAUF || gesperrt()) return;
+  if (!LAUF || gesperrt() || LAUF.zuZweit) return;
   pauseBeenden();   // Auftrag 17: „Bereit · weiter“ in der Pause beendet die Pause (ihre Zeit ist gebucht)
   const u = aktUe();
   const neueUe = LAUF.satz >= u.saetze - 1;
@@ -3380,7 +3467,7 @@ function naechsterSatz() {
 // Feinschliff (11.12.2026, Kundenfeedback „Pause-Knopf, und Übung starten“):
 // „▶ Übung starten“ stellt die Satz-Uhr auf 0 und lässt sie laufen. Vorher läuft keine Satz-Zeit (wartet), gespeichert werden kann erst danach.
 function uebungStarten() {
-  if (!LAUF || LAUF.phase !== 'satz' || !LAUF.wartet || TM.speichert || gesperrt()) return;
+  if (!LAUF || LAUF.phase !== 'satz' || !LAUF.wartet || TM.speichert || gesperrt() || LAUF.zuZweit) return;
   pauseBeenden(); LAUF.wartet = false; LAUF.angehalten = null; LAUF.seit = uhrJetzt();
   laufSichern(); sperre(450);   // derselbe Finger tippt sonst gleich auf „Satz 1 speichern“ an derselben Stelle
   piep(1); ansagen('Übung gestartet. Die Satz-Uhr läuft.');
@@ -3416,6 +3503,7 @@ function stillSumme() {   // ms angehalten: schon abgerechnet plus die laufende 
 }
 function satzUhrHalten(an) {
   if (!LAUF || (LAUF.phase !== 'satz' && LAUF.phase !== 'pause') || LAUF.wartet || TM.speichert || gesperrt()) return;
+  if (LAUF && LAUF.zuZweit) { if (PARTNER) PARTNER.halten(an); sperre(300); return; }   // zu zweit stehen die Uhren auf beiden Handys
   if (an) { if (!LAUF.angehalten) LAUF.angehalten = uhrJetzt(); }
   else pauseBeenden();
   laufSichern(); sperre(300);
@@ -3508,6 +3596,7 @@ function spielBestleistung() {
 }
 function laufBeenden(status) {
   if (!LAUF) return;
+  if (LAUF.zuZweit) partnerLoesen('beenden');   // Schluss für beide
   // Auftrag 17: „Beenden“ ist nicht teilbar. Vorher stand das Training erst im Verlauf und wurde danach „fertig“; warf dazwischen etwas, blieb der Bildschirm im Training stehen
   // und jeder neue Versuch warf wieder. Jetzt ist „fertig“ gesetzt, bevor irgendein Beiwerk läuft, und jedes Beiwerk steht für sich in einem Versuch.
   const versuch = (f) => { try { return f(); } catch (e) { return undefined; } };
@@ -3545,6 +3634,7 @@ function trainingAusblenden() {
   const t = document.querySelector('.rg-offen h2'); if (t) { t.setAttribute('tabindex', '-1'); try { t.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
 }
 function laufSchliessen() {
+  if (LAUF && LAUF.zuZweit) partnerLoesen('beenden');
   LAUF = null; laufSichern(); wach(false);
   if (TM.buehne) { TM.buehne.weg(); TM.buehne = null; TM.gezeigt = null; }
   if (TM.el) { TM.el.remove(); TM.el = null; }
@@ -4161,7 +4251,8 @@ function werkzeugLeiste() {
   if (neu >= 0 && laufWahl(neu).wahl.length) k.push(wzKnopf('tausch', 'Tauschen', 'Gerät besetzt? Nächste Übung tauschen', () => { TM.tauschNaechste = true; blattZu('.tm-tausch'); }));
   if (kannZurueck()) k.push(wzKnopf('zurueck', 'Zurück', 'Einen Schritt zurück', () => schrittWechsel(true)));
   if (kannVor()) k.push(wzKnopf('vor', 'Vor', 'Wieder einen Schritt vor', () => schrittWechsel(false)));
-  if (LAUF.phase === 'pause') k.push(wzKnopf('minus', '− 30 s', 'Pause 30 Sekunden kürzer', () => { LAUF.pauseZiel = Math.max(0, LAUF.pauseZiel - 30); laufSichern(); timerTick(); }),
+  if (LAUF.phase === 'pause' && LAUF.zuZweit) k.push(wzKnopf('plus', '+ 30 s', 'Pause 30 Sekunden länger', () => { if (PARTNER) PARTNER.laenger(); }));
+  else if (LAUF.phase === 'pause') k.push(wzKnopf('minus', '− 30 s', 'Pause 30 Sekunden kürzer', () => { LAUF.pauseZiel = Math.max(0, LAUF.pauseZiel - 30); laufSichern(); timerTick(); }),
     wzKnopf('plus', '+ 30 s', 'Pause 30 Sekunden länger', () => { LAUF.pauseZiel += 30; laufSichern(); timerTick(); }));
   k.push(wzKnopf('hilfe', 'Erste Hilfe', 'Verletzt? Erste Hilfe', () => Schutz.ersteHilfe(schutzOpt()), 'tm-wz-hilfe'));   // A-Lizenz (B37): Erste Hilfe mitten im Training, jetzt ohne Hochziehen zu sehen
   // Bis 5 Knöpfe in einer Reihe (ab 5 etwas enger), 6 und mehr in zwei Reihen – kein Wort bricht mitten durch
@@ -4271,13 +4362,14 @@ function geteiltOrdnen(teile) {
   const raus = (test) => { const i = liste.findIndex((x) => x.nodeType === 1 && test(x)); return i >= 0 ? liste.splice(i, 1)[0] : null; };
   if (figurEl) raus((x) => x === figurEl);
   const frage = raus((x) => x.classList.contains('tm-frage'));   // „Training jetzt beenden?“ liegt als Schicht obendrauf, nicht unten im Blatt (02.12.2026)
+  const band = raus((x) => x.classList.contains('pt-band'));   // zu zweit: wer ist dran, ganz oben im Blatt
   const uhr = raus((x) => x.classList.contains('tm-ring') || x.classList.contains('tm-satzuhr'));
   const aktion = raus((x) => x.classList.contains('tm-aktion'));
-  const knopf = aktion ? aktion.querySelector('.tm-speichern, .tm-start') : raus((x) => x.classList.contains('tm-gross'));   // tm-start: „Übung starten“ (Feinschliff 11.12.2026)
+  const knopf = aktion ? aktion.querySelector('.tm-speichern, .tm-start, .pt-haupt') : raus((x) => x.classList.contains('tm-gross') || x.classList.contains('pt-haupt'));   // tm-start: „Übung starten“ (Feinschliff 11.12.2026)
   if (aktion && knopf) knopf.remove();
   const reihe = h('div', { class: 'tm-reihe' + (uhr ? '' : ' ohne-uhr') }, uhr, knopf);
   const notiz = raus((x) => x.classList.contains('nz-knopf'));   // Notiz für Devin (11.12.2026): ohne Hochziehen zu sehen
-  return { kern: h('div', { class: 'tm-kern' }, reihe, kernZeile(), notiz, aktion, werkzeugLeiste()), mehr: liste, frage };
+  return { kern: h('div', { class: 'tm-kern' }, band, reihe, kernZeile(), notiz, aktion, werkzeugLeiste()), mehr: liste, frage };
 }
 // Die eine Zeile unter Uhr und Knopf: wie viele Sätze noch (Devin). Antippen = Blatt hoch (dort korrigieren, Tipps)
 function kernZeile() {
@@ -4386,6 +4478,7 @@ function blattGriff() {
     onclick: () => blattSetzen(TM.blatt === 'teil' ? 'voll' : 'teil') }, h('span', { 'aria-hidden': 'true' }));
 }
 function timerLaeuft() {
+  const zz = LAUF.zuZweit, partnerHaupt = () => (PARTNER ? PARTNER.haupt() : h('div', { class: 'pt-haupt' }));   // zu zweit: der Hauptknopf kommt vom Partner-Teil (Satz starten, Ich bin bereit)
   const u = aktUe(), pause = LAUF.phase === 'pause', letzter = LAUF.phase === 'letzter';
   const gesamt = LAUF.uebungen.reduce((s, x) => s + x.saetze, 0);
   const erledigt = LAUF.uebungen.reduce((s, x) => s + x.log.length, 0);
@@ -4398,6 +4491,7 @@ function timerLaeuft() {
     h('div', { class: 'tm-fort', 'aria-label': erledigt + ' von ' + gesamt + ' Sätzen' }, fort)
   ];
   teile.push(schrittLeiste());
+  if (zz) teile.push(PARTNER ? PARTNER.band() : h('section', { class: 'pt-band' }, h('p', { text: 'Verbinde mit deinem Partner …' })));
   const feier = pause && LAUF.uebungFertig, gymFeier = !!TM.gym && feier;
   const neueUebung = pause && !TM.gym && LAUF.satz >= u.saetze - 1 && LAUF.uebungen[LAUF.ue + 1];
   if (neueUebung) teile.push(alsNaechstes(LAUF.ue + 1), tauschHinweis(LAUF.ue + 1));
@@ -4451,16 +4545,17 @@ function timerLaeuft() {
     if (gymFeier) teile.push(h('button', { class: 'knopf haupt tm-gross', type: 'button', onclick: gymStationFertig, text: 'Station geschafft' }));
     else if (pause) {
       const nu = LAUF.satz < u.saetze - 1 ? { u, s: LAUF.satz + 2 } : { u: LAUF.uebungen[LAUF.ue + 1], s: 1 };
-      teile.push(h('div', { class: 'tm-zwei tm-pm' },
+      teile.push(zz ? null : h('div', { class: 'tm-zwei tm-pm' },
           h('button', { class: 'knopf', type: 'button', onclick: () => { LAUF.pauseZiel = Math.max(0, LAUF.pauseZiel - 30); laufSichern(); timerTick(); }, text: '− 30 s' }),
           h('button', { class: 'knopf', type: 'button', onclick: () => { LAUF.pauseZiel += 30; laufSichern(); timerTick(); }, text: '+ 30 s' })),
         neueUebung ? null : h('div', { class: 'tm-karte tm-naechste' + (nu.s === 1 ? ' neu' : '') },   // neue Übung: steht seit 30.11.2026 groß ganz oben (alsNaechstes)
           h('small', { class: 'tm-label', text: nu.s === 1 ? 'Als Nächstes' : 'Gleich' }),
           h('b', { text: nu.u.name }),
           h('span', { class: 'leise klein', text: nu.s === 1 ? nu.u.saetze + ' Sätze · ' + nu.u.dosis : 'Satz ' + nu.s + ' von ' + nu.u.saetze + ' · ' + nu.u.dosis })),
-        h('p', { class: 'tm-tipp tm-mitte', text: 'Pause laut Plan ' + mmss(u.pauseMin) + (u.pauseMin !== u.pauseMax ? ' bis ' + mmss(u.pauseMax) : '') + '. Danach geht es von selbst weiter.' }),
-        h('button', { class: 'knopf haupt tm-gross', type: 'button', onclick: naechsterSatz, text: 'Bereit · weiter' }));
-    } else teile.push(KN.schieber({ klasse: 'tm-gross', name: 'Training abschließen', text: 'Zum Abschließen schieben', nochmal: 'Nochmal tippen zum Abschließen', fertigText: 'Training abgeschlossen',   // Schieben (08.12.2026, knoepfe.js): rastet rechts ein und schließt genau einmal ab; Tippen oder Enter: zwei Schritte
+        h('p', { class: 'tm-tipp tm-mitte', text: 'Pause laut Plan ' + mmss(u.pauseMin) + (u.pauseMin !== u.pauseMax ? ' bis ' + mmss(u.pauseMax) : '') + (zz ? '. Es geht erst weiter, wenn du tippst.' : '. Danach geht es von selbst weiter.') }),
+        zz ? partnerHaupt() : h('button', { class: 'knopf haupt tm-gross', type: 'button', onclick: naechsterSatz, text: 'Bereit · weiter' }));
+    } else if (zz) teile.push(partnerHaupt());   // der Partner macht noch seinen letzten Satz, danach schließt das Training von selbst ab
+    else teile.push(KN.schieber({ klasse: 'tm-gross', name: 'Training abschließen', text: 'Zum Abschließen schieben', nochmal: 'Nochmal tippen zum Abschließen', fertigText: 'Training abgeschlossen',   // Schieben (08.12.2026, knoepfe.js): rastet rechts ein und schließt genau einmal ab; Tippen oder Enter: zwei Schritte
       fertig: () => { if (gesperrt() || !LAUF || LAUF.phase === 'fertig') return false; const text = spielEinheit(S.plan); laufBeenden('fertig'); spielToast(text); } }));
   } else {
     // Satz läuft: die Figur zeigt die Übung, darunter die Satz-Uhr; ohne Figur (eigene Übung) der Ring wie in der Trainer-Seite
@@ -4490,12 +4585,12 @@ function timerLaeuft() {
     const wdhFeld = h('input', { class: 'eingabe zahl', id: 'tm-wdh', inputmode: 'numeric', autocomplete: 'off', enterkeyhint: 'done', placeholder: u.dosis.replace(/ Wdh$/, ''), value: ew.wdh || '',
       oninput: (e) => entwurfSetzen('wdh', e.target.value), onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); satzFertig(); } } });   // vor „Übung starten“ tut Enter nichts (satzFertig)
     // Feinschliff (11.12.2026): Vor dem Start ist der Hauptknopf „▶ Übung starten“ (eigene Klasse tm-start, kein Speichern-Knopf)
-    const speichernKnopf = LAUF.wartet ? h('button', { class: 'knopf haupt tm-gross tm-start', type: 'button', onclick: uebungStarten }, ikon('start'), h('span', { text: 'Übung starten' }))
+    const speichernKnopf = zz && (LAUF.wartet || LAUF.angehalten) ? partnerHaupt() : LAUF.wartet ? h('button', { class: 'knopf haupt tm-gross tm-start', type: 'button', onclick: uebungStarten }, ikon('start'), h('span', { text: 'Übung starten' }))
       : h('button', { class: 'knopf haupt tm-gross tm-speichern', type: 'button', onclick: satzFertig, text: TM.fehler ? 'Nochmal speichern' : 'Satz ' + (LAUF.satz + 1) + ' speichern' });
     teile.push(h('div', { class: 'tm-aktion' },
       eingabeFelder(u, kgFeld, wdhFeld, 'tm', undefined, zgSatz),
       vorschlagZeile(u),   // Steigerungs-Vorschlag (11.12.2026): Grund und „Wie letztes Mal“
-      TM.fehler ? h('p', { class: 'tm-fehler', role: 'alert', text: TM.fehler }) : h('p', { class: 'leise klein tm-speichert', text: LAUF.wartet ? 'Die Satz-Uhr läuft erst ab „Übung starten“. Eintragen kannst du schon.' : 'Was du nicht weißt, lässt du leer.' }),
+      TM.fehler ? h('p', { class: 'tm-fehler', role: 'alert', text: TM.fehler }) : h('p', { class: 'leise klein tm-speichert', text: LAUF.wartet ? (zz ? 'Dein Gewicht sieht nur du. Eintragen kannst du schon.' : 'Die Satz-Uhr läuft erst ab „Übung starten“. Eintragen kannst du schon.') : 'Was du nicht weißt, lässt du leer.' }),
       speichernKnopf));
     const w = laufWahl(LAUF.ue);
     if (w.wahl.length && !TM.tausch) teile.push(h('button', { class: 'knopf tm-tausch-knopf', type: 'button', onclick: () => { TM.tausch = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-tausch'), sc = x && TM.gym && x.closest('.raum-inhalt'); if (sc) sc.scrollTop += x.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; else if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Gerät besetzt? Übung tauschen' }));
@@ -4504,7 +4599,12 @@ function timerLaeuft() {
     if (TM.gym && GYM && GYM.raum && GYM.raum.stationTauschen) GYM.raum.stationTauschen(LAUF.ue, { id: u.id, name: u.name, dosis: u.saetze + ' × ' + u.dosis, d: UEBUNGEN[u.id] || { n: u.name, m: [] } });
     if (info.filter(Boolean).length) teile.push(h('div', { class: 'tm-karte tm-info' }, info));
   }
-  if (TM.frage) teile.push(h('div', { class: 'tm-frage' }, h('p', { text: BasicPlan.laeuft(LAUF) ? BasicPlan.TEXTE.beenden : 'Training jetzt beenden? Die fertigen Sätze bleiben gespeichert.' }),
+  if (zz && LAUF.phase !== 'letzter') teile.push(h('button', { class: 'knopf', type: 'button', onclick: (e) => { const b = e.currentTarget; if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich auslassen? Nochmal tippen'; return; } if (PARTNER) PARTNER.auslassen(); }, text: 'Übung auslassen' }));   // lässt sich nicht zurücknehmen, darum zweimal tippen
+  if (TM.frage && zz) teile.push(h('div', { class: 'tm-frage pt-frage' }, h('p', { text: 'Was möchtest du? Deine fertigen Sätze bleiben gespeichert.' }),
+    h('div', { class: 'stapel' }, h('button', { class: 'knopf haupt', type: 'button', onclick: () => { TM.frage = false; timerZeigen(); }, text: 'Zusammen weitermachen' }),
+      h('button', { class: 'knopf', type: 'button', onclick: () => partnerAllein('selbst'), text: 'Allein weiter' }),
+      h('button', { class: 'knopf stopp', type: 'button', onclick: () => laufBeenden('abgebrochen'), text: 'Für beide beenden' }))));
+  else if (TM.frage) teile.push(h('div', { class: 'tm-frage' }, h('p', { text: BasicPlan.laeuft(LAUF) ? BasicPlan.TEXTE.beenden : 'Training jetzt beenden? Die fertigen Sätze bleiben gespeichert.' }),
     h('div', { class: 'tm-zwei' }, h('button', { class: 'knopf', type: 'button', onclick: () => { TM.frage = false; timerZeigen(); }, text: 'Weitermachen' }),
       h('button', { class: 'knopf stopp', type: 'button', onclick: () => laufBeenden('abgebrochen'), text: 'Beenden' }))));
   else teile.push(h('button', { class: 'knopf stopp tm-ende', type: 'button', onclick: () => { TM.frage = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-frage'), sc = x && TM.gym && x.closest('.raum-inhalt'); if (sc) sc.scrollTop += x.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; else if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Training vorzeitig beenden' }));
@@ -4573,11 +4673,13 @@ function timerTick() {
     if (Date.now() - TM.abweicht > 1500) { TM.abweicht = 0; try { timerZeigen(); } catch (e) { /* nächster Versuch in 1,5 s */ } return; }
   } else TM.abweicht = 0;
   if (LAUF.phase === 'fertig') return;
+  const zz = LAUF.zuZweit, fremd = zz && PARTNER ? PARTNER.uhrText() : null;   // zu zweit: Band und Hauptknopf nachziehen, Countdown beim gemeinsamen Start
+  if (zz && PARTNER) { PARTNER.malen(); const k = TM.el && TM.el.querySelector('.tm-speichern'); if (k) k.disabled = LAUF.phase === 'satz' && !LAUF.wartet && !!fremd; }   // „3, 2, 1“: Der Satz läuft noch nicht
   const jetzt = uhrJetzt(), g = document.getElementById('tm-gesamt'), u = document.getElementById('tm-uhr'), rg = document.getElementById('tm-ring');
   if (g) g.textContent = mmss((jetzt - LAUF.start) / 1000);
   if (LAUF.phase === 'satz') {
     const lauf = LAUF.wartet ? 0 : ((LAUF.angehalten || jetzt) - LAUF.seit) / 1000;   // Feinschliff (11.12.2026): vor „Übung starten“ 0:00, angehalten bleibt die Zeit stehen
-    if (u) u.textContent = mmss(lauf);
+    if (u) u.textContent = fremd || mmss(lauf);
     if (rg) rg.setAttribute('stroke-dashoffset', String(RING_U * (1 - (lauf % 60) / 60)));
   }
   // Auftrag 17c (14.12.2026, Devin: „Ja, mitzählen“): Solange eine Übung auf „Übung starten“ wartet, zählt die Zeit als „Verstehen“ dieser Übung (LAUF.verstUe, ms je Übung).
@@ -4591,10 +4693,10 @@ function timerTick() {
   } else TM.vsTick = 0;
   if (LAUF.phase === 'pause') {
     const rest = LAUF.pauseZiel - (jetzt - LAUF.seit) / 1000;   // angehalten: jetzt steht (uhrJetzt), also bleibt auch die Pause stehen
-    if (u) u.textContent = mmss(Math.ceil(rest));
+    if (u) u.textContent = fremd || mmss(Math.ceil(rest));
     if (rg) rg.setAttribute('stroke-dashoffset', String(RING_U * Math.min(1, Math.max(0, rest / Math.max(1, LAUF.pauseZiel)))));
     if (LAUF.angehalten) return;   // Auftrag 17: Bei gedrückter Pause geht nichts von selbst weiter (auch nicht nach „− 30 s“)
-    if (rest <= 0 && !(TM.gym && LAUF.uebungFertig) && !TM.notiz) naechsterSatz();   // offene Notiz (11.12.2026): erst nach dem Schließen weiter
+    if (!zz) if (rest <= 0 && !(TM.gym && LAUF.uebungFertig) && !TM.notiz) naechsterSatz();   // offene Notiz (11.12.2026): erst nach dem Schließen weiter
   }
 }
 setInterval(timerTick, 250);
@@ -4794,6 +4896,7 @@ BasicPlan.einrichten({ h, start: StartKnopf /* P1 */, UEBUNGEN, buehne: () => bu
   try { if (sessionStorage.getItem('dk_geloescht')) { sessionStorage.removeItem('dk_geloescht'); toast('Alle Daten auf diesem Handy sind gelöscht.'); } } catch (e) { /* nichts */ }
   fotosVorladen();
   gymAusLink();
+  partnerWieder();   // Zusammen trainieren: offenes gemeinsames Training oder offene Einladung wieder aufnehmen
   umzugPruefen();
   netzAnzeigen();
   zugangPruefen().catch(() => {});

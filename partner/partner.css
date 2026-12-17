@@ -1,0 +1,92 @@
+/* DK Coach — Zusammen trainieren („Dual-System“, 15.12.2026). Gehört zu partner.js (App) und partner-seite.js (Seite des Partners, /partner/). Lädt erst beim Antippen.
+   Werte aus obsidian.css (--dw-…) und der Farbwelt, keine eigenen Farben außer Weiß und Schwarz (QR-Code, die weißen Hauptknöpfe).
+   Bewegt werden nur transform und opacity, jede Bewegung läuft einmal und steht dann still. Wer dran ist, steht immer als Wort und Zeichen da, nie nur als Farbe. */
+
+/* ---------- Die zwei Kreise ---------- */
+.pt-kreise { --pk: 44px; display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.pt-kreis { display: grid; justify-items: center; gap: 4px; width: calc(var(--pk) * 1.16); min-width: 0; }
+.pt-kreis i { display: grid; place-items: center; width: var(--pk); height: var(--pk); box-sizing: border-box; border-radius: 50%; border: 2px solid var(--text2); color: var(--text); background: var(--seite); transform: scale(.84); transition: transform var(--dw-zeit) var(--dw-kurve); }
+.pt-kreis.an i { color: #0A0B0C; background: #FFFFFF; border-color: #FFFFFF; transform: scale(1.08); }
+.pt-kreis.fehlt i { border-style: dashed; color: var(--text2); }
+.pt-kreis small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 1.25; font-weight: 600; color: var(--text); }
+.pt-zeichen { flex: 0 0 auto; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pt-zeichen.voll { fill: currentColor; stroke-width: 1.2; }
+.pt-kreis .pt-zeichen { width: 58%; height: 58%; }
+
+/* ---------- Einladung: großer QR-Code ---------- */
+.pt-lobby { display: grid; justify-items: center; gap: 12px; padding: 0 0 4px; text-align: center; }
+.pt-lobby p { margin: 0; }
+.pt-satz { font-size: var(--dw-text); line-height: 1.35; color: var(--text); text-wrap: balance; }
+.pt-qr { display: block; box-sizing: border-box; width: min(100%, 336px, 50svh); aspect-ratio: 1; padding: 4px; background: #FFFFFF; border-radius: 22px; overflow: hidden; }   /* immer schwarz auf weiß, der Rand von 4 Feldern steckt schon im Bild */
+.pt-qr svg { display: block; width: 100%; height: 100%; }
+.pt-qr.leer { width: min(60%, 180px); display: grid; place-items: center; color: var(--text2); background: none; border: 2px dashed var(--text2); }
+.pt-qr.leer .pt-zeichen { width: 40%; height: 40%; }
+.pt-lage { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: var(--dw-wichtig); color: var(--text); text-align: left; }
+.pt-lage span { display: grid; } .pt-lage b { font-weight: 700; line-height: 1.25; } .pt-lage small { font-size: var(--dw-klein); color: var(--text2); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.pt-lage.gut .pt-zeichen { color: var(--gut); }
+:root:root .blatt .knopf.pt-teilen { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 22px; font-size: var(--dw-wichtig); font-weight: 700; }
+.pt-teilen .pt-zeichen { width: 22px; height: 22px; }
+.pt-modi { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; box-sizing: border-box; width: 100%; max-width: 400px; padding: 5px; background: var(--hauch); border-radius: 24px; }
+.pt-modus { display: grid; align-content: center; gap: 1px; min-height: 58px; min-width: 0; padding: 7px 8px; border: 2px solid transparent; border-radius: 19px; background: none; font: inherit; text-align: center; color: var(--text); cursor: pointer; }
+.pt-modus b { font-size: var(--dw-text); font-weight: 700; } .pt-modus small { font-size: 13px; line-height: 1.25; color: var(--text2); }
+.pt-modus[aria-pressed="true"] { border-color: var(--akzent-hell); background: var(--hauch2); } .pt-modus[aria-pressed="true"] small { color: var(--text); }
+.pt-modus[aria-pressed="true"] b::before { content: "✓ "; }
+.pt-modus:focus-visible, .pt-los:focus-visible { outline: 3px solid var(--fokus); outline-offset: 3px; }
+.pt-gross { font-size: var(--dw-karte); font-weight: 800; line-height: 1.15; color: var(--text); }
+.pt-lobby[data-art="da"] { gap: 16px; padding-top: 8px; } .pt-lobby[data-art="da"] .pt-kreise { --pk: 84px; gap: 12px; } .pt-lobby .pt-kreis small { font-size: var(--dw-wichtig); margin-top: 8px; }
+.pt-lobby[data-art="da"] .pt-kreis.er i { animation: pt-da var(--dw-zeit) var(--dw-kurve) backwards; }
+@keyframes pt-da { from { transform: scale(.5); opacity: 0; } }
+
+/* Der eine wichtige Knopf: weiß mit schwarzer Schrift wie START, in jeder Farbwelt */
+:root:root:root .knopf.pt-los { display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; width: 100%; max-width: 440px; min-height: 60px; padding: 8px 16px; font-size: var(--dw-knopf); font-weight: 800; line-height: 1.15; color: #0A0B0C; background: #FFFFFF; border: 0; border-radius: var(--dw-rund-knopf); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); text-decoration: none; }
+:root:root:root .knopf.pt-los:disabled { color: #3C4442; background: #C9D0CE; box-shadow: none; opacity: 1; }
+.pt-los .pt-zeichen { width: 24px; height: 24px; }
+
+/* ---------- Im Training: wer ist dran ---------- */
+.pt-band { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; box-sizing: border-box; padding: 9px 14px 9px 8px; background: var(--hauch); border: 2px solid var(--hauch2); border-radius: 22px; color: var(--text); }
+.pt-band.ich { border-color: #FFFFFF; background: var(--hauch2); }
+.pt-band p { margin: 0; padding: 8px; grid-column: 1 / -1; }
+.pt-worte { display: grid; gap: 1px; min-width: 0; text-align: left; }
+.pt-wort { font-size: clamp(1.0625rem, 4.7vw, 1.375rem); font-weight: 800; line-height: 1.12; letter-spacing: .01em; text-wrap: balance; }
+.pt-worte small { font-size: var(--dw-klein); line-height: 1.3; color: var(--text2); }
+.pt-worte .pt-er { font-size: 14px; } .pt-band.ich .pt-worte small { color: var(--text); }
+:root:root .pt-band .knopf.pt-allein { grid-column: 1 / -1; width: 100%; min-height: var(--dw-tipp); margin-top: 4px; box-shadow: inset 0 0 0 1.5px var(--text2); }
+.pt-haupt { min-width: 0; display: grid; }
+:root:root:root .tm-reihe .pt-haupt .knopf.pt-los { max-width: none; min-height: 56px; }
+.pt-warten { display: flex; align-items: center; gap: 10px; min-height: 56px; margin: 0; padding: 6px 4px; font-size: var(--dw-wichtig); font-weight: 600; line-height: 1.25; color: var(--text); }
+.pt-frage .stapel { display: grid; gap: 8px; }
+@media (max-width: 340px) { .pt-kreise { --pk: 36px; } .pt-band { gap: 4px 8px; padding-right: 10px; } .pt-modus small { font-size: 12.5px; } }
+@media (max-width: 379px) and (max-height: 620px) { :root:root:root .tm:has(.pt-band) .tm-figur-kopf { padding: 7px 14px 8px; } .tm:has(.pt-band) .tm-figur-kopf > small { display: none; } :root:root .tm:has(.pt-band) .buehne .erklaer-knopf { bottom: 88px; } }   /* ganz kleine Handys: Name der Übung und „Coach DK erklärt“ liegen nicht aufeinander */
+
+/* ---------- Die Seite des Partners (/partner/) ---------- */
+html.pt-seite { --f-text: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif; --f-display: var(--f-text); --f-zahl: var(--f-text); }   /* wie in index.html */
+.pt-gast { margin: 0; min-height: 100svh; color: var(--text); }
+.pt-gast [hidden] { display: none !important; }
+.pt-gast #pt { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 520px; min-height: 100svh; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.pt-gast p, .pt-gast h1, .pt-gast ul { margin: 0; }
+.pt-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; font-size: var(--dw-klein); font-weight: 600; color: var(--text2); }
+.pt-netz { display: inline-flex; align-items: center; gap: 6px; text-align: right; } .pt-netz .pt-zeichen { width: 18px; height: 18px; } .pt-netz.gut .pt-zeichen { color: var(--gut); } .pt-netz:not(.gut) { color: var(--text); }
+.pt-gast h1 { font-size: var(--dw-titel); font-weight: 800; line-height: 1.1; text-wrap: balance; }
+.pt-karte { display: grid; gap: 14px; padding: 20px 18px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--dw-rund-karte); box-shadow: var(--schatten); }
+.pt-karte ul { display: grid; gap: 10px; padding: 0; list-style: none; }
+.pt-karte li { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 12px; font-size: var(--dw-text); line-height: 1.4; } .pt-karte li::before { content: ""; width: 7px; height: 7px; margin-top: .5em; border-radius: 50%; background: var(--akzent-hell); }
+.pt-karte b { font-size: var(--dw-wichtig); }
+.pt-feld { display: grid; gap: 6px; font-size: var(--dw-klein); color: var(--text2); } .pt-feld .eingabe { box-sizing: border-box; width: 100%; min-height: var(--dw-tipp); font-size: 1rem; }
+.pt-gast .pt-fuss { margin-top: auto; padding-top: 6px; text-align: center; font-size: 14px; color: var(--text2); } .pt-fuss a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--text2); }
+.pt-mitte { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; } .pt-mitte .pt-kreise { --pk: 92px; gap: 14px; } .pt-mitte .pt-kreis small { font-size: var(--dw-wichtig); margin-top: 10px; } .pt-mitte > p { font-size: var(--dw-wichtig); line-height: 1.4; color: var(--text); text-wrap: balance; }
+.pt-fertig .pt-kreis i { animation: pt-feier .7s var(--dw-kurve) backwards; } .pt-fertig .pt-kreis.er i { animation-delay: .12s; }
+@keyframes pt-feier { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.2); opacity: 1; } }
+/* Training: Figur oben, darunter Übung, wer dran ist, Uhr und der eine Knopf im Daumenbereich */
+.pt-buehne { position: relative; flex: 1 1 220px; min-height: 170px; max-height: 46svh; margin: 0 -16px; overflow: hidden; }
+:root:root .pt-buehne .buehne { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; min-height: 0; aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; } :root:root .pt-buehne .buehne canvas { width: 100%; height: 100%; } .pt-buehne :is(.steuer, .tipp, .devin-foto) { display: none !important; }
+.pt-uebung { display: grid; gap: 2px; text-align: center; } .pt-uebung b { font-size: var(--dw-karte); font-weight: 800; line-height: 1.15; text-wrap: balance; } .pt-uebung span { font-size: var(--dw-wichtig); font-weight: 600; } .pt-uebung small { font-size: var(--dw-klein); color: var(--text2); }
+.pt-zeile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; min-height: 76px; } .pt-zeile > .pt-uhr[hidden] + .pt-haupt { grid-column: 1 / -1; } .pt-uhr[hidden] + .pt-haupt .pt-warten { justify-content: center; } .pt-uhr { min-width: 104px; font-size: clamp(2.6rem, 13vw, 3.4rem); font-weight: 800; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.pt-uhr b { font-weight: 800; } .pt-uhr small { display: block; min-height: 18px; margin-top: 4px; font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: 0; color: var(--text2); }
+.pt-kg { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: var(--dw-klein); color: var(--text2); } .pt-gast .pt-kg input { width: 92px; min-height: 44px; text-align: center; font-size: 1.0625rem; font-weight: 700; }
+.pt-neben { display: flex; gap: 6px; min-height: var(--dw-tipp); } .pt-gast .pt-neben .knopf { flex: 1 1 0; min-width: 0; min-height: var(--dw-tipp); padding: 0 4px; font-size: clamp(13px, 3.8vw, 15px); white-space: nowrap; }
+
+@media (orientation: landscape) and (max-height: 520px) {   /* Handy quer: Figur links, alles andere rechts */
+  .pt-gast #pt.pt-lauf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-auto-rows: min-content; align-content: start; gap: 8px 16px; max-width: 980px; } .pt-lauf > * { grid-column: 2; } .pt-lauf > .pt-buehne { grid-column: 1; grid-row: 1 / 9; margin: 0; max-height: none; height: calc(100svh - 30px); position: sticky; top: 12px; }
+  .pt-uhr { font-size: 2.2rem; min-width: 84px; }
+}
+@media (prefers-reduced-motion: reduce) { .pt-kreis i { transition: none; } .pt-kreis i, .pt-lobby .pt-kreis i { animation: none !important; } }

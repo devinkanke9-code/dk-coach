@@ -1,6 +1,6 @@
 // DK Coach — Startbereich mit dem großen START-Knopf (15.12.2026, Devins Redesign, Abschnitte 5 und 6).
 // Zeichnet nur. Was passiert, entscheidet app.js: tun() = laufStarten oder trainingFortsetzen, nichtFit() = der vorhandene Weg „Heute lieber Pause“.
-// Reihenfolge wie im Auftrag: Begrüßung, Training, Anzahl der Übungen, Dauer, Warnhinweise als Text, START. Darunter „Zusammen trainieren“ (zusammenPlatz).
+// Reihenfolge wie im Auftrag: Begrüßung, Training, Anzahl der Übungen, Dauer, Warnhinweise als Text, START. Darunter „Zusammen trainieren“ (zusammen).
 // Der Knopf ist in jeder Farbwelt weiß mit schwarzer Schrift (Devin 15.12.2026). Aussehen in start-knopf.css. Kein innerHTML: SVG wird Stück für Stück gebaut.
 // Vom Tipp bis zum Training: welle() weiter unten.
 const NS = 'http://www.w3.org/2000/svg';
@@ -150,9 +150,24 @@ export function welle(von, tun, seite) {   // seite: Es geht zu einer Seite der 
   return WELLE;
 }
 
-// Platz für „Zusammen trainieren“ (Abschnitt 7). Noch ohne Funktion: gesperrt und ehrlich beschriftet. tun gesetzt = richtiger Knopf
-export function zusammenPlatz({ h, tun }) {
-  const b = h('button', { class: 'sk-zusammen', type: 'button', disabled: !tun, onclick: tun || null });
-  b.append(SYMBOL.zwei(), h('span', null, h('b', { text: 'Zusammen trainieren' }), h('small', { text: tun ? 'Lade deinen Trainingspartner per QR-Code ein.' : 'Per QR-Code. Kommt bald.' })));
+/* „Zusammen trainieren“ (15.12.2026, Abschnitt 7): eine schwebende Karte gleich unter START. Zwei Kreise zeigen, worum es geht: Du und dein Partner. Einer trainiert (groß, hell, ▶), der andere hat Pause (klein, ❚❚),
+   einmal tauschen sie die Rollen, dann stehen sie still. Die ganze Karte ist ein Knopf: ein Tipp bis zum QR-Code. vorladen() holt partner.js schon beim Berühren.
+   Ohne partner_server in kontakt.json ruft app.js das hier gar nicht auf (Aus-Schalter).
+   Karte oder flache Zeile entscheidet sich einmal beim ersten Zeichnen (dann ist die Browser-Leiste da) und neu nur nach dem Drehen. So springt START nicht, wenn die Leiste beim Scrollen kommt oder geht.
+   Gefragt wird mit matchMedia: innerWidth oder offsetHeight würden mitten im Aufbau eine Berechnung erzwingen, darum wird die Breite erst danach gemerkt. */
+let zuFlach = null, zuBreite = 0;
+const flach = () => { if (zuFlach === null) zuFlach = window.matchMedia('(max-height: 779px) and (max-width: 899px)').matches; return zuFlach; };
+function gedreht() {
+  if (zuBreite === window.innerWidth) return;
+  zuBreite = window.innerWidth; zuFlach = null; const k = document.querySelector('.sk-zusammen'); if (k) k.classList.toggle('sk-flach', flach());
+}
+export function zusammen({ h, tun, vorladen }) {
+  const kreis = (k, zeichen) => { const e = h('i', { class: 'sk-k sk-k-' + k }); e.append(zeichen); return e; };
+  const paar = h('span', { class: 'sk-paar', 'aria-hidden': 'true' }, kreis('du', symbol('M9 6.2v11.6L18.2 12z')), kreis('er', symbol('M8.6 7v10M15.4 7v10')));
+  const b = h('button', { class: 'sk-zusammen', type: 'button', onpointerdown: vorladen, onfocus: vorladen, onclick: tun }, paar,
+    h('span', { class: 'sk-zu-text' }, h('b', { text: 'Zusammen trainieren' }), h('small', { text: 'Dein Partner scannt den Code und macht sofort mit.' })),
+    h('span', { class: 'sk-zu-los' }, 'Dual-System starten'));
+  b.classList.toggle('sk-flach', flach());
+  if (!zuBreite) { zuBreite = -1; setTimeout(() => { zuBreite = window.innerWidth; window.addEventListener('resize', gedreht); }, 900); }
   return b;
 }
