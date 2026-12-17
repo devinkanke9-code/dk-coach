@@ -432,6 +432,21 @@
 :root:root::before { content: ""; position: fixed; z-index: -1; left: 0; top: 0; width: 100vw; height: 100vh; height: 100lvh; margin: 0; pointer-events: none; animation: none; transform: none; will-change: auto;
   background: radial-gradient(64% 44% at 8% 0%, var(--schein-a), transparent 72%), radial-gradient(58% 42% at 100% 20%, var(--schein-b), transparent 72%), var(--seite); }
 :root:root::after { content: none; }
+/* LEISTE-FEST-ANFANG (15.12.2026): Blendet das Handy seine Browser-Leiste ein oder aus, ändern manche Apps die ganze Bildschirmhöhe, auch lvh und svh. Der Verlauf wurde dann neu gestreckt,
+   und das 3D-Feld zum Ausprobieren wurde größer und kleiner (iPhone SE: 47 px) und schob den Text darunter weg. Am Handy hängen beide Maße darum an der Breite, die bleibt gleich.
+   218vw und quer 57vw = höher als die sichtbare Fläche gängiger Handys; 100lvh nur als Netz, damit unten nie ein Rand frei bleibt. 79vw, 68vw und quer 18.7vw = die Breite, die 58svh in Safari mit Leiste ungefähr ergibt. */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+  :root:root::before { height: max(218vw, 100lvh); }
+  :root:root :is(.demo-flaeche, .demo-leiste, .demo-hinweis, .demo-status) { width: min(100%, 79vw, 448px); }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) and (min-device-aspect-ratio: 1/2) { :root:root :is(.demo-flaeche, .demo-leiste, .demo-hinweis, .demo-status) { width: min(100%, 68vw, 448px); } }
+/* Basic-Plan-Karten über dem 3D-Teil (17.12.2026): basic-plan.css macht ihren Abstand oben unter 700 px Höhe kleiner. Kleine Androids (360 × 740) springen mit der Leiste über diese Grenze, dann rutschte alles um 4 px. */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) and (min-device-height: 701px) { :root:root .bp-wahl { padding-top: 8px; } }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  :root:root::before { height: max(57vw, 100lvh); }
+  :root:root :is(.demo-flaeche, .demo-leiste, .demo-hinweis, .demo-status) { width: min(100%, 18.7vw, 448px); }
+}
+/* LEISTE-FEST-ENDE */
 :root:root:has(.tm)::before { visibility: hidden; }   /* Training läuft: der Timer deckt alles ab */
 :root:root body { background: transparent; color: var(--text); }
 :root:root body::before { background: var(--seite); }

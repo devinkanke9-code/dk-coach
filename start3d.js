@@ -247,7 +247,10 @@ export function einstieg(halter, o = {}) {
     if (window.visualViewport && Math.abs(window.visualViewport.scale - 1) > 0.01) return;   // mit zwei Fingern hineingezoomt: Safari meldet dann die Höhe des Ausschnitts
     const b = document.documentElement.clientWidth || window.innerWidth, h = window.innerHeight; if (!b || !h) return;
     if (!festH || b !== festB || Math.abs(h - festH) > festH * 0.3) { festB = b; festH = h; } else if (h < festH) festH = h; else return;
+    // Liegt der 3D-Teil schon über dem Bild, rutscht alles darunter um den Unterschied hoch. Chrome gleicht das selbst aus, Safari nicht: dann hier (15.12.2026).
+    const drueber = halter.isConnected && halter.getBoundingClientRect().bottom <= 0 && !(window.CSS && CSS.supports && CSS.supports('overflow-anchor', 'auto')) ? halter.offsetHeight : 0;
     halter.style.setProperty('--s3-vh', festH + 'px');
+    if (drueber) { const weg = halter.offsetHeight - drueber; if (weg) window.scrollBy(0, weg); }
   };
   hoeheFest(); window.addEventListener('resize', hoeheFest);
   halter.append(buehne, liste);
