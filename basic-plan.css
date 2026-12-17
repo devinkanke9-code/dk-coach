@@ -1,0 +1,110 @@
+/* DK Coach — Basic-Plan (Phase 3, 15.12.2026) im neuen Stil (Redesign, Runde 3): alles schwebt auf eigenen runden Karten, START ist der runde weiße Knopf von „Heute“.
+   Farben kommen aus den Variablen jeder Farbwelt, Größen aus obsidian.css (--dw-…), Fläche und Schatten der Karten aus schweben.css (--karte, --schatten). Kein Weichzeichner, keine Dauer-Bewegung. */
+.bp { display: grid; gap: 14px; width: 100%; max-width: 560px; margin: 0 auto; padding: 8px 16px 0; box-sizing: border-box; align-content: start; color: var(--text); min-width: 0; }
+body:not(.start) .bp { padding-left: 0; padding-right: 0; }   /* installierte App: dort hat main schon den Rand */
+.bp h1, .bp h2, .bp p, .bp ul, .bp ol { margin: 0; }
+.bp ul, .bp ol { padding: 0; list-style: none; }
+#ansicht .bp h1 { font-size: var(--dw-titel); line-height: 1.1; font-weight: 800; color: var(--auf-grund, var(--text)); outline: none; text-wrap: balance; }
+#ansicht .bp h2 { font-size: var(--dw-wichtig); line-height: 1.25; font-weight: 700; }
+.bp-zeichen { width: 24px; height: 24px; flex: none; }
+.bp-klein { font-size: var(--dw-klein); line-height: 1.45; color: var(--text2); text-wrap: pretty; }
+#ansicht .bp > .bp-klein { justify-self: start; padding: 10px 18px; }
+#ansicht .bp-warm .bp-sagt { font-size: var(--dw-text); line-height: 1.4; color: var(--auf-grund2, var(--text2)); }
+
+/* Die schwebende Karte: überall dieselbe Fläche, derselbe Schatten, keine Ecken */
+.bp-karte, .bp-teil:not(:has(.bp-liste)), .bp-hinweis, .bp-offen, .bp-fakten li, .bp-uebung, #ansicht .bp-marke, #ansicht .bp > .bp-klein, .bp .knopf.bp-zurueck {
+  background: var(--karte); border: 1px solid var(--hauch); border-radius: 26px; corner-shape: round; box-shadow: var(--schatten); color: var(--text); }
+#ansicht .bp-marke { justify-self: start; padding: 9px 18px; border-radius: 22px; font-size: var(--dw-klein); font-weight: 600; line-height: 1.35; text-wrap: pretty; }
+#ansicht .bp > .bp-klein { border-radius: 22px; color: var(--text2); }
+.bp .knopf.bp-zurueck { justify-self: start; display: inline-flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 18px 0 8px; border-radius: 99px; font-size: 16px; font-weight: 600; text-decoration: none; }
+.bp .knopf.bp-zurueck .bp-zeichen { width: 22px; height: 22px; }
+
+/* Große Karten: Startseite und „Wo trainierst du?“ */
+.bp-karte { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; min-height: 108px; padding: 18px; border-radius: 30px; text-align: left; text-decoration: none; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .24s cubic-bezier(.2, .9, .25, 1); }
+.bp-karte-text { display: grid; gap: 4px; min-width: 0; }
+.bp .bp-karte .bp-karte-text b { color: var(--text); font-size: var(--dw-karte); line-height: 1.15; font-weight: 800; }
+.bp-karte-text span { font-size: var(--dw-text); line-height: 1.35; color: var(--text2); }
+.bp-rund { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--knopf-grund); color: var(--knopf-text, var(--text)); box-shadow: inset 0 0 0 1px var(--hauch2); }
+/* „Direkt trainieren“: das Zeichen ist ein kleiner START-Knopf (weiß, schwarzes Zeichen, mit Höhe) */
+.bp-karte-haupt .bp-rund { background: radial-gradient(120% 120% at 50% 0%, #FFFFFF 46%, #EDF0EF 100%); color: #0A0B0C; box-shadow: 0 4px 0 #AEB8B5, 0 10px 16px -6px rgba(0, 0, 0, .7); transform: translateY(-2px); }
+.bp-karte-haupt .bp-rund .bp-zeichen { width: 26px; height: 26px; margin-left: 2px; }
+.bp-karte-haupt { border-color: var(--hauch2); }
+.bp-pfeil { color: var(--text2); }
+.bp-karte:active, .bp-uebung:active { transform: scale(.985); transition-duration: .07s; }
+.bp :is(.bp-karte, .bp-uebung):focus-visible { outline: 3px solid var(--fokus, var(--akzent-hell)); outline-offset: 3px; }
+
+/* Übersicht */
+.bp-fakten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.bp-fakten li { display: grid; justify-items: center; align-content: center; gap: 1px; padding: 10px 4px; text-align: center; border-radius: 24px; min-width: 0; }
+.bp-fakten .bp-zeichen { color: var(--akzent-hell); }
+.bp-fakten b { font-size: 1.25rem; line-height: 1.2; font-weight: 800; white-space: nowrap; }
+.bp-fakten span { font-size: .8125rem; line-height: 1.25; color: var(--text2); }
+.bp-hinweis { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 14px 18px 14px 16px; }
+.bp-hinweis > .bp-zeichen { color: var(--warn); }
+.bp-hinweis div { display: grid; gap: 6px; }
+.bp-hinweis p { font-size: var(--dw-text); line-height: 1.38; text-wrap: pretty; }
+.bp-teil { display: grid; gap: 10px; min-width: 0; }
+.bp-teil:not(:has(.bp-liste)) { padding: 16px 18px; }
+/* „Deine Übungen“: der Kasten ist weg, Überschrift mit Erklärung und jede Übung schweben einzeln */
+.bp-teil:has(.bp-liste) { gap: 0; }
+.bp-teil:has(.bp-liste) > :is(h2, .bp-klein) { padding: 0 18px; background: var(--karte); border: 1px solid var(--hauch); }
+.bp .bp-teil:has(.bp-liste) > h2 { padding-top: 15px; border-bottom: 0; border-radius: 26px 26px 0 0; }
+.bp-teil:has(.bp-liste) > .bp-klein { margin-bottom: 14px; padding-top: 4px; padding-bottom: 15px; border-top: 0; border-radius: 0 0 26px 26px; box-shadow: 0 16px 26px -16px rgba(0, 0, 0, .75); }
+.bp-dinge { display: grid; gap: 8px; }
+.bp-dinge li { display: flex; gap: 10px; align-items: center; font-size: var(--dw-text); line-height: 1.35; }
+.bp-dinge .bp-zeichen { width: 20px; height: 20px; color: var(--gut); }
+.bp-liste { display: grid; gap: 14px; }
+.bp-uebung { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 92px; padding: 9px 16px 9px 10px; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .24s cubic-bezier(.2, .9, .25, 1); }
+:root:root .bp-uebung .mini3d { --e: 20px; width: 72px; height: 72px; min-width: 0; border-radius: 20px; corner-shape: round; }
+.bp-uebung-text { display: grid; gap: 2px; min-width: 0; }
+.bp-uebung-text b { font-size: var(--dw-wichtig); line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+.bp-uebung-text span { font-size: var(--dw-klein); color: var(--text2); line-height: 1.35; }
+.bp-ansehen { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--knopf-grund); color: var(--knopf-text, var(--text)); box-shadow: inset 0 0 0 1px var(--hauch2); }
+.bp-ansehen .bp-zeichen { width: 16px; height: 16px; margin-left: 1px; }
+
+/* Übersicht und Aufwärmen füllen den Bildschirm, damit START immer unten im Daumenbereich liegt */
+.bp-uebersicht, .bp-warm { display: flex; flex-direction: column; min-height: calc(var(--svh-fest, 100svh) - 54px - env(safe-area-inset-top, 0px)); }
+.bp-uebersicht > :is(.bp-marke, .bp-zurueck), .bp-warm > :is(.bp-zurueck, .bp-marke) { align-self: flex-start; }
+/* START klebt unten und schwebt rund über den Karten. Was darunter durchläuft, blendet weich aus. Der runde Menü-Knopf macht hier Platz: eine Hauptaktion pro Bildschirm, zurück geht es oben */
+.bp-start-leiste { position: sticky; bottom: 0; z-index: 5; display: grid; justify-items: center; margin: auto -16px 0; padding: 26px 16px calc(14px + env(safe-area-inset-bottom, 0px)); pointer-events: none;
+  background: linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--seite) 30%, transparent) 14px, color-mix(in srgb, var(--seite) 78%, transparent) 38px, color-mix(in srgb, var(--seite) 94%, transparent) 64px); }
+.bp-start-leiste > * { pointer-events: auto; }
+.bp-start-leiste::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 26px; pointer-events: none; background: linear-gradient(180deg, color-mix(in srgb, var(--seite) 94%, transparent), transparent); }   /* am Seitenende läuft der Streifen auch nach unten weich aus */
+.bp-start-leiste.bp-mit-start { --sk-mass: clamp(96px, calc(var(--svh-fest, 100svh) * .165), 136px); --sk-ring: var(--sk-mass); padding-top: 34px; margin-top: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+.bp-mit-start .sk-knopf { --sk-tief: 7px; }
+.bp-mit-start .sk-play { width: 24px; height: 24px; }
+.bp-mit-start .sk-wort { font-size: calc(var(--sk-mass) * .205); }
+.bp-mit-start .sk-unter { font-size: 12px; margin-top: 1px; }
+:root:root:root .bp .knopf.bp-weiter, :root:root:root .bp .knopf.bp-weiter:hover, :root:root:root .bp-offen .bp-los, :root:root:root .bp-offen .bp-los:hover {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 62px; border: 0; border-radius: 99px; font-size: 1.25rem; font-weight: 800; color: #0A0B0C;
+  background: linear-gradient(180deg, #FFFFFF 40%, #EDF0EF); box-shadow: 0 7px 0 #AEB8B5, 0 18px 24px -10px rgba(0, 0, 0, .7); transition: transform .24s cubic-bezier(.2, .9, .25, 1), box-shadow .24s; }
+:root:root:root .bp .knopf.bp-weiter:active, :root:root:root .bp-offen .bp-los:active { transform: translateY(6px); box-shadow: 0 1px 0 #AEB8B5, 0 6px 10px -6px rgba(0, 0, 0, .7); transition-duration: .07s; }
+.bp-start-leiste:has(.bp-weiter) { padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
+/* Kleine Handys: enger, damit Kennzeichen, Hinweise und START zusammen auf den ersten Bildschirm passen */
+@media (max-height: 700px) and (max-width: 899px) {
+  .bp { padding-top: 4px; } .bp-uebersicht { gap: 8px; }
+  .bp-uebersicht .bp-fakten li { padding: 6px 4px; } .bp-uebersicht .bp-fakten .bp-zeichen { display: none; }
+  .bp-uebersicht .bp-hinweis { padding: 10px 14px; } .bp-uebersicht .bp-hinweis div { gap: 4px; } .bp-uebersicht .bp-hinweis p { font-size: 15px; line-height: 1.33; }
+  #ansicht .bp-uebersicht .bp-marke { padding: 6px 14px; font-size: 14px; }
+}
+
+/* Im Beispiel statt „Training starten“: der Weg zum Basic-Plan */
+.bp-statt { display: grid; gap: 12px; }
+.bp-statt p { margin: 0; }
+.bp-statt .knopf.haupt { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.bp-statt .bp-zeichen { width: 20px; height: 20px; }
+
+/* Minimiertes Training */
+.bp-offen { display: grid; gap: 12px; padding: 18px; border-color: var(--hauch2); }
+.bp-offen .bp-gross { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: var(--dw-knopf-hoch); font-size: var(--dw-knopf); font-weight: 700; }
+.bp-offen .bp-los { margin-bottom: 8px; }
+.bp-offen .knopf.text { min-height: var(--dw-tipp); }
+
+/* Schluss (im Trainingsfenster) */
+.tm .bp-klein { text-align: center; margin: 0; }
+.tm .bp-analyse { display: grid; gap: 10px; text-align: center; }
+.tm .bp-analyse h2, .tm .bp-analyse p { margin: 0; }
+.tm .bp-analyse a.knopf { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.tm .tm-haken .bp-zeichen { width: 38px; height: 38px; }
+@media (prefers-reduced-motion: reduce) { .bp-karte, .bp-uebung, .bp-weiter, .bp-los { transition: none !important; } .bp-karte:active, .bp-uebung:active { transform: none; } }

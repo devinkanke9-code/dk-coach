@@ -1,0 +1,226 @@
+/* DK Coach — Alles schwebt (15.12.2026), gehört zu schweben.js. Gilt als letzte Datei nach sport.css, obsidian.css, start-knopf.css und menue.css.
+   Devin: „dass das ganze Menü einfach schwebt … man sieht nur die Sachen und dann, wenn man nach unten geht, die nächsten Sachen schweben da … Und dazwischen hast du dann Lücken,
+   wo du dann den Hintergrundbild siehst.“ und „Ich will lieber keine eckigen Designs.“
+   Aufbau:
+   1  Werte (Fläche, Rand und Schatten der Karten, Rundungen) und der Kopf: stehen in obsidian.css, Teil 5, weil schon das erste Bild sie braucht
+   2  Offene Gruppen: große Kästen mit Listen darin verlieren ihre Fläche, jeder Teil wird eine eigene Karte
+   3  Menü-Knopf, nichts breiter als der Bildschirm
+   4  Knöpfe und kleine Teile rund
+   5  Blätter von unten, „Bist du heute fit?“
+   6  Training
+   7  Hereinschweben beim Scrollen
+   8  Analyse
+   In index.html lädt diese Datei, ohne das erste Bild aufzuhalten (rel="dk-spaeter", schweben.js holt sie gleich danach, bevor app.js etwas zeichnet).
+   Kein Weichzeichnen in Listen, keine Dauer-Animation. Die Schatten stehen fest und werden nur einmal gemalt. */
+
+/* ========== 2. Offene Gruppen ==========
+   Dieselbe Liste steht in schweben.js (OFFEN). Nur in der App (#ansicht), nicht auf der Startseite ohne Konto. */
+body:not(.start) #ansicht { gap: 18px; }
+body:not(.start) #ansicht :is(.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block:has(> .tabelle-wrap), .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)) {
+  padding: 0; gap: var(--sw-luecke); background: none; border: 0; border-radius: 0; corner-shape: round; box-shadow: none; }
+/* Safari malt Fläche und Rand einer Karte auf eigenen Ebenen (sport.css, Stufe C): hier weg */
+body:not(.start) #ansicht :is(.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block:has(> .tabelle-wrap), .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)):is(*, :hover)::before,
+body:not(.start) #ansicht :is(.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block:has(> .tabelle-wrap), .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte))::after { content: none; }
+
+/* Jeder Teil darin: eine eigene schwebende Karte */
+body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > :is(.tag-kopf, details, .fortschritt, .start-wahl),
+body:not(.start) #ansicht .block.heute .ueb-karte,
+body:not(.start) #ansicht .es-mahlzeit,
+body:not(.start) #ansicht .fs-liste > *,
+body:not(.start) #ansicht .fs-zeitraum > :is(.fs-zeit, .fs-diagramm),
+body:not(.start) #ansicht :is(.fs-zeitraum .fs-kachel, .med-regal .med-fach, .stapel > .pr-karte, .gs-ampel .gs-zeile, .status-gymwahl .st-figur, .rm-pfad > li),
+body:not(.start) #ansicht .heute-mehr > summary,
+body:not(.start) #ansicht .heute-mehr-inhalt > :is(.rang-kurz, .lp-kurz) {
+  background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); corner-shape: round; box-shadow: var(--schatten); }
+body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > :is(.tag-kopf, .start-wahl) { padding: 16px 18px 18px; }
+body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details { padding: 2px 18px; }
+body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details[open] { padding-bottom: 16px; }
+body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details > summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 0; font-weight: 600; color: var(--text); list-style: none; }
+body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details > summary::-webkit-details-marker { display: none; }
+body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--text2); border-width: 0 2px 2px 0; border-radius: 1px; transform: rotate(45deg); transition: transform .2s; }
+body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+body:not(.start) #ansicht .block.heute > .fortschritt { padding: 15px 18px 13px; }
+
+/* Überschrift und Erklärung einer offenen Gruppe: eine runde Kapsel, damit die Schrift nie direkt vor dem Logo steht */
+body:not(.start) #ansicht :is(.block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.fs-zeitraum, .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)) > :is(h2, p) {
+  justify-self: start; max-width: 100%; margin: 0; padding: 9px 18px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); corner-shape: round; box-shadow: var(--schatten); }
+body:not(.start) #ansicht :is(.block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)) > p { padding: 12px 18px; }
+
+/* Ruhetag: „Heute Ruhetag“ und der Satz zur Erholung sind eine Karte (die Fläche malt ::before über die ersten zwei Zeilen) */
+body:not(.start) #ansicht .block.ruhetag { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); }
+body:not(.start) #ansicht .block.heute.ruhetag:is(*, :hover)::before, body:not(.start) #ansicht .block.woche-karte:is(*, :hover)::before { content: ""; position: static; inset: auto; z-index: -1; grid-area: 1 / 1 / 3 / 2; opacity: 1; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--e-karte); corner-shape: round; box-shadow: var(--schatten); -webkit-mask: none; mask: none; -webkit-mask-box-image: none; }
+body:not(.start) #ansicht .block.heute.ruhetag > .tag-kopf { grid-area: 1 / 1; padding: 16px 18px 0; background: none; border: 0; box-shadow: none; }
+body:not(.start) #ansicht .block.heute.ruhetag > .tag-kopf + p { grid-area: 2 / 1; margin: calc(-1 * var(--sw-luecke) + 4px) 0 0; padding: 0 18px 15px; }
+
+/* Diese Woche: oben die Tage, darunter als eigene Karte „Noch 3 Trainings“. Sie lässt rechts Platz für den runden Menü-Knopf (58 + 12), und „Tage ändern“ steht neben der Überschrift:
+   So liegt der Knopf am Ruhetag auf keinem Handy mehr auf Text oder auf „Tage ändern“ (mit START steht dort „Zusammen trainieren“ mit demselben Platz) */
+body:not(.start) #ansicht .block.woche-karte { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; background: none; border: 0; border-radius: 0; corner-shape: round; box-shadow: none; }
+body:not(.start) #ansicht .block.woche-karte::after { content: none; }
+body:not(.start) #ansicht .woche-karte > .woche-kopf { grid-area: 1 / 1; grid-template-columns: auto minmax(0, 1fr); padding: 18px 20px 0; }
+body:not(.start) #ansicht .woche-karte > .woche-kopf .knopf { justify-self: start; margin: 0; color: var(--akzent-hell); }
+body:not(.start) #ansicht .woche-karte > .wochenleiste { grid-area: 2 / 1; margin: 0; padding: 14px 20px 18px; }
+body:not(.start) #ansicht .woche-karte > .woche-stand { grid-area: 3 / 1; width: calc(100% - 70px); min-height: 58px; margin-top: var(--sw-luecke); padding: 6px 16px 6px 8px; background: var(--karte); border: 1px solid var(--hauch); border-radius: 32px; corner-shape: round; box-shadow: var(--schatten); }
+@media (max-height: 700px) and (max-width: 899px) { body:not(.start) #ansicht .woche-karte > .woche-kopf p { padding-right: 52px; } }   /* kleine Handys: dort steht der Menü-Knopf auf Höhe dieser Zeile */
+@media (min-width: 900px) { body:not(.start) #ansicht .woche-karte > .woche-stand { width: 100%; } }
+
+/* Heute: Übungen */
+body:not(.start) #ansicht .block.heute .ueb-liste { gap: var(--sw-luecke); }
+body:not(.start) #ansicht .block.heute .ueb-karte, body:not(.start) #ansicht .block.heute .ueb-karte:last-child { padding: 14px 14px 14px 12px; }
+body:not(.start) #ansicht .block.heute .mini3d { --e: 16px; width: 54px; height: 54px; border-radius: 16px; corner-shape: round; }
+body:not(.start) #ansicht .block.heute .start-wahl { justify-items: center; text-align: center; }
+
+/* Plan: jede Übung eine Karte, mit breitem Bildschirm eine runde Zeile */
+body:not(.start) #ansicht .block:has(> .tabelle-wrap) { margin-bottom: 16px; }
+body:not(.start) #ansicht .tabelle-wrap { margin: 0; overflow: visible; }
+body:not(.start) #ansicht table.ueb { border-collapse: separate; border-spacing: 0 10px; margin: -10px 0; }
+body:not(.start) #ansicht table.ueb td { padding: 14px 10px; border: 0; vertical-align: middle; background: var(--karte); }
+body:not(.start) #ansicht table.ueb td:first-child { padding-left: 18px; border-radius: var(--sw-rund) 0 0 var(--sw-rund); }
+body:not(.start) #ansicht table.ueb td:last-child { padding-right: 18px; border-radius: 0 var(--sw-rund) var(--sw-rund) 0; }
+@media (max-width: 520px) {
+  body:not(.start) #ansicht table.ueb { display: block; margin: 0; }
+  body:not(.start) #ansicht table.ueb tbody { display: grid; gap: var(--sw-luecke); }
+  body:not(.start) #ansicht table.ueb tr { padding: 12px 16px 15px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); box-shadow: var(--schatten); }
+  body:not(.start) #ansicht table.ueb td, body:not(.start) #ansicht table.ueb td:is(:first-child, :last-child) { padding: 0; background: none; border-radius: 0; }
+}
+body:not(.start) #ansicht .ueb-name { overflow-wrap: anywhere; }
+body:not(.start) #ansicht .rir-mobil { justify-self: start; padding: 0 14px; background: var(--karte); border: 1px solid var(--hauch); border-radius: 99px; box-shadow: var(--schatten); }
+
+/* Essen, Statistik, Status, Rang, Gesundheit */
+body:not(.start) #ansicht .es-mahlzeit, body:not(.start) #ansicht .fs-liste > * { padding: 14px 16px; }
+body:not(.start) #ansicht .fs-liste { gap: var(--sw-luecke); }
+body:not(.start) #ansicht .fs-zeitraum > .fs-zeit { padding: 8px; border-radius: 40px; }
+body:not(.start) #ansicht .fs-zeitraum > .fs-diagramm { padding: 14px; }
+body:not(.start) #ansicht .fs-zeitraum .fs-zahlen { gap: var(--sw-luecke); }
+body:not(.start) #ansicht .med-regal { gap: 12px; }
+body:not(.start) #ansicht .stapel > .pr-karte { padding: 14px 16px; }
+body:not(.start) #ansicht .block:has(> .stapel > .pr-karte) > .stapel { gap: var(--sw-luecke); }
+body:not(.start) #ansicht .gs-liste { gap: var(--sw-luecke); }
+body:not(.start) #ansicht .st-figuren { gap: var(--sw-luecke); }
+body:not(.start) #ansicht .st-figur { overflow: hidden; }
+body:not(.start) #ansicht .rm-pfad { gap: 12px; padding: 0; }
+body:not(.start) #ansicht .rm-pfad > li { padding: 10px 14px; border: 1px solid var(--hauch); }
+body:not(.start) #ansicht .rm-pfad > li.jetzt { border-color: color-mix(in srgb, var(--akzent) 60%, transparent); box-shadow: var(--schatten), inset 0 0 0 1px color-mix(in srgb, var(--akzent) 35%, transparent); }
+body:not(.start) #ansicht .rm-pfad::before { left: 36px; }
+body:not(.start) #ansicht .rm-pfad > li.drin::after { left: 36px; }
+
+/* Lange Text-Karten (Ernährung, Notfall, Sicherheit, Begriffe, Wochen, letzte Trainings): Überschrift, Absätze und Listenpunkte schweben einzeln. Dieselbe Liste: LANG in schweben.js */
+body:not(.start) #ansicht :is(.block.status-essen, .block.sz-notfall, .block.gs-info, .block.wenn-hakt, .block:has(> .wochen), .block:has(> .laeufe), .block:has(> div > ul.klein), .block:has(> p.klein:nth-of-type(5))) { padding: 0; gap: var(--sw-luecke); background: none; border: 0; border-radius: 0; corner-shape: round; box-shadow: none; }
+body:not(.start) #ansicht :is(.block.status-essen, .block.sz-notfall, .block.gs-info, .block.wenn-hakt, .block:has(> .wochen), .block:has(> .laeufe), .block:has(> div > ul.klein), .block:has(> p.klein:nth-of-type(5))):is(*, :hover)::before, body:not(.start) #ansicht :is(.block.status-essen, .block.sz-notfall, .block.gs-info, .block.wenn-hakt, .block:has(> .wochen), .block:has(> .laeufe), .block:has(> div > ul.klein), .block:has(> p.klein:nth-of-type(5)))::after { content: none; }
+body:not(.start) #ansicht :is(.block.status-essen, .block.sz-notfall, .block.gs-info, .block.wenn-hakt, .block:has(> .wochen), .block:has(> .laeufe), .block:has(> div > ul.klein), .block:has(> p.klein:nth-of-type(5))) > h2, body:not(.start) #ansicht .block > div:has(> ul.klein) > b { justify-self: start; max-width: 100%; margin: 0; padding: 9px 18px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); corner-shape: round; box-shadow: var(--schatten); }
+body:not(.start) #ansicht :is(.block.status-essen, .block.sz-notfall, .block.gs-info, .block.wenn-hakt, .block:has(> .wochen), .block:has(> .laeufe), .block:has(> div > ul.klein), .block:has(> p.klein:nth-of-type(5))) > :is(p, .stapel, .sw-teil, .st-hand, .st-schritte), body:not(.start) #ansicht .laeufe > .lauf-zeile,
+body:not(.start) #ansicht :is(.gs-info > ul, .wenn-hakt > ul, .sz-schritte, .block > div > ul.klein) > li { margin: 0; padding: 13px 18px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); corner-shape: round; box-shadow: var(--schatten); }
+body:not(.start) #ansicht :is(.gs-info > ul, .wenn-hakt > ul, .sz-schritte, .block > div > ul.klein) { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+body:not(.start) #ansicht .block > div:has(> ul.klein), body:not(.start) #ansicht .laeufe { display: grid; gap: 12px; }
+body:not(.start) #ansicht .sz-schritte { counter-reset: sw; }
+body:not(.start) #ansicht .sz-schritte > li { counter-increment: sw; display: grid; grid-template-columns: 22px minmax(0, 1fr); }
+body:not(.start) #ansicht .sz-schritte > li::before { content: counter(sw) "."; font-weight: 700; color: var(--akzent-hell); }
+body:not(.start) #ansicht .status-essen .st-zahl, body:not(.start) #ansicht .wochen > .woche { background: var(--karte); border: 1px solid var(--hauch); box-shadow: var(--schatten); }
+body:not(.start) #ansicht .status-essen :is(.st-hand, .st-schritte) { margin-top: 0; }
+body:not(.start) #ansicht .wochen > .woche small { color: var(--text); opacity: 1; }
+/* „Entlastung“ ragte über die Karte: breitere Karten, bei acht Wochen zwei gleiche Reihen zu vier */
+body:not(.start) #ansicht .wochen { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+body:not(.start) #ansicht .wochen > .woche { padding-inline: 4px; }
+.sw-teil { display: grid; gap: 10px; }
+.rg-betrag b { white-space: nowrap; }   /* „5 €“ brach auf dem Handy in zwei Zeilen um (auch online so) */
+/* Besser lesbar: Haken auf Grün dunkel statt weiß, gesperrte Medaillen dunkler statt blass (die Zahl darin war nur 2:1) */
+body:not(.start) #ansicht .gs-gruen i { color: #07150D; }
+body:not(.start) #ansicht .rang-wappen.rm.zu { opacity: .9; filter: grayscale(1); }
+body:not(.start) #ansicht .rang-wappen.rm.zu .rm-scheibe { box-shadow: inset 0 0 0 60px rgba(8, 10, 11, .58); }
+body:not(.start) #ansicht .block > .aktionen > .knopf:not(.haupt):not(.text) { background: var(--karte); border: 1px solid var(--hauch); box-shadow: var(--schatten); }
+/* Text, der sonst frei auf dem Hintergrund steht (Erklärung unter der Seitenüberschrift, Schlusszeile) */
+body:not(.start) #ansicht > p, body:not(.start) #ansicht > .plan-kopf > h1 + p { justify-self: start; margin: 0; padding: 12px 18px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); corner-shape: round; box-shadow: var(--schatten); }
+body:not(.start) #ansicht > .plan-kopf > h1 + p { margin-top: 12px; }
+
+/* „Mehr für heute“: die Zeile schwebt, aufgeklappt schwebt jede Karte darin einzeln */
+body:not(.start) #ansicht .heute-mehr > summary { padding: 16px 18px; }
+body:not(.start) #ansicht .heute-mehr-inhalt { gap: 18px; padding: 0; }
+
+/* ========== 3. Menü-Knopf, nichts breiter als der Bildschirm ========== */
+/* Runder Menü-Knopf: weicht nach oben aus, wenn er beim Stillstehen auf einem Knopf läge (schweben.js setzt --mn-weg). Am Ende jeder Seite ist ohnehin Platz für ihn */
+:root .mn { --mn-heim: calc(20px + env(safe-area-inset-bottom, 0px) + var(--mn-heben, 0px)); bottom: calc(var(--mn-heim) + var(--mn-weg, 0px)); transition: bottom .34s cubic-bezier(.22, .8, .3, 1); }
+:root .mn.mn-sperre { transition: none; }
+/* Nichts wird je breiter als der Bildschirm (kein seitliches Wackeln). clip statt hidden: Kopf und START-Leiste bleiben kleben */
+main { overflow-x: clip; }
+
+/* ========== 4. Nichts Eckiges ==========
+   Knöpfe sind Kapseln, Symbol-Knöpfe echte Kreise (in Safari ohne Maske, dort reicht die runde Ecke). Alles andere bekommt mindestens 14 px über die Werte in Teil 1.
+   Fünfmal :root, weil die Ecken-Listen in sport.css (Teil 4) schwer wiegen. */
+:root:root:root:root:root :is(.knopf, .fs-wahl-knopf, .fs-wahl, .chip, .fs-chip, .schmerz-wert, .sz-wahl-knopf, .mehr-zeile, .erklaer-knopf, .eb-knopf, .es-haken-knopf, .cf-knopf, .live-schild, .tm-figur-zu, .tm-figur-stopp, .nz-knopf, .nz-wahl-knopf, .tm-chip, .cf-feld),
+:root:root:root:root:root .st-wahl button, :root:root:root:root:root .blatt .knopf { border-radius: 99px; corner-shape: round; -webkit-mask-box-image: none; }
+:root:root:root:root:root :is(.fb-wahl, .optionen span, .janein span) { border-radius: 22px; corner-shape: round; -webkit-mask-box-image: none; }
+:root:root:root:root:root :is(.rund, .blatt-zu, .zu, .zu-rund, .fs-pfeil, .rir-i):is(*, :hover) { border-radius: 50%; corner-shape: round; -webkit-mask-box-image: none; }
+:root:root:root:root:root .look-wahl, :root:root:root:root:root .look-wahl::after { border-radius: 50%; corner-shape: round; -webkit-mask-box-image: none; }
+:root:root:root:root:root .marke::before { border-radius: 50%; }
+:root:root:root:root:root :is(.eingabe, .naechstes, .meldung, .detail, .sz-frage, .sz-frei, .sz-tipp, .update-hinweis, .netz-hinweis, .tour-blase, .toast, .cf-schnell, .cf-sprechen, .cf-sk, .cf-unsicher, .cf-hilfe, .nz-sicher, .tm-getauscht) { border-radius: 20px; corner-shape: round; -webkit-mask-box-image: none; }
+:root:root:root:root:root :is(.dk-rahmen, .kg-licht, .sp-licht, .sp-rand) { corner-shape: inherit; }
+
+/* Aufgeräumtes Training: Knopfleiste im Timer-Blatt so rund wie die Karten */
+:root:root:root:root:root .tm-wz-knopf { border-radius: 22px; corner-shape: round; -webkit-mask-box-image: none; }
+
+/* Tour: Der Lichtrahmen nimmt die Rundung von dem an, was er zeigt (app.js, T1): um START ist er ein Kreis */
+:root .sk-platz { border-radius: 50%; }
+/* Schrift in hellen Hauptknöpfen auf Blättern: dunkel wie der Knopf selbst („Packung scannen“ stand weiß auf hell) */
+:root .blatt-inhalt .knopf b { color: inherit; }
+
+/* ========== 5. Blätter von unten schweben auch ==========
+   Ein Finger breit Abstand zum Rand, alle vier Ecken rund. Dahinter bleibt die Seite abgedunkelt zu sehen. */
+:root:root:root .blatt { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-height: min(86%, 100% - 70px); padding-bottom: 0; overflow: hidden; border: 1px solid var(--hauch); border-radius: var(--e-blatt); corner-shape: round;
+  background: var(--blatt); box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .7); }
+:root:root:root .blatt:not(.offen) { transform: translateY(calc(100% + 40px + env(safe-area-inset-bottom, 0px))); }
+:root:root:root .blatt::before { content: none; }
+@media (min-width: 640px) { :root:root:root .blatt { left: 50%; right: auto; } }
+
+/* „Bist du heute fit?“ (Weg über Menü, Plan, 3D-Gym): schwebt wie die anderen Blätter herein. Der Hauptknopf ist weiß und hat Höhe wie START, beim Tippen geht dieselbe Welle auf. */
+:root:root:root .sz-schicht { padding: calc(12px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); background: var(--blatt-hg, rgba(5, 5, 5, .55)); animation: sw-schicht .22s ease-out both; }
+:root:root:root .sz-karte { max-height: 100%; padding: 20px 18px 22px; gap: 14px; border: 1px solid var(--hauch); border-radius: var(--e-blatt); background: var(--blatt); box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .7); animation: sw-karte .34s cubic-bezier(.2, .9, .25, 1) both; }
+@keyframes sw-schicht { from { opacity: 0; } }
+@keyframes sw-karte { from { opacity: 0; transform: translateY(36px); } }
+:root:root:root .sz-schicht.sz-geht { z-index: 28; pointer-events: none; }   /* unter die Welle (start-knopf.js, Ebene 29): sie deckt das Blatt zu, dann ist es weg */
+:root:root:root .sz-karte .knopf.sz-los, :root:root:root .sz-karte .knopf.sz-los:hover { min-height: 60px; margin-bottom: 8px; background: linear-gradient(180deg, #FFFFFF 40%, #EDF0EF); color: #0A0B0C; font-size: 19px; font-weight: 800; border: 0; box-shadow: 0 7px 0 #AEB8B5, 0 18px 24px -10px rgba(0, 0, 0, .7); transition: transform .24s cubic-bezier(.2, .9, .25, 1), box-shadow .24s; }
+:root:root:root .sz-karte .knopf.sz-los:active, :root:root:root .sz-geht .knopf.sz-los { transform: translateY(6px); box-shadow: 0 1px 0 #AEB8B5, 0 6px 10px -6px rgba(0, 0, 0, .7); transition-duration: .07s; }
+
+/* ========== 6. Training ==========
+   Auf dem Handy steht oben eine Reihe Knöpfe (Coach DK, Ausblenden, Beenden), darunter der Name der Übung in einer eigenen Zeile: So passt auch der längste Name,
+   ohne in die Knöpfe zu laufen, und die Figur bleibt frei.
+   Das Blatt mit dem Timer schwebt mit einem Rand links und rechts. Unten reicht es bis an die Kante: Man zieht es von dort mit dem Finger hoch. */
+:root:root:root .tm-figur-kopf { border-radius: 22px; padding: 9px 16px 10px; }
+:root:root:root .tm-figur-zu { color: var(--text); }
+@media (max-width: 479px) {
+  :root:root:root .tm-figur-kopf { top: calc(env(safe-area-inset-top, 0px) + 62px); max-width: calc(100% - 24px); }
+  :root:root:root .tm-figur-kopf .cf-knopf { position: absolute; left: 0; top: -52px; min-height: 44px; margin: 0; padding: 4px 14px 4px 5px; gap: 7px; }
+  :root:root:root .tm-figur-kopf .cf-knopf-bild { width: 34px; height: 34px; }
+  :root:root:root .tm-figur-kopf .cf-knopf-text { font-size: 0; }   /* kurz „Coach DK“, sonst passt die Reihe nicht. Vorgelesen wird weiter „Coach DK fragen“ (aria-label) */
+  :root:root:root .tm-figur-kopf .cf-knopf-text::after { content: "Coach DK"; font-size: 14px; }
+}
+@media (max-width: 359px) { :root:root:root .tm-figur-kopf .cf-knopf { padding: 5px; } :root:root:root .tm-figur-kopf .cf-knopf-text { display: none; } }
+@media (max-width: 359px) { :root:root:root .gs-punkte { grid-template-columns: repeat(5, auto); justify-content: space-between; } }   /* „Befinden“ war auf ganz schmalen Handys abgeschnitten, Platz ist genug da */
+:root { --rot: var(--stopp); }   /* „Es tut etwas weh“, Notruf 112 und Warn-Karten bei „Coach DK fragen“: das alte Rot war auf dunklen Karten zu dunkel (3,7 statt 4,5 zu 1) */
+:root:root:root .tm-geteilt .tm-unten { left: 8px; right: 8px; border: 1px solid var(--hauch2); border-bottom: 0; border-radius: var(--e-blatt) var(--e-blatt) 0 0; corner-shape: round; background: var(--blatt); box-shadow: 0 -14px 34px rgba(0, 0, 0, .4); }
+:root:root:root .tm-geteilt .tm-unten::before { content: none; }
+/* Unterkante der Bühne läuft weich aus, sonst sähe man sie neben den runden Ecken des Blatts als Strich */
+:root:root:root .tm-geteilt .tm-figur::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; pointer-events: none; background: linear-gradient(transparent, var(--tm-grund)); }
+
+/* ========== 7. Hereinschweben ==========
+   schweben.js gibt .sw-vor nur Teilen, die beim Zeichnen unterhalb des Bildschirms lagen. Kommen sie ins Bild, steigen sie einmal 26 px auf und werden sichtbar. Was im Bild ist, bewegt sich nicht. */
+:root:root:root .sw-vor { opacity: 0; translate: 0 26px; }
+:root:root:root .sw-da { transition: opacity .3s ease-out, translate .55s cubic-bezier(.16, .84, .3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  :root .mn { transition: none; }
+  :root:root:root .sw-vor { opacity: 1; translate: none; }
+  :root:root:root .sw-da, :root:root:root .sz-schicht, :root:root:root .sz-karte { transition: none; animation: none; }
+}
+
+/* ========== 8. Analyse ==========
+   Die Seite „Analyse für dich“ (analyse.html, #inhalt) im selben Stil: Antworten, Felder und Karten rund, unten schweben nur die Knöpfe statt einer Leiste. */
+:root:root:root #inhalt :is(.af-karten span, .af-skala span, .cfrage .janein span, .af-paar span) { border-radius: 24px !important; corner-shape: round; -webkit-mask-box-image: none; }
+:root:root:root #inhalt .af-karten span { padding-inline: 20px; }
+:root:root:root #inhalt .af-skala span { border-radius: 99px !important; padding: 0 !important; }
+:root:root:root #inhalt :is(.af-wichtig, .af-fehler, .an-haken, .nw-wert, .vorlage) { border-radius: 22px; corner-shape: round; -webkit-mask-box-image: none; padding: 14px 18px; }
+:root:root:root #inhalt textarea.eingabe { border-radius: 22px; }
+:root:root:root .kopf .zu { background: var(--karte); border: 1px solid var(--hauch); box-shadow: var(--schatten); }
+/* Kein Kasten hinter „Zurück“ und „Weiter“: Was darunter durchläuft, blendet weich aus. Der Streifen reicht bis an den Rand, damit links und rechts nichts hervorschaut */
+:root:root:root .inhalt .fuss { margin-inline: -16px; padding: 30px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--seite) 34%, transparent) 12px, color-mix(in srgb, var(--seite) 84%, transparent) 28px, color-mix(in srgb, var(--seite) 96%, transparent) 48px); }
+:root:root:root .inhalt .fuss :is(button, a, .knopf) { pointer-events: auto; }
+:root:root:root .inhalt .fuss::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 26px; pointer-events: none; background: linear-gradient(180deg, color-mix(in srgb, var(--seite) 96%, transparent), transparent); }   /* am Seitenende läuft der Streifen auch nach unten weich aus */
+:root:root:root .inhalt .fuss .knopf.haupt { box-shadow: 0 14px 22px -12px rgba(0, 0, 0, .7); }

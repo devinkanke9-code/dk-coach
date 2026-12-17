@@ -111,7 +111,7 @@ const KONZEPT = [
 // Tafeln (Devins Beispiele, Impressum ganz hinten). ziel: vorhandene Seite oder Abschnitt der Startseite
 const TAFELN = [
   { id: 'ueber', titel: 'Über mich', unter: 'Wer dich betreut', ziel: '#angebot' },
-  { id: 'infos', titel: 'Infos', unter: 'Probetraining, Schwerpunkte, Gym', ziel: '#mehr' },
+  { id: 'infos', titel: 'Infos', unter: 'App ansehen, Schwerpunkte, Gym', ziel: '#mehr' },
   { id: 'impressum', titel: 'Impressum', unter: 'Anbieter und Kontakt', ziel: 'impressum/' }
 ];
 const FIGUREN = [
@@ -120,7 +120,7 @@ const FIGUREN = [
 ];
 // Guide-Schritte: Wortlaut aus angebotTeil, codeAnsicht und dem Hauptknopf (app.js)
 const SCHRITTE = [
-  { titel: 'Wähl deine Figur', text: 'Sie trainiert auf diesem Handy mit dir, zum Beispiel im Probetraining und im 3D-Gym. Du kannst sie später ändern.', figuren: true },
+  { titel: 'Wähl deine Figur', text: 'Sie trainiert auf diesem Handy mit dir, zum Beispiel im Basic-Plan und im 3D-Gym. Du kannst sie später ändern.', figuren: true },
   { titel: 'Du schickst mir die kurze Analyse.', text: 'Dein Ziel, was dich gerade bremst, und wenn du willst deine Beschwerden. Kostenlos und unverbindlich.' },
   { titel: 'Ich melde mich bei dir.', text: 'Wir besprechen, welche Unterstützung zu deinem Ziel und deinem Alltag passt.' },
   { titel: 'Dann geht es richtig los.', text: 'Du füllst die ausführliche Analyse mit Gesundheits-Check aus, ich baue deinen Plan. Mit Link und Code öffnest du ihn auf deinem Handy.' },
@@ -205,7 +205,8 @@ export function einstieg(halter, o = {}) {
   const rast = o.rast !== false;
   const kapitelOben = (k) => Math.round(k.getBoundingClientRect().top - halter.getBoundingClientRect().top + halter.scrollTop);   // Rollstand, an dem diese Seite einrastet
   // Steht der 3D-Teil nicht genau an seinem Platz (die Seite wurde ein Stück gerollt), holt ihn das zurück – nur solange er noch größtenteils zu sehen ist
-  const seiteHolen = () => { const versatz = halter.getBoundingClientRect().top - (parseFloat(halter.style.getPropertyValue('--s3-start')) || 0); if (Math.abs(versatz) > 2 && Math.abs(versatz) < buehne.clientHeight * 0.7) window.scrollTo({ top: Math.max(0, window.scrollY + versatz), behavior: still ? 'auto' : 'smooth' }); };
+  const davor = () => !!document.querySelector('.bp-wahl');   // B20 Basic-Plan: zwei Karten über dem 3D-Teil
+  const seiteHolen = () => { const versatz = halter.getBoundingClientRect().top - (parseFloat(halter.style.getPropertyValue('--s3-start')) || 0); if (Math.abs(versatz) > 2 && Math.abs(versatz) < buehne.clientHeight * (versatz > 0 && davor() ? 1 : 0.7)) window.scrollTo({ top: Math.max(0, window.scrollY + versatz), behavior: still ? 'auto' : 'smooth' }); };
   const zuKapitel = (i) => {
     const k = kapitel[i]; if (!k) return;
     if (rast) { geheZu(i); return; }
@@ -412,6 +413,7 @@ export function einstieg(halter, o = {}) {
     if (Z.aus || !r) return;
     if (anim) { vormerk = r; return; }
     const v = versatz(), da = seitenDa(), hier = aktuelleSeite(), n = da.indexOf(hier) + r, innen = innenZiel(hier, r);
+    if (davor() && (v > 4 ? true : r < 0 && n < 0 && innen === null && v > -4)) { if (r > 0) anDenPlatz(); else window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); return; }   // B20 vor seinem Platz: ein Wisch weiter holt ihn hin, ein Wisch zurück führt zu den Karten
     if (Math.abs(v) > 4) {   // der 3D-Teil steht nicht an seinem Platz (die Startseite darunter ist im Blick)
       if (r < 0) { const h = naechsteSeite(); if (Math.abs(halter.scrollTop - kapitelOben(kapitel[h])) > 2) halter.scrollTop = kapitelOben(kapitel[h]); if (h !== Z.kapitel) kapitelWechsel(h); anDenPlatz(); return; }
       if (v < -halter.clientHeight * 0.3 || (n >= da.length && innen === null)) { verlassen(); return; }
@@ -644,7 +646,8 @@ export function einstieg(halter, o = {}) {
     // (vorher: bis 90 px gestaucht, darüber neu gebaut = Ruckeln und Sprung). Die Seite bleibt an ihrem Platz. Am Handy bis 30 %, sonst bis 90 px.
     if (groesseAlt.b && b === groesseAlt.b && hh < groesseAlt.h && groesseAlt.h - hh <= (fingerGeraet ? groesseAlt.h * 0.3 : 90)) { anPlatz(); return; }
     groesseAlt = { b, h: hh };
-    halter.style.setProperty('--s3-start', Math.round(Math.max(0, Math.min(hh * 0.4, halter.getBoundingClientRect().top + window.scrollY))) + 'px');
+    const kopf = davor() && document.querySelector('header.kopf');   // B20 Basic-Plan: Die zwei Karten stehen davor, der Platz des 3D-Teils ist direkt unter dem Kopf der App
+    halter.style.setProperty('--s3-start', Math.round(Math.max(0, Math.min(hh * 0.4, kopf ? kopf.getBoundingClientRect().bottom : halter.getBoundingClientRect().top + window.scrollY))) + 'px');
     logoStellen();
     if (W) { W.groesse(b, hh, kartenHoehe(), kopfOben()); wecken(); }
     if (rast && !anim && Z.kapitel >= 0 && kapitel[Z.kapitel]) halter.scrollTop = kapitelOben(kapitel[Z.kapitel]);   // Drehen oder neue Größe: die Seite bleibt ganz im Bild
@@ -1386,7 +1389,8 @@ function baueWelt(THREE, canvas, welt, still, vorher = {}) {
       welt3d.pruef.zeiten['vor-' + was] = [Math.round(vorStart - bauStart), Math.round(performance.now() - vorStart)];   // [wann nach Baubeginn, wie lange] in ms
       return true;
     },
-    entsorgen() { entsorgt = true; if (L) L.weg(); if (spiegel) spiegel.rt.dispose(); umgebung.dispose(); renderer.dispose(); szene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m.map) m.map.dispose(); if (m.envMap) m.envMap.dispose(); m.dispose(); }); } }); },
+    entsorgen() { if (entsorgt) return; entsorgt = true; if (L) L.weg(); const raeumen = () => { if (spiegel) spiegel.rt.dispose(); umgebung.dispose(); renderer.dispose(); szene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m.map) m.map.dispose(); if (m.envMap) m.envMap.dispose(); m.dispose(); }); } }); };
+      if (welt3d.uebersetzt && welt3d.pruef.zeiten.uebersetzt == null) Promise.race([welt3d.uebersetzt, new Promise((ok) => setTimeout(ok, 4000))]).then(raeumen); else raeumen(); /* P2 */ },
     // für Prüfungen
     info: () => ({ kamera: kamera.position.toArray().map((v) => +v.toFixed(2)), blick: blick.toArray().map((v) => +v.toFixed(2)), kapitel: kapitelName, flug: !!flug, figur: !!F.figur, form: F.formBereit, aufrufe: renderer.info.render.calls, dreiecke: renderer.info.render.triangles, pr: renderer.getPixelRatio() })
   };

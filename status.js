@@ -142,9 +142,9 @@ function essenKarte(o) {
     hand,
     Array.isArray(e.sc) && e.sc.length ? h('div', { class: 'st-schritte' }, h('b', { text: 'Deine ersten Schritte' }), h('ul', null, e.sc.map((s) => h('li', { text: s[1] })))) : null,
     o.geh ? h('button', { class: 'knopf haupt st-zum-essen', type: 'button', onclick: () => o.geh('essen'), text: 'Zu deinem Essen' }) : null,   // Essen (26.11.2026): Tagesplan, Eintragen, Teller
-    h('label', { class: 'lbl', for: 'st-gewicht', text: 'Dein Gewicht heute (kg)' }),
+    h('div', { class: 'sw-teil' }, h('label', { class: 'lbl', for: 'st-gewicht', text: 'Dein Gewicht heute (kg)' }),   // U1
     h('div', { class: 'code-reihe' }, eingabe, h('button', { class: 'knopf', type: 'button', onclick: rechnen, text: 'Neu rechnen' })),
-    h('p', { class: 'leise klein', id: 'st-gewicht-hilfe', text: zuWeit ? 'Das sind mehr als 15 % Unterschied zu deiner Analyse (' + zahlText(basis) + ' kg). Die Zahlen bleiben wie im Plan: Sag Devin Bescheid, dann rechnet er neu.' : 'Ändert sich dein Gewicht, trag es hier ein. Die App rechnet mit. Das bleibt nur auf diesem Handy.' }),
+    h('p', { class: 'leise klein', id: 'st-gewicht-hilfe', text: zuWeit ? 'Das sind mehr als 15 % Unterschied zu deiner Analyse (' + zahlText(basis) + ' kg). Die Zahlen bleiben wie im Plan: Sag Devin Bescheid, dann rechnet er neu.' : 'Ändert sich dein Gewicht, trag es hier ein. Die App rechnet mit. Das bleibt nur auf diesem Handy.' })),
     h('p', { class: 'leise klein', text: 'Eine Orientierung für gesunde Menschen, kein Ernährungsplan vom Arzt.' }));
 }
 // o: { h, plan, eigen, lies, schreib, toast, neu, vorladen }

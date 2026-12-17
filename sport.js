@@ -186,7 +186,7 @@
   if (!('IntersectionObserver' in window)) return;
   function los() {
     var ansicht = document.getElementById('ansicht');
-    if (!ansicht) return;
+    if (!ansicht || window.DKSchweben) return;   // W1 (15.12.2026): schweben.js übernimmt
     function zeigen(el) {
       io.unobserve(el);
       if (!el.classList.contains('sp-vor')) return;

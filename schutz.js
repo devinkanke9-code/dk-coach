@@ -134,21 +134,36 @@ export function vorTraining(p, weiter, o = {}) {
 // Ein Tipp statt Fragen (Devin 08.12.2026: „Ich bin heute fit“ auswählen; die Ja/Nein-Fragen „komplett weg“, „viel zu aufwendig“).
 // Die Warnzeichen stehen als ein Satz dabei (seit 08.12.2026 abends auch Herzstolpern, 180/110 und 24 h nach schwerer Unterzuckerung, Devin: „Ja, als Text“). Weiß der Plan von Bluthochdruck oder Insulin (tc.b / tc.z = 1), steht je eine Zeile mehr da. Nichts wird abgefragt, nichts gesperrt.
 // Die alten Fragen bleiben in den Daten (TC.fragen): Ein Check von heute, der vor dieser Fassung rot war, sperrt heute noch.
-function checkZeigen(p, weiter, o) {
+/* S1 (15.12.2026, Devins Redesign): Auf der Startseite stehen dieselben Hinweise als Text direkt über START, der Tipp auf START zählt wie „Ich bin heute fit“ (fitMerken).
+   Alle anderen Wege (Menü, 3D-Gym, Vorschau eines anderen Tages) zeigen weiter das Blatt. Eine Sperre von heute (rot oder warte) bleibt: fitMerken überschreibt sie nie. */
+export function warnHinweise(p) {
   const tc = p && p.tc && typeof p.tc === 'object' ? p.tc : {};
-  const fit = H('button', { class: 'knopf haupt', type: 'button', text: 'Ich bin heute fit' });
+  return ['Fit heißt: kein Fieber, kein Druck auf der Brust, keine Atemnot, kein Schwindel, kein Herzstolpern.',
+    tc.b === 1 ? 'Du hast Bluthochdruck: Trainiere nur, wenn dein Blutdruck heute in Ruhe unter 160/90 liegt. Ab 180/110 heute noch beim Arzt melden.' : null,
+    tc.z === 1 ? 'Du nimmst Insulin oder Zucker-Tabletten: Miss vorher deinen Zucker. Unter 90 mg/dl erst 15 g schnellen Zucker nehmen. Nach einer schweren Unterzuckerung 24 Stunden Pause.' : null].filter(Boolean);
+}
+export function fitMerken(p) {
+  const c = checkHeute(p);
+  if (c && (c.r === 'rot' || (c.r === 'warte' && Date.now() < c.bis))) return false;
+  schreib(K_CHECK, { d: heuteText(), p: planId(p), r: 'gruen' }); return true;
+}
+export function nichtFitZeigen(o = {}) { if (o.h) H = o.h; nichtFit(o); }
+function checkZeigen(p, weiter, o) {
+  const hinweise = warnHinweise(p);
+  const fit = H('button', { class: 'knopf haupt sz-los', type: 'button', 'data-ton': 'aus', text: 'Ich bin heute fit' });   // S9: weiß und mit Höhe wie START (schweben.css)
   const nicht = H('button', { class: 'knopf', type: 'button', text: 'Heute nicht fit' });
   let los = false;
   fit.addEventListener('click', () => {
     if (los) return;   // Doppel-Tipp startet nur einmal
     los = true;
-    schreib(K_CHECK, { d: heuteText(), p: planId(p), r: 'gruen' }); schichtZu(); if (o.toast) o.toast(TC.gruen); weiter();
+    schreib(K_CHECK, { d: heuteText(), p: planId(p), r: 'gruen' });
+    const weg = () => { if (o.toast) o.toast(TC.gruen); weiter(); };
+    if (!o.start) { schichtZu(); weg(); return; }
+    o.start.klopf(); SCHICHT.classList.add('sz-geht'); o.start.welle(fit, weg); o.start.nachWelle(schichtZu);   // die Welle geht über das Blatt hinweg, danach ist es weg
   });
   nicht.addEventListener('click', () => nichtFit(o));
   schicht('Bist du heute fit?', null, [
-    H('p', { text: 'Fit heißt: kein Fieber, kein Druck auf der Brust, keine Atemnot, kein Schwindel, kein Herzstolpern.' }),
-    tc.b === 1 ? H('p', { class: 'leise klein', text: 'Du hast Bluthochdruck: Trainiere nur, wenn dein Blutdruck heute in Ruhe unter 160/90 liegt. Ab 180/110 heute noch beim Arzt melden.' }) : null,
-    tc.z === 1 ? H('p', { class: 'leise klein', text: 'Du nimmst Insulin oder Zucker-Tabletten: Miss vorher deinen Zucker. Unter 90 mg/dl erst 15 g schnellen Zucker nehmen. Nach einer schweren Unterzuckerung 24 Stunden Pause.' }) : null,
+    hinweise.map((t, i) => H('p', i ? { class: 'leise klein', text: t } : { text: t })),
     fit, nicht
   ]);
 }
@@ -189,7 +204,7 @@ export function notfallKarte(o = {}) {
     H('h2', { text: NK.titel }),
     H('ol', { class: 'sz-schritte' }, ...NK.schritte.map((t) => H('li', { text: t }))),
     H('p', { class: 'leise klein', text: NK.auch_112 }),
-    H('label', { class: 'lbl', for: 'sz-defi', text: NK.defi_frage }), feld,
+    H('div', { class: 'sw-teil' }, H('label', { class: 'lbl', for: 'sz-defi', text: NK.defi_frage }), feld),   // U2
     H('div', { class: 'aktionen' }, tel('112', 'Notruf 112'),
       H('button', { class: 'knopf', type: 'button', onclick: () => ersteHilfe(o), text: 'Verletzt? Erste Hilfe' })));
 }
@@ -247,6 +262,7 @@ export function ersteHilfe(o = {}) {
     box(EH.arzt_heute.text, EH.arzt_heute.zeichen, false), EH.arzt_heute.hinweis ? H('p', { class: 'klein', text: EH.arzt_heute.hinweis }) : null,
     H('p', { class: 'klein', text: EH.arzt_bald }),
     H('div', { class: 'sz-abschnitt' }, H('b', { text: 'Die ersten Tage' }), H('ul', { class: 'klein' }, ...EH.erste_tage.map((t) => H('li', { text: t })))),
+    o.nurHilfe ? (o.beenden ? H('button', { class: 'knopf', type: 'button', onclick: () => { schichtZu(); o.beenden(); }, text: 'Training jetzt beenden' }) : null) :   // B11 Basic-Plan ohne Konto: nur die Hilfe, nichts merken
     pausiertSchon || H('div', { class: 'sz-abschnitt' }, H('b', { text: 'Welche Stelle ist verletzt?' }), wahl, pausieren)
   ]);
 }

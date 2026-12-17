@@ -385,6 +385,7 @@ FARBEN_LIVE.sprosse = '#1E1C19'; FARBEN_LIVE.ringAus = 0x4a4130; FARBEN_LIVE.tel
 // Gym-Welten (09.12.2026): sechs Welten aus arbeit-design/farben/farben.json (Block gym). Hell ist nur noch DK Hell (lagune), „klar“ = Wasser ist dunkel.
 // Devins Verläufe (15.12.2026): Licht und Akzente aus arbeit-farbverlauf/farben.json (Block gym). champagner = Wald, klar = Meer, gold = Sand, wild = Beere
 const GYM_WELT = {
+  obsidian: { himmelOben: '#292E2E', himmelUnten: '#2C3636', licht: '#B7C5C3', lichtStaerke: 0.75, schein: '#BFD3CE', akzent: '#BFD3CE', akzent2: '#6F8A86', led: '#6F8A86', nacht: true },
   champagner: { himmelOben: '#1E382A', himmelUnten: '#1F4933', licht: '#A7D9BE', lichtStaerke: 0.75, schein: '#8BE3AE', akzent: '#8BE3AE', akzent2: '#4FB27C', led: '#4FB27C', nacht: true },
   klar: { himmelOben: '#203142', himmelUnten: '#213C57', licht: '#A7C9E6', lichtStaerke: 0.75, schein: '#8CC8F5', akzent: '#8CC8F5', akzent2: '#4E92CC', led: '#4E92CC', nacht: true },
   gold: { himmelOben: '#373025', himmelUnten: '#4E3D28', licht: '#E4CBAD', lichtStaerke: 0.75, schein: '#F0CB8C', akzent: '#F0CB8C', akzent2: '#C9975A', led: '#C9975A', nacht: true },

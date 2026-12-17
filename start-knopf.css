@@ -1,0 +1,98 @@
+/* DK Coach — Startbereich mit dem großen START-Knopf (15.12.2026), gehört zu start-knopf.js. Werte aus obsidian.css (--dw-…) und der Farbwelt.
+   Aufteilung: Begrüßung und Training stehen oben, START unten im Daumenbereich. Der Bereich ist so hoch wie der Bildschirm ohne Kopf und ohne die Zeile darunter
+   („Zusammen trainieren“ neben dem runden Menü-Knopf). Ist der Bildschirm zu klein, wächst der Bereich und die Seite scrollt: Es wird nie etwas abgeschnitten.
+   Bewegt werden nur transform und opacity. --svh-fest: die Bildschirmhöhe beim Öffnen in px, am Handy festgehalten von schweben.js (Browser-Leiste). */
+.sk-buehne { --sk-mass: clamp(136px, min(39vw, calc(var(--svh-fest, 100svh) * .25)), 160px); --sk-ring: calc(var(--sk-mass) * 1.4);
+  display: flex; flex-direction: column; gap: var(--dw-ab-3); min-width: 0;
+  min-height: calc(var(--svh-fest, 100svh) - 53px - 20px - 18px - 78px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }   /* Kopf 53, Abstand oben 20, Lücke 18, Zeile darunter 58 + 20 */
+.sk-buehne > .plan-kopf { gap: 2px; }
+.sk-heute { display: grid; gap: 4px; padding: 16px 18px 18px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--dw-rund-karte); box-shadow: var(--schatten); }
+@supports (corner-shape: squircle) { .sk-heute, .sk-zusammen { border-radius: calc(var(--dw-rund-karte) * var(--e-mal, 1.5287)); corner-shape: var(--e-form, superellipse(1.74)); } }
+.sk-heute p, .sk-heute h2, .sk-heute ul { margin: 0; }
+.sk-marke { font-size: var(--dw-klein); font-weight: 600; color: var(--text2); }
+:root:root .sk-titel { font-size: var(--dw-karte); font-weight: 700; line-height: 1.15; color: var(--text); }
+.sk-fakten { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 0; margin-top: 4px !important; list-style: none; font-size: var(--dw-wichtig); font-weight: 700; color: var(--text); }
+.sk-fakten li { display: inline-flex; align-items: center; gap: 8px; }
+.sk-buehne svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sk-fakten svg { flex: 0 0 auto; width: 22px; height: 22px; color: var(--akzent-hell); }
+
+/* Warnhinweise: Text, keine Frage. Warnfarbe nur am Symbol, die Schrift bleibt voll lesbar */
+.sk-warnung { margin-top: auto; display: grid; justify-items: start; }
+.sk-hinweis { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; font-size: var(--dw-klein); line-height: 1.4; color: var(--text); }
+.sk-hinweis p { margin: 0; }
+.sk-hinweis p + p { margin-top: 6px; }
+.sk-hinweis b { font-weight: 700; }
+.sk-hinweis svg { width: 24px; height: 24px; color: var(--warn); }
+.sk-nichtfit { min-height: var(--dw-tipp); margin: 0 0 0 34px; padding: 0 12px 0 0; border: 0; background: none; color: var(--akzent-hell); font: inherit; font-size: var(--dw-klein); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; border-radius: 10px; }
+
+/* START: ein echter Kreis (kein corner-shape). Der Schriftzug liegt außen herum und fängt keine Tipps ab */
+.sk-platz { position: relative; flex: 0 0 auto; align-self: center; display: grid; place-items: center; width: var(--sk-ring); height: var(--sk-ring); }
+.sk-platz::before { content: ""; position: absolute; inset: -6%; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, var(--akzent-schimmer) 40%, var(--akzent-schein) 72%, transparent); opacity: .5; transition: opacity var(--dw-zeit) var(--dw-kurve); }   /* dezenter Lichtschein, steht still */
+/* Wald, Meer, Sand, Beere: Dort wird der Grund nach rechts unten hell. Eine weiche dunkle Scheibe in der Seitenfarbe hält den Schriftzug überall über 4,5:1 (kontrast-bild.js) */
+:root:not([data-look="obsidian"]) .sk-platz { border-radius: 50%; background: color-mix(in srgb, var(--seite) 40%, transparent); box-shadow: 0 0 16px 5px color-mix(in srgb, var(--seite) 40%, transparent); }
+:root:not([data-look="obsidian"]) .sk-platz::before { opacity: .16; }
+:root:not([data-look="obsidian"]) .sk-platz.sk-druck::before { opacity: .5; }
+:root:not([data-look="obsidian"]) .sk-fertig .sk-platz { background: none; box-shadow: none; }
+:root:not([data-look="obsidian"]) .sk-ring-text { opacity: 1; }
+.sk-ring { position: absolute; inset: 0; pointer-events: none; animation: sk-runde 36s linear infinite; will-change: transform; }
+.sk-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sk-ring-text { fill: var(--text); stroke: none; opacity: .92; font-size: 15.5px; font-weight: 700; letter-spacing: 1.2px; font-family: inherit; }
+@keyframes sk-runde { to { transform: rotate(360deg); } }
+.sk-ring.sk-ruht, :root:has(.tm, .raum, .blatt.offen) .sk-ring, :root[data-grund-pause] .sk-ring { animation-play-state: paused; }
+:root[data-grund="ruhig"] .sk-ring { animation: none; will-change: auto; }
+/* Der Knopf selbst: in jeder Farbwelt weiß mit schwarzer Schrift, rund, mit sichtbarer Höhe. Mulde (dunkler Ring), Rand (Seitenwand, steht fest) und Kappe liegen übereinander.
+   Beim Drücken sinkt nur die Kappe 7 px in die Mulde, der weiche Schatten wird schwächer und oben legt sich ein Schatten hinein. Bewegt werden nur transform und opacity. */
+.sk-knopf { --sk-tief: 8px; position: relative; z-index: 1; width: var(--sk-mass); height: var(--sk-mass); margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: #0A0B0C; cursor: pointer; font: inherit;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.sk-knopf > span { position: absolute; border-radius: 50%; }
+.sk-knopf::before { content: ""; position: absolute; inset: 6% -2% -16%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .62) 52%, rgba(0, 0, 0, .28) 76%, transparent); transition: opacity .3s ease-out; }
+.sk-mulde { inset: -6px -6px -14px; background: linear-gradient(180deg, rgba(0, 0, 0, .62), rgba(0, 0, 0, .34) 60%, rgba(255, 255, 255, .16)); }
+.sk-rand { inset: 0; transform: translateY(var(--sk-tief)); background: linear-gradient(90deg, #8A9492, #C4CBC9 22%, #E9EDEC 50%, #BFC7C5 78%, #838D8B); }
+.sk-kappe { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #0A0B0C;
+  background: radial-gradient(120% 120% at 50% 0%, #FFFFFF 0%, #FFFFFF 46%, #EDF0EF 100%); box-shadow: inset 0 0 0 1px #FFFFFF, inset 0 -3px 6px -2px rgba(0, 0, 0, .12);
+  transition: transform .3s cubic-bezier(.2, .9, .25, 1); }
+.sk-kappe::after { content: ""; position: absolute; inset: 0; border-radius: 50%; opacity: 0; pointer-events: none; box-shadow: inset 0 10px 18px -8px rgba(0, 0, 0, .42), inset 0 0 0 1px rgba(0, 0, 0, .06); transition: opacity .3s ease-out; }
+.sk-platz.sk-druck .sk-kappe, .sk-knopf:active .sk-kappe { transform: translateY(calc(var(--sk-tief) - 1px)) scale(.985); transition: transform .07s ease-out; }
+.sk-platz.sk-druck .sk-kappe::after, .sk-knopf:active .sk-kappe::after { opacity: 1; transition-duration: .07s; }
+.sk-platz.sk-druck .sk-knopf::before, .sk-knopf:active::before { opacity: .4; transition-duration: .07s; }
+.sk-platz.sk-druck::before { opacity: .95; }
+.sk-knopf .sk-play { width: 32px; height: 32px; fill: currentColor; stroke: none; margin-bottom: -1px; }
+.sk-wort { font-size: calc(var(--sk-mass) * .2); font-weight: 800; line-height: 1.05; letter-spacing: .015em; }
+.sk-weiter .sk-wort { font-size: calc(var(--sk-mass) * .18); }
+.sk-unter { font-size: 14px; font-weight: 600; line-height: 1.2; margin-top: 2px; }
+.sk-knopf:focus-visible { outline: 3px solid var(--fokus); outline-offset: 12px; }
+
+/* Vom Tipp zum Training (welle() in start-knopf.js): über der Seite und dem Menü (19), unter dem Training (30). Die Scheibe ist klein gemalt und wird vergrößert (spart Speicher) */
+.sk-welle { position: fixed; inset: 0; z-index: 29; overflow: hidden; touch-action: none; contain: strict; }   /* fängt den zweiten Tipp eines Doppeltipps ab */
+.sk-welle.sk-ruhig { background: var(--tm-grund, var(--seite)); }
+.sk-scheibe, .sk-licht { position: absolute; width: 200px; height: 200px; margin: -100px 0 0 -100px; border-radius: 50%; will-change: transform; }
+.sk-scheibe { background: radial-gradient(closest-side, var(--tm-grund, var(--seite)) 89%, transparent 93%); }
+.sk-licht { background: radial-gradient(closest-side, transparent 80%, rgba(255, 255, 255, .85) 90%, rgba(255, 255, 255, .3) 94%, transparent); will-change: transform, opacity; }
+.sk-sprung { position: absolute; border-radius: 50%; will-change: transform, opacity; }
+.sk-sprung .sk-play { width: 32px; height: 32px; fill: currentColor; stroke: none; margin-bottom: -1px; }
+:root[data-welle] body > .tm { opacity: 0; pointer-events: none; }   /* erscheint erst aus der Welle (animate in start-knopf.js), ist aber schon da und zählt */
+
+/* Heute geschafft: ruhiger Kreis mit Haken, kein Knopf */
+.sk-kreis-fertig { display: grid; place-items: center; cursor: default; color: var(--gut); background: var(--erfolg-grund); box-shadow: inset 0 0 0 2px var(--gut); }
+.sk-kreis-fertig::before { display: none; }
+.sk-nichtfit:focus-visible, .sk-zusammen:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+
+.sk-kreis-fertig svg { width: 46%; height: 46%; stroke-width: 2.4; }
+.sk-fertig .sk-platz, .sk-weiter .sk-platz { margin-top: auto; }
+.sk-fertig-text { margin: 0; text-wrap: balance; text-align: center; font-size: var(--dw-wichtig); color: var(--text); }
+.sk-fertig-karte { align-self: center; display: grid; justify-items: center; gap: 2px; padding: 12px 22px 4px; background: var(--karte); border-radius: var(--dw-rund-kachel); }   /* eigene Fläche: In Wald, Meer, Sand und Beere ist der Grund hier schon hell */
+
+/* Zusammen trainieren: lässt rechts Platz für den runden Menü-Knopf (58 + 16), auf dem ersten Bildschirm stehen beide in einer Zeile */
+.sk-zusammen { display: flex; align-items: center; gap: 12px; width: calc(100% - 70px); min-height: 58px; margin: 0; padding: 9px 16px; text-align: left; font: inherit; color: var(--text); background: var(--karte); border: 1px solid var(--hauch2); border-radius: var(--dw-rund-kachel); cursor: pointer; }
+.sk-zusammen > span { display: grid; min-width: 0; }
+.sk-zusammen b { font-size: var(--dw-wichtig); font-weight: 700; line-height: 1.2; }
+.sk-zusammen small { font-size: 14px; line-height: 1.3; color: var(--text2); }
+.sk-zusammen svg { flex: 0 0 auto; width: 26px; height: 26px; fill: none; stroke: var(--akzent-hell); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sk-zusammen:disabled { cursor: default; border-style: dashed; }
+
+/* Niedrige Bildschirme (kleine Handys, Safari mit Leisten): enger, damit START und die Zeile darunter ohne Scrollen zu sehen sind */
+@media (max-height: 700px) and (max-width: 899px) { .sk-buehne { gap: 10px; } .sk-heute { padding: 12px 18px 14px; } }
+@media (max-height: 680px) and (max-width: 899px) { .sk-buehne > .plan-kopf > .leise { display: none; } }   /* das Datum steht auch in der Handy-Leiste */
+
+@media (min-width: 900px) { .sk-buehne { min-height: 0; } .sk-warnung, .sk-fertig .sk-platz { margin-top: var(--dw-ab-2); } .sk-zusammen { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .sk-ring { animation: none; will-change: auto; } .sk-kappe, .sk-kappe::after, .sk-knopf::before, .sk-platz::before { transition: none !important; } .sk-platz.sk-druck .sk-kappe, .sk-knopf:active .sk-kappe { transform: none; } }

@@ -370,6 +370,13 @@ function stangeHinten(k, s, sg, griff, knick = 30, polVor = 0.34, polAussen = 0)
   return { hand: k.brust.clone().addScaledVector(k.R.links, sg * griff).addScaledVector(k.R.vor, -0.07).addScaledVector(k.R.oben, 0.05), pol: k.R.oben.clone().negate().addScaledVector(k.R.vor, polVor).addScaledVector(k.R.links, sg * polAussen),
     flaeche: k.R.oben.clone().multiplyScalar(0.5).add(k.R.vor), knick };
 }
+// Wand als Quader, deckend nur zur Figur hin (15.12.2026: „die Wand verdeckt die Figur“). Die anderen Seiten sind ein Hauch Glas wie beim Wand-Liegestütz, bei dehnWand und g15bWand: Dreht sich die Kamera hinter die Wand, sieht man hindurch.
+// Der Quader selbst bleibt ganz: Schutzhülle, Ablauf und Hut messen weiter an der vollen Wand (an einer Fläche ohne Dicke ginge nichts „hinein“), auch der Schatten bleibt. seite = Fläche zur Figur: 0 +x, 1 −x, 4 +z, 5 −z
+function wandBauen(ger, b, h, d, pos, seite) {
+  const w = ger.box(b, h, d, pos, ger.mRahmen), glas = new THREE.MeshBasicMaterial({ color: 0x9aa4b2, transparent: true, opacity: 0.1, depthWrite: false });
+  w.material = [0, 1, 2, 3, 4, 5].map((i) => (i === seite ? ger.mRahmen : glas));
+  return w;
+}
 // Arme vor der Brust gekreuzt, Hände an den Schultern (Aufstehen vom Stuhl, Wandsitzen)
 function armeGekreuzt(k) {
   return { hand: seiten((s, sg) => k.brust.clone().addScaledVector(k.R.links, -sg * 0.15).addScaledVector(k.R.vor, 0.135).addScaledVector(k.R.oben, s === 'l' ? -0.06 : -0.1)),
@@ -422,7 +429,7 @@ export function kniebeuge(o = {}) {
         ger.box(0.05, 0.03, 0.74, V(sx * 0.6, 0.88, -0.07), ger.mMetall);
         for (const pz of [-0.42, 0.28]) { ger.box(0.05, 1.05, 0.05, V(sx * 0.6, 0.525, pz), ger.mRahmen); ger.box(0.12, 0.03, 0.2, V(sx * 0.6, 0.015, pz), ger.mRahmen); }
       }
-      if (stuhl) { stuhlBauen(ger, 0, STUHL_ZLEHNE); ger.box(1.4, 1.8, 0.06, V(0, 0.9, STUHL_ZLEHNE - 0.05), ger.mRahmen); }   // Stuhl an der Wand, so kann er nicht wegrutschen
+      if (stuhl) { stuhlBauen(ger, 0, STUHL_ZLEHNE); wandBauen(ger, 1.4, 1.8, 0.06, V(0, 0.9, STUHL_ZLEHNE - 0.05), 4); }   // Stuhl an der Wand, so kann er nicht wegrutschen
       return z;
     },
     pose(t) {
@@ -562,7 +569,7 @@ export function kreuzheben(o = {}) {
       else if (art === 'trapbar') z.lh = trapBar(ger);   // wie eine Langhantel: liegt unten auf dem Boden, Ablauf davor greift sie dort
       else if (['klassisch', 'rumaenisch', 'sumo', 'goodmorning'].includes(art)) z.lh = ger.langhantel();
       if (art === 'kettlebell') z.kb = ger.kettlebell();
-      if (art === 'huefte_wand') ger.box(1.2, 1.6, 0.06, V(0, 0.8, -0.42), ger.mRahmen);
+      if (art === 'huefte_wand') wandBauen(ger, 1.2, 1.6, 0.06, V(0, 0.8, -0.42), 4);
       if (o.block) for (const sx of [-1, 1]) ger.box(0.16, 0.29, 0.5, V(sx * 0.78, 0.145, 0.0), ger.mRahmen);
       return z;
     },
@@ -1353,7 +1360,7 @@ export function wadenheben(o = {}) {
       if (khKnie) { ger.box(0.5, 0.08, 0.2, V(0, 0.04, 0.595), ger.mRahmen); khAufbauen(ger, z); z.tuch = ger.box(0.3, 0.02, 0.1, V(0, 0.7, 0.25), ger.mBand); }   // zusammengelegtes Handtuch zwischen Hantel und Knien (Text)
       if (art === 'stufe' || art === 'einbeinig') ger.box(0.6, 0.12, 0.25, V(0, 0.06, 0.265), ger.mRahmen);   // Kante direkt hinter dem Fußballen, Ferse und Mittelfuß frei
       if (art === 'einbeinig') { ger.box(0.05, 2, 0.05, V(HALT.x, 1, HALT.z), ger.mRahmen); ger.box(0.3, 0.02, 0.3, V(HALT.x, 0.01, HALT.z), ger.mRahmen); }
-      if (anWand) ger.box(0.06, 1.9, 1, V(WAND_X + 0.03, 0.95, 0), ger.mRahmen);
+      if (anWand) wandBauen(ger, 0.06, 1.9, 1, V(WAND_X + 0.03, 0.95, 0), 1);
       if (art === 'einbeinstand') stuhlBauen(ger, -0.45, 0.15);
       if (smith) { z.lh = ger.langhantel(); schienenAufbauen(ger, z); }
       if (art === 'esel') eselBauen(ger, z, ES_P, esPolster(0));
@@ -3496,7 +3503,7 @@ function kopfueber(art) {
     aufbau(ger) {
       ger.matte();
       if (art === 'pike_erhoeht') ger.box(0.5, 0.45, 0.4, V(0, 0.225, -0.5), ger.mPolster);
-      if (stand) ger.box(1.4, 2.4, 0.08, V(0, 1.2, -0.13), ger.mRahmen);   // Knie und Oberschenkel lehnen an, nicht hinein
+      if (stand) wandBauen(ger, 1.4, 2.4, 0.08, V(0, 1.2, -0.13), 4);   // Knie und Oberschenkel lehnen an, nicht hinein
       return {};
     },
     pose(t) {
@@ -5793,7 +5800,7 @@ export function sonderkniebeuge(o = {}) {
   return {
     aufbau(ger) {
       const z = {};
-      if (art === 'wandsitzen') ger.box(1.4, 1.8, 0.06, V(0, 0.9, -0.42), ger.mRahmen);
+      if (art === 'wandsitzen') wandBauen(ger, 1.4, 1.8, 0.06, V(0, 0.9, -0.42), 4);
       if (art === 'spanish') { for (const sx of [-1, 1]) ger.box(0.06, 1.6, 0.06, V(sx * 0.5, 0.8, 0.95), ger.mRahmen); z.band_l = ger.stab(V(), V(0, 1, 0), 0.014, ger.mBand); z.band_r = ger.stab(V(), V(0, 1, 0), 0.014, ger.mBand); }
       if (art === 'sissy') { ger.box(0.05, 1.9, 0.05, V(SISSY_HALT.x, 0.95, SISSY_HALT.z), ger.mRahmen); ger.box(0.3, 0.02, 0.3, V(SISSY_HALT.x, 0.01, SISSY_HALT.z), ger.mRahmen); }
       if (art === 'belt') {

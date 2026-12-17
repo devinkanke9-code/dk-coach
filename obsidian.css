@@ -1,0 +1,199 @@
+/* DK Coach — „Obsidian Motion“ (15.12.2026, Devins Redesign, Abschnitte 2 bis 4). Eigene Datei, geladen nach sport.css.
+   1  Zentrale Design-Werte (--dw-…): Größen, Rundungen, Abstände, Tippflächen, Tempo. Gelten in jeder Farbwelt.
+   2  Farbwelt Obsidian: alle Farben, erzeugt von farben-obsidian.js aus Devins sieben Werten.
+   3  Regeln, die nur Obsidian braucht.
+   4  Wandernde Lichter (in der gemeinsamen Ebene aus hintergrund.js).
+   5  Schwebende Karten: Werte, und der Kopf.
+   Neue Teile der App nehmen nur Werte aus 1 und 2, keine eigenen Zahlen und Farben. */
+
+/* ========== 1. Zentrale Design-Werte ========== */
+:root {
+  /* Devins sieben Farben, wörtlich */
+  --ob-basis: #0C0E10; --ob-graphit: #151A1C; --ob-petrol: #202C2D; --ob-licht: #526361; --ob-hell: #DCE5E1; --ob-schrift: #F2F4F3; --ob-zweit: #AAB8B5;
+  /* Schrift: rem statt px, damit eine größere Systemschrift mitwächst (1rem = 16 px) */
+  --dw-titel: clamp(1.875rem, 8.6vw, 2.25rem);      /* Hauptüberschrift 30–36 */
+  --dw-karte: clamp(1.375rem, 6vw, 1.625rem);       /* Kartenüberschrift 22–26 */
+  --dw-wichtig: clamp(1rem, 4.5vw, 1.125rem);       /* Wichtiges 16–18 */
+  --dw-knopf: clamp(1.125rem, 4.8vw, 1.25rem);      /* Hauptknopf 18–20, fett */
+  --dw-text: 1rem; --dw-klein: .9375rem;            /* Fließtext 16, Kleines 15 */
+  /* Rundungen: Karten 24, Kacheln 20, Knöpfe 18 (die Form macht weiter sport.css Teil 4) */
+  --dw-rund-karte: 24px; --dw-rund-kachel: 20px; --dw-rund-knopf: 18px;
+  /* Abstände */
+  --dw-ab-1: 8px; --dw-ab-2: 12px; --dw-ab-3: 16px; --dw-ab-4: 20px; --dw-ab-5: 28px;
+  /* Tippflächen */
+  --dw-tipp: 48px; --dw-knopf-hoch: 56px;
+  /* Tempo: Rückmeldung 150, Übergänge 220 ms, weich auslaufend ohne Wackeln */
+  --dw-schnell: .15s; --dw-zeit: .22s; --dw-kurve: cubic-bezier(.22, .61, .36, 1);
+}
+/* Die Werte auf die vorhandenen Bausteine legen (die öffentliche Startseite, body.start, hat ihre eigenen Maße, ebenso Analyse und Rechtstexte: :where(#ansicht) trifft nur die App und zählt nicht mit) */
+:root:root:root { --e-karte: var(--dw-rund-karte); --e-kachel: var(--dw-rund-kachel); --e-knopf: var(--dw-rund-knopf); }
+:root:root body:not(.start) .inhalt:where(#ansicht) > .plan-kopf h1, :root:root body:not(.start) .inhalt:where(#ansicht) > h1 { font-size: var(--dw-titel); font-weight: 800; line-height: 1.1; }
+:root:root body:not(.start) .inhalt:where(#ansicht) .block > :is(h2, h3), :root:root body:not(.start) .inhalt:where(#ansicht) .woche-kopf h2, :root:root body:not(.start) .inhalt:where(#ansicht) .block.heute .tag-kopf :is(h2, h3) { font-size: var(--dw-karte); font-weight: 700; line-height: 1.15; }
+:root:root body:not(.start) :is(.inhalt:where(#ansicht), .blatt) .knopf { min-height: var(--dw-tipp); }
+:root:root body:not(.start) :is(.inhalt:where(#ansicht), .blatt) .knopf.haupt:not(.klein) { min-height: var(--dw-knopf-hoch); font-size: var(--dw-knopf); font-weight: 700; }
+:root:root body:not(.start) .inhalt:where(#ansicht) .knopf.klein { font-size: var(--dw-klein); }
+
+/* ========== 2. Farbwelt Obsidian ========== */
+/* OBSIDIAN-TOKEN-ANFANG (erzeugt von farben-obsidian.js, nicht von Hand ändern) */
+:root:root:root:root:root[data-look="obsidian"] {
+  --verlauf-a: #DCE5E1;
+  --verlauf-b: #C6D0CD;
+  --verlauf-winkel: 135deg;
+  --akzent: #DCE5E1;
+  --akzent-hell: #DCE5E1;
+  --auf-akzent: #0C0E10;
+  --blatt-akzent: #DCE5E1;
+  --verlauf-schrift: linear-gradient(135deg, #DCE5E1 0%, #C6D0CD 100%);
+  --akzent-verlauf: linear-gradient(135deg, #DCE5E1 0%, #C6D0CD 100%);
+  --welt-verlauf: linear-gradient(135deg, #DCE5E1 0%, #C6D0CD 100%);
+  --schwarz: #202C2D;
+  --anthrazit: #2D393A;
+  --flaeche: #151A1C;
+  --linie: #374544;
+  --text: #F2F4F3;
+  --text2: #AAB8B5;
+  --auf-grund: #F2F4F3;
+  --auf-grund2: #AAB8B5;
+  --gut: #A6F5BE;
+  --warn: #FFD48A;
+  --stopp: #FFB9AC;
+  color-scheme: dark;
+  --seite: #0C0E10;
+  --flaechen: linear-gradient(168deg, #0C0E10 0%, #151A1C 46%, #202C2D 100%);
+  --wellen: none;
+  --karte: rgba(21, 26, 28, 0.8);
+  --flaeche-verlauf: #151A1C;
+  --rand-weich: rgba(255, 255, 255, 0.08);
+  --schatten: 0 14px 34px -20px rgba(0, 0, 0, .55);
+  --akzent-glanz: none;
+  --blatt: #1B2022;
+  --blatt-text: #F2F4F3;
+  --blatt-text2: #AAB8B5;
+  --blatt-linie: #374544;
+  --blatt-feld: #243031;
+  --glas: rgba(12, 14, 16, 0.82);
+  --glas-rand: rgba(255, 255, 255, 0.09);
+  --glas-dicht: rgba(19, 21, 23, 0.95);
+  --knopf-grund: #2C3939;
+  --knopf-grund2: #394847;
+  --knopf-text: #F2F4F3;
+  --feld: #202C2D;
+  --reihe: #202C2D;
+  --chip-grund: #202C2D;
+  --platzhalter: #AAB8B5;
+  --blatt-hg: rgba(0, 0, 0, .6);
+  --tm-grund: #0C0E10;
+  --buehne-grund: radial-gradient(80% 55% at 50% 100%, rgba(198, 208, 205, 0.22), transparent 72%), radial-gradient(70% 50% at 12% 0%, rgba(220, 229, 225, 0.2), transparent 72%), #121719;
+  --buehne-rand: 0 0 0 1px rgba(255, 255, 255, 0.07) inset;
+  --rund-grund: rgba(41, 52, 53, 0.94);
+  --rund-rand: rgba(255, 255, 255, 0.12);
+  --mini-grund: #243031;
+  --raum-grund: #0C0E10;
+  --lila: #C6D0CD;
+  --knopf-voll: linear-gradient(135deg, #DCE5E1 0%, #C6D0CD 100%);
+  --auf-voll: #0C0E10;
+  --zweit-text: #F2F4F3;
+  --zweit-rand: rgba(242, 244, 243, 0.3);
+  --kachel: rgba(21, 26, 28, 0.8);
+  --kachel-text: #F2F4F3;
+  --kachel-text2: #AAB8B5;
+  --kachel-frei: transparent;
+  --kachel-frei-text: #F2F4F3;
+  --kachel-frei-text2: #AAB8B5;
+  --zweit-frei-text: #F2F4F3;
+  --zweit-frei-rand: rgba(242, 244, 243, 0.3);
+  --held-grund: transparent;
+  --held-text: #F2F4F3;
+  --held-text2: #AAB8B5;
+  --sp-fokus: 0 0 0 2px #0C0E10, 0 0 0 4px #E5ECE9;
+  --knopf-voll-hover: linear-gradient(135deg, #E1E9E5 0%, #CED7D4 100%);
+  --knopf-voll-druck: linear-gradient(135deg, #C6CECB 0%, #B2BBB9 100%);
+  --akzent-hover: #E3EAE7;
+  --akzent-schimmer: rgba(220, 229, 225, 0.45);
+  --akzent-ring: rgba(220, 229, 225, 0.34);
+  --akzent-schein: rgba(220, 229, 225, 0.07);
+  --fokus: #E5ECE9;
+  --feld-rand: #919998;
+  --wahl: #3D4343;
+  --wahl-rand: #DCE5E1;
+  --gesperrt: #23282A;
+  --gesperrt-text: #AAB8B5;
+  --fehler-grund: #3A3333;
+  --erfolg-grund: #2C3D36;
+  --warn-grund: #3A382E;
+  --kopf-grund: rgba(12, 14, 16, 0.92);
+  --leiste-grund: rgba(28, 33, 35, 0.94);
+  --verlauf-voll: linear-gradient(168deg, #0C0E10 0%, #151A1C 46%, #202C2D 100%);
+  --verlauf-start: linear-gradient(168deg, #0C0E10 0%, #151A1C 46%, #202C2D 100%);
+  --unterlage: transparent;
+  --hauch: rgba(255, 255, 255, 0.1);
+  --hauch2: rgba(255, 255, 255, 0.16);
+  --schein-a: rgba(220, 229, 225, 0.2);
+  --schein-b: rgba(198, 208, 205, 0.15);
+  --vorschau-grund: #212527;
+  --logo-glut: #526361;
+  --licht-1: radial-gradient(closest-side, rgba(82, 99, 97, 0.58) 0%, rgba(82, 99, 97, 0.551) 14%, rgba(82, 99, 97, 0.471) 29%, rgba(82, 99, 97, 0.355) 43%, rgba(82, 99, 97, 0.225) 57%, rgba(82, 99, 97, 0.109) 71%, rgba(82, 99, 97, 0.029) 86%, rgba(82, 99, 97, 0) 100%);
+  --licht-2: radial-gradient(closest-side, rgba(82, 99, 97, 0.46) 0%, rgba(82, 99, 97, 0.437) 14%, rgba(82, 99, 97, 0.373) 29%, rgba(82, 99, 97, 0.281) 43%, rgba(82, 99, 97, 0.179) 57%, rgba(82, 99, 97, 0.087) 71%, rgba(82, 99, 97, 0.023) 86%, rgba(82, 99, 97, 0) 100%);
+  --licht-3: radial-gradient(closest-side, rgba(58, 82, 84, 0.62) 0%, rgba(58, 82, 84, 0.589) 14%, rgba(58, 82, 84, 0.503) 29%, rgba(58, 82, 84, 0.379) 43%, rgba(58, 82, 84, 0.241) 57%, rgba(58, 82, 84, 0.117) 71%, rgba(58, 82, 84, 0.031) 86%, rgba(58, 82, 84, 0) 100%);
+}
+/* OBSIDIAN-TOKEN-ENDE */
+
+/* ========== 3. Nur Obsidian ========== */
+/* Kopf ohne Weichzeichner: Er läge über den wandernden Lichtern und müsste bei jedem Bild neu gerechnet werden. Dafür dichter (92 %) */
+:root:root:root[data-look="obsidian"] .kopf { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Farbknopf und Probe: alle Stufen der Welt, damit der Knopf auf dem dunklen Kopf zu sehen ist */
+:root:root:root:root[data-look="obsidian"] .look-wahl, :root:root:root:root[data-look="obsidian"] .look-wahl::after { background: linear-gradient(135deg, var(--ob-graphit), var(--ob-licht) 52%, var(--ob-hell)); }
+/* Runder Menü-Knopf: ruhig in Petrol mit hellen Punkten. Eine Hauptaktion je Bildschirm: Nur START (oder der Hauptknopf der Seite) leuchtet */
+:root[data-look="obsidian"] .mn:not(.mn-offen) .mn-knopf { color: var(--text); }
+:root[data-look="obsidian"] .mn:not(.mn-offen) .mn-knopf-grund { background: #2D3B3C; box-shadow: 0 0 0 1.5px var(--akzent-schimmer), 0 14px 30px -12px rgba(0, 0, 0, .65); }
+.look-probe.obsidian { background: linear-gradient(135deg, var(--ob-graphit), var(--ob-licht) 52%, var(--ob-hell)); }
+
+/* ========== 4. Wandernde Lichter ==========
+   Sie liegen in der gemeinsamen Ebene .dk-grund (hintergrund.js, hintergrund.css), zusammen mit dem schwebenden Logo. Hier stehen nur Farbe, Größe und Weg der drei Lichter in Obsidian.
+   Bewegt werden nur transform und opacity (macht die Grafikeinheit allein, die Seite wird dafür nie neu gemalt). Jedes Licht ist klein gemalt und wird vergrößert: spart Speicher.
+   Pause, schwaches Gerät und „Bewegung reduzieren“ regelt hintergrund.css für alle Welten gleich. */
+/* OBSIDIAN-LICHT-ANFANG (erzeugt von farben-obsidian.js, nicht von Hand ändern) */
+:root[data-look="obsidian"] .dg-licht { right: auto; bottom: auto; border-radius: 0; width: calc(60 * var(--dg-max)); height: calc(60 * var(--dg-max)); margin: calc(-30 * var(--dg-max)) 0 0 calc(-30 * var(--dg-max)); }
+:root[data-look="obsidian"] .dg-l1 { left: 4%; top: calc(8 * var(--dg-vh)); background: var(--licht-1); transform: translate3d(0, 0, 0) scale(1.2); opacity: 1; }
+:root[data-look="obsidian"][data-grund="an"] .dg-l1 { will-change: transform, opacity; animation: ob-wandern-1 34s ease-in-out infinite; }
+@keyframes ob-wandern-1 { 0%, 100% { transform: translate3d(0, 0, 0) scale(1.2); opacity: 1; } 30% { transform: translate3d(38vw, calc(-3 * var(--dg-vh)), 0) scale(1.36); opacity: 0.84; } 65% { transform: translate3d(62vw, calc(6 * var(--dg-vh)), 0) scale(1.1); opacity: 0.94; } }
+:root[data-look="obsidian"] .dg-l2 { left: 104%; top: calc(58 * var(--dg-vh)); background: var(--licht-2); transform: translate3d(0, 0, 0) scale(1.2); opacity: 0.9; }
+:root[data-look="obsidian"][data-grund="an"] .dg-l2 { will-change: transform, opacity; animation: ob-wandern-2 40s ease-in-out -11s infinite; }
+@keyframes ob-wandern-2 { 0%, 100% { transform: translate3d(0, 0, 0) scale(1.2); opacity: 0.9; } 38% { transform: translate3d(-42vw, calc(-5 * var(--dg-vh)), 0) scale(1.28); opacity: 1; } 70% { transform: translate3d(-18vw, calc(12 * var(--dg-vh)), 0) scale(1.1); opacity: 0.74; } }
+:root[data-look="obsidian"] .dg-l3 { left: 10%; top: calc(100 * var(--dg-vh)); background: var(--licht-3); transform: translate3d(0, 0, 0) scale(1.3); opacity: 0.85; }
+:root[data-look="obsidian"][data-grund="an"] .dg-l3 { will-change: transform, opacity; animation: ob-wandern-3 27s ease-in-out -6s infinite; }
+@keyframes ob-wandern-3 { 0%, 100% { transform: translate3d(0, 0, 0) scale(1.3); opacity: 0.85; } 45% { transform: translate3d(46vw, calc(-10 * var(--dg-vh)), 0) scale(1.16); opacity: 1; } 75% { transform: translate3d(22vw, calc(-22 * var(--dg-vh)), 0) scale(1.24); opacity: 0.8; } }
+/* OBSIDIAN-LICHT-ENDE */
+:root[data-look="obsidian"] .dk-grund { --dg-logo-o: .3; }
+:root[data-look="obsidian"] .dg-schein { background-image: radial-gradient(closest-side, rgba(82, 99, 97, .42), rgba(82, 99, 97, .2) 38%, transparent 72%); }
+
+/* ========== 5. Schwebende Karten: Werte, und der Kopf ==========
+   Steht hier und nicht in schweben.css, weil schon das erste Bild beides braucht (schweben.css kommt erst danach, siehe schweben.js). Gilt auch für Analyse und Rechtstexte. */
+/* Karten sind fast dicht (88 %): Logo und Lichter scheinen nur zart durch, jede Schrift bleibt über 4,5:1 (kontrast-bild.js) */
+:root:root:root:root:root:root[data-look="obsidian"] { --karte: rgba(26, 33, 35, .88); }
+:root:root:root:root:root:root[data-look="champagner"] { --karte: rgba(15, 37, 28, .88); }
+:root:root:root:root:root:root[data-look="klar"] { --karte: rgba(17, 30, 46, .88); }
+:root:root:root:root:root:root[data-look="gold"] { --karte: rgba(30, 27, 25, .88); }
+:root:root:root:root:root:root[data-look="wild"] { --karte: rgba(37, 23, 39, .88); }
+:root:root:root:root:root:root[data-look] {
+  --schatten: inset 0 1px 0 rgba(255, 255, 255, .06), 0 16px 26px -16px rgba(0, 0, 0, .75), 0 3px 8px -3px rgba(0, 0, 0, .4);
+  --e-klein: 14px; --e-feld: 17px; --e-knopf: 20px; --e-kachel: 20px; --e-karte: 26px; --e-blatt: 30px;
+  --sw-luecke: 14px;   /* Lücke zwischen zwei Teilen: hier sieht man den Hintergrund */
+  --sw-rund: 24px;     /* Rundung einer schwebenden Zeile */
+}
+
+/* Kopf: Kapseln statt Balken.
+   Oben läuft der Inhalt aus: hinter den Kapseln ist die Seitenfarbe ganz dicht, erst darunter wird sie weich durchsichtig. So scheint beim Scrollen nie Text hinter „Devin Kanke Coach“ durch.
+   Überall gleich: App, Startseite, Analyse. */
+:root:root:root:root .kopf { background: none; border-bottom-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+:root:root:root .kopf::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: calc(-1 * env(safe-area-inset-top, 0px)); bottom: -24px;
+  background: linear-gradient(to top, transparent, color-mix(in srgb, var(--seite) 16%, transparent) 5px, color-mix(in srgb, var(--seite) 55%, transparent) 14px, color-mix(in srgb, var(--seite) 88%, transparent) 23px, var(--seite) 31px); }
+:root:root:root .kopf :is(.marke, .rechts) { pointer-events: auto; display: flex; align-items: center; min-height: 40px; border: 1px solid var(--hauch); border-radius: 99px; background: var(--karte); box-shadow: var(--schatten); }
+:root:root:root .kopf :is(a, button) { pointer-events: auto; }
+:root:root:root .kopf .marke { padding: 0 16px 0 14px; }
+:root:root:root .kopf .kopf-innen { gap: 10px; }
+:root:root:root .kopf .rechts { display: block; box-sizing: border-box; min-width: 0; min-height: 40px; padding: 0 14px; line-height: 38px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }   /* der Name steht genau in der Mitte; der Farbknopf daneben ist ein eigener Kreis */
+:root:root:root .kopf .rechts:is(:empty, :has(> button, > a)) { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+:root:root:root .kopf .marke::before { flex: none; }
+@media (max-width: 400px) { :root:root:root .kopf .kopf-innen { gap: 8px; } :root:root:root .kopf .marke { flex: none; padding: 0 12px 0 10px; } :root:root:root .kopf .rechts:not(:empty) { padding: 0 10px; } }
+@media (max-width: 345px) { :root:root:root .kopf .marke { font-size: 15px; } }

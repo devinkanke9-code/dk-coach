@@ -1,0 +1,91 @@
+/* DK Coach: lebendiger Hintergrund mit schwebendem 3D-DK-Logo (Auftrag 18, 13.12.2026, Devins Sprachnachricht).
+   Seit 15.12.2026 für Devins vier Verläufe Wald, Meer, Sand, Beere: das Logo in der hellen Farbe des Verlaufs, Schein und Lichter nehmen --logo-glut und --akzent der Welt.
+   Das Logo ist das Logo der Startseite (logoBauen in start3d.js), EINMAL zu Bildern gerechnet (hg-logo-wald/meer/sand/beere.webp): kein WebGL im Hintergrund.
+   Bewegt wird nur mit translate/rotate/opacity (läuft auf der Grafikkarte, nicht im Skript). Langsam, kein Zoomen, kein Weichzeichnen.
+   Seit 15.12.2026 (Redesign, Runde 2) auch für Obsidian: dort wandern die drei Lichter aus obsidian.css Teil 4 in derselben Ebene, es gibt nie zwei.
+   hintergrund.js baut die Ebene (.dk-grund) und setzt am <html> data-grund ("an" oder "ruhig"), data-grund-pause, data-grund-s3 und data-grund-start. Ohne das Skript bleibt alles wie vorher. */
+
+/* Die Ebene selbst: fest hinter allem, einmal gemalt (wie :root::before in sport.css) */
+.dk-grund { display: none; position: fixed; z-index: -1; left: 0; top: 0; width: 100vw; height: 100vh; height: 100lvh; margin: 0; overflow: hidden; pointer-events: none; contain: strict; opacity: 0; --dg-vh: 1vh; --dg-max: 1vmax; }
+:root[data-grund][data-look] .dk-grund { display: block; }
+.dk-grund.bereit { opacity: 1; transition: opacity .9s ease; }
+
+/* Browser-Leiste (15.12.2026), wie LEISTE-FEST in sport.css: Blendet das Handy seine Leiste ein oder aus, ändern manche Apps die ganze Bildschirmhöhe, auch lvh. Das Logo sprang dann bis zu 62 px.
+   Am Handy hängt darum alles in dieser Ebene an der Breite: --dg-vh ist 1 % der Höhe des Geräts, --dg-max 1 % seiner längeren Seite, beides in vw (Seitenverhältnis 19,5:9, kleine iPhones 16:9). Alles zählt von oben.
+   Die Ebene selbst ist höher als die sichtbare Fläche; 100lvh nur als Netz, damit unten nie ein Rand frei bleibt: Wächst sie einmal doch, kommt unten nur etwas dazu, nichts verschiebt sich. */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) { .dk-grund { height: max(218vw, 100lvh); --dg-vh: 2.165vw; --dg-max: 2.165vw; } }
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) and (min-device-aspect-ratio: 1/2) { .dk-grund { --dg-vh: 1.78vw; --dg-max: 1.78vw; } }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) { .dk-grund { height: max(57vw, 100lvh); --dg-vh: .462vw; --dg-max: 1vw; } }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (min-device-aspect-ratio: 1/2) and (max-device-aspect-ratio: 2/1) { .dk-grund { --dg-vh: .5625vw; } }   /* iPhone meldet sein Seitenverhältnis immer hochkant (9:16), Android quer (16:9) */
+
+/* Größe und Platz nach Gerät: Handy hoch, Handy quer, iPad hoch, iPad quer (und Laptop). Das Drehen greift sofort, ohne Neuladen. */
+.dk-grund { --dg-b: min(94vw, calc(58 * var(--dg-vh)), 640px); --dg-y: calc(43 * var(--dg-vh)); --dg-g: calc(var(--dg-b) * 3.0667); }   /* Handy hoch */
+@media (orientation: landscape) { .dk-grund { --dg-b: min(calc(80 * var(--dg-vh)), 44vw, 640px); --dg-y: calc(50 * var(--dg-vh)); } }   /* Handy quer, iPad quer, Laptop */
+@media (orientation: portrait) and (min-width: 700px) { .dk-grund { --dg-b: min(78vw, calc(52 * var(--dg-vh)), 640px); --dg-y: calc(45 * var(--dg-vh)); } }   /* iPad hoch */
+
+/* Farben: aus der Welt, kein eigener Wert je Welt */
+.dk-grund { --dg-logo-o: .34; --dg-l1: color-mix(in srgb, var(--akzent) 16%, transparent); --dg-l2: color-mix(in srgb, var(--akzent) 12%, transparent); --dg-l3: color-mix(in srgb, var(--akzent) 8%, transparent); }
+:root[data-grund-licht] .dk-grund { --dg-l1: color-mix(in srgb, var(--akzent) 6%, transparent); --dg-l2: color-mix(in srgb, var(--akzent) 4%, transparent); --dg-l3: transparent; }
+.dg-schein { background-image: radial-gradient(closest-side, color-mix(in srgb, var(--logo-glut) 70%, transparent), color-mix(in srgb, var(--logo-glut) 32%, transparent) 38%, transparent 72%); }
+:root[data-look="obsidian"] { --dg-bild: url("hg-logo-obsidian.webp"); }
+:root[data-look="champagner"] { --dg-bild: url("hg-logo-wald.webp"); }
+:root[data-look="klar"] { --dg-bild: url("hg-logo-meer.webp"); }
+:root[data-look="gold"] { --dg-bild: url("hg-logo-sand.webp"); }
+:root[data-look="wild"] { --dg-bild: url("hg-logo-beere.webp"); }
+.dg-koerper { background-image: var(--dg-bild); }
+
+/* Startseite ohne Konto: dort steht Text direkt auf dem Grund (keine Karten) und der 3D-Einstieg hat sein eigenes Logo. Darum nur die Lichter, kein Logo. */
+body.start .dg-logo, body.start .dg-schein, :root[data-grund-licht] .dg-logo, :root[data-grund-licht] .dg-schein { display: none; }   /* data-grund-licht: die Analyse (hintergrund.js), auch dort steht Text ohne Karte */
+
+/* Überall, nur nicht bei START (Devin 15.12.2026): Solange der große START-Knopf im Bild ist, sind Logo und Schein aus. Scrollt er weg, kommt das Logo weich dazu. */
+.dg-logo, .dg-schein { transition: opacity .7s ease; }
+:root[data-grund-start] :is(.dg-logo, .dg-schein) { opacity: 0; transition-duration: .25s; }
+:root[data-grund-start] .dg-koerper { animation-play-state: paused !important; }
+
+/* Schein hinter dem Logo: steht still (wird mit der Ebene einmal gemalt) */
+.dg-schein { position: absolute; left: calc(50% - var(--dg-g) / 2); top: calc(var(--dg-y) - var(--dg-g) / 2); width: var(--dg-g); height: var(--dg-g); }
+
+/* Drei weiche Lichter, ganz langsam wandernd (30 bis 47 s je Weg, hin und zurück). Nur translate. */
+.dg-licht { position: absolute; border-radius: 50%; will-change: transform; }
+.dg-l1 { width: calc(62 * var(--dg-max)); height: calc(62 * var(--dg-max)); left: calc(-22 * var(--dg-max)); top: calc(-16 * var(--dg-max)); background: radial-gradient(closest-side, var(--dg-l1), transparent); animation: dg-t1 31s ease-in-out infinite alternate; }
+.dg-l2 { width: calc(56 * var(--dg-max)); height: calc(56 * var(--dg-max)); right: calc(-22 * var(--dg-max)); top: calc(100 * var(--dg-vh) - 42 * var(--dg-max)); background: radial-gradient(closest-side, var(--dg-l2), transparent); animation: dg-t2 39s ease-in-out infinite alternate; }
+.dg-l3 { width: calc(46 * var(--dg-max)); height: calc(46 * var(--dg-max)); right: calc(-16 * var(--dg-max)); top: calc(18 * var(--dg-vh)); background: radial-gradient(closest-side, var(--dg-l3), transparent); animation: dg-t3 47s ease-in-out infinite alternate; }
+@keyframes dg-t1 { from { translate: -6% -4%; } to { translate: 26% 22%; } }
+@keyframes dg-t2 { from { translate: 8% 6%; } to { translate: -24% -20%; } }
+@keyframes dg-t3 { from { translate: 6% 18%; } to { translate: -30% -14%; } }
+
+/* Das Logo: steht groß, schwebt ein paar Pixel auf und ab (11 s) und dreht sich ±5° um die Hochachse (17 s). Kein Zoom. */
+.dg-logo { position: absolute; left: calc(50% - var(--dg-b) / 2); top: calc(var(--dg-y) - var(--dg-b) / 2); width: var(--dg-b); height: var(--dg-b); perspective: 1100px; }
+.dg-koerper { position: absolute; inset: 0; background-size: contain; background-position: center; background-repeat: no-repeat; opacity: var(--dg-logo-o); will-change: transform;
+  animation: dg-schweben 11s ease-in-out infinite alternate, dg-drehen 17s ease-in-out infinite alternate; }
+@keyframes dg-schweben { from { translate: 0 -2.4%; } to { translate: 0 2.4%; } }
+@keyframes dg-drehen { from { rotate: 0 1 0 -5deg; } to { rotate: 0 1 0 5deg; } }
+
+/* Pause: Seite nicht sichtbar, lange nichts angetippt (hintergrund.js) */
+:root[data-grund-pause] .dk-grund :is(.dg-licht, .dg-koerper) { animation-play-state: paused; }
+/* Schwaches Handy, „Daten sparen“: stilles Bild. „Bewegung reduzieren“: auch still. */
+:root[data-grund="ruhig"] .dk-grund :is(.dg-licht, .dg-koerper) { animation: none; will-change: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .dk-grund :is(.dg-licht, .dg-koerper) { animation: none; will-change: auto; }
+  .dk-grund.bereit { transition: none; }
+}
+
+/* Verdeckt: Gym, 3D-Training und der 3D-Einstieg der Startseite haben ihre eigene Bühne. Dort wird nichts gerechnet. */
+:root[data-grund][data-look]:has(.raum) .dk-grund, :root[data-grund][data-look]:not([data-welle]):has(body > .tm-geteilt) .dk-grund, :root[data-grund][data-look][data-grund-s3] .dk-grund { display: none; }
+
+/* Lesbarkeit: Karten bleiben fast dicht, das Logo scheint nur ganz zart hindurch (Deckkraft der Karten: schweben.css). Kopf ohne Weichzeichner (der müsste sich mit dem bewegten Grund dauernd neu rechnen). */
+:root[data-grund][data-look] nav.leiste { background: color-mix(in srgb, var(--seite) 97%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Text, der direkt auf dem Grund steht (nicht auf einer Karte): ein weicher Hof in der Seitenfarbe, falls eine helle Kante des Logos dahinter liegt. */
+:root[data-grund][data-look] .inhalt > :is(p, h1, h2, h3, .leise, .klein) { text-shadow: 0 0 10px color-mix(in srgb, var(--seite) 80%, transparent), 0 1px 2px color-mix(in srgb, var(--seite) 60%, transparent); }
+
+/* Training ohne 3D-Figur: das Fenster ist durchsichtig, die Seite darunter versteckt, der Grund scheint durch. */
+:root[data-grund][data-look]:not([data-welle]) body > .tm:not(.tm-geteilt) { background: transparent; }
+:root[data-grund][data-look]:not([data-welle]):has(body > .tm:not(.tm-geteilt)) .app { visibility: hidden; }   /* solange die Welle läuft (start-knopf.js), steht die Seite noch darunter */
+:root[data-grund][data-look]:not([data-welle]):has(body > .tm:not(.tm-geteilt))::before { visibility: visible; }
+
+/* Training mit 3D-Figur: das Logo steht (still) an der Wand der Bühne hinter der Figur. Die Bühne ist durchsichtig über ihrem eigenen Farbverlauf.
+   Die Bühne ist so breit wie das Fenster und 66 % hoch (sport.css): die Logo-Breite richtet sich nach dem kleineren von beidem (Handy hoch: 70 % der Breite, iPad quer: 40 % der Höhe). */
+:root[data-grund][data-look] .tm-geteilt .tm-figur .buehne::before { --st-b: min(70vw, 40vh); content: ""; display: block; position: absolute; z-index: -1; pointer-events: none;
+  left: calc(50% - var(--st-b) * 1.5333); width: calc(var(--st-b) * 3.0667); aspect-ratio: 1; top: 31%; transform: translateY(-50%); background-repeat: no-repeat; background-position: center; background-size: var(--st-b) auto, 100% auto; }
+:root[data-grund][data-look] .tm-geteilt .tm-figur .buehne::before { opacity: .5; background-image: var(--dg-bild), radial-gradient(closest-side, color-mix(in srgb, var(--logo-glut) 60%, transparent), transparent 70%); }

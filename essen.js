@@ -234,7 +234,7 @@ export function ansicht(o) {
   const tagLesen = st.tage[tagKey] || { e: [], w: 0, hk: [] };
   const beispiel = p && p.id === 'beispiel';
   const teile = [h('div', { class: 'plan-kopf' }, h('h1', { text: 'Essen' }))];
-  if (beispiel) teile.push(h('p', { class: 'meldung klein', text: 'Probetraining mit erfundenen Zahlen. Mit deinem eigenen Plan stehen hier deine Werte.' }));
+  if (beispiel) teile.push(h('p', { class: 'meldung klein', text: 'Beispieldaten: erfundene Zahlen, nur zum Ansehen. Mit deinem eigenen Plan stehen hier deine Werte.' }));
 
   // Ohne Zahlen im Plan: kein Zählen, kein Teller. Das passiert bei älteren Plänen und immer dann, wenn engine.js keine Zahlen gibt
   // (Essstörung, Schwangerschaft, Krankheit, sehr starkes Unter- oder Übergewicht, keine Ernährungstipps gewünscht). Dann redet Devin selbst mit dem Kunden.

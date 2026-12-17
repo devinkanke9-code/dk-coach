@@ -1,11 +1,13 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = 'a28bfe8192';
+const VERSION = '152e2852e1';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
 const KERN = ['./', 'index.html', 'app.js', 'daten.js', 'kompakt.js', 'coach.js', 'buehne.js', 'buehne.css', 'antippen.js', 'status.js', 'figurwahl.js', 'essen.js', 'essen-daten.js', 'essen.css', 'gesund.js', 'gesund-daten.js', 'gesund.css', 'schutz.js', 'schutz-daten.js', 'schutz.css', 'strichcode.js', 'qrcode.js', 'ki-foto.js', 'lauf-text.js', 'lauf-daten.js', 'lauf-lesen.js', 'lauf-ansicht.js', 'coach-ohr.js', 'coach-tore.js', 'coach-mikro.js', 'coach-frage.js', 'coach-bank.js', 'gefuehl.js', 'knoepfe.js', 'knoepfe.css', 'menue.js', 'menue.css',
   'spiel.js', 'bestleistung.js', 'statistik.js', 'statistik-grafik.js', 'rang.js', 'medaille.js', 'pr-raum.js', 'stil.css', 'sport.css', 'sport.js',
   'schriften/schriften.css', 'schriften/figtree.woff2', 'schriften/archivo.woff2', 'schriften/plex-sans.woff2', 'schriften/plex-mono-500.woff2', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+KERN.push('obsidian.css', 'start-knopf.js', 'start-knopf.css', 'schweben.css', 'schweben.js', 'hintergrund.css', 'hintergrund.js', 'hg-logo-obsidian.webp');   // Redesign (15.12.2026)
+KERN.push('basic-plan.js', 'basic-plan.css');   // B15 Basic-Plan (15.12.2026): app.js lädt das Modul fest
 const OPTIONAL = ['skin-standard.jpg', 'skin-athlet.jpg', 'skin-kraftpaket.jpg', 'skin-laeufer.jpg', 'skin-gold.jpg', 'hintergrund-hoch.jpg', 'hintergrund-breit.jpg', 'hintergrund-hoch-hell.jpg', 'hintergrund-breit-hell.jpg',
   'start3d.js', 'start3d.css', 'raum.js', 'relief-athlet.png', 'figur.js', 'figur-modell.js', 'einleitung.js', 'bewegungen.js', 'vendor/three.module.min.js', 'vendor/OrbitControls.js',
   'koerper.bin', 'koerper-haut.jpg', 'koerper-haut-n.jpg', 'koerper-haar.jpg', 'koerper-augen.jpg'];
