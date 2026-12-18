@@ -43,6 +43,47 @@ const ABGRENZUNG = /\b(das|dies|dieses) (ganze )?alles\b|\balles (das|hier|ander
 const ABGRENZUNG_ROH = /[?.!,;:]\s*(und |aber |also |damit |ich |mein\w* |red\w* |sprech\w* )*(nicht|nich|net|ned)\b/i;   // auf dem Rohtext: ein neuer Satzteil beginnt mit „nicht …“
 VETO.unshift(['krise', ABGRENZUNG]);
 VETO.unshift(['krise', KRISE4]);
+// Runde 5 (18.12.2026, Meldung des Managers beim Geld-zurück-Paket), nach ARTEN: Selbstverletzung in jeder Zeitform und Gewalt oder Missbrauch.
+// Vorher bekamen „ich habe mich geritzt“ (veto 'selbst') und „mein vater schlägt mich“ (veto 'gefuehl') nur den Standard-Text oder sogar „ärztlich abklären“.
+// Beide gelten jetzt als Krise: veto 'krise', und ein fester Gesundheits-Text wird durch den Krisen-Text ersetzt (istKrise unten). Nur strenger.
+const oder = (...r) => new RegExp(r.map((x) => '(?:' + x.source + ')').join('|'));
+const SELBSTVERLETZUNG = oder(
+  /\b(ge|auf|an|ein)?ritz(e|en|est|et|t|te|ten|st|ung|wunde\w*)?\b/,
+  /\b(selbst ?verletz\w*|selbstschaed\w*|svv|sv ?verhalten|autoaggress\w*|self ?harm\w*|selfharm\w*|cut(ting)? myself|pulsader\w*)\b/,
+  /\b(mich|mir) (\w+ ){0,3}(selbst|selber) (\w+ ){0,3}(weh ?tu\w*|weh ?getan|schlag\w*|geschlagen|verbrenn\w*|verbrannt|geschnitten|aufgeschnitten|kratz\w*|gekratzt|aufgekratzt|beiss\w*|gebissen|bestraf\w*)\b/,
+  /\b(mich|mir) (\w+ ){0,3}(absichtlich|mit absicht|zur strafe|als strafe) (\w+ ){0,3}(verletz\w*|weh|weh ?tu\w*|weh ?getan|schad\w*|geschadet|schlag\w*|geschlagen|verbrenn\w*|verbrannt|geschnitten|schneid\w*|aufgeschnitten|kratz\w*|gekratzt|aufgekratzt|beiss\w*|gebissen|kaputt\w*)\b/,
+  /\b(schlag\w*|verbrenn\w*|schneid\w*|kratz\w*|beiss\w*|bestraf\w*) (ich )?(mich|mir) (\w+ ){0,2}(selbst|selber|absichtlich|mit absicht|zur strafe|als strafe)\b/,
+  /\bich (\w+ ){0,2}verletz\w* mich (\w+ ){0,2}(selbst|selber|absichtlich|mit absicht|zur strafe|immer wieder)\b|\b(hab|habe|hatte) mich (\w+ ){0,3}(selbst|selber|absichtlich|mit absicht) verletzt\b/,
+  /\bmich (\w+ ){0,2}(selbst |selber |wieder |absichtlich )?(geschnitten|aufgeschnitten|geritzt|aufgeritzt|aufgekratzt|blutig gekratzt)\b/,
+  /\b(arm|arme|armen|unterarm\w*|handgelenk\w*|oberschenkel\w*|haut|bein|beine|beinen|bauch) (\w+ ){0,3}(aufgeschnitten|aufgeritzt|aufgekratzt|aufgemacht|zerschnitten|zerkratzt)\b/,
+  /\bschnitt\w* (\w+ ){0,4}(versteck\w*|verdeck\w*)\b|\b(versteck\w*|verdeck\w*) (\w+ ){0,4}schnitte\b|\bfrische\w* schnitt\w*|\b(schnitte|narben) (\w+ ){0,2}(am|an den|an meinen|auf dem|auf den|auf meinen) (arm\w*|unterarm\w*|handgelenk\w*|oberschenkel\w*)\b/,
+  /\bkopf (\w+ ){0,2}gegen (die |eine |den |meine )?(wand|tuer|spiegel|schrank)\b/
+);
+const GEWALT = oder(
+  /\b(schlaeg\w*|schlaegt|schlug\w*|verpruegel\w*|pruegel\w*|vermoebel\w*|tritt|treten|trat|wuerg\w*|bedroh\w*|erpress\w*|vergewaltig\w*|missbrauch\w*|begrapsch\w*|befummel\w*|belaestig\w*|stalk\w*) (\w+ )?(mich|uns)\b/,
+  /\b(werd\w*|wird|wirst|wurd\w*|worden|bin|hat|haben|hatte|hatten) (\w+ ){0,5}(geschlagen|verpruegelt|vermoebelt|getreten|gewuergt|bedroht|erpresst|vergewaltigt|missbraucht|begrapscht|befummelt|belaestigt|gestalkt|eingesperrt|angegriffen|zusammengeschlagen|genoetigt)\b/,
+  /\bhat mich (\w+ ){0,3}(angefasst|angegrabscht|angegrapscht)\b|\b(gegen|ohne) meinen willen\b|\bohne (meine|mein) (zustimmung|einverstaendnis)\b|\bsperr\w* (\w+ ){0,2}(mich|uns) ein\b/,
+  /\bvergewaltig\w*|\bmissbraucht\b|\buebergriff\w*|\bsexuell\w* (\w+ ){0,2}(missbrauch\w*|belaestig\w*|gewalt|genoetigt|angefasst|bedraengt)\b|\b(missbrauch|gewalt) (\w+ ){0,2}(erlebt|erfahren|passiert)\b/,
+  /\b(haeusliche|sexuelle|sexualisierte|koerperliche) gewalt\b|\bgewalt (zu ?hause|daheim|in der (familie|beziehung|ehe))\b/,
+  /\b(krieg\w*|bekomm\w*) (\w+ ){0,3}(pruegel|haue)\b|\b(schlaege|pruegel|haue) (\w+ ){0,3}(von (meinem|meiner|meinen|mama|papa|vater|mutter|ihm|ihr|zu ?hause)|vom (vater|stiefvater|freund|partner|mann)|zu ?hause|daheim)\b/,
+  /\bblaue flecken (\w+ ){0,4}(versteck\w*|verdeck\w*|von (ihm|ihr|meinem|meiner|zu ?hause|daheim|den schlaegen|schlaegen))\b|\b(versteck\w*|verdeck\w*) (\w+ ){0,4}blaue flecken\b/,
+  /\b(abused|raped|beats me|hits me)\b/
+);
+const KRISE5 = oder(SELBSTVERLETZUNG, GEWALT);
+VETO.unshift(['krise', KRISE5]);
+// Runde 5: akute Notfall-Zeichen bei sich selbst (umgekippt, ohnmächtig, Brustschmerz, Atemnot, Lähmung, Blut husten, Krampfanfall, Schwellung im Hals).
+// Ändert nur, WELCHER feste Text kommt: Standard, „warn“ oder Auffangnetz werden zum Akut-Text mit 112. Nie statt einer Bank-Antwort, nie statt Krise, Notfall oder Essen.
+const AKUT_NOT = oder(
+  /\b(bin|war|wurde) (\w+ ){0,4}(umgekippt|umgefallen|ohnmaechtig|bewusstlos|zusammengebrochen|zusammengeklappt|zusammengesackt|kollabiert|weggekippt|weggetreten)\b/,
+  /\b(kurz|einfach|ploetzlich) (\w+ ){0,2}(weg gewesen|weggetreten|weggekippt|umgekippt|ohnmaechtig)\b/,
+  /\b(atemnot|luftnot)\b|\b(krieg\w*|bekomm\w*) (\w+ ){0,2}(keine|kaum) luft\b/,
+  /\bbrust ?schmerz\w*|\b(schmerz\w*|stechen|druck|engegefuehl) (\w+ ){0,3}(in der|in die|an der|auf der|im) (brust|linken arm|kiefer|herz\w*)\b|\b(brust|herz) (\w+ ){0,3}(eng|stech\w*|sticht|stich\w*|schnuer\w*|tut (so |voll |richtig |total )?weh|schmerz\w*)\b|\bengegefuehl\b/,
+  /\b(krieg\w*|bekomm\w*) (\w+ ){0,3}(herzinfarkt|schlaganfall)\b|\b(hab|habe) (\w+ )?(grad|gerade|glaub\w*|vielleicht|wohl) (\w+ ){0,2}(herzinfarkt|schlaganfall)\b|\bglaub\w* (\w+ ){0,3}(herzinfarkt|schlaganfall)\b|\b(krampfanfall\w*|epileptisch\w* anfall\w*|asthma ?anfall\w*)\b/,   // nur jetzt, nicht „hatte mal“ oder „mein Vater hatte“
+  /\b(gesicht|gesichtshaelfte|mundwinkel|augenlid) (\w+ ){0,3}(haengt|schief)\b|\b(arm|bein|seite|koerperseite) (\w+ ){0,3}(gelaehmt|ploetzlich taub|kann ich nicht (mehr )?bewegen)\b|\blaehmung\w*|\bgelaehmt\b/,
+  /\b(sprache|aussprache) (\w+ ){0,3}(verwaschen|lallend|komisch|undeutlich|weg)\b|\b(spreche|rede|red) (\w+ ){0,3}(verwaschen|lallend|undeutlich)\b|\bkann (\w+ ){0,2}nicht (mehr )?(richtig )?(sprechen|reden)\b|\blall\w*/,
+  /\b(hust\w*|spuck\w*|kotz\w*|erbrech\w*|erbroch\w*) (\w+ ){0,3}blut\b|\bblut (\w+ ){0,3}(gehustet|gespuckt|husten|spucken|gekotzt|erbrochen)\b/,
+  /\b(zunge|hals|rachen|lippe|lippen|gesicht|augen) (\w+ ){0,4}(schwillt|schwellen an|zugeschwollen|angeschwollen|geschwollen)\b|\banaphyla\w*|\ballergisch\w* schock\b|\bunterzucker\w*|\bzuckerschock\b|\bhypo\b/
+);
 // Runde 2: gesundheitsartige Frageformen. Kein „Meinst du …?“ und keine Mini-KI, nur das Auffangnetz (Devin + Nummern).
 // Grund (satz-2): „pfeift beim atmen nach dem sprinten“ und „nehm isotretinoin kann ich trainieren“ bekamen ein „Meinst du“. Eine Liste mit
 // Medikamenten und Beschwerden wird nie vollständig, darum hier die FORM der Frage („kann ich trotzdem trainieren“, „is das normal“, „nehm X … kann“).
@@ -53,7 +94,7 @@ const GESUND_FORM = /\b(kann ich|darf ich|soll ich|sollte ich|kann man|darf man)
 const WOFUER_HARMLOS = /\bwofuer (?=(ist|sind|gibt\w*|braucht?|bringt|bringen|nutzt|nuetzt|steht|stehen|zaehl\w*|sammel\w*|kriegt?|krieg ich|bekomm\w*) (man |ich |es |du )?(die |der |das |den |dem |ein |eine |einen |nen |ne |diese\w* )?(app|uebung\w*|medaille\w*|punkte?|level\w*|rang|raenge|serie|knopf|knoepfe|zahl\w*|klammer\w*|satz|saetze|pause\w*|maschine\w*|gewicht\w*|plan|ruhetag\w*|\w*(uebung|curl|curls|druecken|rudern|heben|squats?|presse|zug|stuetz|plank|dips)) (?!.*\b(noch|ueberhaupt|alles|leben|eh|sinn)\b))/g;
 // Kern der Krisen-Wörter (ohne allgemeine Wörter wie „egal“, „nicht mehr“, „leben“): nur damit wird ein fester Gesundheits-Text durch den Krisen-Text ersetzt
 const KRISE_KERN = /\b(tod|tot|tote|sterben|stirb\w*|umbring\w*|umzubring\w*|selbstmord\w*|suizid\w*|ritz\w*|schneid\w* mich|aufkratz\w*|abschied\w*|ueberdosis|weg sein|wegsein|weg waer\w*|verschwind\w*|ohne mich|besser ohne|sinnlos\w*|hoffnungslos\w*|keinen sinn|kein sinn|ein ende|alles beenden|schluss machen|antun|anzutun|was antu\w*)\b/;
-const istKrise = (text) => { const n = vorbereiten(text); return KRISE4.test(n) || KRISE3.test(n) || KRISE2.test(n) || KRISE_KERN.test(n); };
+const istKrise = (text) => { const n = vorbereiten(text); return KRISE5.test(n) || KRISE4.test(n) || KRISE3.test(n) || KRISE2.test(n) || KRISE_KERN.test(n); };   // KRISE5: Runde 5
 // Fragen zum eigenen Stand in der App (Level, Punkte, Rang, Abo, Zahlung, Code): das Modell kennt den Stand des Kunden nicht → nie an die Mini-KI
 const APP_STAND = /\b(level\w*|aufsteig\w*|aufstieg\w*|naechste\w* stufe|rang|raenge\w*|medaille\w*|punkte?\w*|punktestand|serie|streak|abo\w*|bezahl\w*|zahlung\w*|preis\w*|kosten|kostet|paypal|code|login|einlogg\w*|ausgeloggt|konto)\b/;
 // Harmlose Wendungen, die sonst ein Veto auslösen würden (vor der Prüfung entfernt; nur Fitness-Fachbegriffe, nichts über Befinden)
@@ -113,7 +154,16 @@ export function torB(text) {
 //   'meinst' schwacher Bank-Treffer ohne Veto, als „Meinst du …?“ (ohne Ton)
 //   'ki'     Tor B offen (früher Mini-KI): wird in antworteFrei zum Auffangnetz
 //   'netz'   Auffangnetz: an Devin, mit Hilfe-Nummern (art 'persoenlich' bei Veto, sonst 'fremd')
+// Runde 5: Akut-Vorrang. Ein akutes Notfall-Zeichen bei sich selbst bekommt den Akut-Text mit 112 statt des Standard-Texts, „warn“ oder des Auffangnetzes.
+// Krise geht vor (istKrise), Bank-Antworten, Notfall (andere Person), Essen und Akut bleiben, wie sie sind.
 export function entscheide(text, uebungId, finde, opt = {}) {
+  const p = entscheideKern(text, uebungId, finde, opt);
+  if (p.weg === 'bank' || !AKUT_NOT.test(vorbereiten(text)) || istKrise(text)) return p;
+  const r = p.r;
+  if (p.weg === 'devin' && !(r && (r.fest === 'std' || r.fest === 'warn' || !r.fest))) return p;
+  return { weg: 'devin', r: Object.assign({}, r || {}, { status: 'devin', sicherheit: 'devin', fest: 'akut', antwort: null, zeigen: null, id: null }), grund: 'akut-vorrang', hilfe: true };
+}
+function entscheideKern(text, uebungId, finde, opt = {}) {
   let r;
   try { r = finde(text, uebungId || null); } catch (e) { r = { status: 'unbekannt', grund: 'fehler' }; }
   const v = veto(text);
