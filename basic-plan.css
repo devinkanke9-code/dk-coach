@@ -108,3 +108,41 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 .tm .bp-analyse a.knopf { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .tm .tm-haken .bp-zeichen { width: 38px; height: 38px; }
 @media (prefers-reduced-motion: reduce) { .bp-karte, .bp-uebung, .bp-weiter, .bp-los { transition: none !important; } .bp-karte:active, .bp-uebung:active { transform: none; } }
+
+/* Die Vision: Studio-Bilder zum Wischen (24.12.2026) */
+.rg-vision { width: min(100% - 32px, 900px); margin: 32px auto; }
+.rg-vision h2 { margin: 0 0 6px; }
+.rg-vision > p { margin: 0 0 12px; }
+.rg-vision-bilder { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+.rg-vision figure { flex: 0 0 86%; max-width: 560px; margin: 0; scroll-snap-align: center; }
+.rg-vision img { display: block; width: 100%; height: auto; border-radius: 20px; }
+.rg-vision figcaption { font-size: 14px; margin-top: 6px; }
+
+/* Erster Eindruck und Flug (24.12.2026) */
+.rg-ankunft { width: min(100% - 32px, 560px); margin: 4px auto 16px; text-align: center; }
+.rg-ankunft figure { margin: 0; }
+.rg-ankunft figure img { display: block; width: 100%; height: auto; border-radius: 24px; }
+.rg-ankunft h2 { margin: 12px 0 10px; font-size: 22px; line-height: 1.25; }
+.rg-ich { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: left; margin-bottom: 12px; }
+.rg-ich img { flex: none; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; }
+.rg-ich p { margin: 0; }
+.rg-los { width: 100%; }
+.fl { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #050b1e; color: #fff; overflow: hidden; }
+.fl-kugel { position: absolute; left: 50%; top: 50%; width: min(86vw, 80vh); height: min(86vw, 80vh); transform: translate(-50%, -50%); transition: transform 1.1s cubic-bezier(.6, 0, .9, .4), opacity .5s ease .7s; }
+.fl.drin .fl-kugel { transform: translate(-50%, -50%) scale(7); opacity: 0; pointer-events: none; }
+.fl-raum { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1); transition: opacity .6s ease .7s, transform 1.6s ease .7s; }
+.fl.drin .fl-raum { opacity: 1; transform: scale(1.35); }
+.fl.da .fl-raum { transform: scale(1.05); opacity: .55; transition: transform .9s ease, opacity .5s ease; }
+.fl-stationen { position: absolute; inset: auto 0 0; max-height: 100%; overflow-y: auto; box-sizing: border-box; display: grid; gap: 10px; width: min(100%, 520px); margin: 0 auto; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); visibility: hidden; opacity: 0; transform: translateY(24px); transition: opacity .4s, transform .4s; }
+.fl.da .fl-stationen { visibility: visible; opacity: 1; transform: none; }
+.fl-stationen h2 { margin: 0; color: #fff; text-align: center; text-shadow: 0 2px 12px #000; }
+.fl-station { display: grid; gap: 2px; text-align: left; padding: 14px 18px; min-height: 64px; border-radius: 20px; border: 1px solid rgba(232,196,104,.55); background: rgba(10,16,30,.82); color: #fff; font: inherit; cursor: pointer; }
+.fl-station b { font-size: 18px; }
+.fl-station span { font-size: 14px; opacity: .8; }
+.fl-zu { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 18px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .fl * { transition: none !important; } }
+
+/* Training: Zeit groß, weniger Knöpfe (24.12.2026, Kundenfeedback) */
+:root:root .tm-reihe .tm-satzuhr b { font-size: 52px; line-height: 1.1; }
+:root:root .tm-reihe .tm-satzuhr { min-width: 130px; }
+.steuer:has(> .st-mehr) { display: none !important; }

@@ -51,8 +51,15 @@
   var NF_WARN = { wann: ['ruhe'], dazu: ['taub', 'ausstrahlen', 'unfall', 'schwellung', 'gelenk'], staerke_ab: 6 };
   var NF_TEXT = { danke: 'Danke, dass du mir das sagst. Ich schaue mir das persönlich an, bevor ich deinen Plan baue.', arzt: 'Bitte lass das vorher ärztlich abklären. Ich melde mich persönlich bei dir.',
     persoenlich: 'Deine Beschwerden schaue ich mir persönlich an, bevor ich deinen Plan baue.' };
-  // frage: zählt bei „Frage n von 5“; „Kurz nachgefragt“ kommt nur, wenn es nötig ist (noetig), und zählt nicht als Frage
-  var SCHRITTE = [{ art: 'kontakt', titel: 'Kontakt', frage: true }, { art: 'ziel', titel: 'Dein Ziel', frage: true }, { art: 'weg', titel: 'Was dich bremst', frage: true },
+  // Ausführlicher (Devin 24.12.2026: „ein paar mehr Fragen“): „Über dich“ und „Dein Training“. Wortlaut wie in der ausführlichen Analyse.
+  var ALLTAG = [['sitzend', 'Meist sitzend'], ['gemischt', 'Gemischt'], ['stehend_gehend', 'Viel stehen und gehen'], ['koerperlich_schwer', 'Körperlich schwere Arbeit']];
+  var ERFAHRUNG = [['nie', 'Noch nie'], ['bis6', 'Bis 6 Monate'], ['bis12', '6 bis 12 Monate'], ['bis36', '1 bis 3 Jahre'], ['mehr', 'Über 3 Jahre']];
+  var TAGE = [2, 3, 4, 5, 6].map(function (z) { return [z, z + '×']; });
+  var MINUTEN = [30, 45, 60, 75, 90].map(function (z) { return [z, z + ' Min']; });
+  var ORTE = [['zuhause', 'Zuhause'], ['gym', 'Im Gym'], ['beides', 'Beides']];
+  var ZAHLEN = { alter: [14, 90, 'Bitte trag dein Alter ein (14 bis 90).', true], groesse: [120, 220, 'Die Größe bitte in cm, zum Beispiel 175.'], gewicht: [30, 250, 'Das Gewicht bitte in kg, zum Beispiel 70.'] };
+  // frage: zählt bei „Frage n von 7“; „Kurz nachgefragt“ kommt nur, wenn es nötig ist (noetig), und zählt nicht als Frage
+  var SCHRITTE = [{ art: 'kontakt', titel: 'Kontakt', frage: true }, { art: 'ziel', titel: 'Dein Ziel', frage: true }, { art: 'du', titel: 'Über dich', frage: true }, { art: 'training', titel: 'Dein Training', frage: true }, { art: 'weg', titel: 'Was dich bremst', frage: true },
     { art: 'aufgeben', titel: 'Dein Einsatz', frage: true }, { art: 'beschwerden', titel: 'Beschwerden', frage: true }, { art: 'nachfrage', titel: 'Kurz nachgefragt' },
     { art: 'uebersicht', titel: 'Zusammenfassung' }];
   var ALT_ZIEL = { muskeln: 'muskelaufbau', abnehmen: 'fettabbau', staerker: 'kraft', fitter: 'fitness', regelmaessig: 'fitness', unsicher: 'unsicher' };   // Entwurf der alten Anfrage (v 1)
@@ -183,7 +190,7 @@
     var kon = h('input', { class: 'eingabe', id: 'f_kontakt', type: info.typ, inputmode: info.mode, autocomplete: info.ac, maxlength: 120, value: A.kontakt || '', placeholder: info.ph, 'aria-describedby': 'af-fehler',
       oninput: function (e) { var v = e.target.value; if (v.trim()) A.kontakt = v; else delete A.kontakt; e.target.removeAttribute('aria-invalid'); aendern(); } });
     return [h('section', { class: 'block' },
-      h('p', { class: 'af-einstieg', text: 'Fünf kurze Fragen, dann weiß ich, welcher Plan zu dir passt.' }),
+      h('p', { class: 'af-einstieg', text: 'Sieben kurze Fragen, dann weiß ich, welcher Plan zu dir passt.' }),
       kopf(st, n, 'Wie kann ich dich kontaktieren?', 'Damit ich mich bei dir melden kann.'),
       altEntwurf(),
       h('div', { class: 'feld' }, h('label', { for: 'f_vorname', text: 'Dein Vorname' }), vor),
@@ -208,17 +215,63 @@
       fuss(n, function () { if (!A.ziel) { zeigeFehler('Bitte tipp ein Ziel an. „Ich bin mir noch unsicher“ geht auch.', 'input[name=ziel]'); return; } weiter(n); })];
   }
 
-  /* ---------- Frage 3: Was steht dir im Weg ---------- */
+  /* ---------- Frage 3: Über dich ---------- */
+  function zahlFehlt(id) {
+    var g = ZAHLEN[id], v = String(A[id] == null ? '' : A[id]).trim().replace(',', '.');
+    if (!v) return g[3] ? g[2] : null;
+    return +v >= g[0] && +v <= g[1] ? null : g[2];
+  }
+  function zahlfeld(id, platzhalter) {
+    return h('input', { type: 'text', inputmode: 'numeric', class: 'eingabe', id: id, maxlength: 5, autocomplete: 'off', value: A[id] || '', placeholder: platzhalter, 'aria-labelledby': id + '_l',
+      oninput: function (e) { var v = e.target.value.trim(); if (v) A[id] = v; else delete A[id]; e.target.removeAttribute('aria-invalid'); aendern(); } });
+  }
+  function duFehlt() {
+    var ids = ['alter', 'groesse', 'gewicht'];
+    for (var i = 0; i < ids.length; i++) if (zahlFehlt(ids[i])) return [zahlFehlt(ids[i]), '#' + ids[i]];
+    return label(ALLTAG, A.alltag) ? null : ['Bitte tipp an, wie dein Alltag aussieht.', 'input[name=alltag]'];
+  }
+  function duSeite(st, n) {
+    return [h('section', { class: 'block' }, kopf(st, n, 'Erzähl kurz, wer du bist.', 'Damit der Plan zu dir passt.'),
+      frage('alter', 'Wie alt bist du?', zahlfeld('alter', 'Jahre')),
+      frage('groesse', 'Wie groß bist du?', zahlfeld('groesse', 'cm'), true),
+      frage('gewicht', 'Wie viel wiegst du?', zahlfeld('gewicht', 'kg'), true),
+      frage('alltag', 'Wie aktiv ist dein Alltag (Job, Schule)?', karten('alltag', ALLTAG, A.alltag, false, setzeUndZeichne('alltag'), 'alltag_l')),
+      fehlerZeile('af-fehler')),
+      fuss(n, function () { var f = duFehlt(); if (f) { var el = document.querySelector(f[1]); if (el) el.setAttribute('aria-invalid', 'true'); zeigeFehler(f[0], f[1]); return; } weiter(n); })];
+  }
+
+  /* ---------- Frage 4: Dein Training ---------- */
+  function trainingFehlt() {
+    if (!label(ERFAHRUNG, A.erfahrung)) return ['Bitte tipp an, wie lange du schon trainierst.', 'input[name=erfahrung]'];
+    if (!label(TAGE, A.tage)) return ['Bitte tipp an, wie viele Tage du sicher schaffst.', 'input[name=tage]'];
+    if (!label(MINUTEN, A.minuten)) return ['Bitte tipp an, wie viel Zeit du pro Training hast.', 'input[name=minuten]'];
+    return label(ORTE, A.ort) ? null : ['Bitte tipp an, wo du trainierst.', 'input[name=ort]'];
+  }
+  function trainingSeite(st, n) {
+    var zahl = function (feld) { return function (v) { A[feld] = +v; aendern(); zeichne(true); }; };
+    return [h('section', { class: 'block' }, kopf(st, n, 'Wie sieht dein Training aus?', 'Kein Problem, wenn du bei null startest.'),
+      frage('erfahrung', 'Wie lange trainierst du schon regelmäßig Kraft?', karten('erfahrung', ERFAHRUNG, A.erfahrung, false, setzeUndZeichne('erfahrung'), 'erfahrung_l')),
+      frage('tage', 'Wie viele Tage pro Woche kannst du sicher trainieren?', karten('tage', TAGE, A.tage, false, zahl('tage'), 'tage_l', 'af-karten af-skala')),
+      frage('minuten', 'Wie viel Zeit hast du pro Training?', karten('minuten', MINUTEN, A.minuten, false, zahl('minuten'), 'minuten_l')),
+      frage('ort', 'Wo trainierst du?', karten('ort', ORTE, A.ort, false, setzeUndZeichne('ort'), 'ort_l')),
+      frage('geraete', 'Was hast du zu Hause?', textfeld('geraete', A.geraete, 'z. B. Kurzhanteln und Bänder', 'geraete_l'), true),
+      frage('gern', 'Welche Übungen machst du gern?', textfeld('gern', A.gern, 'z. B. Liegestütze, Kniebeugen', 'gern_l'), true),
+      frage('ungern', 'Welche Übungen magst du gar nicht?', textfeld('ungern', A.ungern, 'Gern mit Grund', 'ungern_l'), true),
+      fehlerZeile('af-fehler')),
+      fuss(n, function () { var f = trainingFehlt(); if (f) { zeigeFehler(f[0], f[1]); return; } weiter(n); })];
+  }
+
+  /* ---------- Frage 5: Was steht dir im Weg ---------- */
   function wegSeite(st, n) {
     return [h('section', { class: 'block' }, kopf(st, n, 'Was steht dir gerade im Weg?', 'Was hat dich bisher vom Anfangen abgehalten? Du kannst mehreres antippen.'),
       karten('hindernisse', HINDERNISSE, A.hindernisse, true, setzeUndZeichne('hindernisse')),
       frage('hindernis_text', 'In deinen Worten', textfeld('hindernis_text', A.hindernis_text, 'z. B. Ich arbeite im Schichtdienst und bin abends oft müde', 'hindernis_text_l'), true),
-      h('p', { class: 'leise klein', text: 'Schmerzen oder Verletzungen kommen gleich bei Frage 5.' }),
+      h('p', { class: 'leise klein', text: 'Schmerzen oder Verletzungen kommen gleich bei Frage 7.' }),
       fehlerZeile('af-fehler')),
       fuss(n, function () { if (leer(A.hindernisse)) { zeigeFehler('Bitte tipp mindestens eins an. „Nichts, ich lege einfach los“ geht auch.', 'input[name=hindernisse]'); return; } weiter(n); })];
   }
 
-  /* ---------- Frage 4: Ist es dir wert, Sachen aufzugeben ---------- */
+  /* ---------- Frage 6: Ist es dir wert, Sachen aufzugeben ---------- */
   var SKALA = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (z) { return [z, String(z)]; });
   function aufgebenSeite(st, n) {
     return [h('section', { class: 'block' }, kopf(st, n, 'Ist es dir wert, Sachen aufzugeben, um dein Ziel zu erreichen?', 'Tipp eine Zahl an: 1 = gar nicht, 10 = auf jeden Fall. Ehrlich ist am besten, dein Plan richtet sich danach.'),
@@ -229,7 +282,7 @@
       fuss(n, function () { if (!(A.bereit >= 1 && A.bereit <= 10)) { zeigeFehler('Bitte tipp eine Zahl von 1 bis 10 an.', 'input[name=bereit]'); return; } weiter(n); })];
   }
 
-  /* ---------- Frage 5: Beschwerden (erst mit Häkchen) ---------- */
+  /* ---------- Frage 7: Beschwerden (erst mit Häkchen) ---------- */
   function koerper(ansicht) {   // Figur aus einfachen Formen (SVG, nur Deko) und darüber echte Knöpfe für die Stellen
     var f = svg('svg', { viewBox: '0 0 100 200', class: 'af-figur', 'aria-hidden': 'true', focusable: 'false', preserveAspectRatio: 'none' });
     [['rect', { x: 19, y: 31, width: 10, height: 72, rx: 5, transform: 'rotate(7 24 31)' }], ['rect', { x: 71, y: 31, width: 10, height: 72, rx: 5, transform: 'rotate(-7 76 31)' }],
@@ -329,6 +382,10 @@
     var z = [];
     z.push({ art: 'kontakt', titel: 'Kontakt', zeilen: [['Vorname', zeile(A.vorname, 40)], [label(KONTAKTWEG, A.weg || 'mail'), zeile(A.kontakt, 120)]] });
     z.push({ art: 'ziel', titel: 'Dein Ziel', zeilen: [['Hauptziel', label(ZIELE, A.ziel)]].concat(A.schwerpunkt ? [['Schwerpunkt', label(SCHWERPUNKT, A.schwerpunkt)]] : []) });
+    var wert = function (v, einheit) { return v ? zeile(v, 6) + ' ' + einheit : ''; }, gefuellt = function (x) { return x[1]; };
+    z.push({ art: 'du', titel: 'Über dich', zeilen: [['Alter', wert(A.alter, 'Jahre')], ['Größe', wert(A.groesse, 'cm')], ['Gewicht', wert(A.gewicht, 'kg')], ['Alltag', label(ALLTAG, A.alltag)]].filter(gefuellt) });
+    z.push({ art: 'training', titel: 'Dein Training', zeilen: [['Training bisher', label(ERFAHRUNG, A.erfahrung)], ['Tage pro Woche', label(TAGE, A.tage)], ['Zeit pro Training', label(MINUTEN, A.minuten)],
+      ['Ort', label(ORTE, A.ort)], ['Zu Hause da', zeile(A.geraete, 300)], ['Gern', zeile(A.gern, 300)], ['Lieber nicht', zeile(A.ungern, 300)]].filter(gefuellt) });
     z.push({ art: 'weg', titel: 'Was im Weg steht', zeilen: [['Angetippt', labels(HINDERNISSE, A.hindernisse).join('; ')]].concat(A.hindernis_text ? [['In meinen Worten', zeile(A.hindernis_text)]] : []) });
     var beh = labels(BEHALTEN, A.behalten);
     z.push({ art: 'aufgeben', titel: 'Sachen aufgeben', zeilen: [['Ist es mir wert', A.bereit + ' von 10']].concat(beh.length ? [['Will behalten', beh.join('; ')]] : []) });
@@ -349,7 +406,7 @@
   function mailLink() { return 'mailto:' + O.empfaenger + '?subject=' + encodeURIComponent(betreff()) + '&body=' + encodeURIComponent(nachricht()); }
   function luecke() {   // erster Schritt (1-basiert), an dem noch etwas fehlt, sonst 0
     for (var i = 0; i < SCHRITTE.length; i++) {
-      var a = SCHRITTE[i].art, fehlt = (a === 'kontakt' && !!kontaktFehler()) || (a === 'ziel' && !label(ZIELE, A.ziel)) || (a === 'weg' && !labels(HINDERNISSE, A.hindernisse).length)
+      var a = SCHRITTE[i].art, fehlt = (a === 'kontakt' && !!kontaktFehler()) || (a === 'ziel' && !label(ZIELE, A.ziel)) || (a === 'du' && !!duFehlt()) || (a === 'training' && !!trainingFehlt()) || (a === 'weg' && !labels(HINDERNISSE, A.hindernisse).length)
         || (a === 'aufgeben' && !(A.bereit >= 1 && A.bereit <= 10)) || (a === 'beschwerden' && A.ew_b === true && !A.b_keine && !stellenNamen().length)
         || (a === 'nachfrage' && noetig('nachfrage') && !!nachfrageFehlt());
       if (fehlt) return i + 1;
@@ -460,7 +517,7 @@
     zu.hidden = S.raus || S.gesendet;
     if (S.raus) teileListe = raus();
     else if (S.gesendet) teileListe = dankeSeite();
-    else teileListe = ({ kontakt: kontaktSeite, ziel: zielSeite, weg: wegSeite, aufgeben: aufgebenSeite, beschwerden: beschwerdenSeite, nachfrage: nachfrageSeite, uebersicht: uebersichtSeite })[st.art](st, n);
+    else teileListe = ({ kontakt: kontaktSeite, ziel: zielSeite, du: duSeite, training: trainingSeite, weg: wegSeite, aufgeben: aufgebenSeite, beschwerden: beschwerdenSeite, nachfrage: nachfrageSeite, uebersicht: uebersichtSeite })[st.art](st, n);
     inhalt.textContent = '';
     inhalt.classList.toggle('still', !!still);
     [].concat(teileListe).forEach(function (x) { if (x) inhalt.append(x); });
@@ -492,7 +549,7 @@
       zeichne();
     },
     // nur für die Prüfung (app/pruefe-analyse-neu.js): Listen und Nachricht ohne Browser nachrechnen
-    _pruefen: { ZIELE: ZIELE, HINDERNISSE: HINDERNISSE, BEHALTEN: BEHALTEN, STELLEN: STELLEN, EW_BESCHWERDEN: EW_BESCHWERDEN, SCHRITTE: SCHRITTE,
+    _pruefen: { ALLTAG: ALLTAG, ERFAHRUNG: ERFAHRUNG, ORTE: ORTE, ZIELE: ZIELE, HINDERNISSE: HINDERNISSE, BEHALTEN: BEHALTEN, STELLEN: STELLEN, EW_BESCHWERDEN: EW_BESCHWERDEN, SCHRITTE: SCHRITTE,
       NF_SEIT: NF_SEIT, NF_WANN: NF_WANN, NF_DAZU: NF_DAZU, NF_WARN: NF_WARN, NF_TEXT: NF_TEXT,
       nachricht: function (a) { var alt = A; A = a; try { return { betreff: betreff(), text: nachricht(), luecke: luecke(), warn: warnzeichen(), noetig: noetig('nachfrage') }; } finally { A = alt; } },
       entwurf: function (d) { var altA = A, altS = S; A = {}; S = { schritt: 0 }; try { ausEntwurf(JSON.parse(JSON.stringify(d))); return { a: A, schritt: S.schritt, ziel: label(ZIELE, A.ziel) }; } finally { A = altA; S = altS; } } }

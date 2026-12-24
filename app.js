@@ -1122,22 +1122,59 @@ function planVorschau() {
     })),
     h('p', { class: 'leise klein', text: '+ ' + (t.u.length - 4) + ' weitere Übungen. Alle mit 3D-Figur, Timer und Eintragen im Training.' }));
 }
-// 3D-Einstieg (08.12.2026, Devin per Sprachanruf): Drohnenflug ins Gym, schwebende Tafeln, Guide mit Coach DK, Körperfett-Ansicht, Gym-Konzept. Alles in start3d.js/.css,
-// hier nur der Halter. Lädt erst nach dem ersten Bild; ohne WebGL bleibt das Gym-Bild. Körperfett-Ansicht aus, bis Devin über unter 18 entschieden hat (fettSchieber)
-function start3dTeil() {
-  if (START3D) return START3D.el;
-  const el = h('section', { class: 's3', 'aria-label': 'Das DK-Gym in 3D' });
-  const wahl = () => ({ plan: null, konto: aktivesKonto(), lies: speicher.lies, schreib: speicher.schreib });
-  const eigen = { el, look: document.documentElement.dataset.look, b: null, weg() { if (this.b) this.b.weg(); this.b = null; }, ruhe(r) { if (this.b) this.b.ruhe(r); } };
-  START3D = eigen;
-  import('./start3d.js').then((m) => {
-    if (START3D !== eigen) return;
-    eigen.b = m.einstieg(el, { analyseKnopf: (k) => analyseKnopf(k), gymZeigen, ansagen,
-      figurJetzt: () => { try { return Figurwahl.jetzt(wahl()).id; } catch (e) { return 'standard'; } },
-      figurWaehlen: (id) => Figurwahl.waehlen(wahl(), id),
-      fettSchieber: false });
-  }).catch((e) => { console.warn('3D-Einstieg', e); el.remove(); if (START3D === eigen) START3D = null; });   // Modul fehlt (offline ohne Speicher): die Startseite darunter geht wie bisher
-  return el;
+// Erster Eindruck (24.12.2026, Devin): zuerst die Vision, dann er selbst, dann auf Wunsch reinfliegen
+function ankunftTeil() {
+  return h('section', { class: 'rg-ankunft', 'aria-labelledby': 'rg-ankunft-titel' },
+    h('figure', null, h('img', { src: 'start/konzept-2.jpg', alt: 'Entwurf: Eingang des DK Studios', width: 830, height: 465 })),
+    h('h2', { id: 'rg-ankunft-titel', text: 'Die Vision: mein zukünftiges Fitnessstudio' }),
+    h('div', { class: 'rg-ich' },
+      h('img', { src: 'start/devin.jpg', alt: 'Devin Kanke', width: 72, height: 72, onerror: (ev) => ev.target.remove() }),
+      h('p', { text: 'Ich bin Devin. Du bekommst deinen Trainingsplan, an dich angepasst.' })),
+    h('button', { class: 'knopf haupt rg-los', type: 'button', onclick: flugZeigen, text: 'Reinfliegen' }));
+}
+// Der Flug: Weltkugel → Studio → Stationen. Ganzer Bildschirm, nur eine kleine Zeichenfläche und Bild-Zoom, damit nichts ruckelt
+function flugZeigen() {
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let bild = 0, zeit = 0, offen = true;
+  const kugel = h('canvas', { class: 'fl-kugel', width: 600, height: 600, 'aria-hidden': 'true' });
+  const raum = h('img', { class: 'fl-raum', src: 'start/konzept-2.jpg', alt: '' });
+  const zu = () => { offen = false; cancelAnimationFrame(bild); clearTimeout(zeit); d.close(); d.remove(); };
+  const hin = (id) => () => { zu(); const z = document.getElementById(id); if (z) z.scrollIntoView({ behavior: ruhig ? 'auto' : 'smooth' }); };
+  const station = (titel, text, tun) => h('button', { class: 'fl-station', type: 'button', onclick: tun }, h('b', { text: titel }), h('span', { text }));
+  const stationen = h('div', { class: 'fl-stationen' },
+    h('h2', { text: 'Willkommen im DK Studio' }),
+    station('Direkt trainieren', 'Basic-Plan, ohne Anmeldung', () => { zu(); BasicPlan.oeffnen(); }),
+    station('Mein persönlicher Plan', 'Sieben kurze Fragen an dich', () => { location.href = 'analyse/'; }),
+    station('Über mich', 'Wer dich betreut', hin('angebot')),
+    station('Die Vision', 'Alle Bilder vom Studio', hin('rg-vision-titel')));
+  const d = h('dialog', { class: 'fl', 'aria-label': 'Flug ins DK Studio', oncancel: (e) => { e.preventDefault(); zu(); } },
+    raum, kugel, stationen, h('button', { class: 'fl-zu', type: 'button', onclick: () => zu(), 'aria-label': 'Schließen', text: '✕' }));
+  document.body.append(d); d.showModal();
+  const da = () => { if (!offen) return; raum.src = 'start/konzept-4.jpg'; d.classList.add('da'); };
+  if (ruhig) { d.classList.add('drin'); da(); return; }
+  const g = kugel.getContext('2d'), punkte = [];
+  for (let i = 0; i < 900; i++) { const y = 1 - 2 * (i + 0.5) / 900, r = Math.sqrt(1 - y * y), w = i * 2.39996; punkte.push([r * Math.cos(w), y, r * Math.sin(w)]); }
+  const start = performance.now(), DAUER = 1800;
+  const male = (t) => {
+    const u = Math.min(1, (t - start) / DAUER), dreh = 2.6 * (1 - (1 - u) * (1 - u));
+    g.clearRect(0, 0, 600, 600);
+    const schein = g.createRadialGradient(260, 250, 30, 300, 300, 250); schein.addColorStop(0, '#2a5f96'); schein.addColorStop(1, '#0a1c38');
+    g.fillStyle = schein; g.beginPath(); g.arc(300, 300, 250, 0, 7); g.fill();
+    punkte.forEach(([x, y, z]) => { const X = x * Math.cos(dreh) + z * Math.sin(dreh), Z = z * Math.cos(dreh) - x * Math.sin(dreh); if (Z <= 0) return; g.fillStyle = 'rgba(232,196,104,' + (0.25 + 0.7 * Z) + ')'; g.fillRect(300 + X * 248, 300 + y * 248, 4, 4); });
+    if (u < 1) bild = requestAnimationFrame(male);
+    else { d.classList.add('drin'); zeit = setTimeout(da, 1300); }
+  };
+  bild = requestAnimationFrame(male);
+}
+// Die Vision (24.12.2026): Devins Konzeptbilder, ruhig zum Wischen. Ersetzt den 3D-Einstieg mit Reinflug (Devin: er ruckelt und soll weg).
+function visionTeil() {
+  const bilder = [[1, 'Das DK Studio am Strand bei Nacht'], [2, 'Eingang mit goldenem Bogen und DK'], [3, 'Offene Glastür, dahinter Empfang und Treppe'], [4, 'Empfang aus dunklem Marmor mit DK'],
+    [5, 'Das Studio bei Abendsonne'], [6, 'Umkleide mit Spinden und Bank'], [7, 'Sauna aus Holz mit warmem Licht'], [8, 'Geräte mit Blick aufs Meer']];
+  return h('section', { class: 'rg-vision', 'aria-labelledby': 'rg-vision-titel' },
+    h('h2', { id: 'rg-vision-titel', text: 'Die Vision in Bildern' }),
+    h('p', { text: 'So stelle ich mir das DK Studio am Meer vor. Noch gibt es das nicht, die Bilder sind Entwürfe.' }),
+    h('div', { class: 'rg-vision-bilder', tabindex: '0', role: 'group', 'aria-label': 'Bilder zum Wischen' }, bilder.map(([n, text]) =>
+      h('figure', null, h('img', { src: 'start/konzept-' + n + '.jpg', alt: text, loading: 'lazy', decoding: 'async', width: 830, height: 465 }), h('figcaption', { text })))));
 }
 function startseite() {
   const basic = BasicPlan.seite(); if (basic) { startWeg(); return basic; }   // B2 Auswahl, Übersicht, Aufwärmen
@@ -1149,9 +1186,9 @@ function startseite() {
   const saetze = ue ? ue.text.split(/(?<=\.)\s+/) : [], abrechnung = saetze.filter((x) => /Abrechnung/.test(x)), vorstellung = saetze.filter((x) => !/Abrechnung/.test(x));
   return [
     loginLeiste(),   // „Schon Kunde? Einloggen“ ganz oben
+    ankunftTeil(),
     BasicPlan.karten(),   // B2 „Direkt trainieren“ und „Mein persönlicher Plan“
     erstHinweis(),   // Startseite klarer (13.12.2026): einmal der Weg zum runden Knopf, nur ohne Konto
-    start3dTeil(),   // 3D-Einstieg (08.12.2026)
     // Erster Bildschirm (Klarer, 02.12.2026): eine Überschrift, die Frage der Anfänger, drei kurze Punkte, die Übung zum Abspielen, der Hauptknopf
     h('section', { class: 'rg-held rg-held-klar', 'aria-labelledby': 'rg-titel' },
       h('div', { class: 'rg-held-text' },
@@ -1166,6 +1203,7 @@ function startseite() {
         h('p', { class: 'rg-neben' }, beispielKnopf('text klein'),
           h('a', { class: 'knopf text klein', href: 'analyse/?vorlage', text: 'Plan aus Vorlage wählen' })))),   // Plan aus Vorlage (02.12.2026)
     angebotTeil(a, ue, voll, vorstellung, abrechnung),
+    visionTeil(),
     mehrErfahren([
       h('section', { class: 'rg-teil rg-erscheint', 'aria-labelledby': 'rg-vorschau' },
         h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Das bekommst du' }), h('h2', { id: 'rg-vorschau', text: 'Ein Plan, der auf eine Handfläche passt.' }),
@@ -3455,9 +3493,13 @@ const aktUe = () => LAUF.uebungen[LAUF.ue];
    „Vor ›“ holt den Schritt genau so zurück (mit Zeit), solange an der früheren Stelle nichts Neues passiert ist. Höchstens 20 Schritte, nur auf diesem Handy. */
 // Feinschliff (11.12.2026): wartet (noch nicht „Übung starten“) und angehalten (Satz-Uhr angehalten seit) gehören zum Schritt. So holt „Vor ›“ eine angehaltene Uhr angehalten zurück, keine Pausenzeit wird Satz-Zeit.
 const SCHRITT_FELDER = ['ue', 'satz', 'phase', 'seit', 'pauseZiel', 'uebungFertig', 'spruch', 'bonus', 'gespeichert', 'getauscht', 'uebungen', 'wartet', 'angehalten'];
-function schnappschuss() { const o = {}; SCHRITT_FELDER.forEach((k) => { o[k] = LAUF[k]; }); return JSON.stringify(o); }
+function schnappschuss() { const o = {}; SCHRITT_FELDER.forEach((k) => { o[k] = LAUF[k]; }); o.stand = Math.max(0, (LAUF.angehalten || uhrJetzt()) - LAUF.seit); return JSON.stringify(o); }
 function schrittRein(s) { LAUF.zurueck = (LAUF.zurueck || []).concat(s).slice(-20); LAUF.vor = []; }
-function schrittLaden(s) { const o = JSON.parse(s); SCHRITT_FELDER.forEach((k) => { LAUF[k] = o[k]; }); }
+function schrittLaden(s) {   // die Zeit geht dort weiter, wo sie beim Verlassen stand (Kundenfeedback 24.12.2026), sie beginnt nicht neu
+  const o = JSON.parse(s); SCHRITT_FELDER.forEach((k) => { LAUF[k] = o[k]; });
+  if (o.stand >= 0) LAUF.seit = uhrJetzt() - o.stand;
+  if (LAUF.phase === 'pause') LAUF.pauseZiel = Math.max(LAUF.pauseZiel, (uhrJetzt() - LAUF.seit) / 1000 + 15);   // eine abgelaufene Pause springt nicht sofort wieder weiter
+}
 function schrittGeht(liste) {
   if (!LAUF || !Array.isArray(liste) || !liste.length || LAUF.phase === 'fertig' || LAUF.zuZweit) return false;
   if (!TM.gym) return true;
@@ -3470,7 +3512,6 @@ function schrittWechsel(zurueck) {
   const jetzt = schnappschuss(), von = zurueck ? LAUF.zurueck : LAUF.vor, nach = zurueck ? 'vor' : 'zurueck';
   try { schrittLaden(von.pop()); LAUF.angehalten = null; } catch (e) { return; }
   LAUF[nach] = (LAUF[nach] || []).concat(jetzt).slice(-20);
-  if (zurueck) { LAUF.seit = uhrJetzt(); LAUF.angehalten = null; }   // die Zeit ab hier ist gelöscht, die Uhr beginnt neu (auch eine angehaltene)
   LAUF.entwurf = null; TM.tausch = false; TM.tauschNaechste = false; TM.fehler = null; TM.rir = false;
   laufSichern(); sperre(350);
   const u = aktUe();
@@ -4332,7 +4373,6 @@ function werkzeugLeiste() {
   if (!LAUF || TM.gym || LAUF.phase === 'fertig') return null;
   const u = aktUe(); if (!u) return null;
   const satz = LAUF.phase === 'satz', neu = LAUF.phase === 'pause' && LAUF.satz >= u.saetze - 1 && LAUF.uebungen[LAUF.ue + 1] ? LAUF.ue + 1 : -1, k = [];
-  if (satz && tippListe(u).length) k.push(wzKnopf('tipp', 'Tipps', 'Tipps zur Übung', () => blattZu('.tm-tipps')));
   if (satz && !u.log.length && laufWahl(LAUF.ue).wahl.length) k.push(wzKnopf('tausch', 'Tauschen', 'Gerät besetzt? Übung tauschen', () => { TM.tausch = true; blattZu('.tm-tausch'); }));
   if (neu >= 0 && laufWahl(neu).wahl.length) k.push(wzKnopf('tausch', 'Tauschen', 'Gerät besetzt? Nächste Übung tauschen', () => { TM.tauschNaechste = true; blattZu('.tm-tausch'); }));
   if (kannZurueck()) k.push(wzKnopf('zurueck', 'Zurück', 'Einen Schritt zurück', () => schrittWechsel(true)));
