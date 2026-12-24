@@ -393,6 +393,7 @@ body:has(.tm) .blatt { z-index: 41; }
 .erst-hinweis-karte b { color: var(--akzent-hell, var(--text)); font-weight: 600; }
 .erst-hinweis-zu { flex: none; width: 44px; height: 44px; margin: -8px -2px -8px 0; border: 0; border-radius: 12px; background: none; color: var(--text2, var(--text)); font-size: 26px; line-height: 1; cursor: pointer; }
 @media (min-width: 900px) { .erst-hinweis-karte { left: auto; right: max(48px, calc((100vw - 1280px) / 2 + 24px)); width: 440px; top: 12px; } }
+@media (max-height: 600px) { .erst-hinweis { display: none; } }   /* sehr kurzer Bildschirm: der Hinweis wäre abgeschnitten, die zwei Wege oben reichen */
 /* Ladebild „Heute“, nur das erste Bild: Gruß, Karte, START. Rechenwege wie in start-knopf.css (pruefe-ladebild.js vergleicht sie), der Rest steht in der Vorlage sk-form. Erklärung in app.js bei planSkelett */
 #ansicht > .sk-vorab, html[data-laden="plan"] #ansicht > .skelett { display: none; }
 html[data-laden="plan"] #ansicht > .sk-vorab { display: block; }
