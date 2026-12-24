@@ -146,3 +146,17 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 :root:root .tm-reihe .tm-satzuhr b { font-size: 52px; line-height: 1.1; }
 :root:root .tm-reihe .tm-satzuhr { min-width: 130px; }
 .steuer:has(> .st-mehr) { display: none !important; }
+
+/* Schmale Leiste an der Seite, runde Ecken wie bei Apple (24.12.2026) */
+.bp.bp-wahl.rg-leiste { position: fixed; z-index: 30; right: max(8px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; width: 72px; max-width: 72px; margin: 0; padding: 6px; border-radius: 26px; background: rgba(28,32,34,.86); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+.rg-leiste .bp-karte { display: flex !important; flex-direction: column; justify-content: center; align-items: center; gap: 4px; width: 60px; min-height: 68px; padding: 8px 2px; border-radius: 20px; text-align: center; color: #fff; }
+:root:root .rg-leiste .bp-karte b { font-size: 11px; font-weight: 600; line-height: 1.15; letter-spacing: 0; color: #fff; }
+.rg-leiste .bp-karte-text > span, .rg-leiste .bp-pfeil { display: none; }
+.rg-leiste .bp-rund { width: 36px; height: 36px; }
+/* Platz für die Leiste, damit sie nichts verdeckt */
+@media (max-width: 760px) { :root:root .rg-leiste ~ *:not(.rg-schnell), :root:root *:has(~ .rg-leiste) { margin-left: 12px; margin-right: 86px; width: auto; max-width: none; box-sizing: border-box; } }
+.rg-kurz-liste { width: min(100% - 24px, 560px); margin: 16px auto; display: grid; gap: 10px; }
+.rg-kurz { padding: 16px 18px; border-radius: 24px; border: 1px solid rgba(127,127,127,.28); background: rgba(127,127,127,.08); }
+.rg-kurz h2 { margin: 0 0 4px; font-size: 18px; }
+.rg-kurz p { margin: 0; line-height: 1.45; }
+.rg-ankunft h1 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }

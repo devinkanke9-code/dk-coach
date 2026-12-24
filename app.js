@@ -1127,6 +1127,7 @@ function ankunftTeil() {
   return h('section', { class: 'rg-ankunft', 'aria-labelledby': 'rg-ankunft-titel' },
     h('figure', null, h('img', { src: 'start/konzept-2.jpg', alt: 'Entwurf: Eingang des DK Studios', width: 830, height: 465 })),
     h('h2', { id: 'rg-ankunft-titel', text: 'Die Vision: mein zukünftiges Fitnessstudio' }),
+    h('h1', { text: 'Persönliches Fitness-Coaching mit Devin' }),
     h('div', { class: 'rg-ich' },
       h('img', { src: 'start/devin.jpg', alt: 'Devin Kanke', width: 72, height: 72, onerror: (ev) => ev.target.remove() }),
       h('p', { text: 'Ich bin Devin. Du bekommst deinen Trainingsplan, an dich angepasst.' })),
@@ -1145,7 +1146,7 @@ function flugZeigen() {
     h('h2', { text: 'Willkommen im DK Studio' }),
     station('Direkt trainieren', 'Basic-Plan, ohne Anmeldung', () => { zu(); BasicPlan.oeffnen(); }),
     station('Mein persönlicher Plan', 'Sieben kurze Fragen an dich', () => { location.href = 'analyse/'; }),
-    station('Über mich', 'Wer dich betreut', hin('angebot')),
+    station('Über mich', 'Wer dich betreut', hin('rg-ueber')),
     station('Die Vision', 'Alle Bilder vom Studio', hin('rg-vision-titel')));
   const d = h('dialog', { class: 'fl', 'aria-label': 'Flug ins DK Studio', oncancel: (e) => { e.preventDefault(); zu(); } },
     raum, kugel, stationen, h('button', { class: 'fl-zu', type: 'button', onclick: () => zu(), 'aria-label': 'Schließen', text: '✕' }));
@@ -1165,6 +1166,24 @@ function flugZeigen() {
     else { d.classList.add('drin'); zeit = setTimeout(da, 1300); }
   };
   bild = requestAnimationFrame(male);
+}
+// Die zwei Wege als kleine runde Leiste an der Seite; ein laufendes Training bleibt als Karte im Fluss
+function seitenLeiste() {
+  const k = BasicPlan.karten(), offen = k.querySelector('.bp-offen');
+  if (offen) offen.remove();
+  k.classList.add('rg-leiste');
+  const namen = ['Training', 'Mein Plan'];
+  k.querySelectorAll('.bp-karte').forEach((el, i) => { el.setAttribute('aria-label', el.querySelector('b').textContent); el.querySelector('b').textContent = namen[i]; });
+  return [offen ? h('section', { class: 'bp bp-wahl', 'aria-label': 'Laufendes Training' }, offen) : null, k].filter(Boolean);
+}
+// Kurz und klar: worum es geht, wie, warum, wer
+function kurzTeil(ue) {
+  const block = (titel, text, id) => h('section', { class: 'rg-kurz', id }, h('h2', { text: titel }), h('p', { text }));
+  return h('div', { class: 'rg-kurz-liste' },
+    block('Worum geht’s?', 'Dein Trainingsplan, an dich angepasst, mit 3D-Figur auf deinem Handy.'),
+    block('So läuft’s', 'Du beantwortest 7 kurze Fragen. Ich melde mich und baue deinen Plan. Dann trainierst du los.'),
+    block('Warum?', 'Damit der Plan zu deinem Ziel und deinem Alltag passt, statt ein Plan von der Stange.'),
+    block('Über mich', ue ? ue.zeile + ' ' + ue.text.split(/(?<=\.)\s+/).filter((x) => !/Abrechnung/.test(x)).join(' ') : 'Ich bin Devin.', 'rg-ueber'));
 }
 // Die Vision (24.12.2026): Devins Konzeptbilder, ruhig zum Wischen. Ersetzt den 3D-Einstieg mit Reinflug (Devin: er ruckelt und soll weg).
 function visionTeil() {
@@ -1187,12 +1206,14 @@ function startseite() {
   return [
     loginLeiste(),   // „Schon Kunde? Einloggen“ ganz oben
     ankunftTeil(),
-    BasicPlan.karten(),   // B2 „Direkt trainieren“ und „Mein persönlicher Plan“
-    erstHinweis(),   // Startseite klarer (13.12.2026): einmal der Weg zum runden Knopf, nur ohne Konto
+    ...seitenLeiste(),   // „Direkt trainieren“ und „Mein persönlicher Plan“ klein an der Seite (Devin 24.12.2026)
+    kurzTeil(ue),
+    visionTeil(),
+    mehrErfahren([
     // Erster Bildschirm (Klarer, 02.12.2026): eine Überschrift, die Frage der Anfänger, drei kurze Punkte, die Übung zum Abspielen, der Hauptknopf
     h('section', { class: 'rg-held rg-held-klar', 'aria-labelledby': 'rg-titel' },
       h('div', { class: 'rg-held-text' },
-        h('h1', { id: 'rg-titel', text: 'Persönliches Fitness-Coaching mit Devin' }),
+        h('h2', { id: 'rg-titel', text: 'Persönliches Fitness-Coaching mit Devin' }),
         h('p', { class: 'rg-unter', text: '„Was trainiere ich heute – und wie geht die Übung?“' }),
         h('ul', { class: 'rg-punkte' }, START_PUNKTE.map(([frage, antwort]) => h('li', null, h('b', { text: frage }), ' ' + antwort)))),
       demoBlock(),
@@ -1203,8 +1224,6 @@ function startseite() {
         h('p', { class: 'rg-neben' }, beispielKnopf('text klein'),
           h('a', { class: 'knopf text klein', href: 'analyse/?vorlage', text: 'Plan aus Vorlage wählen' })))),   // Plan aus Vorlage (02.12.2026)
     angebotTeil(a, ue, voll, vorstellung, abrechnung),
-    visionTeil(),
-    mehrErfahren([
       h('section', { class: 'rg-teil rg-erscheint', 'aria-labelledby': 'rg-vorschau' },
         h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Das bekommst du' }), h('h2', { id: 'rg-vorschau', text: 'Ein Plan, der auf eine Handfläche passt.' }),
           h('p', { class: 'leise', text: 'Sätze, Wiederholungen, Reserve und Pause auf einen Blick. Hier ein Ausschnitt mit Beispieldaten.' }),
