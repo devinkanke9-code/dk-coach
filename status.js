@@ -59,11 +59,11 @@ function eigenKarte(o) {
   return h('section', { class: 'block st-ich' },
     h('h2', { text: 'Dein Charakter' }),
     h('p', { class: 'leise klein', text: o.eigenNotiz || 'Von Devin für dich gebaut.' }),
-    h('div', { class: 'st-zahlen' },
+    o.ohneZahlen ? null : h('div', { class: 'st-zahlen' },
       feld(Math.round(z.groesse) + ' cm', 'Größe'),
       feld(komma(z.gewicht, 1) + ' kg', 'Gewicht'),
       feld((z.geschaetzt ? '≈ ' : '') + Math.round(z.fett) + ' %', z.geschaetzt ? 'Körperfett, geschätzt' : 'Körperfett')),
-    z.geschaetzt ? h('p', { class: 'leise klein', text: 'Geschätzt aus ' + (z.alter ? 'Alter, Größe und Gewicht' : 'Größe und Gewicht') + '. Weißt du deinen Wert genau, sag ihn Devin.' }) : null,
+    z.geschaetzt && !o.ohneZahlen ? h('p', { class: 'leise klein', text: 'Geschätzt aus ' + (z.alter ? 'Alter, Größe und Gewicht' : 'Größe und Gewicht') + '. Weißt du deinen Wert genau, sag ihn Devin.' }) : null,
     h('a', { class: 'knopf charakter-knopf', href: 'charakter/kunde.html', text: 'Ansehen und drehen' }));
 }
 
@@ -122,7 +122,7 @@ function essenKarte(o) {
     const alt = o.lies(verlaufSchluessel(o.plan), []), tag = (t) => new Date(t).toDateString();
     const verlauf = (Array.isArray(alt) ? alt : []).filter((x) => Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'number' && tag(x[0]) !== tag(jetzt));
     o.schreib(verlaufSchluessel(o.plan), verlauf.concat([[jetzt, neuKg]]).slice(-40));
-    o.toast('Neu gerechnet'); o.neu();
+    o.toast(gewichtFuer(o.plan, o.lies).zuWeit ? 'Gespeichert. Der Unterschied ist groß, sag Devin Bescheid.' : 'Neu gerechnet'); o.neu();
   };
   eingabe.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') rechnen(); });
   const hd = e.hd;

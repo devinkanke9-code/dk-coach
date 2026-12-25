@@ -20,11 +20,13 @@ export const planStand = (p) => (p ? String(p.d || '') + ':' + String(p.importie
 let H = null;   // h() der App, kommt mit jedem Aufruf
 
 /* ---------- Ebene über allem (kein .blatt) ---------- */
-let SCHICHT = null;
-export function schichtZu() { if (SCHICHT) { SCHICHT.remove(); SCHICHT = null; document.removeEventListener('keydown', tasteZu); } }
+let SCHICHT = null, VORHER = null;
+export function schichtZu() { if (SCHICHT) { SCHICHT.remove(); SCHICHT = null; document.removeEventListener('keydown', tasteZu);
+  const v = VORHER; VORHER = null; if (v && v.isConnected) { try { v.focus({ preventScroll: true }); } catch (e) { /* alt */ } } } }   // Fokus zurück auf den Knopf (25.12.2026)
 function tasteZu(ev) { if (ev.key === 'Escape') schichtZu(); }
 function schicht(titel, unter, inhalt) {
-  schichtZu();
+  const vorher = SCHICHT ? VORHER : document.activeElement; VORHER = null;
+  schichtZu(); VORHER = vorher;
   const zu = H('button', { class: 'knopf text klein sz-zu', type: 'button', 'aria-label': 'Schließen', onclick: schichtZu, text: 'Schließen' });
   const karte = H('div', { class: 'sz-karte', role: 'dialog', 'aria-modal': 'true', 'aria-label': titel },
     H('div', { class: 'sz-kopf' }, H('h2', { text: titel }), zu),
@@ -216,6 +218,9 @@ export function pause(p) {
   if (!v || typeof v !== 'object' || !stelle(v.s) || (p && (v.p !== planId(p) || v.ps !== planStand(p)))) return null;
   return v;
 }
+// Mehrere Stellen (25.12.2026): s = die erste, w = weitere. Eintragen geht immer, frei gibt nur Devin mit einem neuen Plan.
+const alleStellen = (v) => (v ? [v.s].concat(Array.isArray(v.w) ? v.w.filter((x) => x !== v.s && stelle(x)) : []) : []);
+const stellenName = (v) => alleStellen(v).map((x) => stelle(x).name).join(', ');
 // Belastet die Übung die pausierte Stelle? Gelenk ab mittlerer Belastung, gleiches Muster oder einer der Muskeln. Unbekannte Übung: im Zweifel pausiert.
 export function belastetStelle(id, sid) {
   const s = stelle(sid); if (!s) return false;
@@ -223,11 +228,11 @@ export function belastetStelle(id, sid) {
   if (!b) return true;
   return (s.gelenke || []).some((g) => b[0].includes(g)) || (s.muster || []).includes(b[1]) || (s.muskeln || []).some((m) => b[2].includes(m));
 }
-export function pausiert(id, p) { const v = pause(p); return !!v && belastetStelle(id, v.s); }
-export function ohnePause(liste, p) { const v = pause(p); return v ? liste.filter((e) => !belastetStelle(e.id, v.s)) : liste; }
+export function pausiert(id, p) { const v = pause(p); return alleStellen(v).some((x) => belastetStelle(id, x)); }
+export function ohnePause(liste, p) { const v = pause(p); return v ? liste.filter((e) => !alleStellen(v).some((x) => belastetStelle(e.id, x))) : liste; }
 function zaehlePausiert(p, sid) {
   const ids = new Set();
-  (p && Array.isArray(p.t) ? p.t : []).forEach((t) => (t.u || []).forEach((u) => { if (u && typeof u.i === 'string' && belastetStelle(u.i, sid)) ids.add(u.i); }));
+  (p && Array.isArray(p.t) ? p.t : []).forEach((t) => (t.u || []).forEach((u) => { if (u && typeof u.i === 'string' && [].concat(sid).some((x) => belastetStelle(u.i, x))) ids.add(u.i); }));
   return ids.size;
 }
 export function ersteHilfe(o = {}) {
@@ -237,12 +242,12 @@ export function ersteHilfe(o = {}) {
   const wahl = H('div', { class: 'sz-wahl sz-stellen', role: 'group', 'aria-label': 'Welche Stelle?' });
   let gewaehlt = '';
   const pausieren = H('button', { class: 'knopf haupt', type: 'button', disabled: true, text: 'Stelle im Plan pausieren' });
-  EH.stellen.forEach((s) => wahl.append(H('button', { class: 'sz-wahl-knopf', type: 'button', 'aria-pressed': 'false', 'data-s': s.id, onclick: () => {
+  EH.stellen.filter((s) => !alleStellen(v).includes(s.id)).forEach((s) => wahl.append(H('button', { class: 'sz-wahl-knopf', type: 'button', 'aria-pressed': 'false', 'data-s': s.id, onclick: () => {
     gewaehlt = s.id; wahl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-s') === s.id))); pausieren.disabled = false;
   }, text: s.name })));
   pausieren.addEventListener('click', () => {
     if (!gewaehlt) return;
-    schreib(K_VERL, { s: gewaehlt, t: Date.now(), p: planId(p), ps: planStand(p) });
+    schreib(K_VERL, v ? Object.assign({}, v, { w: alleStellen(v).slice(1).concat(gewaehlt) }) : { s: gewaehlt, t: Date.now(), p: planId(p), ps: planStand(p) });
     const n = zaehlePausiert(p, gewaehlt), name = stelle(gewaehlt).name;
     schicht('Stelle pausiert: ' + name, null, [
       H('p', { text: EH.plan }),
@@ -254,25 +259,25 @@ export function ersteHilfe(o = {}) {
     if (o.neu) o.neu();
   });
   const pausiertSchon = v ? H('div', { class: 'sz-frei' },
-    H('p', null, H('b', { text: 'Pausiert: ' + stelle(v.s).name }), ' seit ' + new Date(v.t).toLocaleDateString('de-DE')),
+    H('p', null, H('b', { text: 'Pausiert: ' + stellenName(v) }), ' seit ' + new Date(v.t).toLocaleDateString('de-DE')),
     H('p', { class: 'leise klein', text: EH.wieder_frei }),
-    o.frage ? H('button', { class: 'knopf', type: 'button', onclick: () => { schichtZu(); o.frage('Meine verletzte Stelle (' + stelle(v.s).name + '): '); }, text: 'Devin schreiben' }) : null) : null;
+    o.frage ? H('button', { class: 'knopf', type: 'button', onclick: () => { schichtZu(); o.frage('Meine verletzte Stelle (' + stellenName(v) + '): '); }, text: 'Devin schreiben' }) : null) : null;
   schicht(EH.titel, EH.sofort, [
     box(EH.notruf.text, EH.notruf.zeichen, true), tel('112', 'Notruf 112'),
     box(EH.arzt_heute.text, EH.arzt_heute.zeichen, false), EH.arzt_heute.hinweis ? H('p', { class: 'klein', text: EH.arzt_heute.hinweis }) : null,
     H('p', { class: 'klein', text: EH.arzt_bald }),
     H('div', { class: 'sz-abschnitt' }, H('b', { text: 'Die ersten Tage' }), H('ul', { class: 'klein' }, ...EH.erste_tage.map((t) => H('li', { text: t })))),
     o.nurHilfe ? (o.beenden ? H('button', { class: 'knopf', type: 'button', onclick: () => { schichtZu(); o.beenden(); }, text: 'Training jetzt beenden' }) : null) :   // B11 Basic-Plan ohne Konto: nur die Hilfe, nichts merken
-    pausiertSchon || H('div', { class: 'sz-abschnitt' }, H('b', { text: 'Welche Stelle ist verletzt?' }), wahl, pausieren)
+    pausiertSchon, o.nurHilfe ? null : H('div', { class: 'sz-abschnitt' }, H('b', { text: v ? 'Noch eine Stelle verletzt?' : 'Welche Stelle ist verletzt?' }), wahl, pausieren)
   ]);
 }
 // Karte auf „Heute“, nur solange eine Stelle pausiert ist
 export function heuteKarte(o = {}) {
   if (o.h) H = o.h;
   const v = pause(o.plan); if (!v) return null;
-  const n = zaehlePausiert(o.plan, v.s);
-  return H('section', { class: 'block sz-pause' }, H('h2', { text: 'Pausiert: ' + stelle(v.s).name }),
-    H('p', { class: 'leise klein', text: (n ? n + ' Übung' + (n === 1 ? '' : 'en') + ' fallen im Training weg. ' : '') + 'Gute Besserung! ' + EH.wieder_frei }),
+  const n = zaehlePausiert(o.plan, alleStellen(v));
+  return H('section', { class: 'block sz-pause' }, H('h2', { text: 'Pausiert: ' + stellenName(v) }),
+    H('p', { class: 'leise klein', text: (n ? n + (n === 1 ? ' Übung fällt' : ' Übungen fallen') + ' im Training weg. ' : '') + 'Gute Besserung! ' + EH.wieder_frei }),
     H('div', { class: 'aktionen' }, H('button', { class: 'knopf', type: 'button', onclick: () => ersteHilfe(o), text: 'Erste Hilfe' })));
 }
 // Kleiner Knopf im Training
@@ -287,8 +292,8 @@ export function warnwort(text) {
   if (!t) return '';
   for (const w of EW.woerter) if (t.indexOf(String(w).toLowerCase()) >= 0) return w;
   for (const m of EW.muster || []) { try { const x = new RegExp(m).exec(t); if (x) return x[0].slice(0, 40); } catch (e) { /* Muster kaputt */ } }
-  const k = /nur\s*(noch)?\s*(\d{3,4})\s*(kcal|kalorien)/.exec(t);
-  return k && +k[2] < 1500 ? k[0] : '';
+  const k = /nur\s*(noch)?\s*(?:etwa|ca\.?|circa|ungefähr|rund|so|um die)?\s*(\d{3,4}|\d\.\d{3})\s*(kcal|kalorien)/.exec(t);   // auch „1.200“ und „etwa 900“ (25.12.2026, strenger)
+  return k && +k[2].replace('.', '') < 1500 ? k[0] : '';
 }
 // Prüft einen Text, den der Kunde an Devin schickt. Gefunden: Schutz an, bis Devin einen neuen Plan schickt (Devin 01.12.2026).
 export function textPruefen(text, p) {
@@ -299,6 +304,7 @@ export function textPruefen(text, p) {
 export function zahlenAus(p) { const s = lies(K_ES, null); return !!(s && typeof s === 'object' && s.p === planId(p) && s.ps === planStand(p)); }
 // Plan für Essen und Status: bei aktivem Schutz ohne Ernährungszahlen (dann zeigen beide nur den Teller, keine Kalorien, kein Gewicht)
 export function planFuerZahlen(p) { if (!p || !zahlenAus(p) || !p.e) return p; const c = Object.assign({}, p); delete c.e; return c; }
+export function hilfeZeigen(o = {}) { const k = waechterKarte(o); if (k) schicht('Du bist nicht allein', null, [...k.children].slice(1)); }
 export function waechterKarte(o = {}) {
   if (o.h) H = o.h;
   if (!zahlenAus(o.plan)) return null;

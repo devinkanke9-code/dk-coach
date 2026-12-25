@@ -73,6 +73,7 @@ export function formular(c, u, min, opt = {}) {
     const r = B.eintragen({ id: u.id, kg: kgZahl(), wdh: wZahl(), min, datum: c.datum(), sicher: sicherBox.checked });
     if (r.ok && r.neu) { offen.form = null; c.toast('Neuer PR: ' + u.name + ' ' + komma(r.beste.kg) + ' kg'); if (opt.beiNeu) opt.beiNeu(r); else c.neu(); return; }
     meldung.textContent = r.ok ? 'Deine Bestleistung ist höher: ' + komma(r.beste.kg) + ' kg × ' + r.beste.w + '. Die bleibt stehen.'
+      : r.grund === 'wdh' && wZahl() >= r.min ? 'Bitte die Wiederholungen prüfen, die Zahl ist zu hoch.'
       : r.grund === 'wdh' ? 'Das zählt ab ' + r.min + ' Wiederholungen. Ein einzelner Maximalversuch ist in deinem Plan gerade nicht freigegeben.'
       : r.grund === 'sicher' ? 'So schwere Sätze nur mit Sicherung. Bitte das Kästchen oben bestätigen.'
       : r.grund === 'kg' ? 'Bitte das Gewicht zwischen 20 und 500 kg eintragen, in Schritten von 0,25 kg.' : 'Das hat gerade nicht geklappt. Versuch es bitte noch einmal.';

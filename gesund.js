@@ -123,7 +123,7 @@ export function kurzKarte(o) {
     h('div', { class: 'woche-kopf' }, h('h2', { id: 'gs-karte-titel', text: 'Gesundheits-Scan' }),
       h('button', { class: 'knopf text klein', type: 'button', onclick: () => o.geh('gesund'), text: 'Ansehen' })),
     punkte(h, r),
-    h('p', { class: 'gs-tipp-kurz' + (r.tipp === 'beschwerden' ? ' gs-wichtig' : '') }, h('b', { text: t.titel + '. ' }), t.text),
+    h('p', { class: 'gs-tipp-kurz' + (r.tipp === 'beschwerden' || r.tipp === 'stimmung' ? ' gs-wichtig' : '') }, h('b', { text: t.titel + '. ' }), t.text),
     h('div', { class: 'aktionen' },
       r.tipp === 'beschwerden' ? devinKnopf(o) : null,
       r.faellig ? h('button', { class: r.tipp === 'beschwerden' ? 'knopf' : 'knopf haupt', type: 'button', onclick: () => checkBlatt(o), text: 'Wochen-Check · 30 Sekunden' }) : null));

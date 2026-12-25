@@ -175,3 +175,13 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 @media (max-width: 360px) { .demo-pause { min-width: 0; } }
 @media (max-height: 700px) and (max-width: 899px) { .rg-ankunft { min-height: 400px; } .rg-ankunft-text { padding-top: 48px; padding-bottom: 14px; gap: 8px; } .rg-ankunft-text h1 { font-size: 24px; } .rg-ankunft-text p { font-size: 14px; } }
 :root:root:root .tm-kern-text { white-space: normal; }
+/* Titelbild am PC (25.12.2026, Devin): breites Foto, Text links, Devin rechts. Gleiche Grenze wie <source> in app.js (ankunftTeil) */
+@media (min-width: 900px), (min-width: 600px) and (orientation: landscape) {
+  .rg-ankunft { width: min(100% - 48px, 1280px); min-height: clamp(330px, calc(100svh - 190px), 720px); justify-content: center; text-align: left; background: #242325; }
+  .rg-ankunft-foto { object-position: 72% 0; }
+  .rg-ankunft-text { width: min(46%, 520px); box-sizing: border-box; justify-items: start; gap: 14px; padding: clamp(20px, 5svh, 40px) 0 clamp(20px, 5svh, 40px) clamp(24px, 5vw, 72px); background: none; }
+  .rg-ankunft-text h1 { font-size: clamp(26px, 4vw, 54px); }
+  .rg-ankunft-text p { font-size: clamp(15px, 1.6vw, 18px); }
+}
+/* Kleine Handys: Das Gesicht bleibt frei, der Hauptknopf trotzdem im ersten Bildschirm */
+@media (max-height: 700px) and (max-width: 599px) and (orientation: portrait) { .rg-ankunft-text { padding-top: 54vw; background: linear-gradient(transparent 28%, rgba(8,12,14,.82) 50%, rgba(8,12,14,.96)); } }

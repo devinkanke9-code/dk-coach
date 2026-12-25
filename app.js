@@ -62,7 +62,7 @@ function toast(t) {
 }
 const bereich = (r, e) => !r ? '' : (r[0] === r[r.length - 1] ? String(r[0]) : r[0] + '–' + r[r.length - 1]) + (e === 'sek' ? ' s' : '');
 const auf15 = (x) => Math.max(15, Math.round(x / 15) * 15);
-function datumHeute() { const t = new Date(); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); }
+function datumHeute(wann) { const t = wann ? new Date(wann) : new Date(); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); }
 const isoHeute = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
 const vorname = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 const MUSKEL = { brust: 'Brust', lat: 'Latissimus', oberer_ruecken: 'Oberer Rücken', trapez: 'Trapez', schulter_vorne: 'Vordere Schulter',
@@ -219,10 +219,10 @@ function anmelden(d, code, teil) {
   const alle = konten(), alt = alle[d.k];
   gesehen(teil); S.wartet = null; speicher.schreib('dk_wartet', null);
   // Link für ein anderes Konto oder mit anderem Code fürs selbe Konto: Wer schon eingeloggt ist, entscheidet selbst
-  if (!alt && aktivesKonto() && !confirm('Dieser Link gehört zu einem anderen Konto' + (d.n ? ' („' + d.n.slice(0, 40) + '“)' : '') + '. Nur wechseln, wenn er wirklich von Devin kommt.')) { toast('Link nicht übernommen.'); return; }
+  if (!alt && aktivesKonto() && !confirm('Dieser Link gehört zu einem anderen Konto' + (d.n ? ' („' + d.n.slice(0, 40) + '“)' : '') + '. Nur wechseln, wenn er wirklich von Devin kommt.')) { toast('Link nicht übernommen.'); return false; }
   // Neuer Code von Devin (seit 13.11.2026 bekommen alte 8-stellige Codes auf Wunsch 12 Ziffern): einmal bestätigen, danach gilt nur der neue.
   // Ein älterer Link mit dem alten Code fragt nicht und ändert nichts (siehe t unten).
-  if (alt && alt.code && K.appCodeNormal(alt.code) !== K.appCodeNormal(code) && !(alt.t > d.t) && !confirm('Neuer Code für dein Konto. Hat Devin dir einen neuen Code geschickt? Dann tipp auf OK, ab jetzt gilt der neue Code.')) { toast('Link nicht übernommen.'); return; }
+  if (alt && alt.code && K.appCodeNormal(alt.code) !== K.appCodeNormal(code) && !(alt.t > d.t) && !confirm('Neuer Code für dein Konto. Hat Devin dir einen neuen Code geschickt? Dann tipp auf OK, ab jetzt gilt der neue Code.')) { toast('Link nicht übernommen.'); return false; }
   speicher.schreib('dk_konto', d.k); speicher.schreib('dk_aktiv', d.k);   // wer sich einloggt, sieht seinen eigenen Stand
   if (alt && alt.t > d.t) return;   // älterer Link (z. B. der Start-Link vom Home-Bildschirm) überschreibt nie einen neueren Stand
   // a: 3 = nur Gesundheits-Check (die 10 Fragen kamen schon über die Seite „Analyse für dich“), 2 = Analyse in 10 Fragen, 1 = alle Fragen
@@ -256,17 +256,29 @@ function codeInText(text) {
 }
 // Code-Feld: nur Ziffern, Striche nach je 4 (0000-0000-0000). Liefert die Zahl der Ziffern; bei 12 ist der Code komplett, alte 8-stellige mit „Einloggen“
 function codeTippen(feld) {
-  const n = K.appCodeNormal(feld.value).slice(0, 12);
+  // 25.12.2026: Eingefügter Text („Code: 4821-…“ oder die ganze Nachricht) wird gelesen, und beim Korrigieren in der Mitte bleibt der Cursor stehen
+  const roh = feld.value, stelle = typeof feld.selectionStart === 'number' ? feld.selectionStart : roh.length, mitText = /[^\d\s-]/.test(roh), drin = mitText ? codeInText(roh) : '';
+  const n = (drin || K.appCodeNormal(roh)).slice(0, 12), davor = mitText || stelle >= roh.length ? n.length : Math.min(n.length, roh.slice(0, stelle).replace(/\D/g, '').length);
   feld.value = (n.match(/\d{1,4}/g) || []).join('-');
+  const neu = davor >= n.length ? feld.value.length : davor + Math.floor(davor / 4);
+  try { if (document.activeElement === feld) feld.setSelectionRange(neu, neu); } catch (e) { /* Feldart kann keinen Cursor */ }
   return n.length;
 }
 const CODE_FALSCH = 'Der Code hat 12 Ziffern, zum Beispiel 4821-7730-1956. Ältere Codes haben 8.';
 // Kunden-Test 23.11.2026: „Da steht 12 Ziffern, und ich hab 12 getippt.“ Jetzt sagt die Meldung, wie viele Ziffern im Feld stehen.
 const codeFalsch = (wert) => { const n = K.appCodeNormal(wert).length; return n ? 'Da ' + (n === 1 ? 'steht ' : 'stehen ') + n + (n === 1 ? ' Ziffer. ' : ' Ziffern. ') + CODE_FALSCH : 'Gib den Code aus Devins Nachricht ein, zum Beispiel 4821-7730-1956.'; };
+const codeAusNachricht = (text) => { const m = /[#&]c=([\d-]+)/.exec(String(text || '')); return m && K.appCodeGueltig(m[1]) ? K.appCodeNormal(m[1]) : codeInText(String(text || '')); };
+const istNachricht = (text) => /[#&][zp]=/.test(text) || !!codeAusNachricht(text);
 async function textEinlesen(text) {
   text = String(text || '');
   const z = /[#&]z=([A-Za-z0-9_-]+)/.exec(text), p = /[#&]p=([A-Za-z0-9_-]+)/.exec(text);
-  if (!z && !p) { toast('Darin ist kein Link von Devin. Kopier die ganze Nachricht.'); return; }
+  if (!z && !p) {   // Devins Nachricht hat heute einen kurzen Link (#c=) und den Code (25.12.2026)
+    const code = codeAusNachricht(text);
+    if (!code) { toast('Darin ist kein Link von Devin. Kopier die ganze Nachricht.'); return; }
+    const aus = await codeHolen(code).catch(() => 'netz');
+    if (aus === 'ok') { S.codeLink = null; S.codeFehler = null; zeichne(); window.scrollTo(0, 0); fotosVorladen(); return; }
+    return CODE_TEXTE[aus] || CODE_TEXTE.netz;   // der Aufrufer zeigt den Grund unter dem Feld
+  }
   if (!z) { await planEinlesen(p[1]); zeichne(); return; }
   const c = codeInText(text.replace(z[0], ''));   // steht der Code mit in der Nachricht: gleich einloggen
   if (c) {
@@ -288,15 +300,16 @@ function einfuegenBlock(titel) {
   const feld = h('textarea', { class: 'eingabe', rows: '3', placeholder: 'Nachricht von Devin hier einfügen', 'aria-label': 'Nachricht von Devin' });
   // Kunden-Test 23.11.2026: Bei Unsinn kam nur ein kurzer Hinweis unten, „es passiert gar nichts“. Jetzt bleibt die Meldung unter dem Feld stehen.
   const meldung = h('p', { class: 'klein', role: 'status', hidden: true });
-  const offen = h('div', { class: 'stapel', hidden: true }, feld, h('button', { class: 'knopf haupt', type: 'button', onclick: () => {
-    if (!/[#&][zp]=/.test(feld.value)) { meldung.textContent = feld.value.trim() ? 'Darin ist kein Link von Devin. Kopier seine ganze Nachricht mit dem Link und füg sie hier ein.' : 'Füg zuerst Devins Nachricht hier ein.'; meldung.hidden = false; feld.focus(); return; }
-    meldung.hidden = true; textEinlesen(feld.value);
-  }, text: 'Übernehmen' }), meldung);
+  const los = async (t) => { meldung.textContent = 'Einen Moment, das dauert ein paar Sekunden.'; meldung.hidden = false; const grund = await textEinlesen(t); if (grund) { offen.hidden = false; meldung.textContent = grund; } else meldung.hidden = true; };
+  const offen = h('div', { class: 'stapel', hidden: true }, feld, h('button', { class: 'knopf haupt', type: 'button', onclick: async (e) => {
+    if (!istNachricht(feld.value)) { meldung.textContent = feld.value.trim() ? 'Darin ist kein Link von Devin. Kopier seine ganze Nachricht mit dem Link und füg sie hier ein.' : 'Füg zuerst Devins Nachricht hier ein.'; meldung.hidden = false; feld.focus(); return; }
+    const b = e.currentTarget; b.disabled = true; try { await los(feld.value); } finally { b.disabled = false; }
+  }, text: 'Übernehmen' }));
   return h('div', { class: 'stapel einfuegen' }, h('button', { class: 'knopf', type: 'button', onclick: async () => {
     let t = '';
     try { t = navigator.clipboard && navigator.clipboard.readText ? await navigator.clipboard.readText() : ''; } catch (e) {}   // das Handy fragt vorher
-    if (/[#&][zp]=/.test(t)) textEinlesen(t); else { offen.hidden = false; feld.focus(); }
-  }, text: titel || 'Link von Devin einfügen' }), offen);
+    if (istNachricht(t)) await los(t); else { offen.hidden = false; feld.focus(); }
+  }, text: titel || 'Link von Devin einfügen' }), offen, meldung);
 }
 
 /* ---------- Zustand ---------- */
@@ -391,8 +404,8 @@ function tagFuer(p, wt) { const i = kundenTage(p).indexOf(wt); return i >= 0 && 
 const heuteIndex = () => (new Date().getDay() + 6) % 7;
 
 // Abhaken: gilt nur heute, nur auf diesem Handy
-const erledigtKey = (p, ti) => 'dk_erledigt_' + p.id + '_' + datumHeute() + '_' + ti;
-const erledigtLaden = (p, ti) => speicher.lies(erledigtKey(p, ti), []);
+const erledigtKey = (p, ti, wann) => 'dk_erledigt_' + p.id + '_' + datumHeute(wann) + '_' + ti;
+const erledigtLaden = (p, ti, wann) => { const l = speicher.lies(erledigtKey(p, ti, wann), []); return Array.isArray(l) ? l : []; };
 function erledigtSetzen(p, ti, ui, an) {
   const l = erledigtLaden(p, ti).filter((x) => x !== ui);
   if (an) l.push(ui);
@@ -462,7 +475,7 @@ function startMenue() {
   const nachOben = (el) => { if (!el) return; aufklappen(el); el.scrollIntoView({ block: 'center' }); el.setAttribute('tabindex', '-1'); try { el.focus({ preventScroll: true }); } catch (e) { /* nichts */ } };
   const los = [{ id: 'analyse', wort: 'Analyse', name: analyseText(), symbol: 'analyse', href: analyseZiel() },
     { id: 'login', wort: 'Einloggen', name: 'Schon im Team? Einloggen', symbol: 'login', tun: () => {
-      S.codeOffen = true; zeichne(); window.scrollTo(0, 0);
+      BasicPlan.verlassen(); S.codeOffen = true; zeichne(); window.scrollTo(0, 0);   // auch von „Wo trainierst du?“ aus (25.12.2026)
       const f = document.getElementById('code-start'); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
     } }];
   if (document.querySelector('#ansicht .rg-demo')) los.push({ id: 'demo', wort: '3D-Übung', name: '3D-Übung ausprobieren', symbol: 'demo', tun: () => {
@@ -548,6 +561,7 @@ function tourStarten() {
     punkte.textContent = ''; schritte.forEach((s, j) => punkte.append(h('i', { class: j === i ? 'an' : null })));
     if (!ziel.closest('nav')) { const r = ziel.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 220) ziel.scrollIntoView({ block: 'center' }); }
     legen(); requestAnimationFrame(legen);
+    [250, 600, 1200].forEach((ms) => setTimeout(() => { if (TOUR_AUS === ende) neuLegen(); }, ms));   // Einblenden verschiebt die Karten noch: Licht danach nochmal genau auflegen (25.12.2026)
     try { weiter.focus({ preventScroll: true }); } catch (e) { /* egal */ }
   }
   // Ein Tipp außerhalb der Blase geht an die App und beendet die Tour (nichts wird festgehalten)
@@ -572,6 +586,7 @@ function geh(id) {
   if (TOUR_AUS) TOUR_AUS();   // Tour zu, wenn die Seite wechselt (auch per Tastatur)
   const von = MENUE_REIHE.indexOf(S.ansicht === 'fortschritt' ? 'statistik' : S.ansicht), nach = MENUE_REIHE.indexOf(id);
   S.weg = von < 0 || nach < 0 || von === nach ? null : nach > von ? 'vor' : 'zurueck';   // Seitenwechsel gleitet aus der Richtung, in der die Seite im Menü liegt (menue.css)
+  if (id !== S.ansicht) Essen.aufHeute();
   S.ansicht = id; zeichne(); window.scrollTo(0, 0);
   const t = document.querySelector('#ansicht h1');
   if (t) { t.setAttribute('tabindex', '-1'); try { t.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
@@ -608,7 +623,7 @@ function zeichne() {
   S.weg = null;
   const ansicht = { laedt: laedtAnsicht, code: codeAnsicht, pausiert: pausiertAnsicht, abgelaufen: abgelaufenAnsicht, analyse: analyseAnsicht, warten: wartenAnsicht, willkommen: startseite }[z]
     || { heute: ansichtHeute, plan: ansichtPlan, uebungen: ansichtUebungen, rang: ansichtRang, status: ansichtStatus, essen: ansichtEssen, gesund: ansichtGesund, info: ansichtInfo, statistik: ansichtStatistik, fortschritt: ansichtStatistik, mehr: ansichtMehr }[S.ansicht] || ansichtHeute;
-  try { ziel.append(...[umzugKarte(), umzugFertigKarte(), ansicht()].flat().filter(Boolean)); }
+  try { ziel.append(...[codeFehlerKarte(z), umzugKarte(), umzugFertigKarte(), z === 'plan' ? laufOffenKarte() : null, ansicht()].flat().filter(Boolean)); }
   catch (e) {   // Kaputte Daten dürfen nie einen weißen Bildschirm ergeben: Ein neuer Link von Devin hilft immer weiter
     console.error(e); ziel.textContent = '';
     ziel.append(h('section', { class: 'block willkommen' }, logo(), h('h1', { text: 'Hier stimmt etwas nicht' }),
@@ -716,7 +731,8 @@ function netzAnzeigen() {
   document.body.append(h('div', { id: 'netz-hinweis', class: 'netz-hinweis', role: 'status' }, h('b', { text: 'Offline' }), h('span', { text: Object.keys(speicher.lies('dk_plaene', {}) || {}).length ? ' · Dein Plan geht trotzdem. Neues kommt, sobald du wieder online bist.' : ' · Gerade kein Internet. Sobald du wieder online bist, geht es weiter.' })));
 }
 const CODE_TEXTE = {
-  netz: 'Keine Verbindung. Bitte mit Internet nochmal versuchen.',
+  netz: 'Das hat gerade nicht geklappt. Prüf dein Internet und versuch es gleich nochmal.',
+  abgelehnt: 'Nichts geändert. Du bleibst in deinem bisherigen Konto.',
   unbekannt: 'Diesen Code kennt die Seite nicht. Prüf die Ziffern in Devins Nachricht. Hat er ihn gerade erst erstellt? Dann tipp gleich nochmal auf Einloggen.',
   'passt-nicht': 'Der Code passt nicht. Schau nochmal in Devins Nachricht.',
   aus: 'Dein Zugang ist gerade ausgeschaltet. Schreib Devin, dann schaltet er ihn wieder an.',
@@ -747,7 +763,7 @@ async function codeHolen(code) {
   if (!siegelGilt(st.siegel)) return st.siegel === 'falsch' ? 'siegel-falsch' : 'siegel-alt';
   const d = st.d;
   if (konten()[d.k] && konten()[d.k].aus) kontoSetzen(d.k, { aus: null });   // der Code geht wieder: Devin hat angeschaltet
-  anmelden(d, ziffern, teil);
+  if (anmelden(d, ziffern, teil) === false) return 'abgelehnt';
   bisUebernehmen(d.k, r);   // erstes Holen: das Ende aus dem Briefkasten (nach einer Zahlung später als im Plan)
   standMerken(d.k, r);
   return 'ok';
@@ -877,10 +893,10 @@ function codeLeiste(art) {   // art 'zugang': schon eingeloggt (Infos), dann hei
   if (!KONTAKT.briefkasten) return null;
   const status = h('p', { class: 'klein', role: 'status', text: !art && S.codeFehler ? CODE_TEXTE[S.codeFehler] || CODE_TEXTE.netz : null });   // kurzer Link ging nicht: warum
   let laeuft = false;
-  const feld = h('input', { class: 'eingabe code-feld', id: 'code-start', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '14', placeholder: '0000-0000-0000',
-    value: !art && S.codeLink ? K.appCodeAnzeige(S.codeLink) : null,
+  const feld = h('input', { class: 'eingabe code-feld', id: 'code-start', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '0000-0000-0000',
+    value: S.codeLink && (!art || S.codeFehler) ? K.appCodeAnzeige(S.codeLink) : null,
     'aria-describedby': 'code-start-hilfe',
-    oninput: (e) => { const buchstaben = /[^\d\s-]/.test(e.target.value); if (codeTippen(e.target) === 12) los(); else if (buchstaben) status.textContent = 'Der Code hat nur Ziffern, Buchstaben gehören nicht dazu.'; },   // Kunden-Test 23.11.2026
+    oninput: (e) => { const buchstaben = /[^\d\s-]/.test(e.target.value), n = codeTippen(e.target); if (n === 12) los(); else if (buchstaben && n !== 8) status.textContent = 'Der Code hat nur Ziffern, Buchstaben gehören nicht dazu.'; },   // Kunden-Test 23.11.2026
     onkeydown: (e) => { if (e.key === 'Enter') los(); } });
   const knopfText = art === 'zugang' ? 'Einlösen' : 'Einloggen';   // unter Infos ist man schon eingeloggt (Gesamttest 13.11.2026)
   const knopf = h('button', { class: 'knopf haupt', type: 'button', onclick: () => los(), text: knopfText });
@@ -908,6 +924,15 @@ function codeLeiste(art) {   // art 'zugang': schon eingeloggt (Infos), dann hei
     h('label', { class: 'lbl', for: 'code-start', text: art === 'zugang' ? 'Neuer Code von Devin?' : 'Schon im Team? Code von Devin' }),
     h('p', { class: 'leise klein', id: 'code-start-hilfe', text: art === 'zugang' ? 'Neue Pläne kommen von selbst, sobald du online bist. Hat Devin dir einen neuen Code geschickt? Dann hier eingeben.' : 'Hier eingeben, dann ist dein Plan da und bleibt auf dem Handy, auch ohne Internet.' }),
     h('div', { class: 'code-reihe' }, feld, knopf), status, art ? null : codeVerlorenZeile());
+}
+// Kurzer Link ging nicht, aber es ist schon etwas offen (Beispiel, Plan, abgelaufen): Vorher blieb das stumm, die Code-Leiste gibt es nur auf der Startseite (25.12.2026)
+function codeFehlerKarte(z) {
+  if (!S.codeFehler || z === 'willkommen' || z === 'laedt') return null;
+  const schonFeld = z === 'abgelaufen' || (z === 'plan' && S.ansicht === 'info');   // dort steht die Code-Leiste schon
+  return h('section', { class: 'block code-fehler', role: 'alert' }, h('h2', { text: 'Der Link hat nicht geklappt' }),
+    h('p', { text: S.codeFehler === 'unbekannt' ? 'Diesen Code kennt die Seite nicht. Prüf die Ziffern in Devins Nachricht.' : S.codeFehler === 'abgemeldet' ? 'Mit diesem Code hast du dich hier abgemeldet. Tipp auf „Einlösen“, wenn du wieder rein willst.' : CODE_TEXTE[S.codeFehler] || CODE_TEXTE.netz }),
+    schonFeld ? null : codeLeiste('zugang'),
+    h('button', { class: 'knopf text', type: 'button', onclick: () => { S.codeLink = null; S.codeFehler = null; zeichne(); }, text: 'Schließen' }));
 }
 function pausiertAnsicht() {   // Schalter „aus“ bei Devin: kein Plan, nur ein klarer Satz und „Nochmal prüfen“
   const ko = aktivesKonto(), vn = vorname(ko.n);
@@ -968,7 +993,7 @@ function startBeobachten() {
   bloecke.forEach((b) => STARTSEHEN.observe(b));
   if (START3D && !STARTBUEHNE) { STARTBUEHNE = new IntersectionObserver((liste) => { if (START3D) START3D.ruhe(!liste[liste.length - 1].isIntersecting); }); STARTBUEHNE.observe(START3D.el); }
 }
-function gymZeigen() { beispiel(); raumStarten(aktiverPlan(), 0); window.scrollTo(0, 0); }
+function gymZeigen() { if (beispiel() === false) return; raumStarten(aktiverPlan(), 0); window.scrollTo(0, 0); }
 // Probetraining zu, auch das Fenster darüber (Handy-Test 13.12.2026): „Beispiel beenden“ löschte nur den Stand, das Trainingsfenster (.tm, ganzer Bildschirm) blieb über der Startseite
 // stehen, bis „Ausblenden“ es wegnahm. Gilt nur für das Beispiel: ein echtes Training und „Ausblenden/Fortsetzen“ bleiben unberührt. laufSchliessen() ist dasselbe Aufräumen wie in
 // meinPlan(); im Gym räumt das Gym selbst auf, dann genau ein Schritt zurück (history.back() ist langsam: zwei davon könnten die Seite verlassen).
@@ -988,7 +1013,8 @@ function probeFensterZu() {
   return zurueck;
 }
 function nachObenSpaeter() { const oben = () => window.scrollTo(0, 0); window.addEventListener('popstate', () => requestAnimationFrame(oben), { once: true }); setTimeout(oben, 250); }
-function beispielEnde() {
+// Verlauf (25.12.2026): Das Beispiel hat einen eigenen Eintrag, die Zurück-Taste führt zur Startseite statt von der Webseite weg. bleib: kein Schritt zurück (danach kommt gleich eine neue Seite, oder die Zurück-Taste war es selbst)
+function beispielEnde(bleib) {
   const plaene = speicher.lies('dk_plaene', {}); delete plaene.beispiel; speicher.schreib('dk_plaene', plaene);
   if (speicher.lies('dk_aktiv', null) === 'beispiel') speicher.schreib('dk_aktiv', null);
   try { localStorage.removeItem('dk_tausch_beispiel'); } catch (e) { /* ohne Speicher nichts zu tun */ }   // Stufe 2g (01.12.2026): ein Tausch im Beispiel (auch über das Feedback-Blatt) bleibt nach „Beispiel beenden“ nicht liegen
@@ -996,6 +1022,7 @@ function beispielEnde() {
   if (LAUF && LAUF.plan === 'beispiel') { LAUF = null; laufSichern(); }
   S.tagWahl = null; S.ansicht = 'heute'; zeichne(); window.scrollTo(0, 0);
   if (zurueck) nachObenSpaeter();
+  else if (history.state && history.state.demo) { if (bleib === true) history.replaceState(null, ''); else { ZURUECK_LEISE = true; nachObenSpaeter(); history.back(); } }
 }
 /* ---------- Startseite als Rundgang mit Devin (24.11.2026, Redesign) ----------
    Erster Bildschirm: Angebot, wie es funktioniert, Preis mit Ende der Gratiszeit und die nächste Aktion, sofort lesbar und ohne 3D (die Figur lud vorher ~3,8 MB).
@@ -1126,11 +1153,14 @@ function planVorschau() {
 // Erster Eindruck (25.12.2026, Devin): zuerst, was man hier bekommt, mit seinem Foto als Hauptbild (fehlt es, bleibt die ruhige Fläche)
 function ankunftTeil() {
   return h('section', { class: 'rg-ankunft', 'aria-labelledby': 'rg-ankunft-titel' },
-    h('img', { class: 'rg-ankunft-foto', src: 'start/devin.jpg', alt: 'Devin Kanke', onerror: (ev) => ev.target.remove() }),
+    // Zwei Fotos (25.12.2026, Devin): am PC und beim quer gehaltenen Handy das breite, sonst das hochkante. Der Browser wählt selbst und lädt nur das passende (gleiche Grenze in basic-plan.css)
+    h('picture', { class: 'rg-ankunft-bild' },
+      h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: 'start/titel-breit.webp', width: 1672, height: 941 }),
+      h('img', { class: 'rg-ankunft-foto', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onerror: (ev) => ev.target.parentNode.remove() })),
     h('div', { class: 'rg-ankunft-text' },
       h('h1', { id: 'rg-ankunft-titel', text: 'Dein persönlicher Trainingsplan' }),
       h('p', { text: 'Du machst die kostenlose Analyse, ich baue dir darauf deinen Plan. Ich bin Devin, dein Coach.' }),
-      h('a', { class: 'knopf haupt rg-los', href: 'analyse/', text: 'Kostenlose Analyse starten' }),
+      h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
       h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Direkt trainieren' }),
       h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })));
 }
@@ -1397,7 +1427,7 @@ const logo = () => h('img', { class: 'logo', src: 'icon.svg', alt: '' });
 function codeAnsicht() {
   const fehler = h('p', { class: 'klein', role: 'status' });
   let laeuft = false;
-  const feld = h('input', { class: 'eingabe code-feld', id: 'code', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '14', placeholder: '0000-0000-0000',
+  const feld = h('input', { class: 'eingabe code-feld', id: 'code', type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: '0000-0000-0000',
     oninput: (e) => { if (codeTippen(e.target) === 12) los(); },
     onkeydown: (e) => { if (e.key === 'Enter') los(); } });
   const knopf = h('button', { class: 'knopf haupt', type: 'button', onclick: () => los(), text: 'Einloggen' });
@@ -1420,14 +1450,14 @@ function codeAnsicht() {
     if (st && !siegelGilt(st.siegel) && (!grund || grund === 'netz')) { fehler.textContent = grund === 'netz' ? SIEGEL_TEXTE.offline : SIEGEL_TEXTE[st.siegel] || SIEGEL_TEXTE.falsch; feld.select(); return; }
     // QA 25.11.2026 (Rolle 08): Der Link ließ sich mit dem Code nicht öffnen. Ohne Netz kann die App Devins Briefkasten nicht fragen, der Code passt aber sicher nicht zu diesem Link
     if (grund === 'netz') { fehler.textContent = 'Der Code passt nicht zu diesem Link. Prüf die Ziffern in Devins Nachricht. Ohne Internet kann die App nicht nachsehen, ob Devin dir einen neueren Code geschickt hat.'; feld.select(); return; }
-    fehler.textContent = grund ? CODE_TEXTE[grund] : 'Der Code passt nicht zu diesem Link. Prüf die Ziffern in Devins Nachricht. Ist der Link abgeschnitten? Dann gib den Code oben auf devin-kanke.com ein.';
+    fehler.textContent = grund ? CODE_TEXTE[grund] : 'Der Code passt nicht zu diesem Link. Prüf die Ziffern in Devins Nachricht. Ist der Link abgeschnitten? Dann tipp unten auf Abbrechen oder „Zur Startseite“ und gib den Code dort unter „Einloggen“ ein.';
     feld.select();
   }
   return [h('section', { class: 'block willkommen' }, logo(),
     h('h1', { text: 'Willkommen bei DK Coach' }),
     h('p', { class: 'leise', text: 'Gib den Code aus Devins Nachricht ein. Danach bleibst du eingeloggt und brauchst ihn nicht mehr.' }),
     h('label', { class: 'lbl', for: 'code', text: 'Dein Code' }), feld, knopf, fehler, codeVerlorenZeile()),
-    aktiverPlan() || aktivesKonto() ? h('button', { class: 'knopf text', type: 'button', onclick: () => { S.wartet = null; speicher.schreib('dk_wartet', null); zeichne(); }, text: 'Abbrechen' }) : null];
+    h('button', { class: 'knopf text', type: 'button', onclick: () => { S.wartet = null; speicher.schreib('dk_wartet', null); zeichne(); window.scrollTo(0, 0); }, text: aktiverPlan() || aktivesKonto() ? 'Abbrechen' : 'Zur Startseite' })];   // 25.12.2026: immer, sonst sperrte ein kaputter Link neue Besucher aus
 }
 // Nach der Zahlung (26.11.2026): sofort beim Briefkasten nachsehen. Ist das Ende verlängert, zeichnet zugangPruefen schon neu (der Plan ist wieder da).
 async function nachZahlungPruefen(e) {
@@ -1450,7 +1480,8 @@ function abgelaufenAnsicht() {
     : !link && KONTAKT.mail ? h('a', { class: 'knopf haupt', href: 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent('Weitermachen mit DK Coach') + '&body=' + encodeURIComponent('Hi Devin, mein Zugang ist abgelaufen (' + (ko.n || '') + '). Ich will weitermachen.'), text: 'Devin schreiben' }) : null,
     !link && KONTAKT.mail ? h('p', { class: 'leise klein', text: 'Oder direkt an ' + KONTAKT.mail + '.' }) : null,
     telefonKnoepfe('mitte'),   // Anrufen und WhatsApp (13.12.2026): auch mit Bezahl-Link, das ist Devins Kunde
-    einfuegenBlock('Neuen Link einfügen'))];
+    einfuegenBlock('Nachricht von Devin einfügen'),
+    ko.code ? h('button', { class: 'knopf text', type: 'button', onclick: abmelden, text: 'Abmelden' }) : null), codeLeiste('zugang')];   // 25.12.2026: neuer Code oder anderes Konto geht auch von hier
 }
 /* Devin schreiben (25.11.2026, App-Store-Prüfung Punkt 1): Wo die App „Schreib Devin“ sagt, steht jetzt auch ein Knopf dafür.
    Vorher waren „Zugang pausiert“ und „Zugang abgelaufen“ (ohne Bezahl-Link) Sackgassen: nur ein Satz, kein Weg zu Devin.
@@ -1775,10 +1806,13 @@ function demoFrisch() {
   try { Object.keys(localStorage).filter((k) => k.indexOf('dk_erledigt_beispiel_') === 0 || k === 'dk_tausch_beispiel').forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ohne Speicher nichts zu tun */ }
 }
 function beispiel() {
+  const neu = speicher.lies('dk_aktiv', null) !== 'beispiel';
+  if (neu && BasicPlan.offen()) { toast('Dein Training läuft noch. Mach weiter oder beende es zuerst.'); const o = document.querySelector('.bp-offen'); if (o) o.scrollIntoView({ block: 'center' }); return false; }   // sonst wäre das minimierte Training weg (25.12.2026)
   const vorher = speicher.lies('dk_plaene', {}).beispiel;
   if (speicher.lies('dk_aktiv', null) !== 'beispiel' || !vorher || vorher.d !== isoHeute()) demoFrisch();   // schon in der Demo von heute (z. B. Übung aus der Demo heraus): nichts verwerfen
   const p = beispielPlan();
   const plaene = speicher.lies('dk_plaene', {}); plaene[p.id] = p; speicher.schreib('dk_plaene', plaene); speicher.schreib('dk_aktiv', p.id);
+  if (neu && !(history.state && history.state.demo)) history.pushState({ demo: 1 }, '');
   probeMerken();   // Startseite klarer (13.12.2026): das Probetraining gilt für diesen Besuch
   S.tagWahl = null; zeichne(); window.scrollTo(0, 0);   // B19 oben anfangen: Dort steht „Nur zum Ansehen“ (der Link sitzt mitten auf der Startseite)
 }
@@ -1812,6 +1846,13 @@ function probeZurueck() {
   S.tagWahl = null; S.ansicht = 'heute'; zeichne(); window.scrollTo(0, 0);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') probeZurueck(); });
+// App über Nacht offen (25.12.2026): Beim Zurückkommen am neuen Tag stimmen Datum, Training und Essen wieder. Nicht mitten in Training, Gym oder einem offenen Blatt.
+let TAG_GEZEIGT = isoHeute();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || TAG_GEZEIGT === isoHeute() || !S.plan || TM.el || GYM || PR || BLATT) return;
+  const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+  TAG_GEZEIGT = isoHeute(); S.tagWahl = null; zeichne();
+});
 window.addEventListener('pageshow', (e) => { if (e.persisted) probeZurueck(); });
 
 /* ---------- Geführter Einstieg (30.11.2026, Devin: „… vor dem Training wissen, was heute dran ist, während des Trainings verstehen, wie die Übungen gehen,
@@ -2002,14 +2043,14 @@ let OHNE_3D = false;   // Der PR-Raum hat nicht geladen: Die Rang-Seite zeigt da
 function ansichtStatus() {
   // Figur überall (23.11.2026): eigen = die eigene Figur des Kunden (was er auf „Mein Charakter“ eingestellt hat, sonst Devins Charakter), jetzt und waehlen aus figurwahl.js
   const ei = Figurwahl.eigene(figurZiel());
-  return [figurHinweis(), Schutz.waechterKarte({ h, plan: S.plan, jung: !!(S.plan && S.plan.e && S.plan.e.ju) }), ...Status.ansicht({ h, plan: Schutz.planFuerZahlen(S.plan), eigen: ei.c, eigenNotiz: ei.notiz, jetzt: figurJetzt(), waehlen: figurWaehlen, lies: speicher.lies, schreib: speicher.schreib, toast, neu: zeichne,
+  return [figurHinweis(), Schutz.waechterKarte({ h, plan: S.plan, jung: !!(S.plan && S.plan.e && S.plan.e.ju) }), ...Status.ansicht({ h, ohneZahlen: Schutz.zahlenAus(S.plan), plan: Schutz.planFuerZahlen(S.plan), eigen: ei.c, eigenNotiz: ei.notiz, jetzt: figurJetzt(), waehlen: figurWaehlen, lies: speicher.lies, schreib: speicher.schreib, toast, neu: zeichne,
     geh, vorladen: () => import('./charakter/gym.js').then((m) => m.vorladen()).catch(() => {}) })];
 }
 // Essen (26.11.2026): neu zeichnen ohne nach oben zu springen (Haken, Glas, Eintrag), nur der Tageswechsel bleibt oben
 function ansichtEssen() {
   const neu = () => { const y = window.scrollY; zeichne(); window.scrollTo(0, y); };
   // A-Lizenz (B43): Warnwort Essstörung in einer Nachricht → ohne Kalorien- und Gewichtszahlen, mit Hilfetelefon
-  const teile = [].concat(Essen.ansicht({ h, plan: Schutz.planFuerZahlen(S.plan), lies: speicher.lies, schreib: speicher.schreib, toast, neu, blatt: oeffneBlatt, blattZu: () => schliesseBlatt() }));
+  const teile = [].concat(Essen.ansicht({ h, geschuetzt: Schutz.zahlenAus(S.plan), plan: Schutz.planFuerZahlen(S.plan), lies: speicher.lies, schreib: speicher.schreib, toast, neu, blatt: oeffneBlatt, blattZu: () => schliesseBlatt() }));
   teile.splice(1, 0, Schutz.waechterKarte({ h, plan: S.plan, jung: !!(S.plan && S.plan.e && S.plan.e.ju) }));   // unter der Überschrift
   return teile;
 }
@@ -2083,13 +2124,15 @@ function ansichtHeute() {
   const w = aktuelleWoche(p), ph = PHASE[(p.w || [])[w]];   // die Zeile „Woche x von y“ steht jetzt in der Wochenkarte
   if (!ph && p.w && w >= p.w.length) teile.push(h('p', { class: 'meldung klein', text: 'Dein Plan ist durch. Sprich mit Devin über den nächsten.' }));
   const gesund = Gesund.kurzKarte(gesundOpt()), checkFaellig = !!gesund && /Wochen-Check/.test(gesund.textContent || '');   // Gesundheits-Scan (26.11.2026): Ampel der letzten 7 Tage, Wochen-Check wenn fällig
-  if (checkFaellig) teile.push(gesund);
+  // Beschwerden oder schlechte Stimmung im Wochen-Check (25.12.2026): offen ganz oben, nicht zugeklappt unter „Mehr für dich“
+  const warnt = !!gesund && !!gesund.querySelector('.gs-wichtig');
+  if (warnt) teile.unshift(gesund); else if (checkFaellig) teile.push(gesund);
   teile.push(heuteMehr([zielKarte(p),   // Geführter Einstieg (30.11.2026): Ziel mit Startwert, letztem Wert und Etappenziel
     ko && ko.id === p.id && ko.c ? charakterLink() : null,
     istBeispiel ? null : Rang.kurzKarte({ h, oeffnen: () => geh('rang') }),
     istBeispiel ? null : LaufAnsicht.kurzKarte({ h, oeffnen: laufEinschicken }),
     fortschrittKarte(p),
-    checkFaellig ? null : gesund,
+    checkFaellig || warnt ? null : gesund,
     tippKarte(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti),
     istBeispiel ? null : verlaufBlock(),
     installKompakt()]));
@@ -2102,9 +2145,9 @@ function startBereich(p, heute, datum) {
   if (p.id === 'beispiel' || (S.tagWahl != null && S.tagWahl !== heute)) return null;
   const laeuft = !!LAUF && LAUF.phase !== 'fertig', ti = kundenTage(p).length >= planTage(p) ? tagFuer(p, heute) : -1, opt = schutzOpt(p);
   if (laeuft) {
-    const saetze = LAUF.uebungen.reduce((s, u) => s + u.saetze, 0), fertig = LAUF.uebungen.reduce((s, u) => s + u.log.length, 0), min = Math.max(1, Math.round((Date.now() - LAUF.start) / 60000));
+    const saetze = LAUF.uebungen.reduce((s, u) => s + u.saetze, 0), fertig = LAUF.uebungen.reduce((s, u) => s + u.log.length, 0), min = Math.max(1, Math.round(laufMs() / 60000));
     const stand = 'Übung ' + Math.min(LAUF.ue + 1, LAUF.uebungen.length) + ' von ' + LAUF.uebungen.length, satz = fertig + ' von ' + saetze + ' Sätzen';
-    return StartKnopf.buehne({ h, kopf: kopf(datum), zustand: 'weiter', marke: 'Dein Training läuft seit ' + min + (min === 1 ? ' Minute' : ' Minuten'), titel: LAUF.tagName,
+    return StartKnopf.buehne({ h, kopf: kopf(datum), zustand: 'weiter', marke: new Date(LAUF.start).toDateString() !== new Date().toDateString() ? 'Angefangen am ' + new Date(LAUF.start).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Dein Training läuft seit ' + min + (min === 1 ? ' Minute' : ' Minuten'), titel: LAUF.tagName,
       fakten: [['uebungen', stand], ['saetze', satz]], ansage: LAUF.tagName + ', ' + stand, tun: () => trainingFortsetzen(p, ti >= 0 ? ti : LAUF.tagNr - 1) });
   }
   if (ti < 0) return null;
@@ -2164,7 +2207,7 @@ function heuteMehr(liste) {
 function offenesTraining(p, unterWeiter) {   // S4 unterWeiter: Stand und „Fortsetzen“ stehen schon im Startbereich
   if (!LAUF || LAUF.phase === 'fertig' || LAUF.plan !== p.id) return null;
   const erfasst = LAUF.uebungen.reduce((s, u) => s + u.log.length, 0), gesamt = LAUF.uebungen.reduce((s, u) => s + u.saetze, 0);
-  const min = Math.max(1, Math.round((uhrJetzt() - LAUF.start) / 60000)), planMin = (p.t[LAUF.tagNr - 1] || {}).m;
+  const min = Math.max(1, Math.round(laufMs() / 60000)), planMin = (p.t[LAUF.tagNr - 1] || {}).m;
   // Gedrückt halten (08.12.2026, knoepfe.js): Die Fläche füllt sich von links, erst die volle Füllung beendet die Einheit. Früh loslassen oder wegziehen: nichts passiert.
   // Tastatur: Leertaste oder Enter gedrückt halten. Vorleseprogramme bestätigen in zwei Schritten. Die fertigen Sätze bleiben wie bisher gespeichert. Rot seit 02.12.2026.
   const beenden = KN.halten(h('button', { class: 'knopf stopp', type: 'button' }), { text: 'Zum Beenden gedrückt halten', kurz: 'Länger gedrückt halten',
@@ -2194,7 +2237,7 @@ function wocheErledigt(p, heute) {
   return wochenDaten(heute).map((d) => {
     const vorn = p.id + '|' + d + '|';
     if (liste.some((x) => typeof x === 'string' && x.indexOf(vorn) === 0)) return true;
-    return p.t.some((t, ti) => { const l = speicher.lies('dk_erledigt_' + p.id + '_' + d + '_' + ti, null); return Array.isArray(l) && t.u.length > 0 && l.length >= t.u.length; });
+    return p.t.some((t, ti) => { const l = speicher.lies('dk_erledigt_' + p.id + '_' + d + '_' + ti, null); if (!Array.isArray(l) || !t.u.length) return false; const dran = t.u.map((roh, i) => i).filter((i) => !Schutz.pausiert(uebung(t.u[i]).id, p)); return dran.length ? dran.every((i) => l.indexOf(i) >= 0) : l.length >= t.u.length; });
   });
 }
 function naechstesTraining(p, wt) {
@@ -2260,26 +2303,27 @@ function mini3d(u) {
     onclick: (e) => { e.stopPropagation(); oeffneUebung(u); } }, u.d.a ? '' : '–');
 }
 function trainingsKarte(p, ti, istHeute, unterStart) {   // S5 unterStart: Titel, Dauer und Start stehen schon im Startbereich
-  const t = p.t[ti], erledigt = istHeute ? erledigtLaden(p, ti) : [];
-  const alle = istHeute && t.u.length && erledigt.length >= t.u.length;
+  const t = p.t[ti], pausen = t.u.map((roh) => Schutz.pausiert(uebung(roh).id, p)), dran = t.u.filter((x, i) => !pausen[i]);   // verletzte Stelle: zeigen, aber nicht mitzählen (25.12.2026)
+  const erledigt = istHeute ? erledigtLaden(p, ti).filter((i) => !pausen[i]) : [];
+  const alle = istHeute && dran.length && erledigt.length >= dran.length;
   // Klarer (02.12.2026): Ein anderer Tag ist eine reine Vorschau mit geplantem Wochentag und Datum. Ansehen startet nichts, hakt nichts ab, zählt nichts.
   // Heute schon trainieren geht nur über die eigene Aktion „Training jetzt starten“ (gleicher Startablauf mit Tages-Check wie an einem Trainingstag).
   return h('section', { class: 'block heute' + (istHeute ? '' : ' vorschau') },
     h('div', { class: 'tag-kopf' }, h('span', { class: 'nr', text: 'Training ' + (ti + 1) + (unterStart ? ' · ' + t.n : '') }), h('h3', { text: unterStart ? 'Deine Übungen' : t.n })),
     !istHeute ? h('p', { class: 'vorschau-datum' }, h('span', { class: 'vorschau-marke', text: 'Vorschau' }), ' Geplant für ' + datumLang(vorschauDatum(S.tagWahl))) : null,
-    unterStart ? null : h('p', { class: 'heute-dauer klein', text: (istHeute ? 'Heute dran: ' : 'An diesem Tag: ') + t.u.length + (t.u.length === 1 ? ' Übung' : ' Übungen') + (t.m ? ', etwa ' + t.m + ' Minuten' : '') }),
+    unterStart ? null : h('p', { class: 'heute-dauer klein', text: (istHeute ? 'Heute dran: ' : 'An diesem Tag: ') + dran.length + (dran.length === 1 ? ' Übung' : ' Übungen') + (t.m ? ', etwa ' + t.m + ' Minuten' : '') }),
     ausdauerBlock(p, t),   // Ausdauer-Vorlage: zuerst Ausdauer am Gerät, dann die Übungen
     offenesTraining(p) || unterStart ? null : istHeute ? startWahl(p, ti, erledigt) : vorschauWahl(p, ti),   // läuft schon ein Training, steht „Fortsetzen“ in der Karte darüber
     aufwaermen(t),
-    istHeute ? fortschritt(p, t, erledigt.length, alle) : null,
+    istHeute ? fortschritt(p, Object.assign({}, t, { u: dran }), erledigt.length, alle) : null,
     p.fokus && t.u.some((roh) => roh.z && !roh.z.art && !istSek(uebung(roh))) ? h('p', { class: 'notiz', text: 'Fokus diese Woche: ' + p.fokus }) : null,
     h('div', { class: 'ueb-liste' }, t.u.map((roh, ui) => {
       const u = uebung(roh), fertig = erledigt.indexOf(ui) >= 0;
-      return h('div', { class: 'ueb-karte mit3d' + (fertig ? ' fertig' : '') + (istHeute ? '' : ' ohne-haken') },
-        istHeute ? h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: fertig, 'aria-label': anzeigeName(u) + ' erledigt',
+      return h('div', { class: 'ueb-karte mit3d' + (fertig ? ' fertig' : '') + (istHeute && !pausen[ui] ? '' : ' ohne-haken') },
+        istHeute && !pausen[ui] ? h('label', { class: 'haken' }, h('input', { type: 'checkbox', checked: fertig, 'aria-label': anzeigeName(u) + ' erledigt',
           onchange: (e) => erledigtSetzen(p, ti, ui, e.target.checked) }), h('span', { 'aria-hidden': 'true' })) : null,
         h('button', { class: 'ueb-name', type: 'button', 'aria-haspopup': 'dialog', onclick: () => oeffneUebung(u, ti), text: anzeigeName(u) }),
-        h('div', { class: 'ueb-dosis' }, h('b', { text: satzZahl(p, u) + ' × ' + dosis(u) })),   // Einfacher (02.12.2026): Pause und „Letztes Mal“ stehen im Training
+        pausen[ui] ? h('div', { class: 'notiz', text: 'Pausiert wegen deiner verletzten Stelle' }) : h('div', { class: 'ueb-dosis' }, h('b', { text: satzZahl(p, u) + ' × ' + dosis(u) })),   // Einfacher (02.12.2026): Pause und „Letztes Mal“ stehen im Training
         u.notiz ? h('div', { class: 'notiz', text: u.notiz }) : null,
         angepasstBlock(angepasst(p, u), true), fuerDichBlock(u, true),
         mini3d(u));
@@ -2527,7 +2571,7 @@ function tagBlock(p, t, ti) {
       h('tbody', null, t.u.map((roh) => {
         const u = uebung(roh);
         return h('tr', null,
-          h('td', null, h('button', { class: 'ueb-name', type: 'button', 'aria-haspopup': 'dialog', onclick: () => oeffneUebung(u, ti), text: anzeigeName(u) }),
+          h('td', null, h('button', { class: 'ueb-name', type: 'button', 'aria-haspopup': 'dialog', onclick: () => oeffneUebung(u, ti), text: anzeigeName(u) }), Schutz.pausiert(u.id, p) ? h('div', { class: 'notiz', text: 'Pausiert wegen deiner verletzten Stelle' }) : null,
             u.notiz ? h('div', { class: 'notiz', text: u.notiz }) : null, angepasstBlock(angepasst(p, u), true), fuerDichBlock(u, true)),
           h('td', { class: 'z', 'data-l': 'Sätze', text: satzZahl(p, u) }), h('td', { class: 'z', 'data-l': istSek(u) ? 'Zeit' : 'Wdh', text: bereich(u.wdh, istSek(u) ? 'sek' : '') }),
           h('td', { class: 'z', 'data-l': 'Reserve', text: u.rir ? bereich(u.rir) + ' Wdh' : '' }), h('td', { class: 'z', 'data-l': 'Pause', text: u.pause.length ? pauseText(u) : '' }));
@@ -2621,7 +2665,7 @@ function ansichtInfo() {
       h('p', { class: 'klein', text: 'Eingeloggt als ' + (ko.n || 'Kunde') + (ko.bis ? ' · bis ' + datumDe(ko.bis) + (tageBis(ko) >= 0 ? ' (noch ' + tageBis(ko) + (tageBis(ko) === 1 ? ' Tag)' : ' Tage)') : '') : ' · ohne Ablauf') }),
       h('p', { class: 'leise klein', text: 'Neuer Link von Devin? Einfach öffnen, der Code ist gespeichert. In der App vom Home-Bildschirm: Nachricht kopieren und hier einfügen.' }),
       einfuegenBlock('Neuen Link einfügen'),
-      ko.code && KONTAKT.briefkasten ? h('button', { class: 'knopf klein', type: 'button', text: 'Nach neuem Plan suchen', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Suche …'; const r = await zugangPruefen(true); if (r === 'neu') { toast('Neuer Stand von Devin ist da'); return; } if (r === 'aus') return; b.disabled = false; b.textContent = 'Nach neuem Plan suchen'; toast(r === 'aktuell' || r === 'unbekannt' ? 'Dein Plan ist aktuell.' : r === 'erneuert' ? CODE_TEXTE.erneuert : r === 'offline' || r === 'netz' ? 'Keine Verbindung. Bitte mit Internet nochmal.' : 'Gerade nicht möglich. Bitte später nochmal.'); } }) : null,
+      ko.code && KONTAKT.briefkasten ? h('button', { class: 'knopf klein', type: 'button', text: 'Nach neuem Plan suchen', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Suche …'; const r = await zugangPruefen(true); if (r === 'neu') { toast('Neuer Stand von Devin ist da'); return; } if (r === 'aus') return; b.disabled = false; b.textContent = 'Nach neuem Plan suchen'; toast(r === 'bis' ? 'Dein Zugang ist aktualisiert.' : r === 'aktuell' || r === 'unbekannt' ? 'Dein Plan ist aktuell.' : r === 'erneuert' ? CODE_TEXTE.erneuert : r === 'offline' || r === 'netz' ? 'Keine Verbindung. Bitte mit Internet nochmal.' : 'Gerade nicht möglich. Bitte später nochmal.'); } }) : null,
       h('button', { class: 'knopf klein', type: 'button', onclick: abmelden, text: 'Abmelden' })) : null,
     feedbackBlock(),   // Feedback an Devin (20.11.2026)
     h('section', { class: 'block' }, h('h2', { text: 'Kurze Tour' }), h('p', { class: 'leise klein', text: 'Zeigt dir in ' + (['null', 'einem', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'][TOUR.length] || TOUR.length) + ' Schritten, wo was ist.' }),   // Reparatur 09.12.2026 (Nr. 11): die Zahl kommt aus der Tour (vier Schritte), stand fest auf „sechs“
@@ -2648,19 +2692,24 @@ function ansichtInfo() {
     infoUeber()];
 }
 // Abmelden: Zugang, Plan und Analyse-Entwurf gehen vom Handy (Devin kann jederzeit einen neuen Link schicken)
+const TAGEBUCH = ['dk_gewichte_', 'dk_gesund_', 'dk_essen_', 'dk_lieblinge_'];   // Gewichtsverlauf, Wochen-Check, Essen, Lieblinge: je Plan-ID (25.12.2026)
 function abmelden(e) {
   const b = e.currentTarget;
   if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich abmelden? Nochmal tippen'; return; }
   const ko = aktivesKonto(), alle = konten(), plaene = speicher.lies('dk_plaene', {});
   delete alle[ko.id]; delete plaene[ko.id];
   speicher.schreib('dk_konten', alle); speicher.schreib('dk_plaene', plaene); speicher.schreib(entwurfKey(ko), null);
-  speicher.schreib(VERLAUF_KEY, null); speicher.schreib('dk_tage_' + ko.id, null); speicher.schreib('dk_ziel_' + ko.id, null); if (LAUF) laufSchliessen(); partnerLoesen('beenden');   // der nächste auf diesem Handy soll nichts davon sehen
-  speicher.schreib(Statistik.SCHLUESSEL, null);   // Dein Fortschritt geht mit (wie der Verlauf)
+  // Zweites Konto auf dem Handy (25.12.2026): Verlauf, Statistik, Bestwerte und Punkte gelten fürs ganze Handy. Solange noch ein Konto da ist, bleiben sie stehen
+  // (vorher verlor das andere Konto alles); aus dem Verlauf gehen nur die Trainings dieses Kontos.
+  const nochEins = Object.keys(alle).length > 0;
+  if (!nochEins) speicher.schreib(LAUF_OFFEN_KEY, null); speicher.schreib(VERLAUF_KEY, nochEins ? verlaufListe().filter((x) => x && x.p !== ko.id && x.plan !== ko.id) : null); speicher.schreib('dk_tage_' + ko.id, null); speicher.schreib('dk_ziel_' + ko.id, null); if (LAUF) laufSchliessen(); partnerLoesen('beenden');   // der nächste auf diesem Handy soll nichts davon sehen
+  if (!nochEins) speicher.schreib(Statistik.SCHLUESSEL, null);   // Dein Fortschritt geht mit (wie der Verlauf)
   speicher.schreib(FRAGE_MAIL_KEY, null); speicher.schreib(LAUF_GESENDET_KEY, null);   // Adresse für Antworten und „schon gesendet“ gehen mit (23.11.2026)
   // 25.11.2026 (App-Store-Prüfung Punkt 8): Bestwerte und Gym-Punkte gehen mit wie Verlauf und Statistik, ebenso alles, was an diesem Konto hängt
   // (Gewicht unter Status, eigene Figur, Figur-Wahl, getauschte Übungen, Haken von heute). Vorher blieben sie und der Nächste auf dem Handy sah sie.
-  speicher.schreib(Bestleistung.SCHLUESSEL, null); speicher.schreib(Spiel.SCHLUESSEL, null);
-  ['dk_gewicht_', 'dk_figur_', 'dk_meine_figur_', 'dk_tausch_'].forEach((v) => speicher.schreib(v + ko.id, null));
+  if (!nochEins) { speicher.schreib(Bestleistung.SCHLUESSEL, null); speicher.schreib(Spiel.SCHLUESSEL, null); speicher.schreib('dk_defi_ort', null); }
+  // dk_verletzung, dk_tagescheck und dk_es_schutz bleiben: Sie gelten nur für diesen Plan und sollen durch Ab- und Anmelden nicht verschwinden (Schutz)
+  ['dk_gewicht_', 'dk_figur_', 'dk_meine_figur_', 'dk_tausch_', ...TAGEBUCH].forEach((v) => speicher.schreib(v + ko.id, null));
   schluesselWeg(localStorage, (k) => k.indexOf('dk_erledigt_' + ko.id + '_') === 0);
   // Klarer (02.12.2026, Abmeldefehler live): Danach kam „Dein Beispielplan“, weil der gespeicherte Beispielplan der erste übrige Plan war (dk_aktiv und
   // aktiverPlan nehmen dann ihn), und die alte Login-Meldung stand noch da. Jetzt geht das Beispiel mit (über „Beispieltraining ansehen“ jederzeit neu),
@@ -2674,7 +2723,7 @@ function abmelden(e) {
   S.codeLink = null; S.codeFehler = null; S.codeFehlerGezeigt = null; S.codeOffen = false; S.laedt = false; S.wartet = null; speicher.schreib('dk_wartet', null);
   document.querySelectorAll('.toast').forEach((x) => x.remove());
   EN = null; S.tagWahl = null; S.vorschau = null; S.ansicht = 'heute'; zeichne(); window.scrollTo(0, 0);
-  toast('Du bist abgemeldet.');
+  toast(nochEins ? 'Abgemeldet. Jetzt ist das andere Konto offen.' : 'Du bist abgemeldet.');
 }
 /* ---------- Deine Daten (25.11.2026, App-Store-Prüfung Punkt 8) ----------
    Alles, was die Kunden-App speichert, liegt unter Schlüsseln mit „dk_“ im Speicher dieses Browsers (die DK Akademie nutzt „dkakademie_“ und bleibt).
@@ -2716,6 +2765,7 @@ function planLoeschen(e) {
   const b = e.currentTarget;
   if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich löschen? Nochmal tippen'; return; }
   const plaene = speicher.lies('dk_plaene', {}); delete plaene[S.plan.id]; speicher.schreib('dk_plaene', plaene); speicher.schreib('dk_ziel_' + S.plan.id, null);
+  ['dk_gewicht_', ...TAGEBUCH].forEach((v) => speicher.schreib(v + S.plan.id, null));
   speicher.schreib('dk_aktiv', Object.keys(plaene)[0] || null); S.tagWahl = null; zeichne();
 }
 
@@ -2821,14 +2871,27 @@ function schliesseBlatt(sofort, ohneZurueck) {
   if (!ohneZurueck && b.eintrag) { ZURUECK_LEISE = true; history.back(); }
   if (b.vorher && b.vorher.isConnected) { try { b.vorher.focus({ preventScroll: true }); } catch (e) {} }
 }
+// Tastatur bleibt im offenen Fenster (25.12.2026): Tab läuft im Kreis, statt hinter Blatt, Hinweis oder Training zu springen
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const fenster = document.querySelector('.sz-schicht') || (BLATT && BLATT.el) || (TM.el && !TM.klein ? TM.el.querySelector('.tm-frage-schicht') || TM.el : null);
+  if (!fenster || !fenster.isConnected) return;
+  const ziele = [...fenster.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex="0"]')].filter((x) => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  if (!ziele.length) return;
+  const a = document.activeElement, erst = ziele[0], letzt = ziele[ziele.length - 1];
+  if (!fenster.contains(a) || (e.shiftKey ? a === erst : a === letzt)) { e.preventDefault(); (e.shiftKey ? letzt : erst).focus(); }
+});
 let ZURUECK_LEISE = false;
-window.addEventListener('popstate', () => {
+window.addEventListener('popstate', (ev) => {
   if (ZURUECK_LEISE) { ZURUECK_LEISE = false; return; }
   if (document.querySelector('.sz-schicht')) { Schutz.schichtZu(); if (TM.el && LAUF && LAUF.phase !== 'fertig') history.pushState({ training: 1 }, ''); return; }
   if (BLATT) { BLATT.eintrag = false; schliesseBlatt(false, true); return; }
-  if (GYM) { if (GYM.raum) GYM.raum.schliessen(false); return; }
-  if (PR) { if (PR.raum) PR.raum.schliessen(false); return; }
-  if (TM.el && LAUF && LAUF.phase !== 'fertig') { history.pushState({ training: 1 }, ''); TM.frage = true; timerZeigen(); }
+  // Zurück, während der Raum noch lädt (25.12.2026): wie „Abbrechen“ auf der Ladeanzeige (schließt und räumt auf). Gibt es den Raum noch gar nicht, räumt er sich nach dem Laden selbst weg
+  const raumAbbrechen = () => { const b = document.querySelector('.raum .raum-abbrechen'); if (!b) return false; b.click(); return true; };
+  if (GYM) { if (GYM.raum) GYM.raum.schliessen(false); else if (!raumAbbrechen()) gymZu(false); return; }
+  if (PR) { if (PR.raum) PR.raum.schliessen(false); else if (!raumAbbrechen()) PR.zu(); return; }
+  if (TM.el && LAUF && LAUF.phase !== 'fertig') { history.pushState({ training: 1 }, ''); TM.frage = true; timerZeigen(); return; }
+  if (S.plan && S.plan.id === 'beispiel' && !TM.el && !(ev.state && (ev.state.demo || ev.state.training || ev.state.blatt))) beispielEnde(true);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') schliesseBlatt(); });
 document.addEventListener('touchstart', () => {}, { passive: true });   // iOS: sonst greift :active (Antipp-Effekt) nicht
@@ -2887,7 +2950,8 @@ async function laufMitSiegel(daten) {
    EIN Google-Skript in Devins Konto (analyse-eingang/analyse-eingang.gs, kontakt.json → eingang_skript) nimmt Analyse, Fragen, Trainings und Feedback an und legt sie als Mail in sein Gmail.
    Wie briefPost: JSON als Text, keine Cookies, nichts in der Adresse, 20 s Zeit; ok nur, wenn das Skript ok sagt. Ohne Skript oder offline gleich { ok: false }: Dann nimmt jeder Knopf die Mail-App wie bisher. */
 async function eingangSenden(daten) {
-  if (daten && typeof daten.text === 'string') Schutz.textPruefen(daten.text, S.plan);   // A-Lizenz (B43): Warnwort Essstörung → Zahlen aus, Hilfetelefon
+  if (daten && typeof daten.text === 'string' && Schutz.textPruefen(daten.text, S.plan) && S.plan) setTimeout(() => { if (S.plan) Schutz.hilfeZeigen({ h, plan: S.plan, jung: !!(S.plan.e && S.plan.e.ju) }); }, 900);   // 25.12.2026: Hilfetelefon gleich zeigen
+    // A-Lizenz (B43): Warnwort Essstörung → Zahlen aus, Hilfetelefon
   if (daten && typeof daten.text === 'string') daten = Object.assign({}, daten, { text: ohneDkCode(daten.text, daten.art) }, typeof daten.betreff === 'string' ? { betreff: ohneDkCode(daten.betreff) } : {});
   if (!KONTAKT.eingang || navigator.onLine === false) return { ok: false };
   if (daten && daten.art === 'training' && typeof daten.text === 'string') daten = await laufMitSiegel(daten);   // Siegel am Training (11.12.2026, Restfunde)
@@ -3074,10 +3138,21 @@ function oeffneUebung(u, ti, von) {   // von (08.12.2026): das angetippte Vorsch
 // Ergebnis-Text und Code „DK-Lauf:…:Ende“ sind gleich wie in der Trainer-Seite: Devin fügt sie dort beim Kunden ein.
 const LAUF_KEY = 'dk_lauf', VERLAUF_KEY = 'dk_verlauf';
 let LAUF = speicher.lies(LAUF_KEY, null);
+if (LAUF && !(Array.isArray(LAUF.uebungen) && LAUF.uebungen.length && LAUF.uebungen.every((u) => u && Array.isArray(u.log)))) LAUF = null;   // kaputter Stand (25.12.2026)
 const TM = { el: null, frage: false, wach: null, buehne: null, gezeigt: null, speichert: false, fehler: null, sperreBis: 0 };
 const laufSichern = () => speicher.schreib(LAUF_KEY, BasicPlan.laeuft(LAUF) && LAUF.phase === 'fertig' ? null : LAUF);   // B5 Basic-Plan: nur bis zum Ende gemerkt
 // Zwei Tabs: im anderen beendet → dieser lädt neu, statt das Training zurückzuschreiben
-window.addEventListener('storage', (e) => { if (e.key === LAUF_KEY && (e.newValue === null || e.newValue === 'null') && LAUF) { LAUF = null; location.reload(); } });
+// Im anderen Tab weitertrainiert (25.12.2026): dieser übernimmt den neuen Stand. Vorher schrieb er beim Pausenende oder „Beenden“ seinen alten zurück, und Sätze waren weg.
+let LAUF_FREMD = 0;
+window.addEventListener('storage', (e) => {
+  if (e.key !== LAUF_KEY) return;
+  if (e.newValue === null || e.newValue === 'null') { if (LAUF) { LAUF = null; location.reload(); } return; }
+  if (PARTNER || GYM || (LAUF && LAUF.zuZweit)) return;   // zu zweit und im Gym führt dieser Tab
+  let neu = null; try { neu = JSON.parse(e.newValue); } catch (x) { return; }
+  if (!neu || !Array.isArray(neu.uebungen)) return;
+  delete neu.klein; LAUF = neu;
+  clearTimeout(LAUF_FREMD); LAUF_FREMD = setTimeout(() => { if (!LAUF || LAUF.zuZweit) return; if (TM.el) timerZeigen(); else if (S.ansicht === 'heute' && !document.querySelector('.blatt')) zeichne(); }, 250);
+});
 function mmss(sek) {
   sek = Math.max(0, Math.round(sek || 0));
   const st = Math.floor(sek / 3600), m = Math.floor(sek % 3600 / 60), s = sek % 60;
@@ -3125,12 +3200,13 @@ function raumLaden(wie, p) {
 let PR = null;
 function prRaumOeffnen(zurueck) {
   if (PR || GYM) return;
-  PR = {};
+  const dieser = PR = {};   // 25.12.2026: Wer während des Ladens zurückgeht, bekommt den alten Raum nie in einen neuen Besuch
   const fertig = () => { PR = null; if (zurueck) zurueck(); else { document.body.style.overflow = ''; if (history.state && history.state.training) { ZURUECK_LEISE = true; history.back(); } zeichne(); } };
+  PR.zu = fertig;
   if (!zurueck && !(history.state && history.state.training)) history.pushState({ training: 1 }, '');
   PrRaum.oeffnen({ h, UEBUNGEN, plan: S.plan, toast, datum: datumHeute, ausgang: zurueck ? 'Zurück ins Gym' : 'Zurück', beiZu: fertig,
     starte: (wie) => raumLaden({ ...wie, lade3d }, S.plan) })
-    .then((r) => { if (PR) PR.raum = r; }, () => { PR = null; OHNE_3D = true; toast('Der PR-Raum lädt gerade nicht. Du kannst hier eintragen.'); if (zurueck) zurueck(); else { if (history.state && history.state.training) { ZURUECK_LEISE = true; history.back(); } zeichne(); } });
+    .then((r) => { if (PR === dieser) PR.raum = r; else if (r && r.schliessen) r.schliessen(false, true); }, () => { if (PR !== dieser) return; PR = null; OHNE_3D = true; toast('Der PR-Raum lädt gerade nicht. Du kannst hier eintragen.'); if (zurueck) zurueck(); else { if (history.state && history.state.training) { ZURUECK_LEISE = true; history.back(); } zeichne(); } });
 }
 // Offenes Training (11.11.2026): Auf diesem Handy ist noch ein Training offen (anderes Konto oder anderer Trainingstag). Statt nur einer Meldung sagt ein Blatt,
 // welches es ist, und bietet an: fortsetzen (nur gleicher Plan), beenden und dann ins Gym, oder abbrechen. Gemachte Sätze bleiben im Verlauf.
@@ -3182,13 +3258,13 @@ function raumStarten(p, ti, abTuer) {
   LAUF.gym = true; LAUF.phase = 'frei'; laufSichern(); wach(true);
   if (TM.buehne) { TM.buehne.weg(); TM.buehne = null; TM.gezeigt = null; }
   if (TM.el) { TM.el.remove(); TM.el = null; }
-  GYM = {};
+  const dieser = GYM = {};   // wie beim PR-Raum
   if (!(history.state && history.state.training)) history.pushState({ training: 1 }, '');
   const heute = tagFuer(p, heuteIndex()) === ti, haken = heute ? erledigtLaden(p, ti) : [];
   const wie = { lade3d, titel: LAUF.tagName, beiStation: gymStation, beiStationWeg: gymStationWeg, beiZu: gymZu, beiSchwach: gymZuSchwach, status: () => Spiel.status(), abTuer: !!abTuer, prTuer: () => { const zurueckZu = LAUF ? LAUF.tagNr - 1 : ti; GYM = null; gymStationWeg(); prRaumOeffnen(() => raumStarten(p, zurueckZu, true)); },   // status: Spielstand für die Karte im Raum (wirft nie)
     uebungen: LAUF.uebungen.map((u, i) => ({ id: u.id, name: u.name, dosis: u.saetze + ' × ' + u.dosis, pause: '', d: UEBUNGEN[u.id] || { n: u.name, m: [] }, fertig: u.log.length >= u.saetze || haken.indexOf(u.pl != null ? u.pl : i) >= 0 })) };
   raumLaden(wie, p)
-    .then((r) => { if (GYM) GYM.raum = r; else if (r && r.schliessen) r.schliessen(false, true); }, () => { toast('Das Gym lädt gerade nicht.'); gymZu(false); });
+    .then((r) => { if (GYM === dieser) GYM.raum = r; else if (r && r.schliessen) r.schliessen(false, true); }, () => { if (GYM !== dieser) return; toast('Das Gym lädt gerade nicht.'); gymZu(false); });
 }
 // „Im Gym spielen“ auf „Mein Charakter“ (#gym, 23.11.2026): Der eigene Charakter wird gewählt und trainiert dann überall (vorher nur bei diesem einen Besuch, Status blieb beim Skin).
 // Läuft vor dem ersten Zeichnen, damit die Vorschaubilder gleich mit derselben Figur entstehen (eine 3D-Kopie)
@@ -3415,7 +3491,7 @@ function alsNaechstes(i) {
 const schutzOpt = (p) => ({ h, plan: p || S.plan, toast, start: StartKnopf, neu: zeichne, frage: BasicPlan.laeuft(LAUF) ? null : (start) => frageBlatt(start), nurHilfe: BasicPlan.laeuft(LAUF) /* B11 */, beenden: LAUF && LAUF.phase !== 'fertig' ? () => laufBeenden('abgebrochen') : null });
 // B16 Das Beispiel ist nur zum Ansehen. Wer trainieren will, kommt zum Basic-Plan, mit eigenem Plan auf diesem Handy zu diesem
 const nurAnsehen = (p) => !!p && p.id === 'beispiel' && !p.basic;
-function direktTrainieren() { if (echterPlanId()) return meinPlan(); beispielEnde(); BasicPlan.oeffnen(); }
+function direktTrainieren() { if (echterPlanId()) return meinPlan(); beispielEnde(true); BasicPlan.oeffnen(); }
 function laufStarten(p, ti, gym, mitPartner) {   // mitPartner(ues): erst einladen, das Training entsteht, wenn der Partner da ist (partnerBeginnen)
   if (!gym && nurAnsehen(p)) return direktTrainieren();   // B16
   if (!gym && !Schutz.vorTraining(p, () => laufStarten(p, ti, gym, mitPartner), schutzOpt(p))) return;
@@ -3556,17 +3632,20 @@ const letzterSatz = () => LAUF.ue === LAUF.uebungen.length - 1 && LAUF.satz === 
    Geht das Speichern schief (Speicher voll oder gesperrt), bleibt alles stehen, die Werte bleiben im Feld, „Nochmal speichern“ versucht es erneut.
    „Synchronisiert“ steht nirgends: Die App schickt Sätze nicht von selbst weg, gespeichert heißt hier „auf diesem Handy“. */
 const sperre = (ms) => { TM.sperreBis = Date.now() + ms; };
-const gesperrt = () => Date.now() < (TM.sperreBis || 0);
+const gesperrt = () => { const rest = (TM.sperreBis || 0) - Date.now(); return rest > 0 && rest < 10000; };   // Uhr zurückgestellt: nicht stundenlang gesperrt (25.12.2026)
 function satzFertig() {
   if (!LAUF || LAUF.phase !== 'satz' || LAUF.wartet || TM.speichert || gesperrt()) return;   // Feinschliff: vor „Übung starten“ gibt es nichts zu speichern
   if (LAUF && LAUF.zuZweit && !(PARTNER && PARTNER.darfSatz())) { toast('Einen kleinen Moment …'); return; }
+  // Tippfehler wie 4250 kg nicht speichern (25.12.2026): gleiche Grenzen wie beim Nachtragen
+  { const en = LAUF.entwurf || {}, feld = !zahlGeht('kg', en.kg) ? 'kg' : !zahlGeht('wdh', en.wdh) ? 'wdh' : '';
+    if (feld) { toast(ZAHL_TEXT[feld]); const f = document.getElementById('tm-' + feld); if (f) f.focus(); return; } }
   TM.speichert = true; TM.tausch = false; TM.tauschNaechste = false;
   const schritt = schnappschuss(), vorListen = { zurueck: LAUF.zurueck, vor: LAUF.vor };
   const u = aktUe(), jetzt = uhrJetzt(), vor = u.log[u.log.length - 1], ew = LAUF.entwurf || {};
   // Feinschliff (11.12.2026): angehaltene Uhr = der Satz endete beim Anhalten (die Zeit danach ist Pause, keine Satz-Zeit, also auch keine Punkte-Zeit).
   // Körpergewicht: ein geleertes Feld bleibt leer (= nur Körpergewicht), statt das Gewicht vom Satz davor zu nehmen.
   const ende = LAUF.angehalten && LAUF.angehalten >= LAUF.seit && LAUF.angehalten <= jetzt ? LAUF.angehalten : jetzt;
-  const eintrag = { s: LAUF.seit, e: ende, kg: ew.kg != null && (ew.kg !== '' || koerperGew(u)) ? ew.kg : (vor ? vor.kg : ''), wdh: ew.wdh != null ? ew.wdh : '' };
+  const eintrag = { s: LAUF.seit, e: ende, kg: ew.kg != null ? String(ew.kg).replace(/\.$/, '') : (vor ? vor.kg : ''), wdh: ew.wdh != null ? ew.wdh : '' };
   const vorher = { phase: LAUF.phase, seit: LAUF.seit, bonus: LAUF.bonus, uebungFertig: LAUF.uebungFertig, spruch: LAUF.spruch, pauseZiel: LAUF.pauseZiel, angehalten: LAUF.angehalten, still: LAUF.still, stillUe: LAUF.stillUe ? Object.assign({}, LAUF.stillUe) : undefined };
   u.log.push(eintrag);
   if (LAUF.getauscht && LAUF.getauscht.i === LAUF.ue) LAUF.getauscht = null;
@@ -3618,9 +3697,11 @@ function naechsterSatz() {
 }
 // Feinschliff (11.12.2026, Kundenfeedback „Pause-Knopf, und Übung starten“):
 // „▶ Übung starten“ stellt die Satz-Uhr auf 0 und lässt sie laufen. Vorher läuft keine Satz-Zeit (wartet), gespeichert werden kann erst danach.
+// Geöffnet, aber erst Stunden später der erste Satz (25.12.2026): Das Training zählt für den Tag, an dem trainiert wird
+function startAuffrischen() { if (uhrJetzt() - LAUF.start > LUECKE_MAX && !LAUF.uebungen.some((u) => u.log.length)) LAUF.start = uhrJetzt(); }
 function uebungStarten() {
   if (!LAUF || LAUF.phase !== 'satz' || !LAUF.wartet || TM.speichert || gesperrt() || LAUF.zuZweit) return;
-  pauseBeenden(); LAUF.wartet = false; LAUF.angehalten = null; LAUF.seit = uhrJetzt();
+  pauseBeenden(); LAUF.wartet = false; LAUF.angehalten = null; LAUF.seit = uhrJetzt(); startAuffrischen();
   laufSichern(); sperre(450);   // derselbe Finger tippt sonst gleich auf „Satz 1 speichern“ an derselben Stelle
   piep(1); ansagen('Übung gestartet. Die Satz-Uhr läuft.');
   stillNeu('.tm-speichern');
@@ -3700,41 +3781,51 @@ function eingabeFelder(u, kg, wdh, id, hilfe, zg) {
 function eintragen(feld, wert) {
   const u = aktUe(), s = u.log[u.log.length - 1];
   if (!s) return;
-  s[feld] = String(wert).replace(',', '.').replace(/[^0-9.]/g, '');
-  const ok = laufSichern(), el = document.getElementById('tm-korrektur');
+  const neu = zahlRein(wert), el = document.getElementById('tm-korrektur');
+  if (!zahlGeht(feld, neu)) { if (el) { el.textContent = 'Nicht gespeichert. ' + ZAHL_TEXT[feld]; el.classList.add('fehler'); } return; }
+  s[feld] = neu.replace(/\.$/, '');
+  const ok = laufSichern();
   if (el) { el.textContent = ok ? 'Korrektur gespeichert.' : 'Nicht gespeichert. Der Speicher auf diesem Handy ist voll oder gesperrt.'; el.classList.toggle('fehler', !ok); }
 }
+// Zahlen im Training (25.12.2026): Tippfehler wie „12,5,5“, „-20“ oder 4250 kg werden gemeldet statt still verändert. Gleiche Grenzen wie beim Nachtragen
+const zahlRein = (w) => String(w == null ? '' : w).replace(/,/g, '.').replace(/[^0-9.-]/g, '').replace(/^\./, '0.');
+const zahlGeht = (feld, w) => feldZahl(String(w == null ? '' : w).replace(/(\d)\.$/, '$1'), feld === 'kg' ? KG_MAX : WDH_MAX, feld !== 'kg') !== undefined;
+const ZAHL_TEXT = { kg: 'Bitte prüf das Gewicht: eine Zahl bis 1000, zum Beispiel 42,5.', wdh: 'Bitte prüf die Zahl: nur ganze Zahlen, zum Beispiel 10.' };
 // Werte für den laufenden Satz (vor dem Speichern): bleiben beim Neuladen erhalten
 function entwurfSetzen(feld, wert) {
-  LAUF.entwurf = Object.assign({}, LAUF.entwurf, { [feld]: String(wert).replace(',', '.').replace(/[^0-9.]/g, '') });
+  LAUF.entwurf = Object.assign({}, LAUF.entwurf, { [feld]: zahlRein(wert) });
   laufSichern();
 }
 const zahlOderNull = (x) => x === '' || x == null || isNaN(+x) ? null : +x;
+// Liegengelassenes Training (25.12.2026): Lücken über 3 Stunden zählen nicht als Trainingszeit. Wer Tage später beendet oder weitermacht, bekommt sonst „277:18:08“.
+const LUECKE_MAX = 3 * 3600e3;
+const aktivMs = (zeiten) => zeiten.filter((x) => isFinite(x)).sort((a, b) => a - b).reduce((s, x, i, l) => s + (i && x - l[i - 1] <= LUECKE_MAX ? x - l[i - 1] : 0), 0);
+const laufMs = (jetzt = uhrJetzt()) => aktivMs([LAUF.start, LAUF.seit, jetzt, ...(LAUF.uebungen || []).flatMap((u) => (u.log || []).flatMap((s) => [s.s, s.e]))].map(Number));   // Trainingszeit bis jetzt ohne lange Lücken, auch für die Uhr im Training und „läuft seit“ (25.12.2026)
 // Kompaktes Ergebnis: das, was Devin bekommt (gleiches Format wie die Trainer-Seite)
 function ergebnis(status) {
-  const ende = uhrJetzt(), alle = [], still = stillSumme(), sek = (ms) => (ms >= 1000 ? Math.round(ms / 1000) : undefined);
+  const ende = uhrJetzt(), alle = [], still = stillSumme(), sek = (ms) => (ms >= 1000 && ms <= LUECKE_MAX ? Math.round(ms / 1000) : undefined);   // über 3 Stunden „angehalten“ = vergessen, das sagt Devin nichts (25.12.2026)
   LAUF.uebungen.forEach((u) => u.log.forEach((s) => alle.push(s)));
   // Steigerungs-Vorschlag (11.12.2026): i = Übung, ps = geplante Sätze (Grundlage fürs nächste Mal), vs = Vorschlag in kg (genommen = Gewicht im ersten Satz)
   const ue = LAUF.uebungen.filter((u) => u.log.length).map((u) => ({ n: u.name, i: UEBUNGEN[u.id] ? u.id : undefined, ps: u.saetze, sek: u.sek ? 1 : 0, tg: u.tg || undefined, vs: u.sv && typeof u.sv.kg === 'number' ? u.sv.kg : undefined, z: u.log.map((s) => {
     const i = alle.indexOf(s), nach = alle[i + 1];
     const nj = nach && LAUF.wartAb ? LAUF.uebungen.findIndex((x) => x.log[0] === nach) : -1, ab = nj >= 0 ? LAUF.wartAb[nj] : null;   // Auftrag 17c: Warten vor „Übung starten“ ist nicht Pause
     const pz = nach ? (typeof ab === 'number' && ab >= s.e && ab <= nach.s ? ab : nach.s) - s.e : (s === alle[alle.length - 1] && LAUF.phase === 'satz' ? LAUF.seit - s.e : null);
-    return [zahlOderNull(s.kg), zahlOderNull(s.wdh), Math.round((s.e - s.s) / 1000), pz != null ? Math.round(pz / 1000) : null];
+    return [zahlOderNull(s.kg), zahlOderNull(s.wdh), s.e - s.s <= LUECKE_MAX ? Math.round((s.e - s.s) / 1000) : 0, pz != null && pz <= LUECKE_MAX ? Math.round(pz / 1000) : null];
   }), nz: notizAnUebung(LAUF.uebungen.indexOf(u)) }));   // nz: Notiz für Devin (11.12.2026), ohne Notiz fehlt das Feld ganz
   // Zeiten für den Coach (13.12.2026): dg = Dauer der Übung (erster bis letzter Satz, die Pausen dazwischen eingerechnet), ang = Zeit, in der der Kunde die Pause gedrückt hielt (nicht mitgezählt).
   // Alle Zeiten sind ohne angehaltene Zeit (uhrJetzt); darum ist e − s die Dauer des Trainings ohne Pause. Ohne Pause fehlt ang, alte Trainings haben dg und ang nicht.
-  LAUF.uebungen.filter((u) => u.log.length).forEach((u, k) => { ue[k].dg = Math.max(0, Math.round((u.log[u.log.length - 1].e - u.log[0].s) / 1000)); const a = sek(still.je[LAUF.uebungen.indexOf(u)] || 0); if (a) ue[k].ang = a;
+  LAUF.uebungen.filter((u) => u.log.length).forEach((u, k) => { ue[k].dg = Math.round(aktivMs(u.log.flatMap((s) => [s.s, s.e])) / 1000); const a = sek(still.je[LAUF.uebungen.indexOf(u)] || 0); if (a) ue[k].ang = a;
     const v = sek(Math.min(15 * 60000, (LAUF.verstUe || {})[LAUF.uebungen.indexOf(u)] || 0)); if (v) ue[k].vt = v; });   // Auftrag 17c: vt = Verstehen in s (vor „Übung starten“), ohne die Zeit fehlt das Feld
-  return { v: 1, k: LAUF.kunde, p: LAUF.plan, t: LAUF.tagNr, tn: LAUF.tagName, s: LAUF.start, e: ende, st: status, u: ue, ang: sek(still.ges) };
+  return { v: 1, k: LAUF.kunde, p: LAUF.plan, t: LAUF.tagNr, tn: LAUF.tagName, s: LAUF.start, e: LAUF.start + aktivMs([LAUF.start, ende, ...alle.flatMap((s) => [s.s, s.e])]), st: status, u: ue, ang: sek(still.ges) };
 }
 // Notfall-Ergebnis (Auftrag 17): nur Sätze und Zahlen, jede Übung und jeder Satz für sich. Damit „Beenden“ auch bei einem kaputten Eintrag ein Training abschließt statt hängen zu bleiben.
 function ergebnisNotfall(status) {
   const u = [];
   (LAUF.uebungen || []).forEach((x) => { try {
-    const z = []; (x.log || []).forEach((s) => { try { z.push([zahlOderNull(s.kg), zahlOderNull(s.wdh), Math.max(0, Math.round((s.e - s.s) / 1000)) || 0, null]); } catch (e) { /* ein Satz weniger */ } });
+    const z = []; (x.log || []).forEach((s) => { try { z.push([zahlOderNull(s.kg), zahlOderNull(s.wdh), s.e - s.s <= LUECKE_MAX ? Math.max(0, Math.round((s.e - s.s) / 1000)) || 0 : 0, null]); } catch (e) { /* ein Satz weniger */ } });
     if (z.length) u.push({ n: String(x.name || ''), sek: x.sek ? 1 : 0, z });
   } catch (e) { /* eine Übung weniger */ } });
-  return { v: 1, k: LAUF.kunde, p: LAUF.plan, t: LAUF.tagNr, tn: LAUF.tagName, s: LAUF.start, e: Math.max(+LAUF.start || 0, uhrJetzt()), st: status, u };
+  return { v: 1, k: LAUF.kunde, p: LAUF.plan, t: LAUF.tagNr, tn: LAUF.tagName, s: LAUF.start, e: (+LAUF.start || 0) + (() => { try { return laufMs(); } catch (e) { return 0; } })(), st: status, u };
 }
 // Sätze aus dem Training als Bestleistung eintragen (nur Kniebeuge, Bankdrücken, Kreuzheben; Mindest-Wiederholungen aus dem Plan)
 function spielBestleistung() {
@@ -3746,6 +3837,7 @@ function spielBestleistung() {
     return Bestleistung.ausTraining(saetze, p.m, datumHeute());
   } catch (e) { return []; }
 }
+const verlaufMerken = (r) => speicher.schreib(VERLAUF_KEY, [r].concat(verlaufListe().filter((x) => x.s !== r.s)).slice(0, 40));
 function laufBeenden(status) {
   if (!LAUF) return;
   if (LAUF.zuZweit) partnerLoesen('beenden');   // Schluss für beide
@@ -3756,18 +3848,18 @@ function laufBeenden(status) {
   if (GYM) { const raum = GYM.raum; GYM = null; versuch(gymStationWeg); if (raum) versuch(() => raum.schliessen(false, true)); }
   let r = versuch(() => ergebnis(status));
   if (!r) r = ergebnisNotfall(status);
-  LAUF.phase = 'fertig'; LAUF.ergebnis = r; TM.frage = false; TM.speichert = false;
+  LAUF.phase = 'fertig'; LAUF.ergebnis = r; LAUF.zurueck = []; LAUF.vor = []; TM.frage = false; TM.speichert = false;   // Rückweg-Schritte weg: macht Platz, bevor der Verlauf geschrieben wird
   laufSichern();
   // Beispiel und echter Verlauf bleiben getrennt (24.11.2026): Ein Probetraining im Beispielplan landet nie in „Deine letzten Trainings“ oder der Statistik
-  if (LAUF.plan !== 'beispiel') versuch(() => speicher.schreib(VERLAUF_KEY, [r].concat(verlaufListe().filter((x) => x.s !== r.s)).slice(0, 40)));
+  if (LAUF.plan !== 'beispiel' && !versuch(() => verlaufMerken(r))) toast('Der Speicher auf diesem Handy ist voll. Schick dein Training jetzt an Devin, sonst geht es verloren.');
   if (LAUF.plan !== 'beispiel') versuch(() => statistikMerken([r]));   // Dein Fortschritt: bleibt auch nach den 40 im Verlauf für Monat und Jahr
   // Heute gemachte Übungen abhaken (wenn heute dieser Trainingstag ist)
   versuch(() => {
     const p = S.plan;
-    if (p && p.id === LAUF.plan && tagFuer(p, heuteIndex()) === LAUF.tagNr - 1) {
-      const ti = LAUF.tagNr - 1, fertig = erledigtLaden(p, ti);
+    if (p && p.id === LAUF.plan && tagFuer(p, (new Date(LAUF.start).getDay() + 6) % 7) === LAUF.tagNr - 1) {   // Tag des Starts: Training über Mitternacht (25.12.2026)
+      const ti = LAUF.tagNr - 1, fertig = erledigtLaden(p, ti, LAUF.start);
       LAUF.uebungen.forEach((u, i) => { if (u.log.length && fertig.indexOf(i) < 0) fertig.push(i); });
-      speicher.schreib(erledigtKey(p, ti), fertig);
+      speicher.schreib(erledigtKey(p, ti, LAUF.start), fertig);
     }
   });
   LAUF.neuePR = versuch(spielBestleistung) || [];
@@ -3786,6 +3878,14 @@ function trainingAusblenden() {
   S.ansicht = 'heute'; zeichne(); window.scrollTo(0, 0);
   const t = document.querySelector('.rg-offen h2'); if (t) { t.setAttribute('tabindex', '-1'); try { t.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
 }
+// „Fertig“, aber das Training passte nicht in den Speicher (25.12.2026): nochmal versuchen, sonst erst nach einem zweiten Tipp schließen
+function fertigTippen(e) {
+  const r = LAUF && LAUF.ergebnis, b = e.currentTarget;
+  if (r && LAUF.plan !== 'beispiel' && !laufGesendet(r) && !verlaufListe().some((x) => x.s === r.s) && !verlaufMerken(r) && !b.dataset.sicher) {
+    b.dataset.sicher = '1'; b.textContent = 'Ohne Speichern schließen'; toast('Der Speicher ist voll. Schick das Training erst an Devin.'); return;
+  }
+  laufSchliessen();
+}
 function laufSchliessen() {
   if (LAUF && LAUF.zuZweit) partnerLoesen('beenden');
   LAUF = null; laufSichern(); wach(false);
@@ -3794,6 +3894,7 @@ function laufSchliessen() {
   document.body.style.overflow = '';
   if (history.state && history.state.training) { ZURUECK_LEISE = true; history.back(); }
   zeichne();
+  if (document.querySelector('.lauf-offen')) setTimeout(() => window.scrollTo(0, 0), 60);
 }
 const saetzeGesamt = (r) => r.u.reduce((s, u) => s + u.z.length, 0);
 const laufDauer = (r) => Math.round((r.e - r.s) / 1000);
@@ -3860,7 +3961,7 @@ function laufTabelle(r, aendern) {
   return h('div', { class: 'lauf-tab-wrap' }, aendern ? h('p', { class: 'leise klein lt-hinweis', text: 'Tipp auf eine Zahl, um sie zu ändern. Nach dem Senden geht das nicht mehr.' }) : null, h('table', { class: 'lauf-tab' + (aendern ? ' aenderbar' : '') },
     h('thead', null, h('tr', null, ['Satz', 'kg', 'Wdh', 'Satz-Zeit', 'Pause'].map((x) => h('th', { text: x })))), h('tbody', null, zeilen)));
 }
-const verlaufListe = () => speicher.lies(VERLAUF_KEY, []);
+const verlaufListe = () => { const v = speicher.lies(VERLAUF_KEY, []); return Array.isArray(v) ? v.filter((r) => r && Array.isArray(r.u) && Number.isFinite(r.s) && r.u.every((u) => u && Array.isArray(u.z))) : []; };   // ein kaputter Eintrag blockiert „Heute“ nicht mehr (25.12.2026)
 function kopieren(text, knopf, feld) {   // Kopieren → „Kopiert ✓“ → alter Text (08.12.2026, knoepfe.js): erst nach wirklich geschriebener Zwischenablage; ist sie gesperrt, steht der Text zum Markieren da
   KN.kopieren(knopf, text, { feld, name: 'Text für Devin', hinweis: 'Kopieren ging nicht von selbst. Markier den Text, kopier ihn und schick ihn Devin:' });
 }
@@ -4057,11 +4158,27 @@ function ansichtStatistik() {
 // 23.11.2026 (Devin: „wenn die mit dem Workout fertig sind … sie drücken nur drauf und das wird direkt automatisiert gesendet“): Mit Kunden-Eingang (kontakt.json → eingang_skript)
 // geht es mit einem Tipp direkt in Devins Gmail. Ohne Skript, offline oder wenn es nicht klappt: die Mail-App wie bisher.
 // Devins Trainer-Seite findet die Zeile DK-Lauf in seinem Postfach und trägt das Training beim passenden Kunden ein (seit 23.11.2026 zuerst über die Kunden-Nummer p im Training).
+const LAUF_OFFEN_KEY = 'dk_lauf_offen';   // Startzeiten der Trainings, bei denen „An Devin senden“ nicht geklappt hat (25.12.2026)
 const LAUF_GESENDET_KEY = 'dk_lauf_gesendet';   // Startzeiten der Trainings, die direkt bei Devin angekommen sind (nur dieses Handy)
 const laufGesendet = (r) => (speicher.lies(LAUF_GESENDET_KEY, []) || []).indexOf(r.s) >= 0;
 function laufBetreff(r) { const n = String(r.k || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 120); return 'Training für ' + KONTAKT.marke + (n ? ': ' + n : '') + ', ' + new Date(r.s).toLocaleDateString('de-DE'); }   // Feinschliff (11.12.2026): ohne Namen kein „Kunde“, die Leute sehen den Text vor dem Senden
 function laufMailLink(r) {
   return 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent(laufBetreff(r)) + '&body=' + encodeURIComponent(laufAlsText(r).replace(/\n/g, '\r\n'));
+}
+// Senden hat nicht geklappt (z. B. kein Netz im Gym, 25.12.2026): „Heute“ erinnert daran, bis es bei Devin ist oder der Kunde es weglegt. Von selbst wird nichts gesendet
+function laufOffenMerken(s, offen) {
+  const l = speicher.lies(LAUF_OFFEN_KEY, []), rest = (Array.isArray(l) ? l : []).filter((x) => x !== s);
+  if (offen) rest.push(s);
+  speicher.schreib(LAUF_OFFEN_KEY, rest.length ? rest.slice(-10) : null);
+}
+function laufOffenKarte() {
+  if (!S.plan || S.plan.id === 'beispiel' || S.ansicht !== 'heute' || (LAUF && LAUF.phase !== 'fertig')) return null;
+  const l = speicher.lies(LAUF_OFFEN_KEY, []); if (!Array.isArray(l) || !l.length) return null;
+  const offen = verlaufListe().filter((r) => r.p === S.plan.id && l.indexOf(r.s) >= 0 && !laufGesendet(r)); if (!offen.length) return null;
+  const r = offen[0];
+  return h('section', { class: 'block lauf-offen' }, h('h2', { text: offen.length === 1 ? 'Ein Training ist noch nicht bei Devin' : offen.length + ' Trainings sind noch nicht bei Devin' }),
+    h('p', { class: 'klein', text: r.tn + ', ' + datumZeit(r.s) + '. Das Senden hat nicht geklappt, gespeichert ist es auf diesem Handy.' }),
+    h('div', { class: 'reihe' }, laufSendeKnopf(r, 'knopf haupt'), h('button', { class: 'knopf text', type: 'button', onclick: () => { laufOffenMerken(r.s, false); zeichne(); }, text: 'Nicht senden' })));
 }
 function laufSendeKnopf(r, klasse) {
   if (!KONTAKT.eingang) return h('a', { class: klasse, href: laufMailLink(r), text: 'Per E-Mail an Devin' });
@@ -4077,8 +4194,9 @@ function laufSendeKnopf(r, klasse) {
       let ok = false;
       try { ok = (await eingangSenden({ art: 'training', betreff: laufBetreff(r), text: laufAlsText(r) })).ok; } finally { delete knopf.dataset.sendet; }
       if (ok) { speicher.schreib(LAUF_GESENDET_KEY, (speicher.lies(LAUF_GESENDET_KEY, []) || []).filter((s) => s !== r.s).concat([r.s]).slice(-60)); knopf.dataset.gesendet = '1'; }
+      if (r.p !== 'beispiel') laufOffenMerken(r.s, !ok);
       return ok;
-    }, { laedt: 'Wird gesendet …', gut: 'Gesendet', endtext: 'An Devin gesendet ✓', mindest: 500, danach: () => { toast('Gesendet. Devin hat dein Training.'); if (TM.el && LAUF && r === LAUF.ergebnis) stillNeu(); }, fehler: () => { toast(nichtGesendet()); } });   // Notiz (11.12.2026) und Feinschliff: Schluss-Bildschirm neu, damit „Ändern“, Zahlen-Knöpfe und „Nachtragen“ verschwinden
+    }, { laedt: 'Wird gesendet …', gut: 'Gesendet', endtext: 'An Devin gesendet ✓', mindest: 500, danach: () => { toast('Gesendet. Devin hat dein Training.'); if (TM.el && LAUF && r === LAUF.ergebnis) stillNeu(); else if (knopf.closest('.lauf-offen')) zeichne(); }, fehler: () => { toast(nichtGesendet()); } });   // Notiz (11.12.2026) und Feinschliff: Schluss-Bildschirm neu, damit „Ändern“, Zahlen-Knöpfe und „Nachtragen“ verschwinden
   });
   if (laufGesendet(r)) gesendet();
   return knopf;
@@ -4435,6 +4553,8 @@ function besterSatz(u) {
 function timerZeigen() {
   if (!LAUF) return;
   if (LAUF.klein) { delete LAUF.klein; laufSichern(); }
+  // Nach Stunden weitergemacht (25.12.2026): Satz- und Pausenuhr beginnen neu, die Trainingszeit läuft ab jetzt weiter (laufMs zählt LAUF.seit mit)
+  if (!TM.el && LAUF.phase !== 'fertig' && uhrJetzt() - (LAUF.seit || 0) > LUECKE_MAX) { LAUF.seit = uhrJetzt(); startAuffrischen(); laufSichern(); }
   if (TOUR_AUS) TOUR_AUS();   // Tour zu, bevor das Training aufgeht
   if (!TM.el) {
     TM.el = h('div', { class: 'tm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Training', tabindex: '-1' }); (TM.gym || document.body).append(TM.el);   // tabindex: Fokus in den Dialog (QA 25.11.2026)
@@ -4637,7 +4757,7 @@ function timerLaeuft() {
   const erledigt = LAUF.uebungen.reduce((s, x) => s + x.log.length, 0);
   const fort = []; for (let i = 0; i < gesamt; i++) fort.push(h('i', { class: i < erledigt ? 'an' : (i === erledigt && !pause && !letzter ? 'jetzt' : null) }));
   const teile = [
-    h('div', { class: 'tm-kopf' }, h('div', { class: 'marke', text: 'Training ' + LAUF.tagNr + ' · ' + LAUF.tagName }), h('div', { class: 'tm-gesamt' }, h('span', { id: 'tm-gesamt', text: mmss((uhrJetzt() - LAUF.start) / 1000) })),
+    h('div', { class: 'tm-kopf' }, h('div', { class: 'marke', text: 'Training ' + LAUF.tagNr + ' · ' + LAUF.tagName }), h('div', { class: 'tm-gesamt' }, h('span', { id: 'tm-gesamt', text: mmss(laufMs() / 1000) })),
       TM.gym ? null : h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': 'Training minimieren. Es läuft weiter, Fortsetzen steht auf der Startseite.', onclick: trainingAusblenden, text: 'Minimieren' }),
       TM.gym ? null : h('button', { class: 'knopf stopp klein tm-stopp', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen, text: 'Beenden' }),
       !TM.gym && !figurImTraining() ? coachKnopf() : null),   // Coach DK fragen: ohne 3D-Figur hier oben (mit Figur unter dem Namen auf der Figur, im Gym neben „Übung ansehen“)
@@ -4790,7 +4910,7 @@ function timerFertig() {
       h('p', { class: 'leise klein', text: (KONTAKT.eingang ? 'Ein Tipp auf „An Devin senden“, und Devin hat dein Training.' : 'Per E-Mail geht es mit einem Tipp, deine Mail-App ist schon ausgefüllt.') + (KONTAKT.eingang ? '' : ' Oder kopier den Text für WhatsApp.') + ' Devin sieht dann deine Zeiten, Gewichte und Wiederholungen.' }),
       laufSendeKnopf(r, 'knopf haupt tm-gross'), KONTAKT.eingang ? null : knopf, KONTAKT.eingang ? null : feld),
     r.p === 'beispiel' ? null : checkinKarte(S.plan),
-    h('button', { class: 'knopf tm-gross', type: 'button', onclick: laufSchliessen, text: 'Fertig' })
+    h('button', { class: 'knopf tm-gross', type: 'button', onclick: fertigTippen, text: 'Fertig' })
   ];
 }
 /* Schmerz nach dem Training (13.11.2026, Pläne bei Schmerzen Schritt 6): nur wenn der Plan Beschwerden hat (LAUF.bs). 11 große Knöpfe 0–10,
@@ -4829,7 +4949,7 @@ function timerTick() {
   const zz = LAUF.zuZweit, fremd = zz && PARTNER ? PARTNER.uhrText() : null;   // zu zweit: Band und Hauptknopf nachziehen, Countdown beim gemeinsamen Start
   if (zz && PARTNER) { PARTNER.malen(); const k = TM.el && TM.el.querySelector('.tm-speichern'); if (k) k.disabled = LAUF.phase === 'satz' && !LAUF.wartet && !!fremd; }   // „3, 2, 1“: Der Satz läuft noch nicht
   const jetzt = uhrJetzt(), g = document.getElementById('tm-gesamt'), u = document.getElementById('tm-uhr'), rg = document.getElementById('tm-ring');
-  if (g) g.textContent = mmss((jetzt - LAUF.start) / 1000);
+  if (g) g.textContent = mmss(laufMs(jetzt) / 1000);
   if (LAUF.phase === 'satz') {
     const lauf = LAUF.wartet ? 0 : ((LAUF.angehalten || jetzt) - LAUF.seit) / 1000;   // Feinschliff (11.12.2026): vor „Übung starten“ 0:00, angehalten bleibt die Zeit stehen
     if (u) u.textContent = fremd || mmss(lauf);
@@ -4905,7 +5025,7 @@ function umzugKarte() {
       () => { knopf.textContent = 'Zur neuen Adresse'; knopf.dataset.bereit = '1'; });
   }
   return h('section', { class: 'block umzug' }, h('h2', { text: 'Neue Adresse: ' + ort }),
-    h('p', { class: 'klein', text: etwas ? 'Die App ist umgezogen. Tipp auf den Knopf: Plan, Code und Trainings kommen mit, du musst nichts neu eingeben.' : 'Die App ist umgezogen. Ab jetzt findest du sie unter ' + ort + '.' }),
+    h('p', { class: 'klein', text: etwas ? 'Die App ist umgezogen. ' + (siegelPflicht() ? 'Tipp auf den Knopf: Deine Trainings kommen mit. Halte deinen Code von Devin bereit, damit holst du dort deinen Plan. Lösch diese alte App erst danach.' : 'Tipp auf den Knopf: Plan, Code und Trainings kommen mit, du musst nichts neu eingeben.') : 'Die App ist umgezogen. Ab jetzt findest du sie unter ' + ort + '.' }),
     knopf,
     h('p', { class: 'leise klein', text: istIos ? 'Leg die neue Seite danach wie beim ersten Mal auf den Home-Bildschirm (in Safari: Teilen → „Zum Home-Bildschirm“). Die neue App übernimmt alles beim ersten Öffnen. Diese alte App kannst du dann löschen.'
       : 'Installier die neue Seite danach wieder als App. Diese alte App kannst du dann löschen.' }));
@@ -4913,7 +5033,7 @@ function umzugKarte() {
 function umzugFertigKarte() {
   if (!S.umzugNeu || installiert()) return null;
   return h('section', { class: 'block umzug' }, h('h2', { text: 'Fast fertig' }),
-    h('p', { class: 'klein', text: 'Dein Plan, dein Code und deine Trainings sind da. Leg die App jetzt neu auf den Home-Bildschirm' + (istIos ? ' (unten Teilen → „Zum Home-Bildschirm“). Die neue App übernimmt alles beim ersten Öffnen, ohne Code.' : ', deine Daten kommen mit.') + ' Die alte App kannst du danach löschen.' }),
+    h('p', { class: 'klein', text: (siegelPflicht() && !Object.keys(konten()).length ? 'Deine Trainings sind da. Deinen Plan holst du mit deinem Code von Devin: hier unter „Einloggen“ eingeben. Lösch die alte App erst, wenn dein Plan hier zu sehen ist. ' : 'Dein Plan, dein Code und deine Trainings sind da. ') + 'Leg die App jetzt neu auf den Home-Bildschirm' + (istIos ? ' (unten Teilen → „Zum Home-Bildschirm“). Die neue App übernimmt alles beim ersten Öffnen, ohne Code.' : ', deine Daten kommen mit.') + (siegelPflicht() && !Object.keys(konten()).length ? '' : ' Die alte App kannst du danach löschen.') }),
     !istIos && installEreignis ? h('button', { class: 'knopf haupt', type: 'button', onclick: async () => { installEreignis.prompt(); await installEreignis.userChoice; installEreignis = null; zeichne(); }, text: 'App installieren' }) : null);
 }
 async function umzugEinlesen(teil) {
@@ -5062,5 +5182,7 @@ let LOGIN_BEIM_VERLASSEN = null;
 const loginStand = () => { try { return ['dk_konten', 'dk_konto', 'dk_aktiv', 'dk_wartet'].map((k) => localStorage.getItem(k)).join('|'); } catch (e) { return ''; } };
 window.addEventListener('pagehide', () => { LOGIN_BEIM_VERLASSEN = loginStand(); });
 window.addEventListener('pageshow', (e) => { if (e.persisted && LOGIN_BEIM_VERLASSEN !== null && LOGIN_BEIM_VERLASSEN !== loginStand()) location.reload(); });
-window.addEventListener('online', () => { zeichne(); umzugPruefen(); netzAnzeigen(); zugangPruefen().catch(() => {}); if (S.codeLink && !S.laedt) codeLinkEinlesen(S.codeLink).then(() => { zeichne(); window.scrollTo(0, 0); }); });
-window.addEventListener('offline', () => { zeichne(); netzAnzeigen(); });
+// Beim Netzwechsel nichts wegwischen, was gerade getippt wird (25.12.2026)
+const zeichneRuhig = () => { const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) zeichne(); };
+window.addEventListener('online', () => { zeichneRuhig(); umzugPruefen(); netzAnzeigen(); zugangPruefen().catch(() => {}); if (S.codeLink && !S.laedt) codeLinkEinlesen(S.codeLink).then(() => { zeichne(); window.scrollTo(0, 0); }); });
+window.addEventListener('offline', () => { zeichneRuhig(); netzAnzeigen(); });

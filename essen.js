@@ -23,6 +23,8 @@ const HAKEN_IDS = HAKEN.map((x) => x.id);
 const schluessel = (p) => 'dk_essen_' + (p && p.id ? p.id : 'beispiel');
 const zahl = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const alsZahl = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : NaN);
+// Eingaben von Hand (25.12.2026): „1.200“ ist tausendzweihundert, nicht 1,2 (die App schreibt Tausender selbst so). Nicht für gespeicherte Werte oder Gewicht.
+const alsGanz = (v) => (typeof v === 'string' && /^\s*[1-9]\d{0,2}(\.\d{3})+(,\d+)?\s*$/.test(v) ? alsZahl(v.replace(/\./g, '')) : alsZahl(v));
 const komma = (x, n) => x.toLocaleString('de-DE', { minimumFractionDigits: n || 0, maximumFractionDigits: n || 0 });
 const r1 = (x) => Math.round(x * 10) / 10;
 const kcalText = (x) => Math.round(x).toLocaleString('de-DE') + ' kcal';
@@ -31,6 +33,8 @@ const liter = (ml) => komma(ml / 1000, ml % 1000 === 0 ? 0 : ml % 100 === 0 ? 1 
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 export function isoTag(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 let VERSATZ = 0;   // 0 = heute, 1 = gestern … höchstens 6 Tage zurück
+export function aufHeute() { VERSATZ = 0; }   // beim Seitenwechsel (25.12.2026)
+const tagVor = (n) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n); };   // über den Kalender, auch bei Zeitumstellung richtig
 
 /* ---------- Wer darf zählen? ---------- */
 // Unter 18 (Fragekarte 26.11.2026: „Teller-Regel, Zählen nur mit Freigabe“). Der Plan trägt kein Alter. Neue Pläne tragen ju = 1 (kompakt.js),
@@ -177,10 +181,15 @@ async function codeHolen(code) {
 
 /* ---------- Suche in der Grundliste und in den eigenen Lebensmitteln (ohne Internet) ---------- */
 const einfach = (s) => String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ');
+const SYNONYME = { eier: 'ei', aepfel: 'apfel', huehnchen: 'haehnchen', huhn: 'haehnchen', nudel: 'nudeln', pasta: 'nudeln', pommes: 'pommes frites' };
 export function sucheLokal(st, begriff) {
   const q = einfach(begriff).trim().split(/\s+/).filter(Boolean);
   const alle = st.eigene.concat((ESSEN.lebensmittel || []).map((x) => Object.assign({ q: 'liste' }, x)), (ESSEN.gerichte || []).map((x) => Object.assign({ q: 'gericht' }, x)));
-  const passt = alle.filter((lm) => { const n = einfach(lm.n); return q.every((w) => n.indexOf(w) >= 0); });
+  if (!q.length) return [];   // nur Zeichen wie „%%%“: kein Treffer statt irgendwelcher (25.12.2026)
+  // Mehrzahl und andere Namen, dann Treffer am Wortanfang zuerst („Ei“ vor „Reis“)
+  const formen = (w) => [w, SYNONYME[w]].concat(w.length >= 5 ? [w.replace(/n$/, ''), w.replace(/(en|er|s)$/, '')] : []).filter((x) => x && x.length >= 2);
+  const wo = (n, w) => Math.min(...formen(w).map((x) => { const i = (' ' + n + ' ').indexOf(' ' + x); return (' ' + n + ' ').indexOf(' ' + x + ' ') >= 0 ? 0 : i >= 0 ? 1 : n.indexOf(x) >= 0 ? 2 : 9; }));
+  const passt = alle.map((lm) => { const n = einfach(lm.n); return [lm, Math.max(...q.map((w) => wo(n, w)))]; }).filter((x) => x[1] < 9).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
   const gesehen = new Set();
   return passt.filter((lm) => { const k = einfach(lm.n); if (gesehen.has(k)) return false; gesehen.add(k); return true; }).slice(0, 30);
 }
@@ -219,7 +228,7 @@ function ring(h, gegessen, ziel) {
 function tagName(versatz) {
   if (versatz === 0) return 'Heute';
   if (versatz === 1) return 'Gestern';
-  const d = new Date(Date.now() - versatz * TAG_MS);
+  const d = tagVor(versatz);
   return d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
@@ -228,9 +237,10 @@ function tagName(versatz) {
 export function ansicht(o) {
   const { h } = o, p = o.plan, e = p && p.e;
   const st = stand(o.lies(schluessel(p), null));
-  const speichern = () => { if (!o.schreib(schluessel(p), st)) o.toast('Konnte nicht speichern: Der Speicher auf diesem Handy ist voll.'); };
-  const tagKey = isoTag(new Date(Date.now() - VERSATZ * TAG_MS));
-  const tag = () => st.tage[tagKey] || (st.tage[tagKey] = { e: [], w: 0, hk: [] });
+  const speichern = () => { const ok = !!o.schreib(schluessel(p), st); if (!ok) o.toast('Konnte nicht speichern: Der Speicher auf diesem Handy ist voll.'); return ok; };
+  const tagKey = isoTag(tagVor(VERSATZ));
+  // Offen gelassen und inzwischen Mitternacht (25.12.2026): Neues für „Heute“ gehört zum neuen Tag. fest = der angezeigte Tag (Entfernen)
+  const tag = (fest) => { const k = !fest && VERSATZ === 0 ? isoTag(new Date()) : tagKey; return st.tage[k] || (st.tage[k] = { e: [], w: 0, hk: [] }); };
   const tagLesen = st.tage[tagKey] || { e: [], w: 0, hk: [] };
   const beispiel = p && p.id === 'beispiel';
   const teile = [h('div', { class: 'plan-kopf' }, h('h1', { text: 'Essen' }))];
@@ -240,7 +250,7 @@ export function ansicht(o) {
   // (Essstörung, Schwangerschaft, Krankheit, sehr starkes Unter- oder Übergewicht, keine Ernährungstipps gewünscht). Dann redet Devin selbst mit dem Kunden.
   if (!e) {
     teile.push(h('section', { class: 'block es-ohne' }, h('h2', { text: 'Deine Ernährung' }),
-      h('p', { text: 'In deinem Plan stehen keine Ernährungszahlen. Frag Devin danach. Mit seinem nächsten Link steht hier dein Tagesplan.' })));
+      h('p', { text: o.geschuetzt ? 'Hier zeigen wir dir gerade keine Zahlen. Iss regelmäßig und so, dass es dir guttut. Devin bespricht das mit dir persönlich.' : 'In deinem Plan stehen keine Ernährungszahlen. Frag Devin danach. Mit seinem nächsten Link steht hier dein Tagesplan.' })));
     return teile;
   }
   const jung = istJung(e), darf = darfZaehlen(e);
@@ -298,7 +308,7 @@ function zaehlenTeile(o, c) {
           h('button', { class: 'knopf klein es-plus', type: 'button', 'aria-label': name + ': Essen eintragen', onclick: () => eintragenBlatt(o, c, m), text: '+ Eintragen' })),
         liste.length ? h('ul', { class: 'es-liste' }, liste.map(([x, i]) => h('li', null,
           h('span', null, h('b', { text: x.n }), h('small', { text: [x.s ? 'geschätzt' : null, x.g ? x.g + ' g' : null, (x.s ? '≈ ' : '') + kcalText(x.k), typeof x.p === 'number' ? gText(x.p) + ' Eiweiß' : null].filter(Boolean).join(' · ') })),
-          h('button', { class: 'es-weg', type: 'button', 'aria-label': x.n + ' entfernen', onclick: () => { c.tag().e.splice(i, 1); c.speichern(); o.toast('Entfernt'); o.neu(); }, text: '✕' })))) : null);
+          h('button', { class: 'es-weg', type: 'button', 'aria-label': x.n + ' entfernen', onclick: () => { c.tag(true).e.splice(i, 1); if (c.speichern()) o.toast('Entfernt'); o.neu(); }, text: '✕' })))) : null);
     }));
   return [karte, mahlzeiten];
 }
@@ -311,7 +321,8 @@ function eintragenBlatt(o, c, mahlzeit) {
   const mWahl = h('div', { class: 'fs-wahl es-mwahl', role: 'group', 'aria-label': 'Mahlzeit' });
   const mZeichnen = () => mWahl.replaceChildren(...MAHLZEITEN.map((n, i) => h('button', { type: 'button', class: 'fs-wahl-knopf', 'aria-pressed': String(i === m), onclick: () => { m = i; mZeichnen(); }, text: n })));
   mZeichnen();
-  const zeige = (...kinder) => inhalt.replaceChildren(mWahl, ...kinder.flat().filter(Boolean));
+  let stand = 0;   // steigt bei jeder neuen Ansicht und Suche: Späte Antworten aus dem Internet überschreiben nichts mehr (25.12.2026)
+  const zeige = (...kinder) => { stand++; return inhalt.replaceChildren(mWahl, ...kinder.flat().filter(Boolean)); };
   const fertig = (eintrag, lm) => {
     const t = c.tag();
     if (t.e.length >= Z.eintraege_pro_tag_max) { o.toast('Für diesen Tag sind es schon sehr viele Einträge.'); return; }
@@ -321,18 +332,20 @@ function eintragenBlatt(o, c, mahlzeit) {
       st.zuletzt = [lm].concat(st.zuletzt.filter((x) => !gleich(x))).slice(0, Z.zuletzt_max);
       if (lm.q === 'off' || lm.q === 'eigen') st.eigene = [lm].concat(st.eigene.filter((x) => !gleich(x))).slice(0, Z.eigene_max);   // geht danach auch ohne Internet
     }
-    c.speichern(); o.blattZu(); o.toast('Eingetragen'); o.neu();
+    if (!c.speichern()) { t.e.pop(); return; }   // Speicher voll: Meldung und Eingabe bleiben stehen
+    o.blattZu(); o.toast('Eingetragen'); o.neu();
   };
 
   // Schritt 1: suchen
   const suche = (begriff) => {
-    const feld = h('input', { class: 'eingabe', type: 'search', id: 'es-suche', autocomplete: 'off', enterkeyhint: 'search', placeholder: 'z. B. Haferflocken, Skyr, Banane', value: begriff || '', 'aria-label': 'Lebensmittel suchen' });
+    const feld = h('input', { class: 'eingabe', type: 'search', id: 'es-suche', autocomplete: 'off', enterkeyhint: 'search', placeholder: 'z. B. Haferflocken, Reis, Banane', value: begriff || '', 'aria-label': 'Lebensmittel suchen' });
     const treffer = h('div', { class: 'es-treffer', 'aria-live': 'polite' });
     const online = h('div', { class: 'es-online' });
     const zeile = (lm) => h('button', { class: 'es-lm', type: 'button', onclick: () => menge(lm, feld.value) },
       h('b', { text: lm.n }), h('small', { text: kcalText(lm.k) + (typeof lm.p === 'number' ? ' · ' + gText(lm.p) + ' Eiweiß' : '') + ' je 100 g' + (lm.q === 'off' ? ' · Open Food Facts' : '') }));
     const neuSuchen = () => {
       const q = feld.value.trim();
+      stand++;
       online.replaceChildren();
       if (!q) { treffer.replaceChildren(...(st.zuletzt.length ? [h('p', { class: 'leise klein', text: 'Zuletzt gegessen' }), ...st.zuletzt.map(zeile)] : [h('p', { class: 'leise klein', text: 'Tipp ein, was du gegessen hast.' })])); return; }
       const lokal = sucheLokal(st, q);
@@ -343,19 +356,22 @@ function eintragenBlatt(o, c, mahlzeit) {
     const onlineSuchen = (q) => {
       if (navigator.onLine === false) { online.replaceChildren(h('p', { class: 'meldung klein', text: 'Ohne Internet geht die Online-Suche nicht. Trag die Werte von der Packung ein.' })); return; }
       online.replaceChildren(h('p', { class: 'leise klein', role: 'status', text: 'Suche bei Open Food Facts …' }));
+      const n = ++stand;
       offSuchen(q).then((liste) => {
-        if (!inhalt.isConnected) return;
+        if (!inhalt.isConnected || n !== stand) return;
         online.replaceChildren(...(liste.length ? [h('p', { class: 'leise klein', text: 'Von Open Food Facts (Daten unter ODbL):' }), ...liste.map(offZeile)]
           : [h('p', { class: 'leise klein', text: 'Online nichts gefunden. Trag die Werte von der Packung ein.' })]));
-      }, () => { if (inhalt.isConnected) online.replaceChildren(h('p', { class: 'meldung klein', text: 'Die Online-Suche hat gerade nicht geklappt. Versuch es gleich nochmal oder trag die Werte von der Packung ein.' })); });
+      }, () => { if (inhalt.isConnected && n === stand) online.replaceChildren(h('p', { class: 'meldung klein', text: 'Die Online-Suche hat gerade nicht geklappt. Versuch es gleich nochmal oder trag die Werte von der Packung ein.' })); });
     };
     // Treffer antippen: erst jetzt die genauen Werte holen. Klappt das nicht, reichen Kalorien und Eiweiß aus der Vorschau.
     const offZeile = (t) => {
       const b = h('button', { class: 'es-lm', type: 'button', onclick: () => {
         b.disabled = true; b.querySelector('small').textContent = 'Lade die Nährwerte …';
-        offHolen(t.code).then((lm) => { if (!inhalt.isConnected) return; if (lm) menge(lm, feld.value); else throw new Error('leer'); })
+        const n = ++stand;
+        offHolen(t.code).then((lm) => { if (!inhalt.isConnected || n !== stand) return; if (lm) menge(lm, feld.value); else throw new Error('leer'); })
           .catch(() => {
             if (!inhalt.isConnected) return;
+            if (n !== stand) { b.disabled = false; return; }
             if (t.v) menge(lmSauber({ n: t.n, k: t.v.k, p: t.v.p, q: 'off', id: 'off' + t.code }), feld.value);
             else { b.disabled = false; b.querySelector('small').textContent = 'Keine Nährwerte gefunden. Nimm „Werte von der Packung“.'; }
           });
@@ -379,7 +395,7 @@ function eintragenBlatt(o, c, mahlzeit) {
   const menge = (lm, begriff) => {
     const feld = h('input', { class: 'eingabe', id: 'es-gramm', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: String(lm.pg || 100), 'aria-describedby': 'es-gramm-wert' });
     const wert = h('p', { class: 'es-mengenwert', id: 'es-gramm-wert', role: 'status' });
-    const lesen = () => { const g = alsZahl(feld.value); return g > 0 && g <= Z.gramm_max ? g : null; };
+    const lesen = () => { const g = alsGanz(feld.value); return g > 0 && g <= Z.gramm_max ? g : null; };
     const zeigeWert = () => { const g = lesen(); if (!g) { wert.textContent = 'Bitte eine Menge in Gramm eintragen.'; return; } const x = fuerMenge(lm, g);
       wert.textContent = '= ' + [kcalText(x.k), typeof x.p === 'number' ? gText(x.p) + ' Eiweiß' : null, typeof x.c === 'number' ? gText(x.c) + ' KH' : null, typeof x.f === 'number' ? gText(x.f) + ' Fett' : null].filter(Boolean).join(' · '); };
     feld.addEventListener('input', zeigeWert);
@@ -578,11 +594,13 @@ function eintragenBlatt(o, c, mahlzeit) {
   // Werte von der Packung (je 100 g, so stehen sie auf jeder Packung in der EU). Mit Strichcode merkt sich die App ihn (id ean…).
   const eigenes = (name, code) => {
     const f = (id, label, wert, mode) => [h('label', { class: 'lbl', for: id, text: label }), h('input', { class: 'eingabe', id, type: 'text', inputmode: mode || 'decimal', autocomplete: 'off', value: wert || '' })];
-    const wert = (id) => alsZahl(inhalt.querySelector('#' + id).value);
+    const wert = (id) => alsGanz(inhalt.querySelector('#' + id).value);
     const weiter = () => {
       const n = text(inhalt.querySelector('#es-e-name').value, 70), k = wert('es-e-k');
       if (!n) { o.toast('Bitte einen Namen eintragen.'); return; }
       if (!(k >= 0 && k <= 900)) { o.toast('Kalorien je 100 g: eine Zahl von 0 bis 900.'); return; }
+      const falsch = [['es-e-p', 'Eiweiß', 100], ['es-e-c', 'Kohlenhydrate', 100], ['es-e-f', 'Fett', 100], ['es-e-pg', 'Portion', Z.gramm_max]].find(([id, , max]) => inhalt.querySelector('#' + id).value.trim() && !(wert(id) >= 0 && wert(id) <= max));
+      if (falsch) { o.toast(falsch[1] + ': eine Zahl von 0 bis ' + falsch[2].toLocaleString('de-DE') + ', oder leer lassen.'); return; }
       const lm = lmSauber({ n, k, p: wert('es-e-p'), c: wert('es-e-c'), f: wert('es-e-f'), pg: wert('es-e-pg'), q: 'eigen', id: code && gtinOk(code) ? 'ean' + code : undefined });
       if (!lm || (lm.p || 0) + (lm.c || 0) + (lm.f || 0) > 105) { o.toast('Eiweiß, Kohlenhydrate und Fett je 100 g zusammen höchstens 100 g.'); return; }
       menge(lm, name);
@@ -599,8 +617,9 @@ function eintragenBlatt(o, c, mahlzeit) {
     const k = h('input', { class: 'eingabe', id: 'es-s-k', type: 'text', inputmode: 'numeric', autocomplete: 'off' });
     const p = h('input', { class: 'eingabe', id: 'es-s-p', type: 'text', inputmode: 'decimal', autocomplete: 'off' });
     const eintragen = () => {
-      const kv = alsZahl(k.value), pv = alsZahl(p.value);
+      const kv = alsGanz(k.value), pv = alsGanz(p.value);
       if (!(kv > 0 && kv <= 5000)) { o.toast('Kalorien: eine Zahl von 1 bis 5.000.'); k.focus(); return; }
+      if (p.value.trim() && !(pv >= 0 && pv <= 300)) { o.toast('Eiweiß: eine Zahl von 0 bis 300, oder leer lassen.'); p.focus(); return; }
       fertig(eintragSauber({ n: text(name.value, 70) || 'Mahlzeit', k: kv, p: pv >= 0 && pv <= 300 ? pv : undefined, m: 0 }), null);
     };
     zeige(h('p', { class: 'leise klein', text: 'Wenn du die Menge nicht kennst: schätz die Kalorien grob. Lieber grob eintragen als gar nicht.' }),
@@ -650,7 +669,7 @@ function tellerTeile(o, c) {
   // Drei Haken am Tag: Ziele über Verhalten, nicht über Gewicht
   const hk = tagLesen.hk || [];
   const woche = [];
-  for (let i = 6; i >= 0; i--) { const k = isoTag(new Date(Date.now() - (VERSATZ + i) * TAG_MS)), t = c.st.tage[k]; woche.push(!!(t && HAKEN_IDS.every((id) => t.hk.indexOf(id) >= 0))); }
+  for (let i = 6; i >= 0; i--) { const k = isoTag(tagVor(VERSATZ + i)), t = c.st.tage[k]; woche.push(!!(t && HAKEN_IDS.every((id) => t.hk.indexOf(id) >= 0))); }
   teile.push(h('section', { class: 'block es-haken' }, h('h2', { text: VERSATZ === 0 ? 'Deine Haken für heute' : 'Deine Haken · ' + tagName(VERSATZ) }),
     h('div', { class: 'es-haken-liste' }, HAKEN.map((x) => h('button', { class: 'es-haken-knopf', type: 'button', 'aria-pressed': String(hk.indexOf(x.id) >= 0),
       onclick: () => { const t = c.tag(), i = t.hk.indexOf(x.id); if (i >= 0) t.hk.splice(i, 1); else t.hk.push(x.id); c.speichern(); o.neu(); } }, h('i', { 'aria-hidden': 'true' }), h('span', { text: x.text })))),

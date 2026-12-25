@@ -125,6 +125,9 @@ function geh(seite) {
   const t = document.querySelector('#ansicht .bp h1'); if (t) { try { t.focus({ preventScroll: true }); } catch (e) { /* alt */ } }
 }
 
+// Minimiertes Basic-Training da? Und: Seite verlassen, ohne ein Training anzufassen (Menü › Einloggen, 25.12.2026)
+export const offen = () => { const l = W && W.lauf(); return !!(l && laeuft(l) && l.phase !== 'fertig'); };
+export function verlassen() { if (!SEITE) return; SEITE = ''; if (ausVerlauf(history.state)) history.replaceState(null, ''); }
 // Von außen zum Basic-Plan (aus dem Beispiel): auf „Wo trainierst du?“, nur wenn die öffentliche Startseite da ist
 export function oeffnen() { if (W.oeffentlich()) geh('wo'); }
 // Im Beispiel an der Stelle von „Training starten“. eigener: auf diesem Handy gibt es einen eigenen Plan

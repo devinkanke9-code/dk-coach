@@ -608,6 +608,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const meldung = el('div', 'raum-meldung'); meldung.setAttribute('role', 'status');
   const popEl = el('div', 'raum-pop'), blitz = el('div', 'raum-blitz');
   const laden = el('div', 'raum-laden'), ladenT = el('p', null, 'Dein Gym wird aufgebaut …'); laden.append(el('i', 'raum-kreis'), ladenT);
+  const ladenZu = el('button', 'knopf klein raum-abbrechen', 'Abbrechen'); ladenZu.type = 'button'; laden.append(ladenZu); ladenZu.addEventListener('click', () => schliessen(false));   // Ausweg, solange es lädt
   const ende = el('div', 'raum-ende');
   wurzel.append(bild, kopf, tipp, unten, karte, meldung, popEl, blitz, laden, ende);
   wurzel.classList.add('faehrt');
@@ -633,12 +634,12 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   zu.addEventListener('click', () => schliessen(false));
 
   let M, stehen;
-  try { M = await lade3d(); stehen = (await import('./einleitung.js')).stehen; } catch (e) { ladenT.textContent = 'Das Gym lädt gerade nicht. Später nochmal öffnen.'; return; }
+  try { M = await lade3d(); stehen = (await import('./einleitung.js')).stehen; } catch (e) { schliessen(false, true); throw e; }   // 25.12.2026: Raum weg, app.js sagt Bescheid (vorher blieb der Ladekreis ohne Ausweg stehen)
   if (!offen) return;
   const { THREE, V, Ansicht, gelenke, standLeben } = M;   // standLeben (Sitzung FIGUR, 28.11.): Atem und Gewichtsverlagerung im Stand
   const Y = V(0, 1, 0), css = (n) => getComputedStyle(wurzel).getPropertyValue(n).trim();
 
-  a = new Ansicht(bild, { hell: !GOLD, hintergrund: P.himmel, farbeA: css('--verlauf-a'), farbeB: css('--verlauf-b') });
+  try { a = new Ansicht(bild, { hell: !GOLD, hintergrund: P.himmel, farbeA: css('--verlauf-a'), farbeB: css('--verlauf-b') }); } catch (e) { schliessen(false, true); throw e; }   // Handy ohne 3D (WebGL)
   a.steuerung.dispose();
   a.steuerung = { autoRotate: false, target: V(), minDistance: 0, maxDistance: 0, update() {}, dispose() {}, getAzimuthalAngle: () => 0 };   // die Kamera führt der Raum selbst
   if (spieler && spieler.bauen) { try { await spieler.bauen(a, M); } catch (e) { schliessen(false, true); throw e; } if (!offen) return; }
