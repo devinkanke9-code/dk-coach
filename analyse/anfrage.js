@@ -149,7 +149,7 @@
     var f = document.getElementById('af-fehler'); if (!f) { toast(text); return; }
     f.textContent = text; f.hidden = false;
     var el = fokus ? document.querySelector(fokus) : null;
-    if (el) { var box = el.closest('.af-frage, .feld') || el.closest('label').parentNode; box.parentNode.insertBefore(f, box); el.focus({ preventScroll: true }); }
+    if (el) { var box = el.closest('.af-frage, .feld, .af-figuren'), lab = box ? null : el.closest('label'); if (lab) box = lab.parentNode; if (box) box.parentNode.insertBefore(f, box); el.focus({ preventScroll: true }); }
     f.scrollIntoView({ block: 'center' });
   }
   function textfeld(id, wert, platzhalter, labelId) {
@@ -157,10 +157,15 @@
       oninput: function (e) { var v = e.target.value; if (v.trim()) A[id] = v; else delete A[id]; aendern(); } });
   }
   function zurueck(n) { var v = vorige(n); if (history.state && history.state.von === v) history.back(); else geh(v); }
+  function zurUebersicht(n) {   // „Zurück“ nach „Ändern“ (25.12.2026): wieder zur Zusammenfassung, außer es fehlt etwas
+    if (luecke()) { if (n > 1) { S.vonUebersicht = false; zurueck(n); } else toast('Da fehlt noch etwas.'); return; }
+    S.vonUebersicht = false;
+    var u = stelle('uebersicht'); if (history.state && history.state.von === u) history.back(); else geh(u);
+  }
   function fuss(n, los, zurueckWeg) {
     var ziel = S.vonUebersicht && !(SCHRITTE[n - 1].art === 'beschwerden' && noetig('nachfrage')) ? SCHRITTE.length : naechste(n);
     return h('div', { class: 'fuss reihe af-fuss' },
-      n > 1 || zurueckWeg ? h('button', { class: 'knopf', type: 'button', onclick: function () { S.vonUebersicht = false; if (n > 1) zurueck(n); else location.href = '../'; }, text: n > 1 ? 'Zurück' : 'Startseite' }) : h('span'),
+      n > 1 || zurueckWeg || S.vonUebersicht ? h('button', { class: 'knopf', type: 'button', onclick: function () { if (S.vonUebersicht) zurUebersicht(n); else if (n > 1) zurueck(n); else location.href = '../'; }, text: n > 1 || S.vonUebersicht ? 'Zurück' : 'Startseite' }) : h('span'),
       h('button', { class: 'knopf haupt', type: 'button', style: 'margin-left:auto', onclick: los, text: ziel === SCHRITTE.length ? 'Zur Zusammenfassung' : 'Weiter' }));
   }
   function weiter(n) {   // aus der Zusammenfassung geändert: zurück dorthin, es sei denn, vorher fehlt noch etwas
@@ -177,12 +182,15 @@
       : A.weg === 'instagram' ? { label: 'Dein Instagram-Name', typ: 'text', mode: 'text', ac: 'off', ph: 'z. B. @deinname' }
         : { label: 'Deine E-Mail-Adresse', typ: 'email', mode: 'email', ac: 'email', ph: 'Deine E-Mail-Adresse' };
   }
+  // Kopierte Nummern (25.12.2026): unsichtbare Zeichen weg, besondere Leerzeichen, Striche und Punkte vereinheitlichen
+  function telSauber(w) { return w.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').replace(/[\u00A0\u2000-\u200A\u202F\u3000.]/g, ' ').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/ {2,}/g, ' ').trim(); }
   function kontaktFehler() {
     var w = String(A.kontakt || '').trim();
+    if (A.weg === 'whatsapp' && w) { w = telSauber(w); if (w) A.kontakt = w; }
     if (!String(A.vorname || '').trim()) return ['Bitte trag deinen Vornamen ein.', '#f_vorname'];
     if (!w) return [A.weg === 'whatsapp' ? 'Bitte trag deine Handynummer ein.' : A.weg === 'instagram' ? 'Bitte trag deinen Instagram-Namen ein.' : 'Bitte trag deine E-Mail-Adresse ein.', '#f_kontakt'];
     if ((A.weg || 'mail') === 'mail' && (!MAIL_RE.test(w) || /\.\.|@[-.]|-\./.test(w))) return ['Die E-Mail-Adresse sieht nicht vollständig aus. Sie braucht ein @ und eine Endung wie .de.', '#f_kontakt'];
-    if (A.weg === 'whatsapp' && (!/^\+?[0-9 ()/-]{6,22}$/.test(w) || w.replace(/\D/g, '').length < 6)) return ['Die Handynummer sieht nicht richtig aus. Nur Ziffern, Leerzeichen und + am Anfang.', '#f_kontakt'];
+    if (A.weg === 'whatsapp' && (!/^[+(0-9][0-9 ()/-]{5,24}$/.test(w) || w.replace(/\D/g, '').length < 6)) return ['Die Handynummer sieht nicht richtig aus. Nur Ziffern, Leerzeichen und + am Anfang.', '#f_kontakt'];
     if (A.weg === 'instagram' && !/^@?(?=.*[A-Za-z0-9])[A-Za-z0-9._]{1,30}$/.test(w)) return ['Der Instagram-Name darf nur Buchstaben, Zahlen, Punkt und Unterstrich haben.', '#f_kontakt'];
     return null;
   }
@@ -226,7 +234,7 @@
     return (id === 'alter' ? /^\d{1,3}$/ : /^\d{1,3}(\.\d)?$/).test(v) && +v >= g[0] && +v <= g[1] ? null : g[2];
   }
   function zahlfeld(id, platzhalter) {
-    return h('input', { type: 'text', inputmode: 'numeric', class: 'eingabe', id: id, onkeydown: enter, maxlength: 5, autocomplete: 'off', value: A[id] || '', placeholder: platzhalter, 'aria-labelledby': id + '_l',
+    return h('input', { type: 'text', inputmode: id === 'gewicht' ? 'decimal' : 'numeric', class: 'eingabe', id: id, onkeydown: enter, maxlength: 5, autocomplete: 'off', value: A[id] || '', placeholder: platzhalter, 'aria-labelledby': id + '_l',
       oninput: function (e) { var v = e.target.value.trim(); if (v) A[id] = v; else delete A[id]; e.target.removeAttribute('aria-invalid'); aendern(); } });
   }
   function duFehlt() {
@@ -389,7 +397,7 @@
     var wert = function (v, einheit) { return v ? zeile(v, 6) + ' ' + einheit : ''; }, gefuellt = function (x) { return x[1]; };
     z.push({ art: 'du', titel: 'Über dich', zeilen: [['Alter', wert(A.alter, 'Jahre')], ['Größe', wert(A.groesse, 'cm')], ['Gewicht', wert(A.gewicht, 'kg')], ['Alltag', label(ALLTAG, A.alltag)]].filter(gefuellt) });
     z.push({ art: 'training', titel: 'Dein Training', zeilen: [['Training bisher', label(ERFAHRUNG, A.erfahrung)], ['Tage pro Woche', label(TAGE, A.tage)], ['Zeit pro Training', label(MINUTEN, A.minuten)],
-      ['Ort', label(ORTE, A.ort)], ['Zu Hause da', zeile(A.geraete, 300)], ['Gern', zeile(A.gern, 300)], ['Lieber nicht', zeile(A.ungern, 300)]].filter(gefuellt) });
+      ['Ort', label(ORTE, A.ort)], ['Zu Hause da', zeile(A.geraete)], ['Gern', zeile(A.gern)], ['Lieber nicht', zeile(A.ungern)]].filter(gefuellt) });
     z.push({ art: 'weg', titel: 'Was im Weg steht', zeilen: [['Angetippt', labels(HINDERNISSE, A.hindernisse).join('; ')]].concat(A.hindernis_text ? [['In meinen Worten', zeile(A.hindernis_text)]] : []) });
     var beh = labels(BEHALTEN, A.behalten);
     z.push({ art: 'aufgeben', titel: 'Sachen aufgeben', zeilen: [['Ist es mir wert', A.bereit + ' von 10']].concat(beh.length ? [['Will behalten', beh.join('; ')]] : []) });
@@ -428,11 +436,15 @@
     sendet = true; knopf.disabled = true; knopf.textContent = 'Wird gesendet …';
     var stopp = typeof AbortController === 'function' ? new AbortController() : null, uhr = setTimeout(function () { if (stopp) stopp.abort(); }, 20000);
     var paket = { art: 'anfrage', v: 1, betreff: betreff(), text: nachricht(), mail: (A.weg || 'mail') === 'mail' ? String(A.kontakt).trim().toLowerCase() : null };
-    var ende = function () { clearTimeout(uhr); sendet = false; };
+    inhalt.inert = true; zu.disabled = true;   // Solange gesendet wird, nichts ändern und nicht verlassen (25.12.2026)
+    var ende = function () { clearTimeout(uhr); sendet = false; }, frei = function () { inhalt.inert = false; zu.disabled = false; S.raus = false; };
     fetch(O.anfrage.skript, { method: 'POST', body: JSON.stringify(paket), cache: 'no-store', credentials: 'omit', redirect: 'follow', signal: stopp ? stopp.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (j) { if (!j || j.ok !== true) throw new Error(String((j && j.grund) || 'abgelehnt')); S.sendFehler = false; S.gesendet = true; S.weg = 'skript'; S.t = Date.now(); speichern(); })
-      .then(function () { zeichne(); }, function () { S.sendFehler = true; zeichne(true); toast('Das hat nicht geklappt. Deine Antworten sind noch da.'); })
+      .then(function () { frei(); S.vonUebersicht = false; zeichne(); }, function () {
+        frei(); S.sendFehler = true; S.schritt = stelle('uebersicht'); zeichne(true); toast('Das hat nicht geklappt. Deine Antworten sind noch da.');
+        var kasten = inhalt.querySelector('.an-fehler'); if (kasten) kasten.scrollIntoView({ block: 'center' });
+      })
       .then(ende, ende);
   }
   function kopieren() {
@@ -448,9 +460,13 @@
       : h('a', { class: 'knopf haupt', href: mailLink(), text: 'Coaching anfragen', onclick: function (e) { if (!bereit()) { e.preventDefault(); return; } S.mailGeoeffnet = true; setTimeout(function () { zeichne(true); }, 600); } });
     var bloecke = teile().map(function (t) {
       return h('section', null, h('div', { class: 'kopfzeile' }, h('h2', { text: t.titel }),
-        h('button', { class: 'knopf text klein', type: 'button', 'aria-label': t.titel + ' ändern', onclick: function () { S.vonUebersicht = true; geh(stelle(t.art)); }, text: 'Ändern' })),
+        S.ansehen ? null : h('button', { class: 'knopf text klein', type: 'button', 'aria-label': t.titel + ' ändern', onclick: function () { S.vonUebersicht = true; geh(stelle(t.art)); }, text: 'Ändern' })),
         t.zeilen.map(function (x) { return h('div', { class: 'zeile' + (x[0] ? ' paar' : '') }, x[0] ? h('b', { text: x[0] }) : null, h('span', { text: x[1] || '–' })); }));
     });
+    if (S.ansehen) return [h('section', { class: 'block' }, h('h1', { class: 'frage-titel', id: 'titel', tabindex: '-1', text: 'Deine Antworten' }),
+      h('p', { class: 'meldung', text: 'Deine Anfrage ist schon bei mir. Du musst nichts mehr tun.' }), h('div', { class: 'zusammen' }, bloecke), rechtliches()),
+      h('div', { class: 'fuss reihe af-fuss' }, h('button', { class: 'knopf', type: 'button', onclick: function () { S.ansehen = false; zeichne(); }, text: 'Zurück' }),
+        h('button', { class: 'knopf', type: 'button', onclick: function () { S.ansehen = false; aendern(); geh(stelle('uebersicht')); }, text: 'Ändern und neu schicken' }))];   // Erst dieser Knopf macht die Anfrage wieder offen (25.12.2026)
     return [h('section', { class: 'block' }, kopf(st, n, 'Stimmt alles?', 'Tipp auf „Ändern“, wenn du etwas anpassen willst.'),
       h('div', { class: 'zusammen' }, bloecke),
       warnzeichen().length ? h('div', { class: 'meldung af-arzt' }, h('p', { text: NF_TEXT.arzt })) : null,
@@ -459,7 +475,8 @@
           : h('p', { class: 'af-wichtig', text: 'Wichtig: „Coaching anfragen“ öffnet deine Mail-App mit allem drin. Die Mail ist erst bei mir, wenn du sie dort selbst abschickst. Sie ist unverbindlich, keine Buchung.' }),
         h('p', { class: 'leise klein', text: 'Empfänger: Devin Kanke, ' + O.empfaenger + '. Ich nutze deine Angaben nur, um dir zu antworten und deinen Plan zu planen. Details stehen in der Datenschutzerklärung.' }),
         skript && S.sendFehler ? h('div', { class: 'meldung an-fehler', role: 'alert' },
-          h('p', { text: 'Das Senden hat nicht geklappt. Deine Antworten sind noch da. Prüf dein Internet und tipp nochmal auf „Coaching anfragen“. Klappt es gar nicht, schreib mir an ' + O.empfaenger + '.' })) : null,
+          h('p', { text: 'Das Senden hat nicht geklappt. Deine Antworten sind noch da. Prüf dein Internet und tipp nochmal auf „Coaching anfragen“. Klappt es gar nicht, kopier deine Anfrage und schick sie an ' + O.empfaenger + '.' }),
+          h('div', { class: 'reihe' }, h('button', { class: 'knopf', type: 'button', onclick: kopieren, text: 'Anfrage kopieren' })), h('div', { id: 'af-kopie' })) : null,
         S.mailGeoeffnet ? h('div', { class: 'meldung af-frage-gesendet', role: 'status' },
           h('p', { text: 'Hast du die Mail in deiner Mail-App abgeschickt?' }),
           h('div', { class: 'reihe' },
@@ -480,8 +497,8 @@
       noetig('nachfrage') ? h('p', { class: warnzeichen().length ? 'meldung af-arzt' : null, text: warnzeichen().length ? NF_TEXT.arzt : NF_TEXT.persoenlich }) : null,
       S.weg === 'mail' ? h('p', { class: 'leise klein', text: 'Falls die Mail doch nicht rausging: Du findest sie in deiner Mail-App unter Entwürfe oder Postausgang.' }) : null,
       h('button', { class: 'knopf haupt', type: 'button', onclick: function () { location.href = '../'; }, text: 'Zur Startseite' }),
-      h('button', { class: 'knopf text', type: 'button', onclick: function () { S.gesendet = false; S.mailGeoeffnet = false; geh(stelle('uebersicht')); }, text: 'Antworten nochmal ansehen' }),
-      h('button', { class: 'knopf text', type: 'button', onclick: function () { try { localStorage.removeItem(KEY); } catch (e) { /* egal */ } A = {}; S.gesendet = false; S.schritt = 0; toast('Gelöscht.'); geh(1); }, text: 'Antworten auf diesem Handy löschen' })),
+      h('button', { class: 'knopf text', type: 'button', onclick: function () { S.ansehen = true; zeichne(); }, text: 'Antworten nochmal ansehen' }),
+      h('button', { class: 'knopf text', type: 'button', onclick: function () { try { localStorage.removeItem(KEY); } catch (e) { /* egal */ } A = {}; S.gesendet = false; S.schritt = 0; S.t = null; S.weg = null; S.sendFehler = false; S.vonUebersicht = false; geh(1); toast('Gelöscht.'); }, text: 'Antworten auf diesem Handy löschen' })),
       rechtliches()];
   }
   function raus() {
@@ -520,7 +537,7 @@
     var n = S.schritt, st = SCHRITTE[n - 1], teileListe;
     zu.hidden = S.raus || S.gesendet;
     if (S.raus) teileListe = raus();
-    else if (S.gesendet) teileListe = dankeSeite();
+    else if (S.gesendet) teileListe = S.ansehen ? uebersichtSeite(SCHRITTE[SCHRITTE.length - 1], SCHRITTE.length) : dankeSeite();
     else teileListe = ({ kontakt: kontaktSeite, ziel: zielSeite, du: duSeite, training: trainingSeite, weg: wegSeite, aufgeben: aufgebenSeite, beschwerden: beschwerdenSeite, nachfrage: nachfrageSeite, uebersicht: uebersichtSeite })[st.art](st, n);
     inhalt.textContent = '';
     inhalt.classList.toggle('still', !!still);
@@ -547,7 +564,9 @@
       zu.addEventListener('click', function () { S.raus = true; zeichne(); });
       window.addEventListener('popstate', function (e) {
         if (S.gesendet) { location.replace('../'); return; }
-        S.raus = false; S.vonUebersicht = false; S.schritt = e.state && typeof e.state.dkAnfrage === 'number' ? e.state.dkAnfrage : 1; speichern(); zeichne();
+        S.raus = false; S.vonUebersicht = false; S.schritt = e.state && typeof e.state.dkAnfrage === 'number' ? e.state.dkAnfrage : 1;
+        var offen = luecke(); if (offen && S.schritt > offen) S.schritt = offen;   // nach „Antworten löschen“ keine leere Zusammenfassung (25.12.2026)
+        speichern(); zeichne();
       });
       verlauf(S.schritt, true);
       zeichne();
