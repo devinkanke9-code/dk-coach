@@ -21,7 +21,7 @@ let H = null;   // h() der App, kommt mit jedem Aufruf
 
 /* ---------- Ebene über allem (kein .blatt) ---------- */
 let SCHICHT = null;
-function schichtZu() { if (SCHICHT) { SCHICHT.remove(); SCHICHT = null; document.removeEventListener('keydown', tasteZu); } }
+export function schichtZu() { if (SCHICHT) { SCHICHT.remove(); SCHICHT = null; document.removeEventListener('keydown', tasteZu); } }
 function tasteZu(ev) { if (ev.key === 'Escape') schichtZu(); }
 function schicht(titel, unter, inhalt) {
   schichtZu();
@@ -56,7 +56,7 @@ export function wdhHinweis(u, eintrag, o = {}) {
   const erlaubt = !!(ziel && name && wahl.indexOf(ziel) >= 0);
   const text = erlaubt
     ? 'Mehr als 20 Wiederholungen – stark! Nimm beim nächsten Mal mehr Gewicht oder die schwerere Variante: ' + name + '.'
-    : 'Mehr als 20 Wiederholungen – stark! Nimm beim nächsten Mal mehr Gewicht oder ein stärkeres Band. Eine schwerere Übung sucht dir Devin aus.';
+    : 'Mehr als 20 Wiederholungen – stark! Nimm beim nächsten Mal mehr Gewicht oder ein stärkeres Band.' + (o.ohneCoach ? '' : ' Eine schwerere Übung sucht dir Devin aus.');
   tippZeigen('Zeit für mehr', text, o);
   return erlaubt ? ziel : true;
 }

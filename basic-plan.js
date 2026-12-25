@@ -113,7 +113,7 @@ export function einrichten(w) {
 // Ein Basic-Training von früher: beendet oder 30 Minuten nichts getan → weg
 function liegenGebliebenes() {
   const l = W.lauf();
-  if (!laeuft(l) || (l.phase !== 'fertig' && Date.now() - Math.max(+l.seit || 0, +l.start || 0) < MERKER_PAUSE)) return false;
+  if (!laeuft(l) || (l.phase !== 'fertig' && (W.uhr ? W.uhr() : Date.now()) - Math.max(+l.seit || 0, +l.start || 0) < MERKER_PAUSE)) return false;
   W.verwerfen(); return true;
 }
 // Nicht mehr auf der öffentlichen Startseite (eingeloggt, Probetraining): Der Basic-Plan mischt sich nicht ein

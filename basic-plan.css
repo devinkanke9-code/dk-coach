@@ -174,3 +174,4 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 @media (min-width: 900px) { .rg-mehr > summary { margin-inline: auto; } }
 @media (max-width: 360px) { .demo-pause { min-width: 0; } }
 @media (max-height: 700px) and (max-width: 899px) { .rg-ankunft { min-height: 400px; } .rg-ankunft-text { padding-top: 48px; padding-bottom: 14px; gap: 8px; } .rg-ankunft-text h1 { font-size: 24px; } .rg-ankunft-text p { font-size: 14px; } }
+:root:root:root .tm-kern-text { white-space: normal; }

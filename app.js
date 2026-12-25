@@ -618,7 +618,7 @@ function zeichne() {
   standbilder(lade3d, [...document.querySelectorAll('[data-vorschau]')].filter((el) => el.dataset.vorschau && !el.querySelector('img')), (id) => UEBUNGEN[id]).catch(() => {});
   // laufendes Training nach Neuladen wieder zeigen. Seit 24.11.2026 nur, wenn der letzte Schritt keine 30 Minuten her ist und es nicht ausgeblendet wurde:
   // Wer Stunden später öffnet, sieht auf „Heute“ zuerst das offene Training mit Stand und „Training fortsetzen“.
-  if (LAUF && LAUF.phase !== 'fertig' && !TM.el && !LAUF.gym && !TM.klein && uhrJetzt() - (LAUF.seit || 0) < 30 * 60000) setTimeout(timerZeigen, 0);
+  if (LAUF && LAUF.phase !== 'fertig' && !TM.el && !LAUF.gym && !TM.klein && !LAUF.klein && uhrJetzt() - (LAUF.seit || 0) < 30 * 60000) setTimeout(timerZeigen, 0);
   menue(z);   // Menü im Viertelkreis (08.12.2026): Inhalt passend zum Zustand, schnelle Wege von „Heute“ auf jeder Seite
   if (z === 'plan' && S.ansicht === 'heute') tourPlanen();   // Einfacher (02.12.2026): kurze Tour beim ersten Öffnen
 }
@@ -2820,6 +2820,7 @@ function schliesseBlatt(sofort, ohneZurueck) {
 let ZURUECK_LEISE = false;
 window.addEventListener('popstate', () => {
   if (ZURUECK_LEISE) { ZURUECK_LEISE = false; return; }
+  if (document.querySelector('.sz-schicht')) { Schutz.schichtZu(); if (TM.el && LAUF && LAUF.phase !== 'fertig') history.pushState({ training: 1 }, ''); return; }
   if (BLATT) { BLATT.eintrag = false; schliesseBlatt(false, true); return; }
   if (GYM) { if (GYM.raum) GYM.raum.schliessen(false); return; }
   if (PR) { if (PR.raum) PR.raum.schliessen(false); return; }
@@ -3071,6 +3072,8 @@ const LAUF_KEY = 'dk_lauf', VERLAUF_KEY = 'dk_verlauf';
 let LAUF = speicher.lies(LAUF_KEY, null);
 const TM = { el: null, frage: false, wach: null, buehne: null, gezeigt: null, speichert: false, fehler: null, sperreBis: 0 };
 const laufSichern = () => speicher.schreib(LAUF_KEY, BasicPlan.laeuft(LAUF) && LAUF.phase === 'fertig' ? null : LAUF);   // B5 Basic-Plan: nur bis zum Ende gemerkt
+// Zwei Tabs: im anderen beendet → dieser lädt neu, statt das Training zurückzuschreiben
+window.addEventListener('storage', (e) => { if (e.key === LAUF_KEY && (e.newValue === null || e.newValue === 'null') && LAUF) { LAUF = null; location.reload(); } });
 function mmss(sek) {
   sek = Math.max(0, Math.round(sek || 0));
   const st = Math.floor(sek / 3600), m = Math.floor(sek % 3600 / 60), s = sek % 60;
@@ -3581,7 +3584,7 @@ function satzFertig() {
   TM.fehler = null; sperre(450);   // derselbe Finger tippt sonst gleich auf „Bereit · weiter“ an derselben Stelle
   try {   // Hinweis, Punkte und Ansage sind Beiwerk (Auftrag 17): Wirft eins davon, bleibt der Satz gespeichert, und die Sperre „speichert“ hängt nie fest
   ansagen('Satz ' + u.log.length + ' gespeichert');   // QA 25.11.2026 (Rolle 15): für Screenreader
-  Schutz.wdhHinweis(u, eintrag, { h, ansagen, wahl: () => laufWahl(LAUF.ue).wahl.map((a) => a.i), name: (id) => (UEBUNGEN[id] || {}).n || '' });   // A-Lizenz Paket 5: über 20 Wdh → schwerere Variante
+  Schutz.wdhHinweis(u, eintrag, { h, ansagen, ohneCoach: zustand() === 'willkommen', wahl: () => laufWahl(LAUF.ue).wahl.map((a) => a.i), name: (id) => (UEBUNGEN[id] || {}).n || '' });   // A-Lizenz Paket 5: über 20 Wdh → schwerere Variante
   if (!LAUF.gym && u.log.length >= u.saetze) {   // im Gym meldet es die Station, sonst hier: Übung fertig, alle Sätze gemacht
     LAUF.bonus = spielStation(S.plan, LAUF.ue) || null;
     const auf = LAUF.bonus && LAUF.bonus.levelAuf;
@@ -3771,6 +3774,7 @@ function laufBeenden(status) {
 // Training ausblenden (24.11.2026): Die Einheit läuft weiter und ist gespeichert, „Heute“ zeigt sie zuerst mit „Training fortsetzen“
 function trainingAusblenden() {
   TM.klein = true;
+  if (LAUF) { LAUF.klein = true; laufSichern(); }
   if (TM.buehne) { TM.buehne.weg(); TM.buehne = null; TM.gezeigt = null; }
   if (TM.el) { TM.el.remove(); TM.el = null; }
   document.body.style.overflow = '';
@@ -4426,6 +4430,7 @@ function besterSatz(u) {
 }
 function timerZeigen() {
   if (!LAUF) return;
+  if (LAUF.klein) { delete LAUF.klein; laufSichern(); }
   if (TOUR_AUS) TOUR_AUS();   // Tour zu, bevor das Training aufgeht
   if (!TM.el) {
     TM.el = h('div', { class: 'tm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Training', tabindex: '-1' }); (TM.gym || document.body).append(TM.el);   // tabindex: Fokus in den Dialog (QA 25.11.2026)
@@ -5022,7 +5027,7 @@ if ('serviceWorker' in navigator) {
 // B14 Basic-Plan: bekommt seine Werkzeuge und räumt ein liegen gebliebenes Basic-Training weg
 BasicPlan.einrichten({ h, start: StartKnopf /* P1 */, UEBUNGEN, buehne: () => buehne({ lade3d, fotoGross }), oeffneBlatt, zeichne, analyseZiel, analyseText,
   oeffentlich: () => zustand() === 'willkommen', imTraining: () => !!TM.el, lauf: () => LAUF, starten: (p) => laufStarten(p, 0),
-  fortsetzen: () => { TM.klein = false; timerZeigen(); }, verwerfen: () => { laufVerwerfen(); document.body.style.overflow = ''; }, schliessen: laufSchliessen });
+  fortsetzen: () => { TM.klein = false; timerZeigen(); }, verwerfen: () => { laufVerwerfen(); document.body.style.overflow = ''; }, schliessen: laufSchliessen, uhr: () => uhrJetzt() });
 (async () => {
   altesAbhakenWeg();
   statistikMerken(verlaufListe());   // Dein Fortschritt: Trainings aus dem Verlauf übernehmen (auch die von vor dem 17.11.2026)
