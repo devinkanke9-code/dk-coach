@@ -654,7 +654,18 @@ async function pruefsummeVon(salz, text) {
   const roh = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salz + text));
   return Array.from(new Uint8Array(roh), (b) => b.toString(16).padStart(2, '0')).join('');
 }
-async function briefFragen(daten, ms) {   // POST mit JSON als Text: kein Vorab-Check des Browsers, keine Cookies, nichts in der Adresse
+// Google liefert ab und zu eine Fehlerseite statt der Antwort (25.12.2026 gemessen): bis zu zweimal nachfassen, erst dann „Prüf dein Internet“.
+// Gefahrlos, denn der Briefkasten wird hier nur gelesen. Gesendetes (eingangSenden) wiederholt die App nie von selbst, sonst käme es doppelt an.
+async function briefFragen(daten, ms) {
+  const start = Date.now(), grenze = (ms || 20000) / 2;
+  let r = await briefEinmal(daten, ms);
+  for (let i = 0; i < 2 && !r.ok && r.grund === 'netz' && navigator.onLine !== false && Date.now() - start < grenze; i++) {
+    await new Promise((ok) => setTimeout(ok, 700 * (i + 1)));
+    r = await briefEinmal(daten, ms);
+  }
+  return r;
+}
+async function briefEinmal(daten, ms) {   // POST mit JSON als Text: kein Vorab-Check des Browsers, keine Cookies, nichts in der Adresse
   if (!KONTAKT.briefkasten) return { ok: false, grund: 'ohne' };
   if (navigator.onLine === false) return { ok: false, grund: 'netz' };
   const stopp = new AbortController(), uhr = setTimeout(() => stopp.abort(), ms || 20000);
