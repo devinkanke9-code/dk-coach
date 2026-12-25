@@ -143,20 +143,24 @@
     return h('div', { class: 'feld af-frage', role: 'group', 'aria-labelledby': id + '_l' }, h('p', { class: 'af-label', id: id + '_l' }, text, frei ? h('span', { class: 'frei', text: ' (freiwillig)' }) : null), inhaltEl);
   }
   function setzeUndZeichne(feld) { return function (v) { if (leer(v)) delete A[feld]; else A[feld] = v; aendern(); zeichne(true); }; }
+  function enter(e) { if (e.key !== 'Enter') return; e.preventDefault(); var w = inhalt.querySelector('.af-fuss .haupt'); if (w) w.click(); }
   function fehlerZeile(id) { return h('p', { class: 'af-fehler', id: id, role: 'alert', hidden: true }); }
   function zeigeFehler(text, fokus) {
     var f = document.getElementById('af-fehler'); if (!f) { toast(text); return; }
     f.textContent = text; f.hidden = false;
-    var el = fokus ? document.querySelector(fokus) : null; if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); } else f.scrollIntoView({ block: 'center' });
+    var el = fokus ? document.querySelector(fokus) : null;
+    if (el) { var box = el.closest('.af-frage, .feld') || el.closest('label').parentNode; box.parentNode.insertBefore(f, box); el.focus({ preventScroll: true }); }
+    f.scrollIntoView({ block: 'center' });
   }
   function textfeld(id, wert, platzhalter, labelId) {
     return h('textarea', { class: 'eingabe', id: 'f_' + id, 'aria-labelledby': labelId, value: wert || '', maxlength: 600, rows: 3, placeholder: platzhalter,
       oninput: function (e) { var v = e.target.value; if (v.trim()) A[id] = v; else delete A[id]; aendern(); } });
   }
+  function zurueck(n) { var v = vorige(n); if (history.state && history.state.von === v) history.back(); else geh(v); }
   function fuss(n, los, zurueckWeg) {
     var ziel = S.vonUebersicht && !(SCHRITTE[n - 1].art === 'beschwerden' && noetig('nachfrage')) ? SCHRITTE.length : naechste(n);
     return h('div', { class: 'fuss reihe af-fuss' },
-      n > 1 || zurueckWeg ? h('button', { class: 'knopf', type: 'button', onclick: function () { S.vonUebersicht = false; if (n > 1) geh(vorige(n)); else location.href = '../'; }, text: n > 1 ? 'Zurück' : 'Startseite' }) : h('span'),
+      n > 1 || zurueckWeg ? h('button', { class: 'knopf', type: 'button', onclick: function () { S.vonUebersicht = false; if (n > 1) zurueck(n); else location.href = '../'; }, text: n > 1 ? 'Zurück' : 'Startseite' }) : h('span'),
       h('button', { class: 'knopf haupt', type: 'button', style: 'margin-left:auto', onclick: los, text: ziel === SCHRITTE.length ? 'Zur Zusammenfassung' : 'Weiter' }));
   }
   function weiter(n) {   // aus der Zusammenfassung geändert: zurück dorthin, es sei denn, vorher fehlt noch etwas
@@ -177,17 +181,17 @@
     var w = String(A.kontakt || '').trim();
     if (!String(A.vorname || '').trim()) return ['Bitte trag deinen Vornamen ein.', '#f_vorname'];
     if (!w) return [A.weg === 'whatsapp' ? 'Bitte trag deine Handynummer ein.' : A.weg === 'instagram' ? 'Bitte trag deinen Instagram-Namen ein.' : 'Bitte trag deine E-Mail-Adresse ein.', '#f_kontakt'];
-    if ((A.weg || 'mail') === 'mail' && !MAIL_RE.test(w)) return ['Die E-Mail-Adresse sieht nicht vollständig aus. Sie braucht ein @ und eine Endung wie .de.', '#f_kontakt'];
-    if (A.weg === 'whatsapp' && !/^\+?[0-9 ()/-]{6,22}$/.test(w)) return ['Die Handynummer sieht nicht richtig aus. Nur Ziffern, Leerzeichen und + am Anfang.', '#f_kontakt'];
-    if (A.weg === 'instagram' && !/^@?[A-Za-z0-9._]{1,30}$/.test(w)) return ['Der Instagram-Name darf nur Buchstaben, Zahlen, Punkt und Unterstrich haben.', '#f_kontakt'];
+    if ((A.weg || 'mail') === 'mail' && (!MAIL_RE.test(w) || /\.\.|@[-.]|-\./.test(w))) return ['Die E-Mail-Adresse sieht nicht vollständig aus. Sie braucht ein @ und eine Endung wie .de.', '#f_kontakt'];
+    if (A.weg === 'whatsapp' && (!/^\+?[0-9 ()/-]{6,22}$/.test(w) || w.replace(/\D/g, '').length < 6)) return ['Die Handynummer sieht nicht richtig aus. Nur Ziffern, Leerzeichen und + am Anfang.', '#f_kontakt'];
+    if (A.weg === 'instagram' && !/^@?(?=.*[A-Za-z0-9])[A-Za-z0-9._]{1,30}$/.test(w)) return ['Der Instagram-Name darf nur Buchstaben, Zahlen, Punkt und Unterstrich haben.', '#f_kontakt'];
     return null;
   }
   function kontaktSeite(st, n) {
     if (!A.weg) A.weg = 'mail';
     var info = kontaktFeldInfo();
-    var vor = h('input', { class: 'eingabe', id: 'f_vorname', type: 'text', autocomplete: 'given-name', maxlength: 40, value: A.vorname || '', 'aria-describedby': 'af-fehler',
+    var vor = h('input', { class: 'eingabe', id: 'f_vorname', onkeydown: enter, type: 'text', autocomplete: 'given-name', maxlength: 40, value: A.vorname || '', 'aria-describedby': 'af-fehler',
       oninput: function (e) { var v = e.target.value; if (v.trim()) A.vorname = v; else delete A.vorname; e.target.removeAttribute('aria-invalid'); aendern(); } });
-    var kon = h('input', { class: 'eingabe', id: 'f_kontakt', type: info.typ, inputmode: info.mode, autocomplete: info.ac, maxlength: 120, value: A.kontakt || '', placeholder: info.ph, 'aria-describedby': 'af-fehler',
+    var kon = h('input', { class: 'eingabe', id: 'f_kontakt', onkeydown: enter, type: info.typ, inputmode: info.mode, autocomplete: info.ac, maxlength: 120, value: A.kontakt || '', placeholder: info.ph, 'aria-describedby': 'af-fehler',
       oninput: function (e) { var v = e.target.value; if (v.trim()) A.kontakt = v; else delete A.kontakt; e.target.removeAttribute('aria-invalid'); aendern(); } });
     return [h('section', { class: 'block' },
       h('p', { class: 'af-einstieg', text: 'Sieben kurze Fragen, dann weiß ich, welcher Plan zu dir passt.' }),
@@ -219,10 +223,10 @@
   function zahlFehlt(id) {
     var g = ZAHLEN[id], v = String(A[id] == null ? '' : A[id]).trim().replace(',', '.');
     if (!v) return g[3] ? g[2] : null;
-    return +v >= g[0] && +v <= g[1] ? null : g[2];
+    return (id === 'alter' ? /^\d{1,3}$/ : /^\d{1,3}(\.\d)?$/).test(v) && +v >= g[0] && +v <= g[1] ? null : g[2];
   }
   function zahlfeld(id, platzhalter) {
-    return h('input', { type: 'text', inputmode: 'numeric', class: 'eingabe', id: id, maxlength: 5, autocomplete: 'off', value: A[id] || '', placeholder: platzhalter, 'aria-labelledby': id + '_l',
+    return h('input', { type: 'text', inputmode: 'numeric', class: 'eingabe', id: id, onkeydown: enter, maxlength: 5, autocomplete: 'off', value: A[id] || '', placeholder: platzhalter, 'aria-labelledby': id + '_l',
       oninput: function (e) { var v = e.target.value.trim(); if (v) A[id] = v; else delete A[id]; e.target.removeAttribute('aria-invalid'); aendern(); } });
   }
   function duFehlt() {
@@ -465,7 +469,7 @@
           h('p', { text: 'Kein Problem. Kopier deine Anfrage und schick sie mir als Mail an ' + O.empfaenger + '. Oder schreib mir einfach „Interesse“.' }),
           h('div', { class: 'reihe' }, h('button', { class: 'knopf', type: 'button', onclick: kopieren, text: 'Anfrage kopieren' })), h('div', { id: 'af-kopie' })) : null),
       rechtliches()),
-      h('div', { class: 'fuss reihe af-fuss' }, h('button', { class: 'knopf', type: 'button', onclick: function () { geh(vorige(n)); }, text: 'Zurück' }), los)];
+      h('div', { class: 'fuss reihe af-fuss' }, h('button', { class: 'knopf', type: 'button', onclick: function () { zurueck(n); }, text: 'Zurück' }), los)];
   }
   function dankeSeite() {
     var vn = zeile(A.vorname);
@@ -503,7 +507,7 @@
   }
 
   /* ---------- Ablauf ---------- */
-  function verlauf(n, ersetzen) { try { var st = { dkAnfrage: n }; if (ersetzen) history.replaceState(st, ''); else if (!history.state || history.state.dkAnfrage !== n) history.pushState(st, ''); } catch (e) { /* egal */ } }
+  function verlauf(n, ersetzen) { try { var st = { dkAnfrage: n }; if (ersetzen) history.replaceState({ dkAnfrage: n, von: history.state && history.state.von }, ''); else if (!history.state || history.state.dkAnfrage !== n) history.pushState({ dkAnfrage: n, von: history.state && history.state.dkAnfrage }, ''); } catch (e) { /* egal */ } }
   function geh(n) { S.schritt = n; S.raus = false; speichern(); verlauf(n); zeichne(); }
   function zeichne(still) {
     var y = window.scrollY, BEDIEN = 'input,button,select,textarea,a[href]';
