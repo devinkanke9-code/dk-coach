@@ -865,9 +865,6 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
 .rg-teil .rg-plaetze { margin: 0; font-weight: 600; color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .rg-weg-knopf img { transition: none; } .rg-weg-knopf:active img { transform: none; } }
 /* Leiste unten nur, solange „Starte die kurze Analyse“ unter dem ersten Bildschirm liegt (kleine Handys) */
-.rg-schnell { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; padding: 18px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, transparent, var(--seite) 38%); }
-.rg-schnell[hidden] { display: none; }
-.rg-schnell .knopf { width: 100%; max-width: 440px; justify-content: center; text-decoration: none; }
 
 /* LOOK5-TEIL4-ANFANG */
 /* ========== 4. Look 5 (27.11.2026): Ecken wie bei Apple. Seit 02.12.2026 genau die Ecke von iOS ==========
@@ -1044,9 +1041,6 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
   :root:root .rg-held-klar .rg-punkte { grid-area: punkte; margin: 0; padding: 22px var(--rg-2) var(--rg-4); }
   :root:root .rg-held-klar .rg-held-aktion .rg-aktionen .knopf.rg-gross { min-height: 56px; font-size: 18px; max-width: none; }
 }
-/* „Schon Kunde? Einloggen“: als Knopf erkennbar und 44 px hoch (vorher eine unterstrichene Textzeile) */
-:root:root .rg-login .rg-login-knopf.rg-login-knopf { min-height: 44px; padding-inline: 16px; border: 1px solid var(--hauch2); background: var(--knopf-grund); }
-:root:root .rg-login .rg-login-knopf.rg-login-knopf b { text-decoration: none; }
 /* LOOK5-TEIL5-ENDE */
 
 /* ---------- Training: „Als Nächstes“ und „Nur heute getauscht“ (Kundenfeedback 30.11.2026) ----------
@@ -1188,14 +1182,6 @@ body:has(.tm) .toast { z-index: 60; }
 #ansicht h1 { overflow-wrap: anywhere; hyphens: auto; }
 
 /* KLARER-ANFANG (02.12.2026): Startseite kürzer, 3D-Übung zum Ausprobieren, „Schon Kunde? Einloggen“ oben, Vorschau eines anderen Trainingstags */
-/* „Schon Kunde? Einloggen“: schmale Zeile ganz oben, klappt die Code-Eingabe an Ort und Stelle auf */
-.rg-login { padding: 4px var(--rg-2) 0; max-width: 1280px; margin-inline: auto; width: 100%; box-sizing: border-box; }
-.rg-login-zeile { display: flex; justify-content: flex-end; }
-.rg-login-knopf { gap: 4px; padding-inline: 4px; font-size: 15px; }
-.rg-login-knopf b { color: var(--akzent); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-.rg-login-teil { margin: 4px 0 var(--rg-3); padding: 0; }   /* die Code-Leiste ist selbst eine Karte: kein zweiter Rahmen darum */
-.rg-login-teil .code-leiste { margin: 0 !important; width: 100%; }
-@media (min-width: 900px) { .rg-login { padding-inline: max(48px, calc((100vw - 1280px) / 2 + 24px)); } .rg-login.offen .rg-login-teil { max-width: 560px; margin-left: auto; } }
 /* Erster Bildschirm: Text, Übung, Hauptknopf untereinander; am PC Text und Knopf links, Übung rechts */
 .rg-held.rg-held-klar { grid-template-areas: "text" "demo" "aktion"; }
 .rg-held-klar .rg-held-text { grid-area: text; padding: var(--rg-2) var(--rg-2) var(--rg-2); gap: 12px; }

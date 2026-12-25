@@ -133,14 +133,14 @@ export function oeffnen() { if (W.oeffentlich()) geh('wo'); }
 // Im Beispiel an der Stelle von „Training starten“. eigener: auf diesem Handy gibt es einen eigenen Plan
 export const statt = ({ eigener, tun, dazu }) => h('div', { class: 'bp-statt' },
   h('p', { class: 'bp-klein', text: eigener ? 'Nur zum Ansehen. Zum Trainieren hast du deinen eigenen Plan.' : 'Nur zum Ansehen. Willst du trainieren? Dann nimm den Basic-Plan.' }),
-  h('div', { class: 'aktionen' }, h('button', { class: 'knopf haupt', type: 'button', onclick: tun }, zeichen('los'), h('span', { text: eigener ? 'Mein Plan' : 'Direkt trainieren' })), dazu));
+  h('div', { class: 'aktionen' }, h('button', { class: 'knopf haupt', type: 'button', onclick: tun }, zeichen('los'), h('span', { text: eigener ? 'Mein Plan' : 'Testtraining machen' })), dazu));
 
 /* ---------- Startseite: zwei große Karten ---------- */
 export function karten() {
   return h('section', { class: 'bp bp-wahl', 'aria-label': 'Was möchtest du machen?' },
     offenKarte(),
     h('button', { class: 'bp-karte bp-karte-haupt', type: 'button', onclick: () => geh('wo') },
-      h('span', { class: 'bp-rund' }, zeichen('los')), h('span', { class: 'bp-karte-text' }, h('b', { text: 'Direkt trainieren' }), h('span', { text: 'Starte unkompliziert mit einem Basic-Trainingsplan.' })), zeichen('vor', 'bp-pfeil')),
+      h('span', { class: 'bp-rund' }, zeichen('los')), h('span', { class: 'bp-karte-text' }, h('b', { text: 'Testtraining machen' }), h('span', { text: 'Starte unkompliziert mit einem Basic-Trainingsplan.' })), zeichen('vor', 'bp-pfeil')),
     h('a', { class: 'bp-karte', href: W.analyseZiel() },
       h('span', { class: 'bp-rund' }, zeichen('person')), h('span', { class: 'bp-karte-text' }, h('b', { text: 'Mein persönlicher Plan' }), h('span', { text: 'Starte die Analyse und erhalte einen auf dich abgestimmten Trainingsplan.' })), zeichen('vor', 'bp-pfeil')));
 }

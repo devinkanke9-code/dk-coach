@@ -475,8 +475,7 @@ function startMenue() {
   const nachOben = (el) => { if (!el) return; aufklappen(el); el.scrollIntoView({ block: 'center' }); el.setAttribute('tabindex', '-1'); try { el.focus({ preventScroll: true }); } catch (e) { /* nichts */ } };
   const los = [{ id: 'analyse', wort: 'Analyse', name: analyseText(), symbol: 'analyse', href: analyseZiel() },
     { id: 'login', wort: 'Einloggen', name: 'Schon im Team? Einloggen', symbol: 'login', tun: () => {
-      BasicPlan.verlassen(); S.codeOffen = true; zeichne(); window.scrollTo(0, 0);   // auch von „Wo trainierst du?“ aus (25.12.2026)
-      const f = document.getElementById('code-start'); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
+      BasicPlan.verlassen(); zeichne(); zumLogin();   // auch von „Wo trainierst du?“ aus (25.12.2026)
     } }];
   if (document.querySelector('#ansicht .rg-demo')) los.push({ id: 'demo', wort: '3D-Übung', name: '3D-Übung ausprobieren', symbol: 'demo', tun: () => {
     const d = document.querySelector('#ansicht .rg-demo'), p = d && d.querySelector('.demo-poster');
@@ -923,7 +922,7 @@ function codeLeiste(art) {   // art 'zugang': schon eingeloggt (Infos), dann hei
     const aus = await holt;
     if (skelett) { await ladebildEnde(); S.laedt = false; }
     // Ging es nicht: dieselbe Startseite wie vorher, Code-Leiste offen mit dem Code und dem Grund (wie beim kurzen Link), Feld markiert. Code und Grund gelten nur für dieses Zeichnen.
-    if (skelett && aus !== 'ok') { S.codeOffen = true; S.codeLink = K.appCodeNormal(feld.value); S.codeFehler = aus; zeichne(); S.codeLink = null; S.codeFehler = null; window.scrollTo(0, 0); const f = document.getElementById('code-start'); if (f) f.select(); return; }
+    if (skelett && aus !== 'ok') { S.codeLink = K.appCodeNormal(feld.value); S.codeFehler = aus; zeichne(); S.codeLink = null; S.codeFehler = null; zumLogin(true); return; }
     if (aus === 'ok') { S.codeLink = null; S.codeFehler = null; zeichne(); window.scrollTo(0, 0); fotosVorladen(); toast(art === 'zugang' ? 'Fertig, dein Plan ist auf dem neuesten Stand.' : 'Fertig, du bist eingeloggt.'); return; }
     laeuft = false; knopf.disabled = false; knopf.textContent = knopfText;
     status.textContent = CODE_TEXTE[aus] || CODE_TEXTE.netz;
@@ -975,24 +974,12 @@ function willkommen() {
 
 /* ---------- Startseite (04.11.2026, Devin: „die Webseite so wie Apple“): für alle ohne Plan. Aufbau wie dort: jeder Block eine kurze Überschrift, eine Zeile, Knöpfe, ein großes Bild. Oben trainiert die echte Figur live. In der App vom Home-Bildschirm bleibt es beim knappen Willkommen, dort will man nur noch den Link einfügen. ---------- */
 const START_FIGUR = 'kniebeuge', START_UEBUNG = 'beinpresse';
-let START3D = null, STARTSEHEN = null, STARTBUEHNE = null, SCHNELL = null;
+let START3D = null, STARTSEHEN = null, STARTBUEHNE = null;
 function startWeg(demoBehalten) {   // demoBehalten: dieselbe Startseite wird nur neu gezeichnet (Code-Leiste, Farbwelt), die laufende 3D-Übung bleibt
   if (START3D && (!demoBehalten || START3D.look !== document.documentElement.dataset.look)) { START3D.weg(); START3D = null; }   // 3D-Einstieg: beim Neuzeichnen derselben Startseite bleibt er (neue Farbwelt: neu bauen)
   if (STARTSEHEN) { STARTSEHEN.disconnect(); STARTSEHEN = null; }
   if (STARTBUEHNE) { STARTBUEHNE.disconnect(); STARTBUEHNE = null; }
-  if (SCHNELL) { SCHNELL.disconnect(); SCHNELL = null; }
   if (!demoBehalten) demoWeg();
-}
-// Kleine Handys (27.11.2026, Devin: „Platziere die Zielfrage und die Hauptaktion auf kleinen Handys gut sichtbar“): Liegen die Knöpfe unter dem ersten Bildschirm,
-// zeigt eine Leiste unten „Starte die kurze Analyse“. Sobald die echten Knöpfe zu sehen sind (oder schon vorbeigescrollt), verschwindet sie. Große Bildschirme sehen sie nie.
-function schnellLeiste() {
-  const leiste = document.querySelector('.rg-schnell'), ziel = document.querySelector('.rg-ankunft a.rg-los') || document.querySelector('.rg-held .rg-aktionen');   // B2 die Karte „Mein persönlicher Plan“ führt auch zur Analyse: Solange sie zu sehen war, braucht es die Leiste unten nicht
- 
-  if (!leiste || !ziel || !window.IntersectionObserver) return;
-  if (SCHNELL) SCHNELL.disconnect();
-  let gesehen = false;
-  SCHNELL = new IntersectionObserver((l) => { const e = l[l.length - 1]; if (e.isIntersecting || e.boundingClientRect.top < 0) gesehen = true; leiste.hidden = gesehen; if (gesehen) { SCHNELL.disconnect(); SCHNELL = null; } }, { threshold: 0.6 });
-  SCHNELL.observe(ziel);
 }
 const startBild = (name, alt, b, h2) => h('img', { src: 'start/' + name + lookEndung() + '.jpg', alt, width: b, height: h2, loading: 'lazy', onerror: (e) => e.target.remove() });
 // Blöcke erscheinen beim Hinscrollen, die Figur rechnet nur, solange sie zu sehen ist
@@ -1161,80 +1148,109 @@ function planVorschau() {
     })),
     h('p', { class: 'leise klein', text: '+ ' + (t.u.length - 4) + ' weitere Übungen. Alle mit 3D-Figur, Timer und Eintragen im Training.' }));
 }
-// Erster Eindruck (25.12.2026, Devin): zuerst, was man hier bekommt, mit seinem Foto als Hauptbild (fehlt es, bleibt die ruhige Fläche)
+// Einstieg zum Scrollen (26.12.2026, Devin: „du bleibst im Bild … 3-mal runter scrollen, wo dann der Text mit großer Überschrift steht“):
+// Sein Foto bleibt stehen, je ein Bildschirm Scrollen zeigt den nächsten Text. Erst ganz am Ende kommen die Knöpfe. Welche Szene dran ist, rechnet reiseStellen() nur aus der Scroll-Stelle.
+const REISE = [
+  ['Dein Plan. Nur für dich.', 'Du beantwortest sieben kurze Fragen. Ich baue deinen Plan selbst, passend zu deinem Ziel und deiner Woche.'],
+  ['Jede Übung in 3D.', 'Dreh die Figur und schau dir die Bewegung von allen Seiten an. Pausen-Timer und Eintragen laufen gleich mit, auch ohne Internet.'],
+  ['Du siehst, was du schaffst.', 'Statistik, Bestleistungen und Ränge zeigen deinen Fortschritt. Dein Essen trägst du auch ein. Und bei Fragen schreibst du mir direkt.']
+];
 function ankunftTeil() {
-  return h('section', { class: 'rg-ankunft', 'aria-labelledby': 'rg-ankunft-titel' },
-    // Zwei Fotos (25.12.2026, Devin): am PC und beim quer gehaltenen Handy das breite, sonst das hochkante. Der Browser wählt selbst und lädt nur das passende (gleiche Grenze in basic-plan.css)
-    h('picture', { class: 'rg-ankunft-bild' },
-      h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: 'start/titel-breit.webp', width: 1672, height: 941 }),
-      h('img', { class: 'rg-ankunft-foto', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onerror: (ev) => ev.target.parentNode.remove() })),
-    h('div', { class: 'rg-ankunft-text' },
-      h('p', { class: 'rg-hallo', text: 'Hi, ich bin Devin, dein Coach.' }),
-      h('h1', { id: 'rg-ankunft-titel', text: 'Dein persönlicher Trainingsplan' }),
-      h('p', { text: 'Ich baue ihn selbst, passend zu deinem Ziel und deiner Woche. Trainieren kannst du damit in meiner App.' }),
-      h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
-      h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Direkt trainieren' }),
-      h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })));
+  const gross = (tag, text, a) => h(tag, { ...a, 'aria-label': text }, text.split(' ').map((w, i) => h('span', { class: 'rg-wort', 'aria-hidden': 'true', style: '--w:' + i }, h('span', { text: w }), ' ')));
+  return h('section', { class: 'rg-reise', 'aria-label': 'Vorstellung' },
+    h('div', { class: 'rg-buehne' },
+      // Zwei Fotos (25.12.2026, Devin): am PC und beim quer gehaltenen Handy das breite, sonst das hochkante. Der Browser wählt selbst und lädt nur das passende (gleiche Grenze in basic-plan.css)
+      h('picture', { class: 'rg-reise-bild' },
+        h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: 'start/titel-breit.webp', width: 1672, height: 941 }),
+        h('img', { class: 'rg-reise-foto', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onerror: (ev) => ev.target.parentNode.remove() })),
+      h('div', { class: 'rg-schleier', 'aria-hidden': 'true' }),
+      h('div', { class: 'rg-szene ist' },
+        h('p', { class: 'rg-hallo', text: 'Hi, ich bin Devin, dein Coach.' }),
+        gross('h1', 'Dein persönlicher Trainingsplan'),
+        h('button', { class: 'rg-runter', type: 'button', onclick: () => reiseZu(1) }, h('span', { text: 'Was dich erwartet' }), h('i', { 'aria-hidden': 'true' }))),
+      REISE.map(([titel, text]) => h('div', { class: 'rg-szene' }, gross('h2', titel), h('p', { text }))),
+      h('div', { class: 'rg-szene rg-szene-ende' }, gross('h2', 'Bereit? Fang kostenlos an.'),
+        h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
+        h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Testtraining machen' }),
+        h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })),
+      h('div', { class: 'rg-stand', 'aria-hidden': 'true' }, Array.from({ length: REISE.length + 2 }, () => h('i')))));
 }
-// Der Flug: Weltkugel → Studio → Stationen. Ganzer Bildschirm, nur eine kleine Zeichenfläche und Bild-Zoom, damit nichts ruckelt
-function flugZeigen() {
+let REISE_BILD = 0;
+const reiseWeg = (el) => Math.max(1, el.offsetHeight - el.firstElementChild.offsetHeight);
+function reiseStellen() {
+  REISE_BILD = 0;
+  const el = document.querySelector('#ansicht .rg-reise'); if (!el) return;
+  const kopf = document.querySelector('.kopf'), hoch = kopf ? -kopf.offsetHeight + 'px' : '0px'; if (el.style.marginTop !== hoch) el.style.marginTop = hoch;   // das Foto beginnt hinter der Kopfzeile, sonst rutscht die erste Szene unten heraus
+  const szenen = el.querySelectorAll('.rg-szene'), u = Math.min(1, Math.max(0, -el.getBoundingClientRect().top / reiseWeg(el))), jetzt = Math.round(u * (szenen.length - 1));
+  el.style.setProperty('--weg', u.toFixed(3));
+  if (el.dataset.szene === String(jetzt)) return;
+  el.dataset.szene = jetzt;
+  szenen.forEach((s, i) => { s.classList.toggle('ist', i === jetzt); s.classList.toggle('vorbei', i < jetzt); });
+  el.querySelectorAll('.rg-stand i').forEach((s, i) => s.classList.toggle('ist', i === jetzt));
+}
+function reiseZu(i) {
+  const el = document.querySelector('#ansicht .rg-reise'); if (!el) return;
   const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let bild = 0, zeit = 0, offen = true;
-  const kugel = h('canvas', { class: 'fl-kugel', width: 600, height: 600, 'aria-hidden': 'true' });
-  const raum = h('img', { class: 'fl-raum', src: 'start/konzept-2.jpg', alt: '' });
-  let danach = null;
-  const weg = () => { window.removeEventListener('popstate', weg); offen = false; cancelAnimationFrame(bild); clearTimeout(zeit); d.close(); d.remove(); if (danach) setTimeout(danach, 30); };
+  window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top + reiseWeg(el) * i / (REISE.length + 1), behavior: ruhig ? 'auto' : 'smooth' });
+}
+const reisePlanen = () => { if (!REISE_BILD) REISE_BILD = requestAnimationFrame(reiseStellen); };
+window.addEventListener('scroll', reisePlanen, { passive: true });
+window.addEventListener('resize', reisePlanen);
+// Der Flug ins DK Studio (26.12.2026): das Haus aus Devins acht Konzeptbildern in 3D (studio3d.js), von außen durch die Tür in die Halle, übers offene Dach, in Umkleide und Sauna
+// bis zu den Geräten am Meer. Danach die Stationen oder selbst umsehen. Geht kein 3D (altes Gerät, Daten sparen, kein Netz), fliegt man durch die Bilder selbst.
+const FLUG_ORTE = [['Von außen', 1.4], ['Eingang', 5.4], ['Halle', 9.4], ['Von oben', 17.6], ['Umkleide', 20.05], ['Sauna', 27], ['Geräte', 33.6]];
+function flugZeigen() {
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches, netz = navigator.connection || {};
+  let offen = true, danach = null, studio = null, zeit = 0, name = '';
+  const buehne = h('div', { class: 'fl-buehne' }), raum = h('img', { class: 'fl-raum', src: 'start/konzept-1.jpg', alt: '' });
+  const laden = h('p', { class: 'fl-laden', role: 'status' }, h('span', { text: 'Dein Studio wird aufgebaut …' }), h('i'));
+  const schild = h('p', { class: 'fl-name', 'aria-live': 'polite' });
+  const weg = () => { window.removeEventListener('popstate', weg); offen = false; clearTimeout(zeit); if (studio) studio.ende(); d.close(); d.remove(); if (danach) setTimeout(danach, 30); };
   // Zurück-Taste schließt den Flug, statt die Seite zu verlassen
   const zu = (dann) => { danach = typeof dann === 'function' ? dann : null; if (history.state && history.state.flug) history.back(); else weg(); };
   const hin = (id) => () => zu(() => { const z = document.getElementById(id); if (z) z.scrollIntoView({ behavior: ruhig ? 'auto' : 'smooth' }); });
   const station = (titel, text, tun) => h('button', { class: 'fl-station', type: 'button', onclick: tun }, h('b', { text: titel }), h('span', { text }));
+  const umsehen = h('button', { class: 'fl-umsehen', type: 'button', onclick: () => modus('umsehen'), text: 'Im Studio umsehen' });
   const stationen = h('div', { class: 'fl-stationen' },
-    h('h2', { text: 'Willkommen im DK Studio' }),
-    station('Direkt trainieren', 'Basic-Plan, ohne Anmeldung', () => zu(() => BasicPlan.oeffnen())),
+    h('h2', { tabindex: '-1', text: 'Willkommen im DK Studio' }),
+    station('Testtraining machen', 'Ohne Anmeldung, ohne Kosten', () => zu(() => BasicPlan.oeffnen())),
     station('Mein persönlicher Plan', 'Sieben kurze Fragen an dich', () => { location.href = 'analyse/'; }),
     station('Über mich', 'Wer dich betreut', hin('rg-ueber')),
-    station('Die Vision', 'Alle Bilder vom Studio', hin('rg-vision-titel')));
-  const d = h('dialog', { class: 'fl', 'aria-label': 'Flug ins DK Studio', oncancel: (e) => { e.preventDefault(); zu(); } },
-    raum, kugel, stationen, h('button', { class: 'fl-zu', type: 'button', onclick: () => zu(), 'aria-label': 'Schließen', text: '✕' }));
+    station('Die Vision', 'Alle Bilder vom Studio', hin('rg-vision-titel')), umsehen);
+  const orte = h('div', { class: 'fl-orte', role: 'group', 'aria-label': 'Orte im Studio' }, FLUG_ORTE.map(([text, t]) => h('button', { type: 'button', text, onclick: (e) => geh(t, e.currentTarget) })), h('button', { type: 'button', class: 'fl-fertig', text: 'Weiter', onclick: () => modus('da') }));
+  const vor = h('button', { class: 'fl-weiter', type: 'button', text: 'Überspringen', onclick: () => { if (studio) studio.springe(studio.DAUER, true); modus('da'); } });
+  const d = h('dialog', { class: 'fl laedt', 'aria-label': 'Flug ins DK Studio', oncancel: (e) => { e.preventDefault(); zu(); } },
+    raum, buehne, laden, schild, vor, stationen, orte, h('button', { class: 'fl-zu', type: 'button', onclick: () => zu(), 'aria-label': 'Schließen', text: '✕' }));
+  const modus = (m) => { if (!offen) return; clearTimeout(zeit); d.classList.remove('laedt', 'fliegt', 'da', 'umsehen'); d.classList.add(m); if (m === 'umsehen') geh(9.4, orte.children[2]); if (m === 'da') { schild.textContent = name = ''; stationen.scrollTop = 0; stationen.firstChild.focus({ preventScroll: true }); } };
+  // Ein Ort antippen: kurz abdunkeln, dort wieder auf
+  const geh = (t, knopf) => { orte.querySelectorAll('button').forEach((k) => k.setAttribute('aria-pressed', String(k === knopf))); if (!studio) return; buehne.classList.add('dunkel'); clearTimeout(zeit); zeit = setTimeout(() => { if (!offen) return; studio.springe(t, true); buehne.classList.remove('dunkel'); }, ruhig ? 0 : 260); };
   document.body.append(d); d.showModal();
   history.pushState({ flug: 1 }, ''); window.addEventListener('popstate', weg);
-  const da = () => { if (!offen) return; raum.src = 'start/konzept-4.jpg'; d.classList.add('da'); };
-  if (ruhig) { d.classList.add('drin'); da(); return; }
-  const g = kugel.getContext('2d'), punkte = [];
-  for (let i = 0; i < 900; i++) { const y = 1 - 2 * (i + 0.5) / 900, r = Math.sqrt(1 - y * y), w = i * 2.39996; punkte.push([r * Math.cos(w), y, r * Math.sin(w)]); }
-  const start = performance.now(), DAUER = 1800;
-  const male = (t) => {
-    const u = Math.min(1, (t - start) / DAUER), dreh = 2.6 * (1 - (1 - u) * (1 - u));
-    g.clearRect(0, 0, 600, 600);
-    const schein = g.createRadialGradient(260, 250, 30, 300, 300, 250); schein.addColorStop(0, '#2a5f96'); schein.addColorStop(1, '#0a1c38');
-    g.fillStyle = schein; g.beginPath(); g.arc(300, 300, 250, 0, 7); g.fill();
-    punkte.forEach(([x, y, z]) => { const X = x * Math.cos(dreh) + z * Math.sin(dreh), Z = z * Math.cos(dreh) - x * Math.sin(dreh); if (Z <= 0) return; g.fillStyle = 'rgba(232,196,104,' + (0.25 + 0.7 * Z) + ')'; g.fillRect(300 + X * 248, 300 + y * 248, 4, 4); });
-    if (u < 1) bild = requestAnimationFrame(male);
-    else { d.classList.add('drin'); zeit = setTimeout(da, 1300); }
-  };
-  bild = requestAnimationFrame(male);
+  // Flug durch die Bilder: sanfter Zoom von Bild zu Bild
+  const fotoFlug = () => { if (!offen) return; if (studio) { studio.ende(); studio = null; } umsehen.hidden = true; d.classList.add('fotos'); if (d.classList.contains('da') || d.classList.contains('umsehen') || ruhig) { raum.src = 'start/konzept-4.jpg'; modus('da'); return; }
+    modus('fliegt'); let i = 1; const naechstes = () => { if (!offen) return; if (i > 4) { modus('da'); return; } raum.classList.remove('zoom'); raum.src = 'start/konzept-' + i + '.jpg'; void raum.offsetWidth; raum.classList.add('zoom'); i++; zeit = setTimeout(naechstes, 1900); }; naechstes(); };
+  if (ruhig || netz.saveData || !window.WebGL2RenderingContext) { fotoFlug(); return; }
+  const lahm = new Promise((_, nein) => { zeit = setTimeout(() => nein(new Error('zu langsam')), 25000); });
+  Promise.race([Promise.all([import('three'), import('./studio3d.js')]).then(([THREE, m]) => { if (!offen) return null; return m.studio3d(THREE, buehne, { gilt: () => offen && !d.classList.contains('fotos'), beiEnde: () => modus('da'), beiFehler: fotoFlug, beiOrt: (n) => { if (n !== name && d.classList.contains('fliegt')) schild.textContent = name = n; }, beiSchnitt: (an) => buehne.classList.toggle('dunkel', an) }); }), lahm])
+    .then((s) => { if (!s) return; if (!offen) { s.ende(); return; } studio = s; modus('fliegt'); requestAnimationFrame(() => s.los());
+      let zug = null; buehne.addEventListener('pointerdown', (e) => { zug = [e.clientX, e.clientY, ...s.blick()]; buehne.setPointerCapture(e.pointerId); }); buehne.addEventListener('pointermove', (e) => { if (zug) s.dreh(zug[2] + (e.clientX - zug[0]) / 320, zug[3] + (e.clientY - zug[1]) / 420); }); for (const n of ['pointerup', 'pointercancel']) buehne.addEventListener(n, () => { zug = null; if (d.classList.contains('fliegt')) s.dreh(0, 0); }); })
+    .catch(() => { if (offen && !studio) fotoFlug(); });
 }
 // Ein laufendes Training bleibt ganz oben als Karte; die zwei Wege stehen mittig im Startbild
 function laufendKarte() {
   const offen = BasicPlan.karten().querySelector('.bp-offen');
   return offen ? h('section', { class: 'bp bp-wahl', 'aria-label': 'Laufendes Training' }, offen) : null;
 }
-// Vorstellung (25.12.2026, Devin: „direkt von Anfang an wissen, worum es geht“): wer ich bin, was du bekommst, wie es läuft, dann die Analyse
+// Über mich und Ablauf unter dem Einstieg (26.12.2026: „Das bekommst du“ steht jetzt groß im Einstieg)
 function kurzTeil(ue) {
   const ueber = ue ? ue.zeile + ' ' + ue.text.split(/(?<=\.)\s+/).filter((x) => !/Abrechnung/.test(x)).join(' ') : 'Ich bin Devin.';
   const block = (titel, inhalt, id) => h('section', { class: 'rg-kurz', id }, h('h2', { text: titel }), inhalt);
   return h('div', { class: 'rg-kurz-liste rg-vorstellung' },
     block('Über mich', h('p', { text: ueber }), 'rg-ueber'),
-    block('Das bekommst du', h('ul', null,
-      h('li', { text: 'Einen Plan nur für dich, nicht von der Stange' }),
-      h('li', { text: 'Jede Übung in 3D, mit Timer und Eintragen' }),
-      h('li', { text: 'Fragen? Du schreibst mir direkt' }))),
     block('So läuft’s', h('ol', null,
       h('li', { text: 'Du beantwortest 7 kurze Fragen' }),
       h('li', { text: 'Ich melde mich und baue deinen Plan' }),
-      h('li', { text: 'Du öffnest ihn in der App und trainierst los' }))),
-    h('div', { class: 'rg-kurz-los' }, h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
-      h('small', { class: 'leise', text: 'Kostenlos und unverbindlich' })));
+      h('li', { text: 'Du öffnest ihn in der App und trainierst los' }))));
 }
 // Die Vision (24.12.2026): Devins Konzeptbilder, ruhig zum Wischen. Ersetzt den 3D-Einstieg mit Reinflug (Devin: er ruckelt und soll weg).
 function visionTeil() {
@@ -1251,15 +1267,15 @@ function startseite() {
   const basic = BasicPlan.seite(); if (basic) { startWeg(); return basic; }   // B2 Auswahl, Übersicht, Aufwärmen
   startWeg(true);   // Neuzeichnen derselben Seite: die laufende 3D-Übung bleibt, wo sie ist
   if (installiert()) { const w = willkommen(); return [w[0], BasicPlan.karten(), ...w.slice(1)]; }   // B2 Code-Feld bleibt oben: In der installierten App sind vor allem Kunden
-  setTimeout(rundgangBeobachten, 0); setTimeout(schnellLeiste, 0);
+  setTimeout(rundgangBeobachten, 0); setTimeout(reiseStellen, 0);
   const a = KONTAKT.abo, ue = KONTAKT.ueber_mich, voll = !!(rundeStand() || {}).voll;
   // Devins Text aus kontakt.json: die Sätze zur Prüfung beim Vorstellen, der Satz zur Abrechnung bei Preis und Bedingungen
   const saetze = ue ? ue.text.split(/(?<=\.)\s+/) : [], abrechnung = saetze.filter((x) => /Abrechnung/.test(x)), vorstellung = saetze.filter((x) => !/Abrechnung/.test(x));
   return [
-    loginLeiste(),   // „Schon Kunde? Einloggen“ ganz oben
     laufendKarte(),
     ankunftTeil(),
     kurzTeil(ue),
+    loginLeiste(),   // „Schon im Team?“ unter der Vorstellung (26.12.2026, Devin: nicht direkt am Anfang)
     visionTeil(),
     mehrErfahren([
     // Erster Bildschirm (Klarer, 02.12.2026): eine Überschrift, die Frage der Anfänger, drei kurze Punkte, die Übung zum Abspielen, der Hauptknopf
@@ -1297,8 +1313,7 @@ function startseite() {
         h('figure', { class: 'rg-gym-bild' }, startBild('gym', 'Das DK-Gym in 3D: der Weg mit den Stationen, deine Figur und das Ziel am Ende', 1000, 845)))
     ]),
     h('p', { class: 'rg-interesse' }, interesseKnopf('text klein')),
-    h('footer', { class: 'st-fuss' }, h('span', { text: KONTAKT.marke }), rechtlichesLinks()),
-    voll ? null : h('div', { class: 'rg-schnell', hidden: true }, analyseKnopf('rg-gross'))
+    h('footer', { class: 'st-fuss' }, h('span', { text: KONTAKT.marke }), rechtlichesLinks())
   ];
 }
 // Drei Punkte unter der Überschrift (Devins Wortlaut im Auftrag vom 02.12.2026): Frage fett, Antwort in einem Satz
@@ -1327,16 +1342,20 @@ function erstHinweis() {
       h('button', { class: 'erst-hinweis-zu', type: 'button', 'aria-label': 'Tipp schließen', onclick: weg }, h('span', { 'aria-hidden': 'true', text: '×' }))));
 }
 function loginLeiste() {
-  const offen = !!(S.codeOffen || S.codeLink || S.codeFehler);
-  const knopf = h('button', { class: 'knopf text rg-login-knopf', type: 'button', 'aria-expanded': String(offen), 'aria-controls': 'rg-login-teil',
-    onclick: () => { S.codeOffen = !offen; const y = window.scrollY; zeichne(); window.scrollTo(0, y); if (S.codeOffen) { const f = document.getElementById('code-start'); if (f) f.focus(); } } },
-    h('span', { class: 'leise', text: 'Schon im Team? ' }), h('b', { text: offen ? 'Schließen' : 'Einloggen' }));
-  return h('section', { class: 'rg-login' + (offen ? ' offen' : ''), 'aria-label': 'Für Kunden' },
-    h('div', { class: 'rg-login-zeile' }, knopf),
-    offen ? h('div', { class: 'rg-login-teil stapel', id: 'rg-login-teil' },
-      KONTAKT.briefkasten ? codeLeiste() : h('p', { class: 'leise klein', text: 'Öffne den Link aus Devins Nachricht oder füg die ganze Nachricht hier ein.' }),
-      einfuegenBlock('Nachricht von Devin einfügen'),
-      h('details', { class: 'rg-install' }, h('summary', { text: 'Als App aufs Handy' }), installKarte(true))) : null);
+  return h('section', { class: 'rg-login', id: 'rg-login', 'aria-labelledby': 'rg-login-titel' },
+    h('div', { class: 'rg-login-karte' },
+      h('div', { class: 'rg-login-wort' }, h('h2', { id: 'rg-login-titel', text: 'Schon im Team?' }),
+        h('p', { class: 'leise', text: 'Gib den Code aus meiner Nachricht ein. Dann ist dein Plan da und bleibt auf dem Handy, auch ohne Internet.' })),
+      h('div', { class: 'rg-login-teil' },
+        KONTAKT.briefkasten ? codeLeiste() : h('p', { class: 'leise klein', text: 'Öffne den Link aus Devins Nachricht oder füg die ganze Nachricht hier ein.' }),
+        einfuegenBlock('Nachricht von Devin einfügen'),
+        h('details', { class: 'rg-install' }, h('summary', { text: 'Als App aufs Handy' }), installKarte(true)))));
+}
+// Zum Code-Feld fahren: aus dem Menü und wenn ein Code nicht ging (die Leiste steht seit 26.12.2026 unter der Vorstellung)
+function zumLogin(markieren) {
+  const l = document.getElementById('rg-login'), f = document.getElementById('code-start');
+  if (l) l.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0);
+  if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* nichts */ } if (markieren) f.select(); }
 }
 /* ---------- 3D-Übung zum Ausprobieren (Klarer, 02.12.2026, Devin: „Wie sieht eine Übung aus?“) ----------
    Vorschaubild = das Split-Squat-Bild des ersten Bildschirms (START_WEG), solange es die Übung mit 3D gibt; sonst eine Übung mit 3D und eigenem Bild.
@@ -2739,7 +2758,7 @@ function abmelden(e) {
   // Safari am iPhone behält den Link (#c=…, #z=…) in der Adresse: Neuladen oder die Zurück-Taste sollen nicht von selbst wieder einloggen (siehe codeLinkEinlesen)
   if (ko.code) pruefsummeVon('dk-abgemeldet|', K.appCodeNormal(ko.code)).then((s) => speicher.schreib('dk_abgemeldet', [s].concat((speicher.lies('dk_abgemeldet', []) || []).filter((x) => x !== s)).slice(0, 10))).catch(() => {});
   adresseLeeren();
-  S.codeLink = null; S.codeFehler = null; S.codeFehlerGezeigt = null; S.codeOffen = false; S.laedt = false; S.wartet = null; speicher.schreib('dk_wartet', null);
+  S.codeLink = null; S.codeFehler = null; S.codeFehlerGezeigt = null; S.laedt = false; S.wartet = null; speicher.schreib('dk_wartet', null);
   document.querySelectorAll('.toast').forEach((x) => x.remove());
   EN = null; S.tagWahl = null; S.vorschau = null; S.ansicht = 'heute'; zeichne(); window.scrollTo(0, 0);
   toast(nochEins ? 'Abgemeldet. Jetzt ist das andere Konto offen.' : 'Du bist abgemeldet.');
@@ -3368,7 +3387,7 @@ function schnellAktionen(p) {
   let ti = tagFuer(p, heute), spaeter = false;
   if (ti < 0) { ti = (naechstesTraining(p, heute) || { ti: -1 }).ti; spaeter = true; }
   if (LAUF && LAUF.phase !== 'fertig') aktionen.push({ id: 'training', wort: 'Fortsetzen', name: 'Training fortsetzen', symbol: 'training', tun: () => trainingFortsetzen(p, ti) });
-  else if (nurAnsehen(p)) aktionen.push({ id: 'training', wort: echterPlanId() ? 'Mein Plan' : 'Trainieren', name: echterPlanId() ? 'Mein Plan' : 'Direkt trainieren mit dem Basic-Plan', symbol: 'training', tun: direktTrainieren });   // B16
+  else if (nurAnsehen(p)) aktionen.push({ id: 'training', wort: echterPlanId() ? 'Mein Plan' : 'Trainieren', name: echterPlanId() ? 'Mein Plan' : 'Testtraining machen mit dem Basic-Plan', symbol: 'training', tun: direktTrainieren });   // B16
   else if (fertigGewaehlt && ti >= 0) aktionen.push({ id: 'training', wort: 'Training', name: spaeter ? 'Nächstes Training starten' : 'Training starten', symbol: 'training', tun: () => laufStarten(p, ti) });
   const zahlen = Schutz.planFuerZahlen(p);
   if (zahlen && zahlen.e) aktionen.push({ id: 'gewicht', wort: 'Gewicht', name: 'Gewicht eintragen', symbol: 'waage', tun: () => {

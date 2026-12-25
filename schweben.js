@@ -31,9 +31,11 @@
      (dichter Text über die ganze Breite), zählen wie bisher nur Knöpfe: Er springt nicht umher, nur um ein paar Buchstaben weniger zu verdecken. Damit er ruhig bleibt: Ist sein Platz unten frei, geht er dorthin,
      ist seine jetzige Stelle frei, bleibt er stehen. Am Ende jeder Seite ist ohnehin Platz für ihn. Gerechnet wird nur nach dem Scrollen und nach einem Seitenwechsel, nie dabei */
   var mnUhr = 0, WEG = 140, RAND = 4, PFEIL = /^\s*[›‹]?\s*$/;   // der kleine Pfeil am Zeilenende zählt nicht als Schrift
+  // Einstieg zum Scrollen (26.12.2026): Solange das Foto steht, haben die Szenen unten selbst Platz für ihn, und ihre Texte gleiten noch. Erst wenn das Foto wegrollt, zählt die sichtbare
+  function szeneRuht(z) { return !!z && z.classList.contains('rg-szene') && (!z.classList.contains('ist') || z.closest('.rg-reise').getBoundingClientRect().bottom >= window.innerHeight - 1); }
   // Zugeklappt („Mehr für dich“): Der Inhalt ist unsichtbar, hat für den Browser aber trotzdem einen Platz. Nur die Zeile zum Aufklappen zählt
   function zu(el) { return el.tagName === 'DETAILS' && !el.open; }
-  function versteckt(el) { for (var d = el.parentElement; d && d !== ansicht; d = d.parentElement) if (zu(d) && !(el.tagName === 'SUMMARY' && el.parentElement === d)) return true; return false; }
+  function versteckt(el) { if (szeneRuht(el.closest('.rg-szene'))) return true; for (var d = el.parentElement; d && d !== ansicht; d = d.parentElement) if (zu(d) && !(el.tagName === 'SUMMARY' && el.parentElement === d)) return true; return false; }
   // Rechtecke der Schrift unter el, soweit sie im Streifen s über dem Knopf liegen. Was ganz außerhalb liegt, wird übersprungen, darum kostet es auch auf langen Seiten kaum etwas
   function schrift(el, s, aus, g) {
     for (var n = el.firstChild; n; n = n.nextSibling) {
@@ -42,6 +44,7 @@
         g.selectNodeContents(n);
         for (var q = g.getClientRects(), i = 0; i < q.length; i++) if (q[i].right > s.l && q[i].left < s.r && q[i].bottom > s.o && q[i].top < s.u) aus.push(q[i]);
       } else if (n.nodeType === 1) {
+        if (szeneRuht(n)) continue;
         var r = n.getBoundingClientRect();
         if (r.bottom > s.o && r.top < s.u && r.right > s.l && r.left < s.r && r.width > 1 && r.height > 1) schrift(zu(n) ? n.querySelector('summary') || n : n, s, aus, g);
       }

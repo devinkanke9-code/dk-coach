@@ -10,7 +10,6 @@
 body:has(.raum, .tm, .blatt.offen, .foto-gross, .med, .rang-auf, .sz-schicht) .mn { display: none !important; }
 /* Startseite auf kleinen Handys: die Leiste „Kostenlose Analyse starten“ liegt unten, der Knopf sitzt darüber */
 /* QA 09.12.2026: nicht, solange der 3D-Einstieg die Leiste ausblendet (html.s3-eigenknopf, Karte mit eigenem Analyse-Knopf): sonst saß der Knopf auf der ersten Karte */
-html:not(.s3-eigenknopf) body:has(.rg-schnell:not([hidden])) .mn { --mn-heben: 80px; }
 
 .mn-knopf { position: absolute; inset: 0; z-index: 3; width: 58px; height: 58px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--auf-voll, #fff); font: inherit; cursor: pointer; }
 .mn-knopf-grund { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: var(--knopf-voll, var(--akzent));
