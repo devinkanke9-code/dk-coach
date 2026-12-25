@@ -1158,8 +1158,9 @@ function ankunftTeil() {
       h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: 'start/titel-breit.webp', width: 1672, height: 941 }),
       h('img', { class: 'rg-ankunft-foto', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onerror: (ev) => ev.target.parentNode.remove() })),
     h('div', { class: 'rg-ankunft-text' },
+      h('p', { class: 'rg-hallo', text: 'Hi, ich bin Devin, dein Coach.' }),
       h('h1', { id: 'rg-ankunft-titel', text: 'Dein persönlicher Trainingsplan' }),
-      h('p', { text: 'Du machst die kostenlose Analyse, ich baue dir darauf deinen Plan. Ich bin Devin, dein Coach.' }),
+      h('p', { text: 'Ich baue ihn selbst, passend zu deinem Ziel und deiner Woche. Trainieren kannst du damit in meiner App.' }),
       h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
       h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Direkt trainieren' }),
       h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })));
@@ -1207,15 +1208,22 @@ function laufendKarte() {
   const offen = BasicPlan.karten().querySelector('.bp-offen');
   return offen ? h('section', { class: 'bp bp-wahl', 'aria-label': 'Laufendes Training' }, offen) : null;
 }
-// Kurz und klar: worum es geht, wie, warum, wer
+// Vorstellung (25.12.2026, Devin: „direkt von Anfang an wissen, worum es geht“): wer ich bin, was du bekommst, wie es läuft, dann die Analyse
 function kurzTeil(ue) {
-  const block = (titel, text, id) => h('section', { class: 'rg-kurz', id },
-    id === 'rg-ueber' ? h('img', { class: 'rg-kurz-foto', src: 'start/devin.jpg', alt: 'Devin Kanke', loading: 'lazy', onerror: (e) => e.target.remove() }) : null,
-    h('h2', { text: titel }), h('p', { text }));
-  return h('div', { class: 'rg-kurz-liste' },
-    block('So läuft’s', 'Du beantwortest 7 kurze Fragen. Ich melde mich und baue deinen Plan. Dann trainierst du los.'),
-    block('Warum?', 'Damit der Plan zu deinem Ziel und deinem Alltag passt, statt ein Plan von der Stange.'),
-    block('Über mich', ue ? ue.zeile + ' ' + ue.text.split(/(?<=\.)\s+/).filter((x) => !/Abrechnung/.test(x)).join(' ') : 'Ich bin Devin.', 'rg-ueber'));
+  const ueber = ue ? ue.zeile + ' ' + ue.text.split(/(?<=\.)\s+/).filter((x) => !/Abrechnung/.test(x)).join(' ') : 'Ich bin Devin.';
+  const block = (titel, inhalt, id) => h('section', { class: 'rg-kurz', id }, h('h2', { text: titel }), inhalt);
+  return h('div', { class: 'rg-kurz-liste rg-vorstellung' },
+    block('Über mich', h('p', { text: ueber }), 'rg-ueber'),
+    block('Das bekommst du', h('ul', null,
+      h('li', { text: 'Einen Plan nur für dich, nicht von der Stange' }),
+      h('li', { text: 'Jede Übung in 3D, mit Timer und Eintragen' }),
+      h('li', { text: 'Fragen? Du schreibst mir direkt' }))),
+    block('So läuft’s', h('ol', null,
+      h('li', { text: 'Du beantwortest 7 kurze Fragen' }),
+      h('li', { text: 'Ich melde mich und baue deinen Plan' }),
+      h('li', { text: 'Du öffnest ihn in der App und trainierst los' }))),
+    h('div', { class: 'rg-kurz-los' }, h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
+      h('small', { class: 'leise', text: 'Kostenlos und unverbindlich' })));
 }
 // Die Vision (24.12.2026): Devins Konzeptbilder, ruhig zum Wischen. Ersetzt den 3D-Einstieg mit Reinflug (Devin: er ruckelt und soll weg).
 function visionTeil() {

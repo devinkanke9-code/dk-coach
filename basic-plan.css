@@ -185,3 +185,14 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 }
 /* Kleine Handys: Das Gesicht bleibt frei, der Hauptknopf trotzdem im ersten Bildschirm */
 @media (max-height: 700px) and (max-width: 599px) and (orientation: portrait) { .rg-ankunft-text { padding-top: 54vw; background: linear-gradient(transparent 28%, rgba(8,12,14,.82) 50%, rgba(8,12,14,.96)); } }
+/* Vorstellung unter dem Titelbild (25.12.2026, Devin): Handy untereinander, PC drei Karten nebeneinander, darunter der Knopf zur Analyse */
+.rg-ankunft-text .rg-hallo { font-weight: 600; }
+.rg-vorstellung ul, .rg-vorstellung ol { margin: 0 auto; padding-left: 22px; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; line-height: 1.45; display: grid; gap: 4px; }
+@media (max-width: 899px) { .rg-vorstellung ul, .rg-vorstellung ol { font-size: 15px; } }
+.rg-kurz-los { display: grid; gap: 8px; justify-items: center; padding: 6px 0 10px; }
+@media (min-width: 900px) {
+  .rg-kurz-liste.rg-vorstellung { width: min(100% - 48px, 1280px) !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .rg-vorstellung .rg-kurz { text-align: left; padding: 22px 24px; }
+  .rg-vorstellung ul, .rg-vorstellung ol { margin: 0; }
+  .rg-kurz-los { grid-column: 1 / -1; padding: 10px 0 16px; }
+}
