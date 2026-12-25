@@ -949,7 +949,7 @@ function startWeg(demoBehalten) {   // demoBehalten: dieselbe Startseite wird nu
 // Kleine Handys (27.11.2026, Devin: „Platziere die Zielfrage und die Hauptaktion auf kleinen Handys gut sichtbar“): Liegen die Knöpfe unter dem ersten Bildschirm,
 // zeigt eine Leiste unten „Starte die kurze Analyse“. Sobald die echten Knöpfe zu sehen sind (oder schon vorbeigescrollt), verschwindet sie. Große Bildschirme sehen sie nie.
 function schnellLeiste() {
-  const leiste = document.querySelector('.rg-schnell'), ziel = document.querySelector('.bp-wahl a.bp-karte') || document.querySelector('.rg-held .rg-aktionen');   // B2 die Karte „Mein persönlicher Plan“ führt auch zur Analyse: Solange sie zu sehen war, braucht es die Leiste unten nicht
+  const leiste = document.querySelector('.rg-schnell'), ziel = document.querySelector('.rg-ankunft a.rg-los') || document.querySelector('.rg-held .rg-aktionen');   // B2 die Karte „Mein persönlicher Plan“ führt auch zur Analyse: Solange sie zu sehen war, braucht es die Leiste unten nicht
  
   if (!leiste || !ziel || !window.IntersectionObserver) return;
   if (SCHNELL) SCHNELL.disconnect();
@@ -1130,6 +1130,7 @@ function ankunftTeil() {
       h('h1', { id: 'rg-ankunft-titel', text: 'Dein persönlicher Trainingsplan' }),
       h('p', { text: 'Du machst die kostenlose Analyse, ich baue dir darauf deinen Plan. Ich bin Devin, dein Coach.' }),
       h('a', { class: 'knopf haupt rg-los', href: 'analyse/', text: 'Kostenlose Analyse starten' }),
+      h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Direkt trainieren' }),
       h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })));
 }
 // Der Flug: Weltkugel → Studio → Stationen. Ganzer Bildschirm, nur eine kleine Zeichenfläche und Bild-Zoom, damit nichts ruckelt
@@ -1166,14 +1167,10 @@ function flugZeigen() {
   };
   bild = requestAnimationFrame(male);
 }
-// Die zwei Wege als kleine runde Leiste an der Seite; ein laufendes Training bleibt als Karte im Fluss
-function seitenLeiste() {
-  const k = BasicPlan.karten(), offen = k.querySelector('.bp-offen');
-  if (offen) offen.remove();
-  k.classList.add('rg-leiste');
-  const namen = ['Training', 'Analyse'];
-  k.querySelectorAll('.bp-karte').forEach((el, i) => { el.setAttribute('aria-label', el.querySelector('b').textContent); el.querySelector('b').textContent = namen[i]; });
-  return [offen ? h('section', { class: 'bp bp-wahl', 'aria-label': 'Laufendes Training' }, offen) : null, k].filter(Boolean);
+// Ein laufendes Training bleibt ganz oben als Karte; die zwei Wege stehen mittig im Startbild
+function laufendKarte() {
+  const offen = BasicPlan.karten().querySelector('.bp-offen');
+  return offen ? h('section', { class: 'bp bp-wahl', 'aria-label': 'Laufendes Training' }, offen) : null;
 }
 // Kurz und klar: worum es geht, wie, warum, wer
 function kurzTeil(ue) {
@@ -1206,8 +1203,8 @@ function startseite() {
   const saetze = ue ? ue.text.split(/(?<=\.)\s+/) : [], abrechnung = saetze.filter((x) => /Abrechnung/.test(x)), vorstellung = saetze.filter((x) => !/Abrechnung/.test(x));
   return [
     loginLeiste(),   // „Schon Kunde? Einloggen“ ganz oben
+    laufendKarte(),
     ankunftTeil(),
-    ...seitenLeiste(),   // „Direkt trainieren“ und „Mein persönlicher Plan“ klein an der Seite (Devin 24.12.2026)
     kurzTeil(ue),
     visionTeil(),
     mehrErfahren([

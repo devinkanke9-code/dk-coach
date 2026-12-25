@@ -119,15 +119,6 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 .rg-vision figcaption { font-size: 14px; margin-top: 6px; }
 
 /* Erster Eindruck und Flug (24.12.2026) */
-.rg-ankunft { position: relative; width: min(100% - 32px, 560px); margin: 4px auto 16px; border-radius: 28px; overflow: hidden; background: linear-gradient(160deg, #2c3a3c, #12181a); color: #fff; text-align: center; }
-.rg-ankunft-foto { display: block; width: 100%; aspect-ratio: 1 / 1.08; object-fit: cover; object-position: 50% 0; }
-.rg-ankunft-text { position: relative; padding: 18px; display: grid; gap: 10px; }
-.rg-ankunft-foto + .rg-ankunft-text { margin-top: -72px; padding-top: 56px; background: linear-gradient(transparent, #12181a 70px); }
-.rg-ankunft-text h1 { margin: 0; font-size: 28px; line-height: 1.15; color: #fff; }
-.rg-ankunft-text p { margin: 0; line-height: 1.45; color: #fff; }
-.rg-ankunft-text small { opacity: .8; }
-.rg-los { width: 100%; box-sizing: border-box; text-decoration: none; }
-.rg-flug-knopf { width: 100%; margin-bottom: 12px; }
 .fl { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #050b1e; color: #fff; overflow: hidden; }
 .fl-kugel { position: absolute; left: 50%; top: 50%; width: min(86vw, 80vh); height: min(86vw, 80vh); transform: translate(-50%, -50%); transition: transform 1.1s cubic-bezier(.6, 0, .9, .4), opacity .5s ease .7s; }
 .fl.drin .fl-kugel { transform: translate(-50%, -50%) scale(7); opacity: 0; pointer-events: none; }
@@ -148,14 +139,6 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 :root:root .tm-reihe .tm-satzuhr { min-width: 130px; }
 .steuer:has(> .st-mehr) { display: none !important; }
 
-/* Schmale Leiste an der Seite, runde Ecken wie bei Apple (24.12.2026) */
-.bp.bp-wahl.rg-leiste { position: fixed; z-index: 30; right: max(8px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; width: 72px; max-width: 72px; margin: 0; padding: 6px; border-radius: 26px; background: rgba(28,32,34,.86); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 8px 28px rgba(0,0,0,.35); }
-.rg-leiste .bp-karte { display: flex !important; flex-direction: column; justify-content: center; align-items: center; gap: 4px; width: 60px; min-height: 68px; padding: 8px 2px; border-radius: 20px; text-align: center; color: #fff; }
-:root:root .rg-leiste .bp-karte b { font-size: 11px; font-weight: 600; line-height: 1.15; letter-spacing: 0; color: #fff; }
-.rg-leiste .bp-karte-text > span, .rg-leiste .bp-pfeil { display: none; }
-.rg-leiste .bp-rund { width: 36px; height: 36px; }
-/* Platz für die Leiste, damit sie nichts verdeckt */
-@media (max-width: 760px) { :root:root .rg-leiste ~ *:not(.rg-schnell), :root:root *:has(~ .rg-leiste) { margin-left: 12px; margin-right: 86px; width: auto; max-width: none; box-sizing: border-box; } }
 .rg-kurz-liste { width: min(100% - 24px, 560px); margin: 16px auto; display: grid; gap: 10px; }
 .rg-kurz { padding: 16px 18px; border-radius: 24px; border: 1px solid rgba(127,127,127,.28); background: rgba(127,127,127,.08); }
 .rg-kurz h2 { margin: 0 0 4px; font-size: 18px; }
@@ -165,26 +148,22 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 /* Zwei Ansichten (25.12.2026): Handy zuerst, kompakt und mittig; im Browser größer und nebeneinander */
 .rg-kurz, .rg-vision h2, .rg-vision > p { text-align: center; }
 @media (max-width: 899px) {
-  .rg-ankunft-text h1 { font-size: 24px; }
-  .rg-ankunft-text p, .rg-kurz p, .rg-vision > p { font-size: 15px; }
-  .rg-ankunft-foto { aspect-ratio: 1 / 1; }
+  .rg-kurz p, .rg-vision > p { font-size: 15px; }
   .rg-kurz-foto { width: 82%; margin-inline: auto; }
 }
 @media (min-width: 900px) {
-  :root:root .rg-ankunft { width: min(100% - 200px, 1040px); display: grid; grid-template-columns: 420px minmax(0, 1fr); align-items: stretch; margin: 8px auto 24px; }
-  :root:root .rg-ankunft-foto { aspect-ratio: 4 / 5; height: 100%; }
-  :root:root .rg-ankunft-foto + .rg-ankunft-text { margin: 0; padding: 48px; background: none; align-content: center; }
-  .rg-ankunft-text:only-child { grid-column: 1 / -1; padding: 64px 48px; }
-  .rg-ankunft-text h1 { font-size: 46px; }
-  .rg-ankunft-text p { font-size: 20px; }
-  .rg-los { max-width: 380px; justify-self: center; }
-  :root:root .rg-kurz-liste { width: min(100% - 200px, 1040px); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .rg-kurz-liste, .rg-vision { width: min(100% - 48px, 760px) !important; }
   .rg-kurz h2 { font-size: 22px; }
-  #rg-ueber { grid-column: 1 / -1; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 4px 28px; align-items: center; text-align: left; padding: 24px; }
-  #rg-ueber .rg-kurz-foto { grid-row: span 2; margin: 0; }
-  #rg-ueber h2 { align-self: end; }
-  #rg-ueber p { align-self: start; }
-  :root:root .rg-vision { width: min(100% - 200px, 1040px); }
-  .rg-vision h2 { font-size: 30px; }
-  .rg-flug-knopf { max-width: 380px; display: block; margin-inline: auto; }
+  .rg-kurz-foto { width: 320px; margin-inline: auto; }
 }
+
+/* Startbild (25.12.2026, Devin: alles mittig, auf einen Blick, das Bild im Hintergrund) */
+.rg-ankunft { position: relative; width: min(100% - 24px, 520px); margin: 6px auto 20px; min-height: max(580px, calc(100svh - 150px)); border-radius: 30px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; background: linear-gradient(160deg, #2c3a3c, #12181a); color: #fff; text-align: center; }
+.rg-ankunft-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.rg-ankunft-text { position: relative; display: grid; gap: 10px; justify-items: center; padding: 110px 20px 20px; background: linear-gradient(transparent, rgba(8,12,14,.82) 30%, rgba(8,12,14,.96)); }
+.rg-ankunft-text h1 { margin: 0; font-size: clamp(28px, 8vw, 38px); line-height: 1.12; color: #fff; }
+.rg-ankunft-text p { margin: 0; max-width: 34ch; font-size: 16px; line-height: 1.45; color: #fff; }
+.rg-ankunft-text small { opacity: .8; }
+.rg-los { width: 100%; max-width: 380px; box-sizing: border-box; text-decoration: none; }
+.rg-flug-knopf { width: 100%; max-width: 380px; display: block; margin: 0 auto 12px; }
+.rg-ankunft-text .knopf.zweit { color: #fff; background: rgba(255,255,255,.16); }
