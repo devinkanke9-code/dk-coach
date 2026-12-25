@@ -460,7 +460,7 @@ function menue(z) {
 function startMenue() {
   const nachOben = (el) => { if (!el) return; el.scrollIntoView({ block: 'center' }); el.setAttribute('tabindex', '-1'); try { el.focus({ preventScroll: true }); } catch (e) { /* nichts */ } };
   const los = [{ id: 'analyse', wort: 'Analyse', name: analyseText(), symbol: 'analyse', href: analyseZiel() },
-    { id: 'login', wort: 'Einloggen', name: 'Schon Kunde? Einloggen', symbol: 'login', tun: () => {
+    { id: 'login', wort: 'Einloggen', name: 'Schon im Team? Einloggen', symbol: 'login', tun: () => {
       S.codeOffen = true; zeichne(); window.scrollTo(0, 0);
       const f = document.getElementById('code-start'); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
     } }];
@@ -904,7 +904,7 @@ function codeLeiste(art) {   // art 'zugang': schon eingeloggt (Infos), dann hei
   // QA 25.11.2026 (Rolle 08): Ging ein kurzer Link nicht (z. B. kein Netz), stand der Grund unter dem ersten Bildschirm, man sah nur die Startseite.
   if (!art && S.codeFehler && S.codeFehlerGezeigt !== S.codeFehler) { S.codeFehlerGezeigt = S.codeFehler; requestAnimationFrame(() => { const l = document.querySelector('.code-leiste'); if (l) l.scrollIntoView({ block: 'center' }); }); }
   return h('section', { class: 'block code-leiste' },
-    h('label', { class: 'lbl', for: 'code-start', text: art === 'zugang' ? 'Neuer Code von Devin?' : 'Schon Kunde? Code von Devin' }),
+    h('label', { class: 'lbl', for: 'code-start', text: art === 'zugang' ? 'Neuer Code von Devin?' : 'Schon im Team? Code von Devin' }),
     h('p', { class: 'leise klein', id: 'code-start-hilfe', text: art === 'zugang' ? 'Neue Pläne kommen von selbst, sobald du online bist. Hat Devin dir einen neuen Code geschickt? Dann hier eingeben.' : 'Hier eingeben, dann ist dein Plan da und bleibt auf dem Handy, auch ohne Internet.' }),
     h('div', { class: 'code-reihe' }, feld, knopf), status, art ? null : codeVerlorenZeile());
 }
@@ -1122,16 +1122,15 @@ function planVorschau() {
     })),
     h('p', { class: 'leise klein', text: '+ ' + (t.u.length - 4) + ' weitere Übungen. Alle mit 3D-Figur, Timer und Eintragen im Training.' }));
 }
-// Erster Eindruck (24.12.2026, Devin): zuerst die Vision, dann er selbst, dann auf Wunsch reinfliegen
+// Erster Eindruck (25.12.2026, Devin): zuerst, was man hier bekommt, mit seinem Foto als Hauptbild (fehlt es, bleibt die ruhige Fläche)
 function ankunftTeil() {
   return h('section', { class: 'rg-ankunft', 'aria-labelledby': 'rg-ankunft-titel' },
-    h('figure', null, h('img', { src: 'start/konzept-2.jpg', alt: 'Entwurf: Eingang des DK Studios', width: 830, height: 465 })),
-    h('h2', { id: 'rg-ankunft-titel', text: 'Die Vision: mein zukünftiges Fitnessstudio' }),
-    h('h1', { text: 'Persönliches Fitness-Coaching mit Devin' }),
-    h('div', { class: 'rg-ich' },
-      h('img', { src: 'start/devin.jpg', alt: 'Devin Kanke', width: 72, height: 72, onerror: (ev) => ev.target.remove() }),
-      h('p', { text: 'Ich bin Devin. Du bekommst deinen Trainingsplan, an dich angepasst.' })),
-    h('button', { class: 'knopf haupt rg-los', type: 'button', onclick: flugZeigen, text: 'Reinfliegen' }));
+    h('img', { class: 'rg-ankunft-foto', src: 'start/devin.jpg', alt: 'Devin Kanke', onerror: (ev) => ev.target.remove() }),
+    h('div', { class: 'rg-ankunft-text' },
+      h('h1', { id: 'rg-ankunft-titel', text: 'Dein persönlicher Trainingsplan' }),
+      h('p', { text: 'Du machst die kostenlose Analyse, ich baue dir darauf deinen Plan. Ich bin Devin, dein Coach.' }),
+      h('a', { class: 'knopf haupt rg-los', href: 'analyse/', text: 'Kostenlose Analyse starten' }),
+      h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })));
 }
 // Der Flug: Weltkugel → Studio → Stationen. Ganzer Bildschirm, nur eine kleine Zeichenfläche und Bild-Zoom, damit nichts ruckelt
 function flugZeigen() {
@@ -1172,7 +1171,7 @@ function seitenLeiste() {
   const k = BasicPlan.karten(), offen = k.querySelector('.bp-offen');
   if (offen) offen.remove();
   k.classList.add('rg-leiste');
-  const namen = ['Training', 'Mein Plan'];
+  const namen = ['Training', 'Analyse'];
   k.querySelectorAll('.bp-karte').forEach((el, i) => { el.setAttribute('aria-label', el.querySelector('b').textContent); el.querySelector('b').textContent = namen[i]; });
   return [offen ? h('section', { class: 'bp bp-wahl', 'aria-label': 'Laufendes Training' }, offen) : null, k].filter(Boolean);
 }
@@ -1180,7 +1179,6 @@ function seitenLeiste() {
 function kurzTeil(ue) {
   const block = (titel, text, id) => h('section', { class: 'rg-kurz', id }, h('h2', { text: titel }), h('p', { text }));
   return h('div', { class: 'rg-kurz-liste' },
-    block('Worum geht’s?', 'Dein Trainingsplan, an dich angepasst, mit 3D-Figur auf deinem Handy.'),
     block('So läuft’s', 'Du beantwortest 7 kurze Fragen. Ich melde mich und baue deinen Plan. Dann trainierst du los.'),
     block('Warum?', 'Damit der Plan zu deinem Ziel und deinem Alltag passt, statt ein Plan von der Stange.'),
     block('Über mich', ue ? ue.zeile + ' ' + ue.text.split(/(?<=\.)\s+/).filter((x) => !/Abrechnung/.test(x)).join(' ') : 'Ich bin Devin.', 'rg-ueber'));
@@ -1190,8 +1188,9 @@ function visionTeil() {
   const bilder = [[1, 'Das DK Studio am Strand bei Nacht'], [2, 'Eingang mit goldenem Bogen und DK'], [3, 'Offene Glastür, dahinter Empfang und Treppe'], [4, 'Empfang aus dunklem Marmor mit DK'],
     [5, 'Das Studio bei Abendsonne'], [6, 'Umkleide mit Spinden und Bank'], [7, 'Sauna aus Holz mit warmem Licht'], [8, 'Geräte mit Blick aufs Meer']];
   return h('section', { class: 'rg-vision', 'aria-labelledby': 'rg-vision-titel' },
-    h('h2', { id: 'rg-vision-titel', text: 'Die Vision in Bildern' }),
+    h('h2', { id: 'rg-vision-titel', text: 'Die Vision: mein zukünftiges Fitnessstudio' }),
     h('p', { text: 'So stelle ich mir das DK Studio am Meer vor. Noch gibt es das nicht, die Bilder sind Entwürfe.' }),
+    h('button', { class: 'knopf zweit rg-flug-knopf', type: 'button', onclick: flugZeigen, text: 'Reinfliegen' }),
     h('div', { class: 'rg-vision-bilder', tabindex: '0', role: 'group', 'aria-label': 'Bilder zum Wischen' }, bilder.map(([n, text]) =>
       h('figure', null, h('img', { src: 'start/konzept-' + n + '.jpg', alt: text, loading: 'lazy', decoding: 'async', width: 830, height: 465 }), h('figcaption', { text })))));
 }
@@ -1278,7 +1277,7 @@ function loginLeiste() {
   const offen = !!(S.codeOffen || S.codeLink || S.codeFehler);
   const knopf = h('button', { class: 'knopf text rg-login-knopf', type: 'button', 'aria-expanded': String(offen), 'aria-controls': 'rg-login-teil',
     onclick: () => { S.codeOffen = !offen; const y = window.scrollY; zeichne(); window.scrollTo(0, y); if (S.codeOffen) { const f = document.getElementById('code-start'); if (f) f.focus(); } } },
-    h('span', { class: 'leise', text: 'Schon Kunde? ' }), h('b', { text: offen ? 'Schließen' : 'Einloggen' }));
+    h('span', { class: 'leise', text: 'Schon im Team? ' }), h('b', { text: offen ? 'Schließen' : 'Einloggen' }));
   return h('section', { class: 'rg-login' + (offen ? ' offen' : ''), 'aria-label': 'Für Kunden' },
     h('div', { class: 'rg-login-zeile' }, knopf),
     offen ? h('div', { class: 'rg-login-teil stapel', id: 'rg-login-teil' },
