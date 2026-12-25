@@ -167,3 +167,10 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 .rg-los { width: 100%; max-width: 380px; box-sizing: border-box; text-decoration: none; }
 .rg-flug-knopf { width: 100%; max-width: 380px; display: block; margin: 0 auto 12px; }
 .rg-ankunft-text .knopf.zweit { color: #fff; background: rgba(255,255,255,.16); }
+
+/* Härtetest 25.12.2026 */
+.rg-mehr h2 { padding-inline: 18px; text-align: center; }
+.rg-interesse { text-align: center; }
+@media (min-width: 900px) { .rg-mehr > summary { margin-inline: auto; } }
+@media (max-width: 360px) { .demo-pause { min-width: 0; } }
+@media (max-height: 700px) and (max-width: 899px) { .rg-ankunft { min-height: 400px; } .rg-ankunft-text { padding-top: 48px; padding-bottom: 14px; gap: 8px; } .rg-ankunft-text h1 { font-size: 24px; } .rg-ankunft-text p { font-size: 14px; } }

@@ -262,7 +262,7 @@ function codeTippen(feld) {
 }
 const CODE_FALSCH = 'Der Code hat 12 Ziffern, zum Beispiel 4821-7730-1956. Ältere Codes haben 8.';
 // Kunden-Test 23.11.2026: „Da steht 12 Ziffern, und ich hab 12 getippt.“ Jetzt sagt die Meldung, wie viele Ziffern im Feld stehen.
-const codeFalsch = (wert) => { const n = K.appCodeNormal(wert).length; return n ? 'Da stehen ' + n + (n === 1 ? ' Ziffer. ' : ' Ziffern. ') + CODE_FALSCH : 'Gib den Code aus Devins Nachricht ein, zum Beispiel 4821-7730-1956.'; };
+const codeFalsch = (wert) => { const n = K.appCodeNormal(wert).length; return n ? 'Da ' + (n === 1 ? 'steht ' : 'stehen ') + n + (n === 1 ? ' Ziffer. ' : ' Ziffern. ') + CODE_FALSCH : 'Gib den Code aus Devins Nachricht ein, zum Beispiel 4821-7730-1956.'; };
 async function textEinlesen(text) {
   text = String(text || '');
   const z = /[#&]z=([A-Za-z0-9_-]+)/.exec(text), p = /[#&]p=([A-Za-z0-9_-]+)/.exec(text);
@@ -458,7 +458,8 @@ function menue(z) {
 // Startseite: die Ziele, die es dort schon gibt, höchstens 5 Kreise. Innen „Loslegen“ (Analyse, Einloggen), dann 3D-Übung und Beispiel;
 // gibt es mehr als 5 Ziele, liegen Vorlage, Angebot und Gym unter „Mehr“. Mit 5 oder weniger (App vom Home-Bildschirm) stehen alle direkt im Kreis.
 function startMenue() {
-  const nachOben = (el) => { if (!el) return; el.scrollIntoView({ block: 'center' }); el.setAttribute('tabindex', '-1'); try { el.focus({ preventScroll: true }); } catch (e) { /* nichts */ } };
+  const aufklappen = (el) => { const m = el && el.closest('details'); if (m) m.open = true; };
+  const nachOben = (el) => { if (!el) return; aufklappen(el); el.scrollIntoView({ block: 'center' }); el.setAttribute('tabindex', '-1'); try { el.focus({ preventScroll: true }); } catch (e) { /* nichts */ } };
   const los = [{ id: 'analyse', wort: 'Analyse', name: analyseText(), symbol: 'analyse', href: analyseZiel() },
     { id: 'login', wort: 'Einloggen', name: 'Schon im Team? Einloggen', symbol: 'login', tun: () => {
       S.codeOffen = true; zeichne(); window.scrollTo(0, 0);
@@ -466,7 +467,7 @@ function startMenue() {
     } }];
   if (document.querySelector('#ansicht .rg-demo')) los.push({ id: 'demo', wort: '3D-Übung', name: '3D-Übung ausprobieren', symbol: 'demo', tun: () => {
     const d = document.querySelector('#ansicht .rg-demo'), p = d && d.querySelector('.demo-poster');
-    if (d) d.scrollIntoView({ block: 'center' });
+    aufklappen(d); if (d) d.scrollIntoView({ block: 'center' });
     if (p) p.click(); else nachOben(d);
   } });
   const haupt = los.splice(2), mehr = [{ id: 'vorlage', wort: 'Vorlage', name: 'Plan aus Vorlage wählen', symbol: 'vorlage', href: 'analyse/?vorlage' }];   // haupt: 3D-Übung (falls da)
