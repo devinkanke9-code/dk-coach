@@ -1382,10 +1382,10 @@ function angebotTeil(a, ue, voll, vorstellung, abrechnung) {
           h('li', null, h('b', { text: 'Du schickst mir die kurze Analyse.' }), h('span', { class: 'leise', text: 'Dein Ziel, was dich gerade bremst, und wenn du willst deine Beschwerden. Kostenlos und unverbindlich.' })),
           h('li', null, h('b', { text: 'Ich melde mich bei dir.' }), h('span', { class: 'leise', text: 'Wir besprechen, welche Unterstützung zu deinem Ziel und deinem Alltag passt.' })),
           h('li', null, h('b', { text: 'Dann geht es richtig los.' }), h('span', { class: 'leise', text: 'Du füllst die ausführliche Analyse mit Gesundheits-Check aus, ich baue deinen Plan. Mit Link und Code öffnest du ihn auf deinem Handy.' }))))),
-    // Startseite klarer (13.12.2026, Devin): kein Preis auf öffentlichen Seiten, er bespricht ihn persönlich. Der Preis steht weiter am Bezahl-Knopf (weiterAbo, Heute)
+    // Der Preis steht öffentlich, gleich wie in der Widerrufsbelehrung (Devin 25.12.2026)
     h('div', { class: 'rg-preis-karte', id: 'preis' },
       h('h3', { text: 'Preis' }),
-      h('p', { class: 'leise', text: 'Den Preis besprechen wir persönlich im Gespräch.' }),
+      h('p', { class: 'leise', text: preisSatz(a) }),
       h('p', { class: 'leise klein', text: 'Die kurze Analyse und deine Anfrage sind unverbindlich. Sie lösen keine Buchung und keine Zahlung aus.' }),
       h('p', { class: 'leise klein', text: 'Unter 18 nur zusammen mit deinen Eltern.' + (abrechnung.length ? ' ' + abrechnung.join(' ') : '') }),
       rundeZeile(),

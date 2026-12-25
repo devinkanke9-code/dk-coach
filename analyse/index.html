@@ -488,16 +488,16 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
   // Angebot (21.11.2026): erst gratis und ohne Zahlungsdaten, danach ein Preis im Monat
   function euro(p) { return p + ' €'; }
   function gratisZeit() { return ABO.gratis === 1 ? '1 Monat' : ABO.gratis + ' Monate'; }
-  function aboPreis() {   // Startseite klarer (13.12.2026, Devin): kein Preis auf öffentlichen Seiten, er bespricht ihn persönlich
-    return h('p', { class: 'leise' }, 'Den Preis besprechen wir persönlich im Gespräch.');
+  function aboPreis() {   // Der Preis steht öffentlich (Devin 25.12.2026)
+    return h('p', { class: 'leise' }, gratisZeit() + ' kostenlos, endet automatisch. Danach ' + euro(ABO.preis) + ' im Monat, nur wenn du weitermachen willst.');
   }
   // Nach der Analyse bezahlt niemand: Die Gratis-Zeit startet mit dem Plan. Bezahlt wird erst danach in der App (Zugang abgelaufen)
   function aboBlock() {
     if (!ABO) return null;
     var c = checkAuswahl();
     if (c.ja.length + c.unsicher.length) return h('p', { class: 'meldung klein', text: 'Devin schaut sich zuerst deinen Gesundheits-Check an und meldet sich bei dir. Kosten entstehen dir dadurch keine.' });
-    return h('div', { class: 'abo stapel' }, h('h2', { text: 'Wie es weitergeht' }),   // ohne Preis und Gratis-Zeit (13.12.2026)
-      h('p', { class: 'leise', text: 'Du zahlst jetzt nichts und gibst keine Zahlungsdaten an. Den Preis besprechen wir persönlich im Gespräch.' }),
+    return h('div', { class: 'abo stapel' }, h('h2', { text: 'Wie es weitergeht' }),
+      h('p', { class: 'leise', text: 'Du zahlst jetzt nichts und gibst keine Zahlungsdaten an. ' + gratisZeit() + ' kostenlos, endet automatisch. Danach ' + euro(ABO.preis) + ' im Monat, nur wenn du weitermachen willst.' }),
       unter18() ? h('p', { class: 'leise klein', text: 'Weil du noch nicht 18 bist, brauchst du für das Coaching deine Eltern.' }) : null);
   }
   function start() {
