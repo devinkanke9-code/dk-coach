@@ -1140,18 +1140,22 @@ function flugZeigen() {
   let bild = 0, zeit = 0, offen = true;
   const kugel = h('canvas', { class: 'fl-kugel', width: 600, height: 600, 'aria-hidden': 'true' });
   const raum = h('img', { class: 'fl-raum', src: 'start/konzept-2.jpg', alt: '' });
-  const zu = () => { offen = false; cancelAnimationFrame(bild); clearTimeout(zeit); d.close(); d.remove(); };
-  const hin = (id) => () => { zu(); const z = document.getElementById(id); if (z) z.scrollIntoView({ behavior: ruhig ? 'auto' : 'smooth' }); };
+  let danach = null;
+  const weg = () => { window.removeEventListener('popstate', weg); offen = false; cancelAnimationFrame(bild); clearTimeout(zeit); d.close(); d.remove(); if (danach) setTimeout(danach, 30); };
+  // Zurück-Taste schließt den Flug, statt die Seite zu verlassen
+  const zu = (dann) => { danach = typeof dann === 'function' ? dann : null; if (history.state && history.state.flug) history.back(); else weg(); };
+  const hin = (id) => () => zu(() => { const z = document.getElementById(id); if (z) z.scrollIntoView({ behavior: ruhig ? 'auto' : 'smooth' }); });
   const station = (titel, text, tun) => h('button', { class: 'fl-station', type: 'button', onclick: tun }, h('b', { text: titel }), h('span', { text }));
   const stationen = h('div', { class: 'fl-stationen' },
     h('h2', { text: 'Willkommen im DK Studio' }),
-    station('Direkt trainieren', 'Basic-Plan, ohne Anmeldung', () => { zu(); BasicPlan.oeffnen(); }),
+    station('Direkt trainieren', 'Basic-Plan, ohne Anmeldung', () => zu(() => BasicPlan.oeffnen())),
     station('Mein persönlicher Plan', 'Sieben kurze Fragen an dich', () => { location.href = 'analyse/'; }),
     station('Über mich', 'Wer dich betreut', hin('rg-ueber')),
     station('Die Vision', 'Alle Bilder vom Studio', hin('rg-vision-titel')));
   const d = h('dialog', { class: 'fl', 'aria-label': 'Flug ins DK Studio', oncancel: (e) => { e.preventDefault(); zu(); } },
     raum, kugel, stationen, h('button', { class: 'fl-zu', type: 'button', onclick: () => zu(), 'aria-label': 'Schließen', text: '✕' }));
   document.body.append(d); d.showModal();
+  history.pushState({ flug: 1 }, ''); window.addEventListener('popstate', weg);
   const da = () => { if (!offen) return; raum.src = 'start/konzept-4.jpg'; d.classList.add('da'); };
   if (ruhig) { d.classList.add('drin'); da(); return; }
   const g = kugel.getContext('2d'), punkte = [];
