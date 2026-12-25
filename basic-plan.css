@@ -161,3 +161,30 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 .rg-kurz h2 { margin: 0 0 4px; font-size: 18px; }
 .rg-kurz p { margin: 0; line-height: 1.45; }
 .rg-kurz-foto { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 0; border-radius: 18px; margin-bottom: 12px; }
+
+/* Zwei Ansichten (25.12.2026): Handy zuerst, kompakt und mittig; im Browser größer und nebeneinander */
+.rg-kurz, .rg-vision h2, .rg-vision > p { text-align: center; }
+@media (max-width: 899px) {
+  .rg-ankunft-text h1 { font-size: 24px; }
+  .rg-ankunft-text p, .rg-kurz p, .rg-vision > p { font-size: 15px; }
+  .rg-ankunft-foto { aspect-ratio: 1 / 1; }
+  .rg-kurz-foto { width: 82%; margin-inline: auto; }
+}
+@media (min-width: 900px) {
+  :root:root .rg-ankunft { width: min(100% - 200px, 1040px); display: grid; grid-template-columns: 420px minmax(0, 1fr); align-items: stretch; margin: 8px auto 24px; }
+  :root:root .rg-ankunft-foto { aspect-ratio: 4 / 5; height: 100%; }
+  :root:root .rg-ankunft-foto + .rg-ankunft-text { margin: 0; padding: 48px; background: none; align-content: center; }
+  .rg-ankunft-text:only-child { grid-column: 1 / -1; padding: 64px 48px; }
+  .rg-ankunft-text h1 { font-size: 46px; }
+  .rg-ankunft-text p { font-size: 20px; }
+  .rg-los { max-width: 380px; justify-self: center; }
+  :root:root .rg-kurz-liste { width: min(100% - 200px, 1040px); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .rg-kurz h2 { font-size: 22px; }
+  #rg-ueber { grid-column: 1 / -1; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 4px 28px; align-items: center; text-align: left; padding: 24px; }
+  #rg-ueber .rg-kurz-foto { grid-row: span 2; margin: 0; }
+  #rg-ueber h2 { align-self: end; }
+  #rg-ueber p { align-self: start; }
+  :root:root .rg-vision { width: min(100% - 200px, 1040px); }
+  .rg-vision h2 { font-size: 30px; }
+  .rg-flug-knopf { max-width: 380px; display: block; margin-inline: auto; }
+}
