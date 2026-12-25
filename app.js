@@ -1177,7 +1177,9 @@ function seitenLeiste() {
 }
 // Kurz und klar: worum es geht, wie, warum, wer
 function kurzTeil(ue) {
-  const block = (titel, text, id) => h('section', { class: 'rg-kurz', id }, h('h2', { text: titel }), h('p', { text }));
+  const block = (titel, text, id) => h('section', { class: 'rg-kurz', id },
+    id === 'rg-ueber' ? h('img', { class: 'rg-kurz-foto', src: 'start/devin.jpg', alt: 'Devin Kanke', loading: 'lazy', onerror: (e) => e.target.remove() }) : null,
+    h('h2', { text: titel }), h('p', { text }));
   return h('div', { class: 'rg-kurz-liste' },
     block('So läuft’s', 'Du beantwortest 7 kurze Fragen. Ich melde mich und baue deinen Plan. Dann trainierst du los.'),
     block('Warum?', 'Damit der Plan zu deinem Ziel und deinem Alltag passt, statt ein Plan von der Stange.'),
