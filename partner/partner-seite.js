@@ -28,7 +28,7 @@ const bekannt = (id) => (Object.prototype.hasOwnProperty.call(UEBUNGEN, id) ? UE
 const nenne = (id) => (bekannt(id) ? bekannt(id).n : 'Eigene Übung');
 const recht = (wo, text) => h('a', { href: '../' + wo + '/', target: '_blank', rel: 'noopener', text });
 const fuss = () => h('p', { class: 'pt-fuss' }, recht('datenschutz', 'Datenschutz'), '·', recht('impressum', 'Impressum'));
-const marke = () => h('span', { text: 'Devin Kanke Coach' });
+const marke = () => h('span', { text: 'Coach Devin' });
 const ton = (name) => { try { if (window.DKGefuehl) window.DKGefuehl.spiel(name); } catch (e) { /* ohne Ton geht es auch */ } };
 
 let ablage;   // gesperrter Speicher (manches private Fenster): geht trotzdem, nur Neuladen dann nicht
