@@ -330,6 +330,7 @@
     faecher.mnLage = { g: gewaehlt.g, schrift: gewaehlt.schrift, r0: gewaehlt.L.r0, d: gewaehlt.L.d, ringe: K };
   }
 
+  var wache = null;
   function eintraege() { return [].slice.call(faecher.querySelectorAll('.mn-eintrag')); }
   function auf() {
     if (offen) return;
@@ -338,6 +339,8 @@
     if (warte) anwenden(warte.p);   // ein Inhalt wartete noch aufs Zuklappen (z. B. Seite war beschäftigt): erst den neuen nehmen, nie den alten zeigen
     if (!plan) return;
     offen = true;
+    // Zurück-Taste auf Android schließt das Menü statt der Seite (25.12.2026). Ohne CloseWatcher (iPhone) bleibt alles wie bisher.
+    try { if (window.CloseWatcher) { wache = new window.CloseWatcher(); wache.onclose = function () { wache = null; zu(true); }; } } catch (e) { wache = null; }
     faecher.hidden = false; faecher.removeAttribute('inert');
     lage();
     void faecher.offsetWidth;   // erst die Startlage zeichnen, dann auffächern
@@ -351,6 +354,7 @@
   function zu(fokus) {
     if (!offen) return;
     offen = false; waehlt = false;
+    if (wache) { var w = wache; wache = null; w.destroy(); }
     nav.classList.remove('mn-offen');
     knopf.setAttribute('aria-expanded', 'false');
     faecher.setAttribute('inert', '');

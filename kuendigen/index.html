@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dWhIS/WUKoI1rbSAh8dHJt6b9K44KxAvU27k5z7Ir2c=' 'sha256-gEYPB9lQBjlIvTwM3Ukqc3aaL4DOjbwqKNH2eH/Dwpo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dWhIS/WUKoI1rbSAh8dHJt6b9K44KxAvU27k5z7Ir2c=' 'sha256-ltz/CGUJUDG8vS+Ftcow9VzxGuQLH87B689YVMzdbTg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Verträge hier kündigen · Devin Kanke Coach</title>
 <meta name="theme-color" content="#060A12"><script>try{var l=localStorage.getItem('dk_look');if(localStorage.getItem('dk_look_v')!=='8'){l='obsidian';localStorage.setItem('dk_look',l);localStorage.setItem('dk_look_v','8')}if(!/^(obsidian|champagner|klar|gold|wild)$/.test(l||'')){l='obsidian';localStorage.setItem('dk_look',l)}document.documentElement.dataset.look=l;var m=document.querySelector('meta[name=theme-color]');if(m)m.content={'obsidian':'#0C0E10','champagner':'#091711','klar':'#0C1420','gold':'#141311','wild':'#180F1C'}[l]}catch(e){document.documentElement.dataset.look='obsidian'}</script>
@@ -19,6 +19,7 @@ html, body { margin: 0; padding: 0; }
 .recht h1 { margin: 0 0 4px; font-size: 28px; line-height: 1.15; }
 .recht p { margin: 0; font-size: 15px; line-height: 1.55; }
 .recht label { display: grid; gap: 4px; font-size: 15px; }
+.recht label .eingabe { font-size: 16px; }   /* unter 16 px zoomt das iPhone beim Antippen */
 .recht .zurueck { justify-self: start; }
 </style>
 </head>
@@ -50,11 +51,12 @@ html, body { margin: 0; padding: 0; }
   f.addEventListener('submit', function (e) {
     e.preventDefault();
     var w = function (id) { return document.getElementById(id).value.trim(); };
-    if (!w('k-name') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w('k-mail'))) { m.textContent = 'Bitte trag deinen Namen und die E-Mail deines Abos ein.'; return; }
+    var fehlt = !w('k-name') ? ['k-name', 'Bitte trag deinen Namen ein.'] : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w('k-mail')) ? ['k-mail', 'Bitte prüf die E-Mail-Adresse deines Abos.'] : null;
+    if (fehlt) { m.textContent = fehlt[1]; document.getElementById(fehlt[0]).focus(); return; }
     var jetzt = new Date().toLocaleString('de-DE');
     var text = ['Kündigung meines Abos', '', 'Name: ' + w('k-name'), 'E-Mail: ' + w('k-mail'), 'Art: ' + w('k-art'), w('k-grund') ? 'Grund: ' + w('k-grund') : '', 'Erklärt am: ' + jetzt].filter(function (z, i) { return z || i === 1; }).join('\r\n');
     location.href = 'mailto:' + f.dataset.mail + '?subject=' + encodeURIComponent('Kündigung Abo: ' + w('k-name')) + '&body=' + encodeURIComponent(text);
-    m.textContent = 'Deine Kündigung vom ' + jetzt + ' ist fertig. Tipp in deiner Mail-App noch auf Senden und mach am besten einen Screenshot von dieser Seite.';
+    m.textContent = 'Deine Kündigung vom ' + jetzt + ' ist vorbereitet, aber noch nicht gesendet. Tipp in deiner Mail-App auf Senden. Ist keine Mail-App aufgegangen? Dann schreib die Kündigung selbst an ' + f.dataset.mail + '.';
   });
 })();
 </script>

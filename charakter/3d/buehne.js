@@ -89,7 +89,9 @@ export function buehne({ lade3d, fotoGross, frage }) {
       if (!ansicht) {
         // Licht und Ringe der Bühne in den Farben der Seite (Farbwelt in stil.css)
         const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || undefined;
-        ansicht = new M.Ansicht(canvas, { effekte: true, hell: !/^(obsidian|gold|sport|champagner|wild|klar)$/.test(document.documentElement.dataset.look || ''), farbeA: css('--verlauf-a'), farbeB: css('--verlauf-b') });
+        try { ansicht = new M.Ansicht(canvas, { effekte: true, hell: !/^(obsidian|gold|sport|champagner|wild|klar)$/.test(document.documentElement.dataset.look || ''), farbeA: css('--verlauf-a'), farbeB: css('--verlauf-b') }); } catch (e) {   // Handy ohne 3D (WebGL), 25.12.2026: gleicher Hinweis wie beim Ladefehler
+          ansicht = null; erklaerKnopf.hidden = true; el.classList.add('ohne', 'fehlt'); el.dataset.hinweis = (d.n ? d.n + ': ' : '') + 'Die 3D-Figur geht auf diesem Gerät gerade nicht. Training und Eintragen gehen trotzdem.'; return;
+        }
         klarerBoden(ansicht);
         ansicht.beiDrehStopp = () => auto.setAttribute('aria-pressed', 'false');
         ansicht.start();

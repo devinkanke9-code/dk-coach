@@ -157,7 +157,7 @@ function malen() {
   if (s && s.phase === 'laeuft') { training(b, s); return; }
   const neu = JSON.stringify([b.wort, b.unter, b.partner, b.verbindung, letzter.name, s && s.partner && s.partner.da]); if (art === 'warten' && neu === fassung) return;
   art = 'warten'; fassung = neu; figurLaden().catch(() => {}); wach(true);
-  if (!s) { mitte(kreise({ zeichen: 'suche', name: 'Du' }, { fehlt: true, zeichen: 'suche', name: 'Partner' }), 'Verbinde …', b.unter ? 'Der Server antwortet gerade nicht. Ich versuche es weiter.' : ''); return; }
+  if (!s) { mitte(kreise({ zeichen: 'suche', name: 'Du' }, { fehlt: true, zeichen: 'suche', name: 'Partner' }), 'Verbinde …', b.unter ? 'Der Server antwortet gerade nicht. Ich versuche es weiter.' : '', h('a', { class: 'knopf klein', href: '../', text: 'Abbrechen' })); return; }
   if (wort !== b.wort) { wort = b.wort; gebaut = performance.now(); }
   const er = !!(s.partner && s.partner.da), da = letzter.verbindung === 'da';
   mitte(kreise({ an: true, zeichen: 'haken', name: 'Du' }, { an: er, fehlt: !er, zeichen: er ? 'haken' : 'suche', name: letzter.name || 'Partner' }), 'Du bist dabei!', da ? b.unter : b.verbindung.wort,

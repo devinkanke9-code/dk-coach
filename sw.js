@@ -1,5 +1,5 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = 'c9e15a3b72';
+const VERSION = '1307cd2876';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
@@ -45,6 +45,7 @@ self.addEventListener('activate', (e) => {
       u.searchParams.set('neu', VERSION); c.navigate(u.href).catch(() => {});
     })));
 });
+const offlineSeite = () => new Response('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kein Internet · Devin Kanke Coach</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1012;color:#f2f5f4;font:17px/1.5 system-ui,sans-serif}main{max-width:22rem;padding:24px;text-align:center}h1{font-size:1.5rem;margin:0 0 8px}p{margin:0 0 24px;color:#b9c4c1}a{display:block;padding:14px 20px;border-radius:999px;background:#dfe7e4;color:#0d1012;font-weight:600;text-decoration:none}a+a{margin-top:12px;background:none;color:#f2f5f4}</style></head><body><main><h1>Kein Internet</h1><p>Diese Seite braucht eine Verbindung. Dein Plan und dein Training gehen auch ohne.</p><a href="' + self.registration.scope + '">Zurück zur App</a><a href="">Nochmal versuchen</a></main></body></html>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (VERSION === 'dev') return;   // am PC (ungebaut) immer frisch vom Server
@@ -52,14 +53,18 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   if (/\.mp4$/.test(url.pathname)) return;   // Wellen-Video: immer direkt vom Server, Safari holt es stückweise
   if (url.pathname.indexOf('/stimme/') >= 0) return;   // Stimme von Coach DK (01.12.2026): immer direkt vom Server (Safari holt Ton stückweise), ohne Netz bleibt die Erklärung still
-  if (/\/(analyse|partner|impressum|datenschutz|widerruf|kuendigen)\//.test(url.pathname)) return;   // eigene Seiten (Seite des Trainingspartners seit 15.12.2026, Analyse seit 31.10.2026, Impressum und Datenschutz seit 06.11.2026, Widerruf und Kündigen seit 20.11.2026): nie die App ausliefern
+  // Eigene Seiten ohne Netz (25.12.2026): kleine Seite mit Weg zurück statt der Fehlerseite des Browsers (in der App vom Home-Bildschirm gibt es dort keinen Zurück-Knopf)
+  if (req.mode === 'navigate' && /\/(analyse|partner|impressum|datenschutz|widerruf|kuendigen|charakter)\//.test(url.pathname)) { e.respondWith(fetch(req).catch(() => offlineSeite())); return; }
+  if (/\/(analyse|partner|impressum|datenschutz|widerruf|kuendigen|akademie)\//.test(url.pathname)) return;   // eigene Seiten (Seite des Trainingspartners seit 15.12.2026, Analyse seit 31.10.2026, Impressum und Datenschutz seit 06.11.2026, Widerruf und Kündigen seit 20.11.2026): nie die App ausliefern
   if (url.searchParams.has('umzug')) return;
   if (url.pathname.indexOf('/ki/') >= 0) {   // Foto vom Essen und Lauf einschicken (ki/lauf/, 04.12.2026): eigener Speicher (siehe KI oben)
     e.respondWith(caches.open(KI).then((c) => c.match(req).then((r) => r || fetch(req).then((antwort) => { if (antwort.ok) c.put(req, antwort.clone()); return antwort; }))));
     return;
   }   // Umzug-Probe (06.11.2026, app.js): immer beim Server fragen, nie aus dem Speicher, eine Umleitung bleibt sichtbar
   // Seitenaufruf der App: immer die gespeicherte App (der Plan steckt im #-Teil, der geht nie ans Netz)
-  if (req.mode === 'navigate' && /(\/|index\.html)$/.test(url.pathname)) {
+  // 25.12.2026: nur die Startadresse. Vorher bekam auch eine falsche Adresse mit „/“ am Ende die App und lud endlos
+  const basis = new URL(self.registration.scope).pathname;
+  if (req.mode === 'navigate' && (url.pathname === basis || url.pathname === basis + 'index.html')) {
     e.respondWith(caches.open(NAME).then((c) => c.match('index.html')).then((r) => r || fetch(req)));
     return;
   }

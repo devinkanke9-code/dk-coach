@@ -56,7 +56,7 @@ body:not(.start) #ansicht .block.heute.ruhetag > .tag-kopf + p { grid-area: 2 / 
    So liegt der Knopf am Ruhetag auf keinem Handy mehr auf Text oder auf „Tage ändern“ (mit START steht dort „Zusammen trainieren“ mit demselben Platz) */
 body:not(.start) #ansicht .block.woche-karte { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; background: none; border: 0; border-radius: 0; corner-shape: round; box-shadow: none; }
 body:not(.start) #ansicht .block.woche-karte::after { content: none; }
-body:not(.start) #ansicht .woche-karte > .woche-kopf { grid-area: 1 / 1; grid-template-columns: auto minmax(0, 1fr); padding: 18px 20px 0; }
+body:not(.start) #ansicht .woche-karte > .woche-kopf { grid-area: 1 / 1; grid-template-columns: fit-content(60%) minmax(0, 1fr); padding: 18px 20px 0; }
 body:not(.start) #ansicht .woche-karte > .woche-kopf .knopf { justify-self: start; margin: 0; color: var(--akzent-hell); }
 body:not(.start) #ansicht .woche-karte > .wochenleiste { grid-area: 2 / 1; margin: 0; padding: 14px 20px 18px; }
 body:not(.start) #ansicht .woche-karte > .woche-stand { grid-area: 3 / 1; width: calc(100% - 70px); min-height: 58px; margin-top: var(--sw-luecke); padding: 6px 16px 6px 8px; background: var(--karte); border: 1px solid var(--hauch); border-radius: 32px; corner-shape: round; box-shadow: var(--schatten); }
