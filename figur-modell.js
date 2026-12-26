@@ -154,7 +154,7 @@ const MUSKEL_BAUCH = {
   schulter_vorne: [{ c: [0.215, 1.485, -0.01], s: [0.05, 0.045, 0.04], a: 0.008 }],
   schulter_seite: [{ c: [0.25, 1.515, -0.075], s: [0.055, 0.045, 0.05], a: 0.009 }],
   schulter_hinten: [{ c: [0.225, 1.485, -0.14], s: [0.05, 0.045, 0.04], a: 0.007 }],
-  bizeps: [{ c: [0.35, 1.43, -0.02], s: [0.06, 0.04, 0.04], a: 0 }],
+  bizeps: [{ c: [0.352, 1.44, -0.012], s: [0.066, 0.052, 0.046], a: 0 }],
   trizeps: [{ c: [0.33, 1.44, -0.125], s: [0.07, 0.045, 0.04], a: 0 }],
   unterarme: [{ c: [0.54, 1.445, -0.083], s: [0.06, 0.06, 0.06], a: 0 }],
   quadrizeps: [{ c: [0.115, 0.78, 0.05], s: [0.06, 0.13, 0.05], a: 0 }, { c: [0.07, 0.625, 0.03], s: [0.03, 0.045, 0.035], a: 0 }, { c: [0.18, 0.76, 0], s: [0.03, 0.11, 0.06], a: 0 }],
@@ -173,6 +173,18 @@ const HELFER = {
   brust: { trizeps: 0.7, schulter: 0.6 }, schulter_vorne: { trizeps: 0.7, schulter: 1 }, schulter_seite: { schulter: 1, unterarme: 0.3 }, trizeps: { unterarme: 0.4 }, bizeps: { unterarme: 0.6 },
   quadrizeps: { gesaess: 0.6, beinbeuger: 0.25, waden: 0.2 }, gesaess: { beinbeuger: 0.5, quadrizeps: 0.3 }, beinbeuger: { gesaess: 0.4, waden: 0.3 }, unterer_ruecken: { gesaess: 0.5, beinbeuger: 0.5 }
 };
+// Brust-Teil aus dem Schlüssel der Übung (Vorlage:Optionen, bewegungen.js animation()): 'oben', 'unten', 'mitte' oder null (unbekannt)
+export function brustTeilName(schluessel) {
+  const [v, ...rest] = String(schluessel || '').split(':'); let o = {}; try { o = JSON.parse(rest.join(':') || '{}'); } catch (e) { return null; }
+  if (v === 'bankdruecken') return o.neigung > 0 ? 'oben' : o.neigung < 0 ? 'unten' : 'mitte';
+  if (v === 'kabelstand') return o.art === 'kabelfly_tief' ? 'oben' : o.art === 'kabelfly_hoch' ? 'unten' : o.art === 'crossover' ? 'mitte' : null;
+  if (v === 'liegestuetz') return o.art === 'erhoeht' ? 'oben' : o.art === 'schraeg' || o.art === 'wand' || o.art === 'einarmig_erhoeht' ? 'unten' : 'mitte';
+  if (v === 'brustmaschine') return 'mitte';
+  if (v === 'trizeps') return o.art === 'dips' ? 'unten' : null;
+  if (v === 'schulterdruecken') return 'oben';
+  if (v === 'besondere') return o.art === 'thruster' ? 'oben' : ['svend', 'wandsitz_quetschen', 'hindu', 'renegade'].includes(o.art) ? 'mitte' : null;   // besondere Übungen (26.12.2026)
+  return null;
+}
 const SPIEL_NAME = { lat: 'lat', bizeps: 'bizeps', trizeps: 'trizeps', schulter_vorne: 'schulter', schulter_seite: 'schulter', schulter_hinten: 'schulter', unterarme: 'unterarme', quadrizeps: 'quadrizeps', beinbeuger: 'beinbeuger', gesaess: 'gesaess', waden: 'waden' };
 const FUSS_HOEHE = 0.88;               // Knöchel liegt beim Modell etwas höher über der Sohle als in gelenke()
 const FINGER = ['Index', 'Middle', 'Ring', 'Pinky'];
@@ -312,7 +324,30 @@ float dkWulst(vec3 p) {
 // Masken in der Ruhelage (p = Punkt vor dem Skinning). Tanktop: Saum über dem Hosenbund, Ausschnitt vorn tief (U), hinten flacher,
 // tiefe Armlöcher (Ellipse um das Schultergelenk), dazwischen die Träger über den Trapez. Hosenbeine bis knapp übers Knie,
 // Socken bis ein Drittel der Wade mit geripptem Bund. dkNaht: Saum etwas dunkler (umgeschlagener Stoff)
+// Shirt steckt in der Hose (26.12.2026, Devin: „dass das T-Shirt nicht in die Hose geht … schönes Falten … dass man die Muskeln besser sieht“). Bis dahin hing es über dem Bund und stand bei gebeugter Hüfte wie eine offene
+// Röhre ab. Jetzt hat die Shorts einen echten Gummibund (Oberkante bundLinie, dieselbe wie „oben ohne“ in charakter/kleidung.js), das Shirt läuft darunter, bauscht sich knapp darüber etwas und fällt dort in Falten
+const bundLinie = (ax, z) => { const v = glatt(-0.07, 0.05, z); return 1.088 + (1.04 + 0.62 * ax * ax - 1.088) * v; };
+const BUND_H = 0.034;   // Höhe des Bunds (m)
 const KLEIDUNG_GLSL = `
+// Relief unter dem Shirt (Höhe in m, nur für Licht): Brustkante, Mittellinie und Bauchmuskeln drücken sich durch. uRelief: 1 = Devins Figur; bei eigenen Körpern so viel, wie auch die Haut zeigt
+uniform float uRelief;
+float dkBuckel(float x) { x = clamp(x, -1.0, 1.0); return 0.5 + 0.5 * cos(3.14159 * x); }
+// Brustmuskel in der Ruhelage: 1 innen, 0 außen; q.y = Höhe darin (−1 unten … +1 am Schlüsselbein)
+float dkBrustForm(vec3 p, float weich, out vec2 q) {
+  float ax = abs(p.x);
+  q = vec2((ax - 0.101) / 0.094, (p.y - 1.412 - 0.16 * (ax - 0.1)) / 0.082);
+  float n = pow(pow(abs(q.x), 2.6) + pow(abs(q.y), 2.6), 1.0 / 2.6);
+  return (1.0 - smoothstep(1.0 - weich, 1.0 + weich * 0.4, n)) * smoothstep(-0.02, 0.04, p.z) * smoothstep(0.003, 0.012, ax);
+}
+float dkRelief(vec3 p) {
+  if (p.z < 0.0 || p.y > 1.5) return 0.0;
+  vec2 q; float ax = abs(p.x), br = dkBrustForm(p, 0.42, q), vorn = smoothstep(0.02, 0.06, p.z);
+  float reihe = (p.y - 1.293 + 0.12 * ax) / 0.0305, bereich = smoothstep(1.075, 1.11, p.y) * (1.0 - smoothstep(1.3, 1.325, p.y));
+  float block = dkBuckel((ax - 0.037) / 0.036) * (0.35 + 0.65 * (0.5 + 0.5 * cos(3.14159 * reihe)));   // zwei Reihen Bauchmuskeln
+  float seite = dkBuckel((ax - 0.118) / 0.034) * (0.5 + 0.5 * sin((p.y + 0.55 * ax) * 118.0)) * smoothstep(1.17, 1.22, p.y) * (1.0 - smoothstep(1.3, 1.34, p.y));   // Sägemuskel an den Rippen
+  return uRelief * vorn * (0.0085 * br + 0.0056 * bereich * block + 0.0019 * seite);
+}
+float dkBundLinie(vec3 p) { return mix(1.088, 1.04 + 0.62 * p.x * p.x, smoothstep(-0.07, 0.05, p.z)); }
 float dkTanktop(vec3 p) {
   float ax = abs(p.x);
   if (ax > 0.24 || p.y < 0.94 || p.y > 1.63) return 0.0;
@@ -330,8 +365,12 @@ float dkShorts(vec3 p) { return abs(p.x) <= 0.215 && p.y >= 0.6 && p.y <= 1.024 
 // Senkrechte Falten im lockeren Stoff (Höhe in m, nur für Licht und Schatten): unten am Shirt vorn und hinten, an den Hosenbeinen außen
 float dkFalten(vec3 p) {
 #if DK_STOFF == 1
-  float w = atan(p.x, p.z + 0.015);
-  return 0.0028 * (1.0 - smoothstep(0.98, 1.32, p.y)) * (1.0 - 0.6 * abs(sin(w))) * sin(7.0 * w + 2.0 * sin(3.0 * w + p.y * 9.0) + p.y * 3.0);
+  // eingesteckt: kurze, enge Falten strahlen vom Bund nach oben aus, dazu wenige lange Zugfalten vom Bund schräg zur Brust; Brust und Schultern bleiben glatt
+  float w = atan(p.x, p.z + 0.015), h = p.y - dkBundLinie(p);
+  float kurz = exp(-max(h, 0.0) / 0.045), lang = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.1, 0.24, h));
+  float f1 = sin(19.0 * w + 2.2 * sin(3.0 * w + 1.0) + h * 14.0 * sin(2.0 * w)), f2 = sin(6.0 * abs(w) + h * 11.0 + 1.5 * sin(2.0 * abs(w) + 0.6));
+  f1 = f1 * abs(f1) * 0.6 + f1 * 0.4;   // runde Wülste, schmale Täler
+  return 0.0019 * kurz * f1 + 0.0013 * lang * f2;
 #else
   float s = p.x >= 0.0 ? 1.0 : -1.0, w = atan(p.x - s * 0.11, p.z + 0.025), innen = pow(max(0.0, cos(w + s * 1.5708)), 2.0);
   return 0.003 * (1.0 - smoothstep(0.64, 0.9, p.y)) * (1.0 - innen) * sin(6.0 * w + 1.7 * sin(2.0 * w + p.y * 14.0) + p.y * 5.0);
@@ -359,10 +398,16 @@ float dkRippe(vec3 p) {
 // Saunahut aus weißem Filz (Devins Markenzeichen, wie im Video vom 31.10.): zwei Filzhälften mit Naht von vorn über den Scheitel nach
 // hinten, oben schmal und gerundet, unten glockig mit dicker, weicher Kante; sitzt bis an die Augenbrauen, hinten tiefer. Vorn seitlich
 // das DK-Logo als Aufdruck. Geometrie in der Ruhelage; stelle() legt ihn jedes Bild mit dem Kopfknochen
-const HUT_LAGE = () => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-10 * RAD, 0, -2 * RAD)).setPosition(0, 1.693, -0.012);   // etwas schief, wie aufgesetzt (Devin, 2.11.: „wie ein bisschen locker“)
-const HUT_LOGO = { winkel: 28 * RAD, hoehe: 0.085, groesse: 0.066 };   // Aufdruck: Richtung von vorn zur linken Seite, Höhe über der Kante
-const HUT_AUSSEN = [[0.124, 0], [0.122, 0.01], [0.115, 0.028], [0.108, 0.05], [0.102, 0.078], [0.097, 0.108], [0.091, 0.136], [0.082, 0.16],
-  [0.069, 0.181], [0.052, 0.198], [0.032, 0.209], [0.014, 0.214], [0, 0.216]];   // Außenseite: Radius, Höhe über der Kante (m)
+// Neu 26.12.2026 (Devin: „dass die Mütze passt“, „keine Ecken“): vorher 25 cm breit und 22 cm hoch wie ein Lampenschirm, sie verdeckte die Brauen und hatte oben eine Kerbe. Jetzt am Kopf gemessen (halbe Breite 7,7 cm, halbe Länge 10 cm):
+// sitzt mit gut 1 cm Luft über den Ohren auf der Stirn, Brauen frei, runde Kuppel aus einer glatten Kurve. Sie liegt ganz im Raum der alten, darum gelten die gerechneten Lagen (HUT_TABELLE) weiter
+const HUT_LAGE = () => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-10 * RAD, 0, -1.6 * RAD)).setPosition(0, 1.711, -0.0125);
+const HUT_LOGO = { winkel: 27 * RAD, hoehe: 0.063, groesse: 0.056 };   // Aufdruck: Richtung von vorn zur linken Seite, Höhe über der Kante
+export const HUT_H = 0.146, HUT_OVAL = 1.18;   // Höhe über der Kante, Länge zu Breite
+// Höhe der vorderen Kante über dem Boden der Ruhelage (m): so weiß charakter.js, wie hoch sie auf der Stirn eines Fotos sitzt
+export const HUT_VORN = 1.711 + 0.112 * Math.sin(10 * RAD);
+// Außenseite als eine Kurve ohne Knick: Kuppel (abgerundet wie ein Ei), nach unten leicht glockig
+const hutKurve = (h) => { const t = Math.min(1, Math.max(0, h / HUT_H)); return 0.0895 * Math.pow(Math.max(0, 1 - Math.pow(t, 2.45)), 0.52) * (1 + 0.05 * Math.exp(-h / 0.016) + 0.05 * (1 - t)); };
+const HUT_AUSSEN = Array.from({ length: 41 }, (_, i) => { const h = HUT_H * Math.sin(i / 40 * Math.PI / 2); return [i === 40 ? 0 : hutKurve(h), h]; });   // Außenseite: Radius, Höhe über der Kante (m), oben dichter
 // Radius der Außenseite in der Höhe y (zwischen den Profilpunkten linear)
 function hutRadius(y) {
   for (let i = 1; i < HUT_AUSSEN.length; i++) {
@@ -402,26 +447,27 @@ function kastenAbstand2(p, k) {
   return s;
 }
 function saunahut() {
-  const aussen = HUT_AUSSEN;
-  const innen = aussen.map(([r, h]) => [Math.max(0, r - 0.007), h + 0.003 - 0.009 * Math.min(1, h / 0.05)]).reverse();   // innen, von oben nach unten
-  const kante = [[0.1125, 0.002], [0.1155, -0.0035], [0.12, -0.0055], [0.1245, -0.004], [0.1262, 0.001]];   // dicke, gerundete Filzkante
-  // Außenseite fein abtasten: nur so zeigt das Netz die Beulen und Falten des Filzes
-  const fein = []; for (let i = 0; i < aussen.length - 1; i++) for (let k = 0; k < 3; k++) { const u = k / 3, [r0, h0] = aussen[i], [r1, h1] = aussen[i + 1]; fein.push([r0 + (r1 - r0) * u, h0 + (h1 - h0) * u]); } fein.push(aussen[aussen.length - 1]);
-  const profil = [...innen, ...kante, ...fein].map(([r, h]) => new THREE.Vector2(r, h)), nP = profil.length, nS = 96;
+  const DICK = 0.0055, aussen = HUT_AUSSEN;
+  // innen: dieselbe Kurve, eine Filzdicke weiter innen (entlang der Normale), von oben nach unten
+  const innen = aussen.map(([r, h], i) => {
+    const p = aussen[Math.max(0, i - 1)], q = aussen[Math.min(40, i + 1)], dr = q[0] - p[0], dh = q[1] - p[1], l = Math.hypot(dr, dh) || 1;
+    return i === 40 ? [0, h - DICK] : [Math.max(0.0005, r - dh / l * DICK), i === 0 ? 0.0012 : h + dr / l * DICK];
+  }).reverse();
+  // umgelegte, weiche Filzkante: Halbkreis von innen nach außen, dazu ein kleiner Wulst
+  const [r0] = aussen[0], kante = Array.from({ length: 9 }, (_, i) => { const w = Math.PI * (i + 1) / 10; return [r0 - DICK / 2 - Math.cos(w) * (DICK / 2 + 0.0011), -Math.sin(w) * 0.0042]; });
+  const profil = [...innen, ...kante, ...aussen].map(([r, h]) => new THREE.Vector2(r, h)), nP = profil.length, nS = 112;
   const geo = new THREE.LatheGeometry(profil, nS);
-  // Grat an der Naht (vorn und hinten, x ≈ 0) und eine leicht unregelmäßige Form wie gewalkter Filz; dazu Innen-Kennung für den Shader
-  const pos = geo.attributes.position, innenA = new Float32Array(pos.count);
+  // Weicher Filz, aber ruhig: eine sanfte Delle seitlich oben, ganz leichte Wellen am Rand, Grat an der Naht (vorn und hinten, x ≈ 0). Alles klein und breit, nirgends ein Knick; dazu Innen-Kennung für den Shader
+  const pos = geo.attributes.position, innenA = new Float32Array(pos.count), stufe = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), r = Math.hypot(x, z), w = Math.atan2(x, z);
     innenA[i] = (i % nP) < innen.length ? 1 : 0;
-    if (r < 1e-6) { const h = Math.min(1, Math.max(0, y / 0.216)); pos.setXYZ(i, 0.013 * h * h, y * (1 - 0.03 * h * h * h), -0.009 * h * h); continue; }   // Spitze geht mit
-    // Weicher Filz: Beulen, Dellen und Querfalten, die Spitze sackt zur Seite, der Rand wellt sich leicht; innen weniger
-    const h = Math.min(1, Math.max(0, y / 0.216)), au = innenA[i] ? 0.25 : 1;
-    const beule = 0.024 * Math.sin(2 * w + 0.7) * h + 0.016 * Math.sin(3 * w + 2.1) * h * h + 0.009 * Math.sin(5 * w + 0.4 + y * 12) * Math.min(1, y / 0.1) + 0.006 * Math.sin(7 * w + 2.6 + y * 22) * Math.min(1, y / 0.06);
-    const falte = 0.0085 * Math.sin(y * 74 + 1.8 * Math.sin(2 * w + 0.5) + 0.9 * Math.sin(5 * w)) * Math.exp(-(((y - 0.07) / 0.05) ** 2)) + 0.006 * Math.sin(y * 118 + 2.4 * Math.sin(3 * w + 1.2)) * Math.exp(-(((y - 0.135) / 0.035) ** 2));
-    const f = 1 + 0.03 * Math.exp(-((x / r / 0.16) ** 2)) + au * (0.007 * Math.sin(3 * w + 1.1) + beule + falte);
-    const ys = y * (1 - 0.05 * h * h * h * (0.6 + 0.4 * Math.sin(w * 2 + 1))) + au * 0.0028 * Math.sin(3 * w + 0.5) * (1 - h) ** 3;
-    pos.setXYZ(i, x * f + 0.013 * h * h, ys, z * f * 1.13 - 0.009 * h * h);   // Kopf ist länger als breit
+    const t = Math.min(1, Math.max(0, y / HUT_H)), nx = r > 1e-6 ? x / r : 0, nz = r > 1e-6 ? z / r : 0, rand = stufe(0, 0.03, r);
+    const naht = innenA[i] ? 0 : 0.0011 * Math.exp(-((x / 0.0032) ** 2)) * stufe(0.006, 0.03, r) * stufe(-0.002, 0.006, y);
+    const beule = rand * (0.0026 * Math.sin(2 * w + 0.7) * t + 0.0016 * Math.sin(3 * w + 2.1 + y * 14) * Math.sin(Math.PI * t));
+    const delle = -0.005 * Math.exp(-(((w - 1.15) / 0.75) ** 2) - (((t - 0.68) / 0.2) ** 2));   // links oben, wie kurz angefasst
+    const d = beule + delle + naht, wel = 0.0016 * Math.sin(3 * w + 0.5) * (1 - t) ** 4;
+    pos.setXYZ(i, x + nx * d + 0.004 * t * t, y + wel, z * HUT_OVAL + nz * d - 0.004 * t * t);
   }
   geo.setAttribute('innen', new THREE.BufferAttribute(innenA, 1));
   geo.setAttribute('lokal', pos.clone());
@@ -441,7 +487,7 @@ function saunahut() {
   mat.onBeforeCompile = (s) => {
     s.uniforms.uLogo = { value: logo }; s.uniforms.uLogoAn = { value: logo ? 1 : 0 }; s.uniforms.uHutSchwung = schwung; s.uniforms.uHutGlocke = glocke;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float innen;\nattribute vec3 lokal;\nvarying float vInnen;\nvarying vec3 vLokal;\nuniform vec2 uHutSchwung;\nuniform vec2 uHutGlocke;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInnen = innen;\nvLokal = lokal;\nfloat dkHH = clamp(lokal.y / 0.216, 0.0, 1.0);\ntransformed.xz += uHutSchwung * dkHH * dkHH;\nfloat dkHW = atan(lokal.x, lokal.z);\nfloat dkHR = (1.0 - dkHH) * (1.0 - dkHH) * uHutGlocke.x;\ntransformed.xz += normalize(lokal.xz + 1e-5) * dkHR * (sin(2.0 * dkHW + uHutGlocke.y) + 0.6 * sin(3.0 * dkHW - uHutGlocke.y * 1.31));\ntransformed.y += dkHR * 0.5 * sin(3.0 * dkHW + uHutGlocke.y * 0.8);');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInnen = innen;\nvLokal = lokal;\nfloat dkHH = clamp(lokal.y / ' + HUT_H.toFixed(4) + ', 0.0, 1.0);\ntransformed.xz += uHutSchwung * dkHH * dkHH;\nfloat dkHW = atan(lokal.x, lokal.z);\nfloat dkHR = (1.0 - dkHH) * (1.0 - dkHH) * uHutGlocke.x;\ntransformed.xz += normalize(lokal.xz + 1e-5) * dkHR * (sin(2.0 * dkHW + uHutGlocke.y) + 0.6 * sin(3.0 * dkHW - uHutGlocke.y * 1.31));\ntransformed.y += dkHR * 0.5 * sin(3.0 * dkHW + uHutGlocke.y * 0.8);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vInnen;\nvarying vec3 vLokal;\nuniform sampler2D uLogo;\nuniform float uLogoAn;\n' + FILZ_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float dkF = dkFilz(vLokal * 300.0) * 0.5 + dkFilz(vLokal * 90.0) * 0.3 + dkFilz(vLokal * 22.0) * 0.2;
@@ -502,12 +548,24 @@ function gesichtFormen(k) {
   }
   p.needsUpdate = true;
 }
+// Brauen (26.12.2026: seit die Mütze passt, sieht man sie ganz): schmaler und ruhiger, die Mittellinie bleibt; zur Schläfe hin laufen sie aus
+function brauenFormen(m) {
+  const p = m.pos, N = 14, lo = new Float32Array(N).fill(9), hi = new Float32Array(N).fill(-9), x0 = 0.008, x1 = 0.062, fach = (x) => Math.max(0, Math.min(N - 1, Math.floor((Math.abs(x) - x0) / (x1 - x0) * N)));
+  for (let i = 0; i < p.count; i++) { const b = fach(p.getX(i)), y = p.getY(i); lo[b] = Math.min(lo[b], y); hi[b] = Math.max(hi[b], y); }
+  let mi = Array.from(lo, (v, i) => (v < 9 ? (v + hi[i]) / 2 : null)); mi = mi.map((v, i) => { if (v != null) return v; for (let d = 1; d < N; d++) { if (mi[i - d] != null) return mi[i - d]; if (mi[i + d] != null) return mi[i + d]; } return 1.716; });
+  for (let k = 0; k < 3; k++) mi = mi.map((v, i) => (mi[Math.max(0, i - 1)] + 2 * v + mi[Math.min(N - 1, i + 1)]) / 4);
+  for (let i = 0; i < p.count; i++) {
+    const x = Math.abs(p.getX(i)), u = Math.max(0, Math.min(N - 1.001, (x - x0) / (x1 - x0) * N - 0.5)), a = Math.floor(u), yc = mi[a] + (mi[Math.min(N - 1, a + 1)] - mi[a]) * (u - a);
+    p.setY(i, yc + (p.getY(i) - yc) * (0.66 - 0.2 * Math.max(0, Math.min(1, (x - 0.045) / 0.017))));
+  }
+  p.needsUpdate = true;
+}
 // Haut feiner (Devin, 1.11. abends: Muskeln „nicht so eckig … schön smooth … gleichmäßig und weit verteilt“): einmal Loop-Unterteilung
 // (jedes Dreieck → 4, die Punkte rücken auf die glatte Grenzfläche: Umrisse und Muskelübergänge werden rund), Normalen über die
 // Textur-Nähte gemittelt. Ränder (Augen, Mund) bleiben, wo sie sind. Die Schuhe entstehen vorher aus dem groben Netz (darauf sind sie abgestimmt).
 // 7281 Punkte / 12566 Dreiecke → etwa 27000 / 50000; einmal je geladenem Körper
-function hautVerfeinern(k) {
-  const m = k.meshes.find((x) => x.mat === 'haut');
+// randGlatt (26.12.2026, Brauen und Haare): auch der Rand wird rund (Kurvenregel 1/8 · 3/4 · 1/8), sonst blieben Brauen und Haaransatz gezackt
+function hautVerfeinern(k, m = k.meshes.find((x) => x.mat === 'haut'), randGlatt = 0, wahl = null) {
   if (!m) return;
   const P = m.pos.array, n0 = m.pos.count, ix = m.idx.array, T = ix.length / 3;
   // Punkte gleicher Lage (Textur-Nähte) zusammenfassen
@@ -524,13 +582,21 @@ function hautVerfeinern(k) {
     const a = id[ix[t * 3 + e]], b = id[ix[t * 3 + (e + 1) % 3]], c = id[ix[t * 3 + (e + 2) % 3]];
     const s = schl(a, b); let g = kante.get(s); if (!g) kante.set(s, (g = [])); g.push(c);
   }
-  const nb = Array.from({ length: nw }, () => []), rand = new Uint8Array(nw);
-  for (const [s, g] of kante) { const a = Math.floor(s / nw), b = s % nw; nb[a].push(b); nb[b].push(a); if (g.length !== 2) rand[a] = rand[b] = 1; }
+  const nb = Array.from({ length: nw }, () => []), rand = new Uint8Array(nw), rn = Array.from({ length: nw }, () => []);
+  for (const [s, g] of kante) { const a = Math.floor(s / nw), b = s % nw; nb[a].push(b); nb[b].push(a); if (g.length !== 2) { rand[a] = rand[b] = 1; rn[a].push(b); rn[b].push(a); } }
+  // Gezackte Ränder (Haarbüschel an Brauen und Ansatz) vorher zu einer ruhigen Linie ziehen
+  for (let it = 0; it < +randGlatt * 2; it++) {
+    const Q = W.slice(), f = it % 2 ? -0.34 : 0.55;   // hin und etwas zurück: glättet, ohne zu schrumpfen
+    for (let v = 0; v < nw; v++) if (rand[v] && rn[v].length === 2) for (let c = 0; c < 3; c++) W[v * 3 + c] += f * (0.5 * (Q[rn[v][0] * 3 + c] + Q[rn[v][1] * 3 + c]) - Q[v * 3 + c]);
+  }
+  // wahl (26.12.2026): nur ein Teil des Netzes wird feiner (Arme und Schultern ein zweites Mal, dort sah man im Umriss noch Ecken); an der Grenze teilen sich die Dreiecke so, dass keine Lücke bleibt
+  const nur = wahl ? Uint8Array.from({ length: nw }, (_, v) => (wahl(W[v * 3], W[v * 3 + 1], W[v * 3 + 2]) ? 1 : 0)) : null;
   // Alte Punkte: Loop-Maske (Warren), Randpunkte bleiben
   const neuW = new Float64Array(nw * 3);
   for (let v = 0; v < nw; v++) {
     const n = nb[v].length;
-    if (rand[v] || n < 3) { for (let c = 0; c < 3; c++) neuW[v * 3 + c] = W[v * 3 + c]; continue; }
+    if (randGlatt && rand[v] && rn[v].length === 2) { for (let c = 0; c < 3; c++) neuW[v * 3 + c] = 0.5 * W[v * 3 + c] + 0.25 * (W[rn[v][0] * 3 + c] + W[rn[v][1] * 3 + c]); continue; }
+    if (rand[v] || n < 3 || (nur && !nur[v])) { for (let c = 0; c < 3; c++) neuW[v * 3 + c] = W[v * 3 + c]; continue; }
     const be = n === 3 ? 3 / 16 : 3 / (8 * n);
     for (let c = 0; c < 3; c++) { let s = 0; for (const u of nb[v]) s += W[u * 3 + c]; neuW[v * 3 + c] = (1 - n * be) * W[v * 3 + c] + be * s; }
   }
@@ -538,6 +604,7 @@ function hautVerfeinern(k) {
   const kpunkt = new Map(), paar = [], kschl = (i, j) => (i < j ? i * n0 + j : j * n0 + i);
   for (let t = 0; t < T; t++) for (let e = 0; e < 3; e++) {
     const i = ix[t * 3 + e], j = ix[t * 3 + (e + 1) % 3], s = kschl(i, j);
+    if (nur && !(nur[id[i]] && nur[id[j]])) continue;
     if (!kpunkt.has(s)) { kpunkt.set(s, n0 + paar.length / 2); paar.push(Math.min(i, j), Math.max(i, j)); }
   }
   const N = n0 + paar.length / 2;
@@ -561,11 +628,16 @@ function hautVerfeinern(k) {
     let rest = 255;
     best.forEach(([kn, w], c) => { const q8 = c === best.length - 1 ? Math.max(0, rest) : Math.round(w / summe * 255); gel[v * 4 + c] = kn; gew[v * 4 + c] = q8; rest -= q8; });
   }
-  const Ix = N > 65535 ? new Uint32Array(T * 12) : new Uint16Array(T * 12);
+  const dr = [];
   for (let t = 0; t < T; t++) {
-    const a = ix[t * 3], b = ix[t * 3 + 1], c = ix[t * 3 + 2], ab = kpunkt.get(kschl(a, b)), bc = kpunkt.get(kschl(b, c)), ca = kpunkt.get(kschl(c, a));
-    Ix.set([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca], t * 12);
+    const a = ix[t * 3], b = ix[t * 3 + 1], c = ix[t * 3 + 2], ab = kpunkt.get(kschl(a, b)), bc = kpunkt.get(kschl(b, c)), ca = kpunkt.get(kschl(c, a)), z = (ab !== undefined) + (bc !== undefined) + (ca !== undefined);
+    if (z === 3) dr.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+    else if (!z) dr.push(a, b, c);
+    else if (ab !== undefined) dr.push(a, ab, c, ab, b, c);   // zwei Punkte im Bereich, einer draußen: halbieren
+    else if (bc !== undefined) dr.push(b, bc, a, bc, c, a);
+    else dr.push(c, ca, b, ca, a, b);
   }
+  const Ix = N > 65535 ? new Uint32Array(dr) : new Uint16Array(dr);
   // Normalen aus den Flächen, über die Nähte gemittelt (Kantenpunkte einer Naht teilen sich ihre verschweißte Kante)
   const wid = new Int32Array(N), kid = new Map(); let nk = nw;
   for (let i = 0; i < n0; i++) wid[i] = id[i];
@@ -582,6 +654,32 @@ function hautVerfeinern(k) {
   m.pos = new THREE.BufferAttribute(pos, 3); m.uv = new THREE.BufferAttribute(uv, 2); m.nor = new THREE.BufferAttribute(nor, 3);
   m.gel = new THREE.BufferAttribute(gel, 4); m.gew = new THREE.BufferAttribute(gew, 4, true); m.kleid = new THREE.BufferAttribute(kleid, 2, true);
   m.idx = new THREE.BufferAttribute(Ix, 1); m.teil = teil;
+}
+// Wo ein zweites Mal verfeinert wird (Ruhelage, m): Schultern und Arme bis zum Handgelenk
+const SCHWACH = typeof navigator !== 'undefined' && navigator.deviceMemory > 0 && navigator.deviceMemory <= 3;   // schwaches Handy (Chrome meldet den Speicher): eine Stufe gröbere Haut, dafür flüssig
+const FEINER = (x, y) => Math.abs(x) > 0.15 && Math.abs(x) < 0.66 && y > 1.3 && y < 1.62;
+// Ellbogen (26.12.2026): Oberarm und Unterarm teilen sich die Haut am Gelenk über eine breitere Strecke. Vorher knickte sie auf 2 cm um, beim Curl standen in der Beuge eine Kante und eine Spitze heraus
+function ellbogenWeich(k) {
+  const m = k.meshes.find((x) => x.mat === 'haut'); if (!m) return;
+  const P = m.pos.array, G = m.gel.array, W = m.gew.array, I = m.idx.array, n = m.pos.count, X = 0.463, BR = 0.075, lage = new Map(), id = new Int32Array(n).fill(-1), orte = [];
+  for (let i = 0; i < n; i++) { if (Math.abs(Math.abs(P[i * 3]) - X) > BR || P[i * 3 + 1] < 1.3) continue; const s = Math.round(P[i * 3] * 1e5) + ',' + Math.round(P[i * 3 + 1] * 1e5) + ',' + Math.round(P[i * 3 + 2] * 1e5); let w = lage.get(s); if (w === undefined) { lage.set(s, (w = orte.length)); orte.push(i); } id[i] = w; }
+  const nb = orte.map(() => new Set());
+  for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[I[t + e]], b = id[I[t + (e + 1) % 3]]; if (a >= 0 && b >= 0) { nb[a].add(b); nb[b].add(a); } }
+  let ge = orte.map((i) => { const o = new Map(); for (let c = 0; c < 4; c++) if (W[i * 4 + c]) o.set(G[i * 4 + c], (o.get(G[i * 4 + c]) || 0) + W[i * 4 + c] / 255); return o; });
+  const st = orte.map((i) => glatt(BR, BR * 0.45, Math.abs(Math.abs(P[i * 3]) - X)));
+  for (let it = 0; it < 14; it++) {
+    ge = ge.map((o, v) => {
+      if (!st[v] || !nb[v].size) return o;
+      const q = new Map(), f = 0.6 * st[v]; for (const [kn, w] of o) q.set(kn, w * (1 - f));
+      for (const u of nb[v]) for (const [kn, w] of ge[u]) q.set(kn, (q.get(kn) || 0) + w * f / nb[v].size);
+      return q;
+    });
+  }
+  for (let i = 0; i < n; i++) {
+    const v = id[i]; if (v < 0 || !st[v]) continue;
+    const best = [...ge[v]].sort((a, b) => b[1] - a[1]).slice(0, 4), summe = best.reduce((s, x) => s + x[1], 0) || 1; let rest = 255;
+    for (let c = 0; c < 4; c++) { if (c >= best.length) { G[i * 4 + c] = best[0][0]; W[i * 4 + c] = 0; continue; } const q = c === best.length - 1 ? rest : Math.min(rest, Math.round(best[c][1] / summe * 255)); G[i * 4 + c] = best[c][0]; W[i * 4 + c] = q; rest -= q; }
+  }
 }
 // Sneaker (Devin, 2.11.: „an den Füßen arbeiten“; bis dahin eine dünne Hülle um den Fuß, sah aus wie ein Pantoffel): eigenes Modell in der Ruhelage, Vorbild die weißen Laufschuhe aus dem Video:
 // dicke Sohle mit Rille, Laufsohle, Obermaterial, gepolsterter Rand um den Knöchel, Schnürsenkel über Kreuz mit Schleife. Geht mit Fuß- und Zehenknochen, vorn biegt er am Ballen. Maße am Fuß des Modells
@@ -732,8 +830,8 @@ function tanktopMaske(x, y, z) {
   const ex = (ax - 0.235) / 0.115, ey = (y - 1.43) / 0.19;
   return glatt(0.952, 0.958, y) * (1 - glatt(hals - 0.003, hals + 0.003, y)) * glatt(1, 1.04, ex * ex + ey * ey);
 }
-const shortsMaske = (x, y) => (Math.abs(x) <= 0.215 && y >= 0.6 && y <= 1.024 ? 1 : 0);
-// Sichtbarer Teil der lockeren Shorts (Ruhe-Höhe der Hülle, m): Saum und Oberkante, wie im Pixel-Shader (STOFF_FARBE_GLSL: „vH.y < 0.6 || vH.y > 0.935“). Auch für pruefe-kleidung.js
+const shortsMaske = (x, y) => (Math.abs(x) <= 0.225 && y >= 0.6 && y <= 1.112 ? 1 : 0);
+// Sichtbarer Teil der Shorts (Ruhe-Höhe der Hülle, m): Saum und wo der lockere Stoff in den engen Teil unter dem Bund übergeht. Auch für pruefe-kleidung.js
 export const HOSE_UNTEN = 0.6, HOSE_OBEN = 0.935;
 // Größter Abstand der Haut von einer senkrechten Achse (ax, az) je Höhe (2 cm) und Richtung (10°; 0 = vorn, +90° = links), aus
 // Punkten auf den Dreiecken (≤ 1 cm Abstand); Lücken im Kreis bzw. von der Nachbarhöhe gefüllt
@@ -815,6 +913,10 @@ function kleidungDaten(k) {
     const n = alt.length, pos = new Float32Array(n * 3), ruhe = new Float32Array(n * 3), engA = new Float32Array(n * 3), hn = new Float32Array(n * 3), nv = V(), engJe = new Float32Array(n), engVon = typeof eng === 'function' ? eng : () => eng;
     alt.forEach((v, i) => {
       nv.set(NR[v * 3], NR[v * 3 + 1], NR[v * 3 + 2]).normalize();
+      // Rund um den Hosenbund zeigt „nach außen“ waagrecht vom Rumpf weg: Der Grundkörper hat dort einen Wulst, dessen Normalen nach oben und unten zeigen. Glättet die Körperform ihn (Kunden-Charakter), lag die
+      // Hose sonst nicht mehr über dem Shirt, und es stach in Zacken durch den Bund
+      const hb = P[v * 3 + 1] - bundLinie(Math.abs(P[v * 3]), P[v * 3 + 2]), wb = glatt(-0.075, -0.045, hb) * glatt(0.05, 0.02, hb) * (Math.abs(P[v * 3]) < 0.24 ? 1 : 0);
+      if (wb) { const x = P[v * 3], z = P[v * 3 + 2] + 0.015, r = Math.hypot(x, z) || 1; nv.set(nv.x * (1 - wb) + x / r * wb, nv.y * (1 - wb), nv.z * (1 - wb) + z / r * wb).normalize(); }
       const p = lage(v, nv);
       // Wo der Oberarm die Haut mitnimmt (Achsel), liegt der Stoff eng an: sonst stünden die Seiten bei erhobenen Armen ab wie Flügel
       let arm = 0; for (let j = 0; j < 4; j++) if (armKnochen.has(m.gel.array[v * 4 + j])) arm += m.gew.array[v * 4 + j] / 255;
@@ -849,7 +951,7 @@ function kleidungDaten(k) {
     for (let i = 0; i < n; i++) {
       const d = (pos[i * 3] - ruhe[i * 3]) * hn[i * 3] + (pos[i * 3 + 1] - ruhe[i * 3 + 1]) * hn[i * 3 + 1] + (pos[i * 3 + 2] - ruhe[i * 3 + 2]) * hn[i * 3 + 2];
       if (d < engJe[i] + 0.001) for (let c = 0; c < 3; c++) pos[i * 3 + c] += hn[i * 3 + c] * (engJe[i] + 0.001 - d);
-      if (falte) falte(pos, i, ruhe);   // weiche Falten zum Saum hin: der Rand wellt sich, im Umriss sichtbar
+      if (falte) falte(pos, i, ruhe, hn);   // weiche Falten zum Saum hin: der Rand wellt sich, im Umriss sichtbar
     }
     if (engMisch) for (let i = 0; i < n; i++) { const q = engMisch(ruhe[i * 3 + 1]); if (q > 0) for (let c = 0; c < 3; c++) engA[i * 3 + c] += (pos[i * 3 + c] - engA[i * 3 + c]) * q; }
     const geo = new THREE.BufferGeometry();
@@ -859,23 +961,28 @@ function kleidungDaten(k) {
       name, mat, pos: geo.attributes.position, nor: geo.attributes.normal, uv: new THREE.BufferAttribute(new Float32Array(n * 2), 2),
       gel: new THREE.BufferAttribute(kopie(m.gel.array, 4, Uint8Array), 4), gew: new THREE.BufferAttribute(kopie(m.gew.array, 4, Uint8Array), 4, true),
       kleid: new THREE.BufferAttribute(kopie(kl, 2, Uint8Array), 2, true), idx: new THREE.BufferAttribute(new Uint16Array(tri), 1),
-      teil: kopie(teil, 1, Uint8Array), ruhe: new THREE.BufferAttribute(ruhe, 3), eng: new THREE.BufferAttribute(engA, 3)
+      teil: kopie(teil, 1, Uint8Array), ruhe: new THREE.BufferAttribute(ruhe, 3), eng: new THREE.BufferAttribute(engA, 3), hautN: hn
     };
   };
   // Tanktop: Achse senkrecht durch die Rumpfmitte; Hülle nur aus dem Rumpf (ohne Schultern und Arme, ohne Hosenbund und Gesäß: unter
   // der Taille fällt der Stoff einfach weiter, statt über den Bund des Modells zu knicken)
   const rumpf = new Set(['bauch', 'brustkorb', 'ruecken', 'nacken'].map((t) => k.teile.indexOf(t)));
   const HT = huelleRadien(P, I, dreiecke((t) => [0, 1, 2].every((a) => rumpf.has(teil[I[t + a]])) && Math.abs(mitte(t, 0)) <= 0.215), 0, -0.015, 0.88, 1.66);
-  fallen(HT, 1.40, (w) => 0.05 + 0.25 * Math.sin(w) ** 2, (w) => 0.024 - 0.012 * Math.sin(w) ** 2);
+  fallen(HT, 1.40, (w) => 0.26 + 0.2 * Math.sin(w) ** 2, (w) => 0.005 - 0.002 * Math.sin(w) ** 2);   // sportlicher Schnitt (26.12.2026): unter der Brust geht der Stoff zum Bauch zurück, statt senkrecht wie ein Vorhang zu fallen
   const top = baue('Tanktop', 'top', (v) => tanktopMaske(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]) >= 0.5, (v, nv) => {
     // Oben Luft entlang der Normale; wo der Stoff fällt, waagrecht nach außen bis zur fallenden Hülle (folgt so keinem Wulst der Haut)
     const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], dz = z + 0.015, r = Math.max(1e-6, Math.hypot(x, dz)), w = Math.atan2(x, dz), s2 = Math.sin(w) ** 2;
-    const e = 0.0065 + (0.010 - 0.004 * s2) * glatt(1.40, 0.96, y), wd = glatt(1.48, 1.30, y), ra = (Math.max(r, liesD(HT, y, w)) + e - r) * wd;
+    const h = y - bundLinie(Math.abs(x), z), bausch = glatt(-0.002, 0.012, h) * glatt(0.055, 0.014, h), e = 0.0034 + 0.0012 * glatt(1.36, 1.2, y) + 0.0032 * bausch, wd = glatt(1.40, 1.26, y), drin = glatt(-0.002, 0.03, h);
+    const ra = ((Math.max(r, liesD(HT, y, w)) - r) * drin + (drin > 0 ? e : 0.0036)) * wd;
     return [x + nv.x * e * (1 - wd) + x / r * ra, y + nv.y * e * (1 - wd), z + nv.z * e * (1 - wd) + dz / r * ra];
-  }, (v) => 0.0035 + 0.0085 * glatt(1.08, 0.98, P[v * 3 + 1]), (v) => { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], ax = Math.abs(x), vorn = glatt(-0.03, 0.03, z), hals = 1.48 + 8 * ax * ax + (1.415 + 11 * ax * ax - 1.48 - 8 * ax * ax) * vorn;
+  }, () => 0.0026, (v) => { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], ax = Math.abs(x), vorn = glatt(-0.03, 0.03, z), hals = 1.48 + 8 * ax * ax + (1.415 + 11 * ax * ax - 1.48 - 8 * ax * ax) * vorn;
     const ex = (ax - 0.235) / 0.115, ey = (y - 1.43) / 0.19; return Math.min(hals - y, (Math.hypot(ex, ey) - 1.01) * 0.13); },
-  (p, i, h) => { const x = h[i * 3], y = h[i * 3 + 1], dz = h[i * 3 + 2] + 0.015, r = Math.max(0.02, Math.hypot(x, dz)), w = Math.atan2(x, dz), a = 0.0065 * glatt(1.22, 0.96, y) * (1 - 0.5 * Math.abs(Math.sin(w)));
-    const q = a * (0.5 + 0.5 * Math.sin(5 * w + 1.6 * Math.sin(2 * w + y * 7) + y * 3)); p[i * 3] += x / r * q; p[i * 3 + 2] += dz / r * q; }, (y) => 0.8 * glatt(1.14, 1.0, y));
+  (p, i, h, hn) => { const x = h[i * 3], y = h[i * 3 + 1], z = h[i * 3 + 2], dz = z + 0.015, r = Math.max(0.02, Math.hypot(x, dz)), w = Math.atan2(x, dz), hb = y - bundLinie(Math.abs(x), z);
+    // Falten in der Form (im Umriss sichtbar): am Bund bis 5 mm, nach oben aus; dieselbe Richtung wie dkFalten
+    const kurz = glatt(0, 0.018, hb) * Math.exp(-Math.max(0, hb) / 0.06), lang = glatt(0, 0.05, hb) * glatt(0.24, 0.1, hb);
+    const q = 0.0034 * kurz * (0.5 + 0.5 * Math.sin(11 * w + 1.8 * Math.sin(3 * w + 1) + hb * 9)) + 0.0014 * lang * (0.5 + 0.5 * Math.sin(6 * Math.abs(w) + hb * 11 + 1.5 * Math.sin(2 * Math.abs(w) + 0.6)));
+    p[i * 3] += x / r * q; p[i * 3 + 2] += dz / r * q;
+    const drunter = glatt(0.012, 0, hb); if (drunter) for (let c = 0; c < 3; c++) p[i * 3 + c] += (h[i * 3 + c] + hn[i * 3 + c] * 0.0028 - p[i * 3 + c]) * drunter; }, null);   // im Bund liegt es flach auf der Haut, die Hose darüber
   // Shorts: je Bein eine Achse durch den Oberschenkel; innen (zum anderen Bein) fast ohne Fall
   const beine = [1, -1].map((s) => {
     const H = huelleRadien(P, I, dreiecke((t) => s * mitte(t, 0) > -0.005 && Math.abs(mitte(t, 0)) <= 0.23 && mitte(t, 1) >= 0.54 && mitte(t, 1) <= 1.06), s * 0.11, -0.025, 0.54, 1.06);
@@ -895,8 +1002,29 @@ function kleidungDaten(k) {
     const e = (0.005 + 0.004 * glatt(1.02, 0.92, y) + 0.02 * glatt(0.92, 0.62, y)) * (1 - 0.7 * inn) * zu * leiste, wd = glatt(0.95, 0.88, y) * (1 - inn) * zu * leiste;
     const ra = (Math.max(r, liesD(B.H, y, w)) + e - r) * wd;
     return [x + nv.x * e * (1 - wd) + dx / r * ra, y + nv.y * e * (1 - wd), z + nv.z * e * (1 - wd) + dz / r * ra];
-  }, (v) => 0.004 * (0.3 + 0.7 * zuOben(P[v * 3 + 1])), null, (p, i, h) => { const x = h[i * 3], y = h[i * 3 + 1], s = x >= 0 ? 1 : -1, dx = x - s * 0.11, dz = h[i * 3 + 2] + 0.025, r = Math.max(0.02, Math.hypot(dx, dz)), w = Math.atan2(dx, dz), inn = Math.max(0, Math.cos(w + s * Math.PI / 2)) ** 2, a = 0.009 * glatt(0.86, 0.6, y) * (1 - inn);
+  }, (v) => { const h = P[v * 3 + 1] - bundLinie(Math.abs(P[v * 3]), P[v * 3 + 2]); return 0.004 + 0.0045 * glatt(-0.075, -BUND_H, h); }, null, (p, i, h) => { const x = h[i * 3], y = h[i * 3 + 1], s = x >= 0 ? 1 : -1, dx = x - s * 0.11, dz = h[i * 3 + 2] + 0.025, r = Math.max(0.02, Math.hypot(dx, dz)), w = Math.atan2(dx, dz), inn = Math.max(0, Math.cos(w + s * Math.PI / 2)) ** 2, a = 0.009 * glatt(0.86, 0.6, y) * (1 - inn);
     const q = a * (0.5 + 0.5 * Math.sin(4 * w + 1.4 * Math.sin(2 * w + y * 11) + y * 5 + s)); p[i * 3] += dx / r * q; p[i * 3 + 2] += dz / r * q; });
+  // Bund und Hüfte (26.12.2026): oben gehört die Hose ganz zum Becken. Vorher zog der Oberschenkel sie bei gebeugter Hüfte mit, dann ginge der Bund durch das Shirt
+  {
+    const G = hose.gel.array, W = hose.gew.array, H0 = hose.ruhe.array, HI = k.index.Hips, ob = new Set([k.index.LeftUpLeg, k.index.RightUpLeg]);
+    for (let i = 0; i < G.length / 4; i++) {
+      const f = glatt(-0.1, -0.03, H0[i * 3 + 1] - bundLinie(Math.abs(H0[i * 3]), H0[i * 3 + 2])); if (f <= 0) continue;
+      let ziel = -1, weg = 0; for (let j = 0; j < 4; j++) if (G[i * 4 + j] === HI && W[i * 4 + j] > 0) ziel = j;
+      for (let j = 0; j < 4; j++) if (ob.has(G[i * 4 + j]) && W[i * 4 + j]) { const w = Math.round(W[i * 4 + j] * f); W[i * 4 + j] -= w; weg += w; }
+      if (!weg) continue;
+      if (ziel < 0) { ziel = 0; for (let j = 1; j < 4; j++) if (W[i * 4 + j] < W[i * 4 + ziel]) ziel = j; if (W[i * 4 + ziel]) weg += W[i * 4 + ziel]; G[i * 4 + ziel] = HI; W[i * 4 + ziel] = 0; }
+      W[i * 4 + ziel] += weg;
+    }
+  }
+  // Das Shirt zeigt, was darunter ist (Devin: „dass man die Muskeln besser sieht“): Brust, Lat und Bauch prägen sich im Licht ab, an Falten und Bund bleibt der Stoff Stoff
+  {
+    const N1 = top.nor.array, H0 = top.ruhe.array, hn = top.hautN;
+    for (let i = 0; i < N1.length / 3; i++) {
+      const y = H0[i * 3 + 1], h = y - bundLinie(Math.abs(H0[i * 3]), H0[i * 3 + 2]), m = 0.62 * glatt(0.06, 0.16, h);
+      let x = N1[i * 3] * (1 - m) + hn[i * 3] * m, yy = N1[i * 3 + 1] * (1 - m) + hn[i * 3 + 1] * m, z = N1[i * 3 + 2] * (1 - m) + hn[i * 3 + 2] * m; const l = Math.hypot(x, yy, z) || 1;
+      N1[i * 3] = x / l; N1[i * 3 + 1] = yy / l; N1[i * 3 + 2] = z / l;
+    }
+  }
   const gt = top.gel.array, hu = k.index.Hips, bein = new Set(['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'].map((b) => k.index[b]));
   for (let i = 0; i < gt.length; i++) if (bein.has(gt[i])) gt[i] = hu;
   const gi = hose.gel.array, gw = hose.gew.array, hr = hose.ruhe.array, kn = { [k.index.LeftLeg]: k.index.LeftUpLeg, [k.index.RightLeg]: k.index.RightUpLeg };
@@ -929,7 +1057,7 @@ void dkBauch(vec3 p, vec3 c, vec3 s, float a, vec3 d, vec3 k, float m, float r, 
   float wa = m * (m > 0.0 ? 1.0 : 0.5) + uMasse * r;
   if (abs(wa) < 0.003) return;
   float u = max(m, 0.0);
-  vec3 z = (p - c - d * u) / (s * (vec3(1.0) - k * u));
+  vec3 z = (p - c - d * (m > 0.0 ? m : 1.3 * m)) / (s * (vec3(1.0) - k * m));   // gedehnt (m < 0) wird er länger und rutscht zum Ansatz: beim Bizeps zum Ellbogen hinunter
   float q = dot(z, z);
   if (q > 7.0) return;
   float w = exp(-q * (0.45 + 0.55 * q)), v = a * wa * w;   // oben runder, zum Rand steiler als eine Glocke: so setzt sich der Muskel ab
@@ -950,7 +1078,7 @@ vec3 dkMG = vec3(0.0);
   float mc = dkSp.x < 0.0 ? uMC[1] : uMC[0];
   if (p.y > 1.02) {
     if (p.x > 0.17) {
-      dkBauch(p, vec3(0.345, 1.436, -0.02), vec3(0.066, 0.044, 0.042), 0.024, vec3(-0.014, 0.0, 0.002), vec3(0.16, 0.0, 0.0), ma.x, 0.5, dkMH, dkMG, dkMS);
+      dkBauch(p, vec3(0.345, 1.436, -0.02), vec3(0.068, 0.045, 0.043), 0.038, vec3(-0.016, 0.0, 0.004), vec3(0.26, 0.04, 0.0), ma.x, 0.5, dkMH, dkMG, dkMS);
       dkBauch(p, vec3(0.33, 1.44, -0.125), vec3(0.075, 0.047, 0.042), 0.014, vec3(-0.01, 0.0, 0.0), vec3(0.12, 0.0, 0.0), ma.y, 0.6, dkMH, dkMG, dkMS);
       dkBauch(p, vec3(0.245, 1.5, -0.065), vec3(0.058, 0.05, 0.065), 0.007, vec3(-0.004, 0.004, 0.0), vec3(0.1, 0.0, 0.0), ma.w, 1.6, dkMH, dkMG, dkMS);
       dkBauch(p, vec3(0.54, 1.445, -0.083), vec3(0.07, 0.06, 0.06), 0.006, vec3(-0.008, 0.0, 0.0), vec3(0.1, 0.0, 0.0), mc, 0.5, dkMH, dkMG, dkMS);
@@ -1045,7 +1173,7 @@ const STOFF_FALL_GLSL = `
   #if DK_STOFF == 2
   {
     // Die enge Hülle behält ihren Abstand zur Haut: wo sich zwei Knochen eine Stelle teilen (Leiste, Gesäß bei gebeugter Hüfte), schrumpft er sonst bis auf die Hälfte und die Haut kommt durch
-    vec4 dkRu = bindMatrix * vec4(ruhe + dkPecV, 1.0);
+    vec4 dkRu = bindMatrix * vec4(dkRuF, 1.0);   // dkRuF: Haut darunter, mit der Körperform des Kunden (koerperform.js)
     vec3 dkRuS = (bindMatrixInverse * (boneMatX * dkRu * skinWeight.x + boneMatY * dkRu * skinWeight.y + boneMatZ * dkRu * skinWeight.z + boneMatW * dkRu * skinWeight.w)).xyz;
     vec3 dkEn = dkEngS - dkRuS;
     float dkEl = length(dkEn);
@@ -1068,7 +1196,8 @@ const STOFF_FALL_GLSL = `
   #endif
   // Nach außen darf er frei schwingen, nach innen nur bis an die Haut; je näher am Saum, desto mehr. Dazu eine Welle um den Saum, solange er in Bewegung ist (uWelle)
   #if DK_STOFF == 1
-  float dkSaumW = 1.0 - smoothstep(0.98, 1.34, ruhe.y), dkWe = uWelle.x, dkWw = atan(ruhe.x, ruhe.z + 0.015);
+  float dkSaumH = ruhe.y - mix(1.088, 1.04 + 0.62 * ruhe.x * ruhe.x, smoothstep(-0.07, 0.05, ruhe.z));   // Höhe über dem Bund: dort steckt das Shirt fest (26.12.2026, Devin: „dass da nicht zu viel gewackelt wird“)
+  float dkSaumW = 0.3 * smoothstep(0.015, 0.06, dkSaumH) * (1.0 - smoothstep(0.09, 0.26, dkSaumH)), dkWe = uWelle.x, dkWw = atan(ruhe.x, ruhe.z + 0.015);
   #else
   float dkSaumW = 1.0 - smoothstep(0.62, 0.93, ruhe.y), dkWe = ruhe.x > 0.0 ? uWelle.y : uWelle.z, dkWw = atan(ruhe.x - sign(ruhe.x) * 0.11, ruhe.z + 0.025);
   #endif
@@ -1168,24 +1297,88 @@ varying vec2 vSchuh;
 #endif
 float dkQu(float v) { return v * v; }
 float dkLinie(float d, float b) { float f = max(DK_FW(d), 1e-5); return clamp(1.0 - abs(d) / (b + f), 0.0, 1.0) * min(1.0, b / f + 0.2); }
-vec4 dkKachel(vec3 p, float s) { return mix(texture2D(uDetail, p.xy * s), texture2D(uDetail, p.zy * s), smoothstep(0.35, 0.65, abs(vRN.x))); }
+vec4 dkKachel(vec3 p, float s) {
+  vec4 k = mix(texture2D(uDetail, p.xy * s), texture2D(uDetail, p.zy * s), smoothstep(0.35, 0.65, abs(vRN.x)));
+  k.b = mix(k.b, 0.5, smoothstep(0.16, 0.42, max(DK_FW(p.y), max(DK_FW(p.x), DK_FW(p.z))) * s * 32.0));   // Rippen, die kleiner als etwa drei Bildpunkte werden, flimmerten als Wellenmuster über den Stoff
+  return k;
+}
+`;
+// Kordel vorn in der Mitte des Bunds: zwei Enden mit Kappe (dkC Farbe, dkKoH Höhe), dieselbe Zeichnung wie „oben ohne“ in charakter/kleidung.js
+const KORDEL_GLSL = `
+if (vRuhe.z > 0.0 && abs(vRuhe.x) < 0.04 && dkBo > 0.0 && dkBo < 0.11) {
+  vec2 dkQ = vec2(abs(vRuhe.x), dkBo);
+  float dkD = 1.0, dkT = 0.0;
+  vec2 dkP0 = vec2(0.009, 0.0165), dkP1 = vec2(0.0135, 0.04), dkP2 = vec2(0.0145 + 0.0015 * sign(vRuhe.x), 0.066), dkP3 = vec2(0.0125 + 0.004 * sign(vRuhe.x), 0.092);
+  for (int dkI = 0; dkI < 3; dkI++) {
+    vec2 dkA = dkI == 0 ? dkP0 : dkI == 1 ? dkP1 : dkP2, dkB = dkI == 0 ? dkP1 : dkI == 1 ? dkP2 : dkP3, dkE = dkB - dkA;
+    float dkU = clamp(dot(dkQ - dkA, dkE) / dot(dkE, dkE), 0.0, 1.0), dkL = length(dkQ - dkA - dkE * dkU);
+    if (dkL < dkD) { dkD = dkL; dkT = (float(dkI) + dkU) / 3.0; }
+  }
+  float dkRad = 0.0017, dkKo = 1.0 - smoothstep(dkRad - 0.0004, dkRad + 0.0004, dkD), dkSp = (1.0 - smoothstep(dkRad, dkRad + 0.0034, dkD)) * 0.45;
+  float dkEnde = smoothstep(0.86, 0.88, dkT), dkMu = 0.5 + 0.5 * sin((dkQ.x * 2.0 + dkQ.y * 3.0) * 900.0) * (1.0 - smoothstep(0.2, 0.8, DK_FW(dkQ.y) * 900.0));
+  dkC *= 1.0 - dkSp * (1.0 - dkKo);
+  dkC = mix(dkC, mix(vec3(0.6, 0.6, 0.585) * (0.82 + 0.18 * dkMu), vec3(0.11), dkEnde), dkKo);
+  dkKoH = dkKo * 0.0014 * sqrt(max(0.0, 1.0 - dkD * dkD / (dkRad * dkRad)));
+  float dkOe = 1.0 - smoothstep(0.0024, 0.003, length(dkQ - dkP0));
+  dkC = mix(dkC, vec3(0.06), dkOe * (1.0 - dkKo));
+}
+`;
+// Arbeitender Muskel (26.12.2026, Devin: „dass man da sieht auch klar, welcher Brustmuskel da … angespielt wird“): statt eines goldenen Hauchs eine klare Muskelform in Glutrot mit Fasern, die in Zugrichtung laufen.
+// Brust: Form je Bildpunkt (dkBrustForm), uBrust = Anteil oben, Mitte, unten und an/aus; Ansicht.zeige bestimmt ihn aus dem Weg des Oberarms (Schrägbank oben, Flachbank Mitte, Dips und Negativbank unten)
+const MUSKEL_GLSL = `
+float dkMuskel = smoothstep(0.3, 0.74, vLeucht.x) * (0.55 + 0.45 * vLeucht.x);
+#ifndef DK_SCHUH
+{
+  vec3 dkMp = vRuhe;
+  float dkMx = abs(dkMp.x), dkFas;
+  if (uBrust.w > 0.0 && dkMp.y > 1.28 && dkMp.y < 1.53 && dkMx < 0.215) {
+    vec2 dkBq; float dkBf = dkBrustForm(dkMp, 0.13, dkBq);
+    float dkBt = uBrust.x * smoothstep(-0.02, 0.42, dkBq.y) + uBrust.y * exp(-dkBq.y * dkBq.y / 0.3) + uBrust.z * (1.0 - smoothstep(-0.42, 0.02, dkBq.y));
+    dkMuskel = max(dkMuskel, dkBf * uBrust.w * mix(0.3, 1.0, clamp(dkBt, 0.0, 1.0)));
+  }
+  // Fasern: am Rumpf fächern sie zum Oberarm hin auf, an Arm und Bein laufen sie längs
+  if (dkMx > 0.225 && dkMp.y > 1.3) dkFas = atan(dkMp.y - 1.44, dkMp.z + 0.07) * 15.0 + dkMx * 6.0;
+  else if (dkMp.y < 0.9) dkFas = atan(dkMx - 0.11, dkMp.z + 0.02) * 17.0 + dkMp.y * 5.0;
+  else dkFas = atan(dkMp.y - 1.45, max(0.235 - dkMx, 0.004)) * 30.0;
+  float dkFs = (0.5 + 0.5 * sin(dkFas + 1.2 * sin(dkFas * 0.37))) * (1.0 - smoothstep(0.5, 1.6, DK_FW(dkFas)));
+  dkMuskel *= 1.0 - dkGrW - dkRoW;
+#if defined(DK_STOFF) && DK_STOFF == 1
+  float dkDeck = 0.78;
+#elif defined(DK_STOFF)
+  float dkDeck = 0.62;
+#elif defined(USE_NORMALMAP_TANGENTSPACE)
+  float dkDeck = 0.6 + 0.18 * dkTop;
+  diffuseColor.rgb *= vec3(1.0) + vec3(0.05, -0.012, -0.025) * vSpiel;
+#else
+  float dkDeck = 0.0;
+#endif
+  float dkHe = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+  vec3 dkMf = uMuskelFarbe * (0.5 + 0.9 * sqrt(dkHe)) * (0.74 + 0.42 * dkFs);
+  diffuseColor.rgb = mix(diffuseColor.rgb, dkMf, min(0.9, dkMuskel * (dkDeck + 0.16 * vSpiel)));
+  dkStoffH += dkMuskel * 0.0003 * dkFs;
+}
+#else
+dkMuskel = 0.0;
+#endif
 `;
 const STOFF_FARBE_GLSL = `
 float dkStoffH = 0.0, dkHoseAuf = 0.0;   // dkHoseAuf: aufgemalte Hose auf der Haut (nur dort), für die Normale
 #ifdef DK_STOFF
 vec4 dkK;
 #if DK_STOFF == 1
-if (dkRandTop(vRuhe) < 0.0 || vH.y < 0.955 || abs(vRuhe.x) > 0.24 || vRuhe.y > 1.63) discard;
+float dkUeb = vRuhe.y - dkBundLinie(vRuhe);
+if (dkRandTop(vRuhe) < 0.0 || dkUeb < -0.02 || (!gl_FrontFacing && vRuhe.y > 1.44) || abs(vRuhe.x) > 0.24 || vRuhe.y > 1.63) discard;   // unter dem Bund hört das Shirt auf
 if (dkAusUnter(vRuhe) > 0.5) discard;
 {
   dkK = dkKachel(vRuhe, 12.0);
-  float dkR = dkRandTop(vRuhe), dkS = vH.y - 0.955;
+  float dkR = dkRandTop(vRuhe), dkS = 1.0;
   float dkBand = 1.0 - smoothstep(0.0095, 0.0108, dkR);
-  float dkSaumB = 1.0 - smoothstep(0.0165, 0.0178, dkS);
-  float dkN = max(dkLinie(dkR - 0.0112, 0.0007), max(dkLinie(dkS - 0.0182, 0.0007), dkLinie(dkS - 0.0135, 0.0006)));
+  float dkSaumB = 0.0;
+  float dkN = dkLinie(dkR - 0.0112, 0.0007);
   float dkSeite = dkLinie(vRuhe.z + 0.015, 0.0009) * smoothstep(0.1, 0.13, abs(vRuhe.x)) * step(vRuhe.y, 1.3);
   vec3 dkC = uOberteil * (1.0 + 0.26 * (dkK.a - 0.5)) * (1.0 + 0.1 * (dkK.b - 0.5) * (1.0 - dkBand)) * (1.0 + 0.05 * dkBand) * (1.0 - 0.09 * dkSaumB) * (1.0 - 0.17 * max(dkN, dkSeite));
   dkC *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.0022, min(dkR, dkS)));
+  dkC *= 1.0 - 0.38 * exp(-max(dkUeb, 0.0) / 0.0045) - 0.1 * exp(-max(dkUeb, 0.0) / 0.02);   // Schatten, wo es im Bund verschwindet
   if (uSchweiss > 0.01) {
     float dkMa = max(exp(-dkQu(vRuhe.x / 0.085) - dkQu((vRuhe.y - 1.31) / 0.15)), exp(-dkQu(vRuhe.x / 0.11) - dkQu((vRuhe.y - 1.33) / 0.17)) * step(vRuhe.z, 0.0));
     dkMa = max(dkMa, exp(-dkQu((abs(vRuhe.x) - 0.17) / 0.05) - dkQu((vRuhe.y - 1.32) / 0.07)));
@@ -1197,36 +1390,44 @@ if (dkAusUnter(vRuhe) > 0.5) discard;
   dkStoffH = 0.00028 * (dkK.b - 0.5) * (1.0 - 0.8 * dkBand) + 0.00055 * dkBand + 0.00055 * dkSaumB - 0.00045 * max(dkN, dkSeite);
 }
 #else
-if (vH.y < 0.6 || vH.y > 0.935 || abs(vRuhe.x) > 0.215) discard;   // darüber liegt die aufgemalte Hose eng an: so kommt der Bund nie durch den Saum des Shirts
+float dkBo = dkBundLinie(vRuhe) - vRuhe.y;   // Abstand zur Oberkante des Bunds
+if (vH.y < 0.6 || dkBo < 0.0 || abs(vRuhe.x) > 0.225) discard;
 {
   dkK = dkKachel(vRuhe, 19.0);
   float dkAx = abs(vRuhe.x), dkW = atan(dkAx - 0.11, vRuhe.z + 0.025), dkS = vH.y - 0.6;
   float dkSaumB = 1.0 - smoothstep(0.0195, 0.0208, dkS);
-  float dkBund = smoothstep(0.972, 0.976, vH.y);
-  float dkN = max(dkLinie(dkS - 0.0212, 0.0007), max(dkLinie(dkS - 0.0165, 0.0006), dkLinie(vH.y - 0.9715, 0.0008)));
-  float dkSeite = dkLinie((dkW - 1.62) * 0.1, 0.001) * step(vH.y, 0.972);
-  vec2 dkTq = vec2((dkW - 0.72) * 0.1, vH.y - 0.965), dkTe = vec2(0.075, -0.17);
+  float dkBw = atan(vRuhe.x, vRuhe.z + 0.02), dkBund = 1.0 - smoothstep(0.0335, 0.0348, dkBo), dkRp = (0.5 + 0.5 * sin(dkBw * 118.0)) * (1.0 - smoothstep(0.25, 0.9, DK_FW(dkBw) * 118.0 / 3.14));
+  float dkN = max(max(dkLinie(dkS - 0.0212, 0.0007), dkLinie(dkS - 0.0165, 0.0006)), max(max(dkLinie(dkBo - 0.0028, 0.0006), dkLinie(dkBo - 0.0312, 0.0006)), dkLinie(dkBo - 0.0352, 0.0007)));
+  float dkFa = (1.0 - smoothstep(0.03, 0.12, dkBo)) * (1.0 - dkBund) * sin(dkBw * 19.0 + 3.0 * sin(dkBw * 7.0));   // unter dem Gummi zieht sich der Stoff in feine Falten
+  float dkSeite = dkLinie((dkW - 1.62) * 0.1, 0.001) * (1.0 - dkBund);
+  vec2 dkTq = vec2((dkW - 0.72) * 0.1, vH.y - 0.998), dkTe = vec2(0.075, -0.17);
   float dkTu = clamp(dot(dkTq, dkTe) / dot(dkTe, dkTe), 0.0, 1.0);
-  float dkTasche = dkLinie(length(dkTq - dkTe * dkTu), 0.0012) * step(vH.y, 0.972);
-  float dkBr = dkBund * (0.5 + 0.5 * sin(dkW * 46.0));
-  vec3 dkC = uHose * (1.0 + 0.5 * (dkK.a - 0.5)) * (1.0 + 0.3 * (dkK.b - 0.5)) * (1.0 + 0.18 * dkSaumB) * (1.0 - 0.5 * max(dkN, max(dkSeite, dkTasche)));
+  float dkTasche = dkLinie(length(dkTq - dkTe * dkTu), 0.0012) * (1.0 - dkBund);
+  vec3 dkC = uHose * (1.0 + 0.5 * (dkK.a - 0.5)) * (1.0 + 0.3 * (dkK.b - 0.5)) * (1.0 + 0.18 * dkSaumB) * (1.0 - 0.5 * max(dkN, max(dkSeite, dkTasche))) * (1.0 + 0.06 * dkFa);
+  dkC = mix(dkC, uHose * (1.12 + 0.36 * dkRp) * (1.0 + 0.2 * (dkK.a - 0.5)) * (1.0 - 0.5 * dkN), dkBund);
+  float dkKoH = 0.0;
+__KORDEL__
   if (uLogoAn > 0.5 && vRuhe.x > 0.0) {
     vec2 dkLu = vec2((dkW - 0.98) * 0.1 / 0.052 + 0.5, (vH.y - 0.695) / 0.052 + 0.5);
-    if (all(greaterThan(dkLu, vec2(0.0))) && all(lessThan(dkLu, vec2(1.0)))) dkC = mix(dkC, vec3(0.62), texture2D(uLogo, dkLu).a * 0.9);
+    float dkLa = texture2D(uLogo, clamp(dkLu, vec2(0.0), vec2(1.0))).a;   // vor der Abfrage gelesen: am Rand des Felds sprang sonst die Unschärfestufe und zeichnete eine feine Linie
+    if (all(greaterThan(dkLu, vec2(0.03))) && all(lessThan(dkLu, vec2(0.97)))) dkC = mix(dkC, vec3(0.62), dkLa * 0.9);
   }
   diffuseColor.rgb = dkC;
-  dkStoffH = 0.00018 * (dkK.b - 0.5) + 0.0005 * dkSaumB + 0.0007 * dkBund + 0.00035 * dkBr - 0.0004 * max(dkN, dkSeite) - 0.0005 * dkTasche;
+  dkStoffH = 0.00018 * (dkK.b - 0.5) * (1.0 - dkBund) + 0.0005 * dkSaumB + 0.0009 * dkBund + 0.00026 * dkRp * dkBund + 0.0003 * dkFa + dkKoH - 0.0004 * max(dkN, dkSeite) - 0.0005 * dkTasche;
 }
 #endif
 diffuseColor.rgb *= (gl_FrontFacing ? 1.0 : 0.5);
 diffuseColor.rgb *= 1.0 + DK_FALTE_FARBE * dkFalten(vRuhe);
 dkStoffH += dkFalten(vRuhe);
+#if DK_STOFF == 1
+{ float dkRe = dkRelief(vRuhe); dkStoffH += dkRe; diffuseColor.rgb *= 0.9 + 21.0 * dkRe; }
+#endif
 float dkStoff = 1.0;
 #elif defined(DK_SCHUH)
 float dkStoff = 1.0;
 __SCHUH__
 #else
-float dkBund = abs(vRuhe.x) <= 0.215 && vRuhe.y >= 0.6 ? 1.0 - smoothstep(1.03, 1.04, vRuhe.y) : 0.0;
+float dkBund = abs(vRuhe.x) <= 0.225 && vRuhe.y >= 0.6 ? 1.0 - smoothstep(-0.0125, -0.0085, vRuhe.y - dkBundLinie(vRuhe)) : 0.0;
 float dkHose = max(max(vKleid.x, dkHosenbein(vRuhe)), dkBund);
 float dkTop = dkTanktop(vRuhe) * (1.0 - dkBund);
 dkTop *= 1.0 - dkAusUnter(vRuhe);
@@ -1432,7 +1633,7 @@ export class FigurModell {
     this.matHinweis = { color: new THREE.Color(FARBEN.cyan), emissive: new THREE.Color(FARBEN.cyan), emissiveIntensity: 0.9 };
     const mh = this.matHinweis;
     this.u = {
-      uGlut: { value: 0.5 }, uGlutFarbe: { value: new THREE.Color(FARBEN.glut) }, uMuskelFarbe: { value: new THREE.Color(FARBEN.gold) },
+      uGlut: { value: 0.5 }, uGlutFarbe: { value: new THREE.Color(FARBEN.glut) }, uMuskelFarbe: { value: new THREE.Color(0xff3212) }, uBrust: { value: new THREE.Vector4(0, 1, 0, 0) }, uRelief: { value: 1 },
       uHinweisFarbe: { value: mh.color }, uHinweis: { get value() { return mh.emissiveIntensity; } },
       uRotFarbe: { value: new THREE.Color(0xff3b30) }, uRotPuls: { value: 0.8 }, uRotZeit: { value: 0 },   // ZEIGEN: rot = locker lassen (Streifen wandern mit uRotZeit, nur solange gezeigt wird)
       uHose: { value: new THREE.Color(FARBEN.hose) }, uSchuh: { value: new THREE.Color(FARBEN.schuh) },
@@ -1456,7 +1657,7 @@ export class FigurModell {
     };
     if (!k.gesicht) { gesichtFormen(k); k.gesicht = true; }   // einmal je geladenem Körper, vor allem, was die Haut ausliest
     if (!k.schuhe) k.schuhe = turnschuhDaten(k) || false;   // einmal je geladenem Körper
-    if (!k.fein) { hautVerfeinern(k); k.fein = true; }   // nach den Schuhen (auf das grobe Netz abgestimmt)
+    if (!k.fein) { hautVerfeinern(k); if (!SCHWACH) hautVerfeinern(k, undefined, 0, FEINER); ellbogenWeich(k); for (const m of k.meshes) if (m.mat === 'haar') { if (m.name === 'Eyebrows') brauenFormen(m); hautVerfeinern(k, m, m.name === 'Eyebrows' ? 7 : 5); } k.fein = true; }   // nach den Schuhen (auf das grobe Netz abgestimmt)
     if (!k.kleidung) k.kleidung = kleidungDaten(k);   // aus dem feinen Netz: liegt genau über der Haut, sonst kam die glatte Haut an den Kanten durch den Stoff (bis 2.11. gezackte Armlöcher)
     this.meshes =[...k.meshes, ...(k.schuhe ? [k.schuhe] : []), ...k.kleidung].map((m) => {
       const geo = new THREE.BufferGeometry();
@@ -1505,10 +1706,10 @@ export class FigurModell {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'attribute vec2 leucht;\nattribute vec2 kleid;\nattribute vec2 pec;\nuniform vec2 uPec;\nuniform float uAtem;\nattribute vec4 spann;\nuniform float uSpann;\n' + SPIEL_PARS_GLSL + '\nuniform vec4 uMimik;\nuniform vec2 uBlick;\nfloat dkG(float v, float m, float b) { float d = (v - m) / b; return exp(-d * d); }\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nvarying vec3 vRN;\n#ifdef DK_STOFF\nattribute vec3 ruhe;\nattribute vec3 eng;\nuniform vec3 uStoff[3];\nuniform vec3 uWelle;\nuniform float uStoffZeit;\nvarying vec3 vH;\n#endif\n#ifdef DK_SCHUH\nattribute vec2 schuh;\nvarying vec2 vSchuh;\n#endif' + HOSE_KOERPER_GLSL)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal - spann.xyz * uSpann);\n' + SPIEL_GLSL)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeucht = leucht;\nvKleid = kleid;\nfloat dkPec = uPec.x * pec.x + uPec.y * pec.y;\nvec3 dkPecV = normal * dkPec * (dkPec > 0.0 ? 0.018 : 0.009);\ndkPecV.x -= (uPec.x * pec.x - uPec.y * pec.y) * 0.009;\ndkPecV += normal * (spann.w * uSpann + dkMH + (pec.x + pec.y) * 0.012 * uMasse);\n' + ATEM_GLSL + MIMIK_GLSL + 'transformed += dkPecV;\n' +
-        'vRN = normal;\n#ifdef DK_SCHUH\nvSchuh = schuh;\n#endif\n#ifdef DK_STOFF\nvRuhe = ruhe;\nvH = position;\nvec3 dkEng = eng + dkPecV;\n#if DK_STOFF == 1\ntransformed += normal * dkWulst(ruhe);\n#endif\n#else\nvRuhe = position;\n#endif')
+        'vRN = normal;\n#ifdef DK_SCHUH\nvSchuh = schuh;\n#endif\n#ifdef DK_STOFF\nvRuhe = ruhe;\nvH = position;\nvec3 dkEng = eng + dkPecV, dkRuF = ruhe + dkPecV;\n#if DK_STOFF == 1\ntransformed += normal * dkWulst(ruhe);\n#endif\n#else\nvRuhe = position;\n#endif')
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + STOFF_FALL_GLSL);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'uniform vec3 uRotFarbe;\nuniform float uRotPuls;\nuniform float uRotZeit;\nvarying float vSpiel;\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nuniform vec4 uMimik;\nuniform float uGlut;\nuniform float uHinweis;\nuniform vec3 uGlutFarbe;\nuniform vec3 uMuskelFarbe;\nuniform vec3 uHinweisFarbe;\nuniform vec3 uHose;\nuniform vec3 uSchuh;\nuniform vec3 uOberteil;\nuniform vec3 uSocke;\n' + KLEIDUNG_GLSL + STOFF_PARS_GLSL)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + ZEIGEN_GLSL + STOFF_FARBE_GLSL.replace('__SCHUH__', SCHUH_FARBE_GLSL) + MIMIK_FARBE + 'float dkMuskel = vLeucht.x * (1.0 - dkGrW - dkRoW);\n#if defined(DK_STOFF) && DK_STOFF == 1\ndkMuskel *= 0.16 + 0.34 * vSpiel;\n#elif defined(DK_STOFF)\ndkMuskel *= 0.012;\n#elif defined(USE_NORMALMAP_TANGENTSPACE)\ndkMuskel *= (1.0 - 0.78 * dkTop) * (1.0 - 0.99 * dkHose);\ndiffuseColor.rgb *= vec3(1.0) + vec3(0.05, -0.012, -0.025) * vSpiel;\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, uMuskelFarbe * (0.32 + 1.0 * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), dkMuskel * (0.24 + 0.24 * vSpiel));\ndiffuseColor.rgb = mix(diffuseColor.rgb, uHinweisFarbe, dkGrW);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uRotFarbe * mix(1.0, 0.42, dkStreif), dkRoW);')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'uniform vec4 uBrust;\nuniform vec3 uRotFarbe;\nuniform float uRotPuls;\nuniform float uRotZeit;\nvarying float vSpiel;\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nuniform vec4 uMimik;\nuniform float uGlut;\nuniform float uHinweis;\nuniform vec3 uGlutFarbe;\nuniform vec3 uMuskelFarbe;\nuniform vec3 uHinweisFarbe;\nuniform vec3 uHose;\nuniform vec3 uSchuh;\nuniform vec3 uOberteil;\nuniform vec3 uSocke;\n' + KLEIDUNG_GLSL + STOFF_PARS_GLSL)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + ZEIGEN_GLSL + STOFF_FARBE_GLSL.replace('__SCHUH__', SCHUH_FARBE_GLSL).replace('__KORDEL__', KORDEL_GLSL) + MIMIK_FARBE + MUSKEL_GLSL + 'diffuseColor.rgb = mix(diffuseColor.rgb, uHinweisFarbe, dkGrW);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uRotFarbe * mix(1.0, 0.42, dkStreif), dkRoW);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor *= mix(1.45, 0.55, texture2D(normalMap, vNormalMapUv).b);\n#endif\nroughnessFactor = mix(roughnessFactor, 0.92, dkStoff);\n#ifdef DK_SCHUH\nroughnessFactor = dkSchuhRau;\n#endif\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor *= (1.0 + 0.3 * dkHautA * (dkMi.g - 0.6)) * (1.0 - 0.16 * vSpiel);\n#endif')
       .replace('#include <normal_fragment_maps>', '#ifdef USE_NORMALMAP_TANGENTSPACE\nvec3 mapN = vec3(texture2D(normalMap, vNormalMapUv).rg * 2.0 - 1.0, 0.0);\nmapN.xy *= normalScale * (1.0 + 1.1 * vSpiel);\nmapN.z = sqrt(max(0.02, 1.0 - dot(mapN.xy, mapN.xy)));\nnormal = normalize(tbn * mapN);\n#else\n#include <normal_fragment_maps>\n#endif\nnormal = normalize(mix(normal, nonPerturbedNormal, dkStoff * 0.75 + dkHoseAuf * 0.17));\n' + STOFF_FALTEN_GLSL)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#if defined(USE_SHEEN) && defined(USE_NORMALMAP_TANGENTSPACE)\nmaterial.sheenColor *= 1.0 - dkHose;\nmaterial.sheenColor += dkHose * (uHose * 0.8 + vec3(0.2)) * 0.6;\nmaterial.sheenRoughness = mix(material.sheenRoughness, 0.65, dkHose);\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - dkStoff;\n#endif\n#endif')
@@ -1596,7 +1797,7 @@ export class FigurModell {
     if (hw.some((q) => q.y < 0.015)) return false;
     // Punkte in die Lage des Huts bringen: drin, wenn sie unter der Außenseite liegen (Profil HUT_AUSSEN, 5 mm Spiel; r = Dicke um den Punkt)
     const zuHut = h.matrixWorld.clone().multiply(HUT_LAGE()).invert(), mitte = V(0, 0.1, 0).applyMatrix4(HUT_LAGE()).applyMatrix4(h.matrixWorld);
-    const drin = (q, r = 0) => { const y = q.y; if (y < -r || y > 0.216 + r) return false; return Math.hypot(q.x, q.z / 1.13) < hutRadius(Math.max(0, y)) + r - 0.005; };
+    const drin = (q, r = 0) => { const y = q.y; if (y < -r || y > HUT_H + r) return false; return Math.hypot(q.x, q.z / HUT_OVAL) < hutRadius(Math.max(0, y)) + r - 0.005; };
     // Arme als Kapseln entlang der Knochen (Oberarm, Unterarm, Hand bis zur Fingerspitze): Hände am Hinterkopf, Arme dicht am Kopf
     const P = this.ruhe.P, I = this.k.index, a = V(), b = V(), gw = this.gruppe.matrixWorld;
     const gelenk = (out, name) => out.copy(P(name)).applyMatrix4(this.A[I[name]]).applyMatrix4(gw).applyMatrix4(zuHut);
@@ -1659,7 +1860,7 @@ export class FigurModell {
     if (o.kopfUnten !== false && e[5] / Math.hypot(e[4], e[5], e[6]) < -0.5) return false;
     for (let i = 0; i < pts.length; i++) { const q = pts[i]; if (e[1] * q.x + e[5] * q.y + e[9] * q.z + e[13] < boden) return false; }
     const lage = HUT_LAGE(), zuHut = W.clone().multiply(lage).invert(), mitte = V(0, 0.1, 0).applyMatrix4(lage).applyMatrix4(W);
-    const drin = (q, r = 0) => { const y = q.y; if (y < -r || y > 0.216 + r) return false; return Math.hypot(q.x, q.z / 1.13) < hutRadius(Math.max(0, y)) + r - 0.005; };
+    const drin = (q, r = 0) => { const y = q.y; if (y < -r || y > HUT_H + r) return false; return Math.hypot(q.x, q.z / HUT_OVAL) < hutRadius(Math.max(0, y)) + r - 0.005; };
     const p = V(), a = V(), b = V();
     for (const m of s.arme) { a.copy(m.a).applyMatrix4(zuHut); b.copy(m.b).applyMatrix4(zuHut); for (let i = 0; i <= 6; i++) if (drin(p.copy(a).lerp(b, i / 6), m.r)) return false; }
     let hw = null;
@@ -1796,6 +1997,15 @@ export class FigurModell {
     for (const m of this.muskeln) { const n = SPIEL_NAME[m]; if (n) arbeit[n] = 1; const h = HELFER[m]; if (h) for (const k in h) arbeit[k] = Math.max(arbeit[k] || 0, h[k]); }
     this.muskelMaske(); this.leuchten();
   }
+  // Welcher Teil der Brust arbeitet am meisten? Zuerst nach der Übung (brustTeilName: Bankneigung, Kabelweg, Dips, erhöhte Füße), sonst verrät es der Oberarm: Zeigt er am Ende der Bewegung am Rumpf gemessen
+  // nach oben, ist es die obere Brust, nach unten die untere, sonst die Mitte
+  brustTeil(g0, g1, schluessel = '') {
+    const lage = (g) => { let v = -2, y = 0; for (const s of ['l', 'r']) { const a = richt(g.schulter[s], g.ellbogen[s]), f = a.dot(g.R.vor); if (f > v) { v = f; y = a.dot(g.R.oben); } } return { v, y }; };
+    const a = lage(g0), b = lage(g1), y = a.v > b.v ? a.y : b.y, name = brustTeilName(schluessel);
+    let oben = name === 'oben' ? 1 : name ? 0 : glatt(0.12, 0.42, y), unten = name === 'unten' ? 1 : name ? 0 : glatt(-0.42, -0.75, y), mitte = name === 'mitte' ? 1 : 1 - Math.max(oben, unten);
+    const w = this.u.uBrust.value; w.set(oben, Math.max(mitte, 0.2), unten, w.w);
+    return { oben, mitte, unten, y, name: name || (oben > 0.5 ? 'oben' : unten > 0.5 ? 'unten' : 'mitte') };
+  }
   hebeHervor(namen, farbe) {
     this.hervor = namen && namen.length ? new Set(namen) : null;
     if (farbe != null) { this.matHinweis.color.set(farbe); this.matHinweis.emissive.set(farbe); }
@@ -1804,14 +2014,16 @@ export class FigurModell {
   // Goldene Fläche: weich um den Muskelbauch statt ganzer Körperteile mit harter, gezackter Kante (bis 2.11.); Bizeps und Trizeps, Lat und oberer Rücken sind so getrennt
   muskelMaske() {
     const baeuche = [];
-    for (const m of this.muskeln) for (const b of MUSKEL_BAUCH[m] || []) baeuche.push([b, 1]);
+    for (const m of this.muskeln) if (m !== 'brust') for (const b of MUSKEL_BAUCH[m] || []) baeuche.push([b, 1]);
+    this.u.uBrust.value.w = this.muskeln.includes('brust') ? 1 : 0;   // die Brust zeichnet der Bildpunkt selbst (MUSKEL_GLSL)
     // Helfer leicht golden, solange sie nicht selbst genannt sind (Bizeps beim Latzug)
     for (const m of ['bizeps', 'trizeps']) if (!this.muskeln.includes(m) && (this.arbeit[m] || 0) >= 0.6) for (const b of MUSKEL_BAUCH[m]) baeuche.push([b, 0.45]);
     for (const mesh of this.meshes) {
-      const a = mesh.geometry.attributes.leucht, f = a.array, p = mesh.userData.netz;
+      const a = mesh.geometry.attributes.leucht, f = a.array, p = mesh.userData.netz, hose = !!(mesh.material.defines && mesh.material.defines.DK_STOFF === 2);
       for (let i = 0; i < a.count; i++) {
         let w = 0;
         for (const [b, st] of baeuche) {
+          if (hose && b.c[1] > 1.05) continue;   // Rücken und Bauch leuchten am Shirt, nicht auf der Hose
           const dx = (Math.abs(p[i * 3]) - b.c[0]) / b.s[0], dy = (p[i * 3 + 1] - b.c[1]) / b.s[1], dz = (p[i * 3 + 2] - b.c[2]) / b.s[2], q = dx * dx + dy * dy + dz * dz;
           if (q < 12) w = Math.max(w, st * Math.exp(-0.5 * q));
         }
@@ -1864,8 +2076,8 @@ export class FigurModell {
       const th = richt(g.huefte[s], g.knie[s]), sc = richt(g.knie[s], g.knoechel[s]), knie = wink(th, sc), huefte = wink(th, (g.RB || R).oben.clone().negate());
       const voll = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
       const lat = voll((0.7 - y) / 1.4) * hart('lat', 0.22) - 0.3 * voll((y - 0.7) / 0.25);
-      const pu = this.pump && this.pump[s], mit = (n, w) => (pu && pu[n] > w ? pu[n] : w);
-      this.u.uMA.value[i].set(mit('bizeps', voll((beuge - 25) / 110) * hart('bizeps', 0.42)), mit('trizeps', voll((75 - beuge) / 65) * hart('trizeps', 0.12)), mit('lat', lat), mit('schulter', voll((y + 0.5) / 1.1) * hart('schulter', 0.3)));
+      const pu = this.pump && this.pump[s], mit = (n, w) => (pu && pu[n] > 0.02 && pu[n] > w ? pu[n] : w);
+      this.u.uMA.value[i].set(mit('bizeps', voll((beuge - 25) / 110) * hart('bizeps', 0.5) - 0.62 * (1 - voll(beuge / 55))), mit('trizeps', voll((75 - beuge) / 65) * hart('trizeps', 0.12)), mit('lat', lat), mit('schulter', voll((y + 0.5) / 1.1) * hart('schulter', 0.3)));
       this.u.uMC.value[i] = mit('unterarme', (g.haelt && g.haelt[s] ? 0.55 : 0.12) * hart('unterarme', 0.3));
       const hub = g.ferse && g.zehe ? Math.max(0, (g.ferse[s].y - g.zehe[s].y) / MASS.fussLaenge) : 0;
       this.u.uMB.value[i].set(mit('quadrizeps', (0.65 + 0.35 * voll(knie / 90)) * hart('quadrizeps', 0.08)), mit('beinbeuger', voll((knie - 40) / 100) * hart('beinbeuger', 0.2)), mit('gesaess', (1 - 0.5 * voll(huefte / 90)) * hart('gesaess', 0.1)), mit('waden', (0.4 + 0.6 * voll(hub / 0.45)) * hart('waden', 0.12)));

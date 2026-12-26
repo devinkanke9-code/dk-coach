@@ -1,15 +1,15 @@
 // DK Coach — Schutz (Devins Entscheidungen zu den A-Lizenz-Befunden, 01.12.2026, D:\DK-Coach\arbeit-a-lizenz\ENTSCHEIDUNGEN-DEVIN-0112.md):
 //  - Vor jedem Training (B18, B21a): seit 08.12.2026 ein Tipp „Ich bin heute fit“ statt der Ja/Nein-Fragen (Devin: „viel zu aufwendig“). Die Warnzeichen stehen als Satz dabei.
-//  - Notfallkarte in jedem Plan (B20): 112, Herzdruckmassage, Defi, „Wo hängt der Defi?“ (nur auf diesem Handy).
-//  - Erste Hilfe bei frischer Verletzung (B37): Notfall- und Arztzeichen, erste Tage, die Stelle im Plan pausiert automatisch.
+//  - Schmerz melden (B37): kurzer Stopp-Hinweis mit „Im Notfall: 112 anrufen“, die verletzte Stelle pausiert im Plan. Die Erste-Hilfe-Anleitung und die Notfallkarte (B20)
+//    sind seit 26.12.2026 weg (Devin: im Notfall wählt man 112 am Handy, nicht über die App). Die Sperre der Stelle ist geblieben.
 //  - Wächter Essstörung (B43): Warnwort in einer Nachricht an Devin → Kalorien und Gewicht aus, Hilfetelefon.
 // Texte und Quellen: wissen/daten/sicherheit.json (über build.js als schutz-daten.js). Alles bleibt auf diesem Handy. Kein Netz, kein HTML aus Text.
-// Eigene Ebene (.sz-schicht) statt .blatt: Das 3D-Gym zeichnet nicht, solange ein .blatt offen ist; der Check liegt vor dem Start, die Erste Hilfe über allem.
+// Eigene Ebene (.sz-schicht) statt .blatt: Das 3D-Gym zeichnet nicht, solange ein .blatt offen ist; der Check liegt vor dem Start, „Schmerz melden“ über allem.
 import { SCHUTZ, BELASTUNG, SCHWERER } from './schutz-daten.js';
 import { stand as gesundStand, letzterCheck } from './gesund.js';
 
-const TC = SCHUTZ.tages_check, NK = SCHUTZ.notfallkarte, EH = SCHUTZ.erste_hilfe, EW = SCHUTZ.waechter, WB = SCHUTZ.bremse;
-const K_CHECK = 'dk_tagescheck', K_VERL = 'dk_verletzung', K_ES = 'dk_es_schutz', K_DEFI = 'dk_defi_ort';
+const TC = SCHUTZ.tages_check, EH = SCHUTZ.erste_hilfe, EW = SCHUTZ.waechter, WB = SCHUTZ.bremse;
+const K_CHECK = 'dk_tagescheck', K_VERL = 'dk_verletzung', K_ES = 'dk_es_schutz';
 const lies = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const schreib = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* Speicher voll oder gesperrt */ } };
 const heuteText = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -197,21 +197,7 @@ function warten(p, c, o) {
 }
 export function checkStand(p) { const c = checkHeute(p); return c ? c.r : ''; }
 
-/* ---------- Notfallkarte (B20) ---------- */
-export function notfallKarte(o = {}) {
-  if (o.h) H = o.h;
-  const feld = H('input', { class: 'eingabe', type: 'text', maxlength: '120', autocomplete: 'off', id: 'sz-defi', placeholder: NK.defi_hilfe, value: String(lies(K_DEFI, '') || '').slice(0, 120) });
-  feld.addEventListener('change', () => schreib(K_DEFI, feld.value.trim().slice(0, 120) || null));
-  return H('section', { class: 'block sz-notfall', 'aria-label': NK.titel },
-    H('h2', { text: NK.titel }),
-    H('ol', { class: 'sz-schritte' }, ...NK.schritte.map((t) => H('li', { text: t }))),
-    H('p', { class: 'leise klein', text: NK.auch_112 }),
-    H('div', { class: 'sw-teil' }, H('label', { class: 'lbl', for: 'sz-defi', text: NK.defi_frage }), feld),   // U2
-    H('div', { class: 'aktionen' }, tel('112', 'Notruf 112'),
-      H('button', { class: 'knopf', type: 'button', onclick: () => ersteHilfe(o), text: 'Verletzt? Erste Hilfe' })));
-}
-
-/* ---------- Erste Hilfe und Pause der Stelle (B37) ---------- */
+/* ---------- Schmerz melden und Pause der Stelle (B37) ---------- */
 function stelle(id) { return EH.stellen.find((s) => s.id === id) || null; }
 export function pause(p) {
   const v = lies(K_VERL, null);
@@ -235,10 +221,10 @@ function zaehlePausiert(p, sid) {
   (p && Array.isArray(p.t) ? p.t : []).forEach((t) => (t.u || []).forEach((u) => { if (u && typeof u.i === 'string' && [].concat(sid).some((x) => belastetStelle(u.i, x))) ids.add(u.i); }));
   return ids.size;
 }
-export function ersteHilfe(o = {}) {
+// Kurzes Blatt (26.12.2026, vorher „Erste Hilfe“ mit langer Anleitung): aufhören, wann 112, wann zum Arzt, und die Stelle pausieren
+export function schmerzMelden(o = {}) {
   if (o.h) H = o.h;
   const p = o.plan, v = pause(p);
-  const box = (titel, zeichen, stopp) => H('div', { class: 'meldung' + (stopp ? ' stopp' : '') }, H('b', { text: titel }), H('ul', null, ...zeichen.map((z) => H('li', { text: z }))));
   const wahl = H('div', { class: 'sz-wahl sz-stellen', role: 'group', 'aria-label': 'Welche Stelle?' });
   let gewaehlt = '';
   const pausieren = H('button', { class: 'knopf haupt', type: 'button', disabled: true, text: 'Stelle im Plan pausieren' });
@@ -247,6 +233,7 @@ export function ersteHilfe(o = {}) {
   }, text: s.name })));
   pausieren.addEventListener('click', () => {
     if (!gewaehlt) return;
+    if (o.gemeldet) o.gemeldet();   // im Training: danach kein Konfetti mehr (26.12.2026)
     schreib(K_VERL, v ? Object.assign({}, v, { w: alleStellen(v).slice(1).concat(gewaehlt) }) : { s: gewaehlt, t: Date.now(), p: planId(p), ps: planStand(p) });
     const n = zaehlePausiert(p, gewaehlt), name = stelle(gewaehlt).name;
     schicht('Stelle pausiert: ' + name, null, [
@@ -262,13 +249,13 @@ export function ersteHilfe(o = {}) {
     H('p', null, H('b', { text: 'Pausiert: ' + stellenName(v) }), ' seit ' + new Date(v.t).toLocaleDateString('de-DE')),
     H('p', { class: 'leise klein', text: EH.wieder_frei }),
     o.frage ? H('button', { class: 'knopf', type: 'button', onclick: () => { schichtZu(); o.frage('Meine verletzte Stelle (' + stellenName(v) + '): '); }, text: 'Devin schreiben' }) : null) : null;
-  schicht(EH.titel, EH.sofort, [
-    box(EH.notruf.text, EH.notruf.zeichen, true), tel('112', 'Notruf 112'),
-    box(EH.arzt_heute.text, EH.arzt_heute.zeichen, false), EH.arzt_heute.hinweis ? H('p', { class: 'klein', text: EH.arzt_heute.hinweis }) : null,
-    H('p', { class: 'klein', text: EH.arzt_bald }),
-    H('div', { class: 'sz-abschnitt' }, H('b', { text: 'Die ersten Tage' }), H('ul', { class: 'klein' }, ...EH.erste_tage.map((t) => H('li', { text: t })))),
-    o.nurHilfe ? (o.beenden ? H('button', { class: 'knopf', type: 'button', onclick: () => { schichtZu(); o.beenden(); }, text: 'Training jetzt beenden' }) : null) :   // B11 Basic-Plan ohne Konto: nur die Hilfe, nichts merken
-    pausiertSchon, o.nurHilfe ? null : H('div', { class: 'sz-abschnitt' }, H('b', { text: v ? 'Noch eine Stelle verletzt?' : 'Welche Stelle ist verletzt?' }), wahl, pausieren)
+  schicht('Etwas tut weh?', null, [
+    H('div', { class: 'meldung stopp sz-weh' }, H('p', null, H('b', { text: EH.sofort })),
+      H('p', { text: 'Brustschmerz, Atemnot, Ohnmacht, starker Schwindel, Taubheit, kalte oder blaue Haut, oder etwas steht schief? Nicht warten. Im Notfall: 112 anrufen.' }),
+      H('p', { text: 'Starker Schmerz, große Schwellung, ein Schlag auf den Kopf oder du kannst kaum auftreten? Heute noch zum Arzt, nicht selbst Auto fahren.' })),
+    pausiertSchon,
+    o.nurHilfe ? null : H('div', { class: 'sz-abschnitt' }, H('b', { text: v ? 'Noch eine Stelle verletzt?' : 'Welche Stelle ist verletzt?' }), wahl, pausieren),   // B11 Basic-Plan ohne Konto: nichts merken
+    o.beenden ? H('button', { class: 'knopf', type: 'button', onclick: () => { schichtZu(); o.beenden(); }, text: 'Training jetzt beenden' }) : null
   ]);
 }
 // Karte auf „Heute“, nur solange eine Stelle pausiert ist
@@ -278,14 +265,8 @@ export function heuteKarte(o = {}) {
   const n = zaehlePausiert(o.plan, alleStellen(v));
   return H('section', { class: 'block sz-pause' }, H('h2', { text: 'Pausiert: ' + stellenName(v) }),
     H('p', { class: 'leise klein', text: (n ? n + (n === 1 ? ' Übung fällt' : ' Übungen fallen') + ' im Training weg. ' : '') + 'Gute Besserung! ' + EH.wieder_frei }),
-    H('div', { class: 'aktionen' }, H('button', { class: 'knopf', type: 'button', onclick: () => ersteHilfe(o), text: 'Erste Hilfe' })));
+    H('div', { class: 'aktionen' }, H('button', { class: 'knopf', type: 'button', onclick: () => schmerzMelden(o), text: 'Noch eine Stelle melden' })));
 }
-// Kleiner Knopf im Training
-export function trainingKnopf(o = {}) {
-  if (o.h) H = o.h;
-  return H('button', { class: 'knopf text klein sz-im-training', type: 'button', onclick: () => ersteHilfe(o), text: 'Verletzt? Erste Hilfe' });
-}
-
 /* ---------- Wächter Essstörung (B43) ---------- */
 export function warnwort(text) {
   const t = String(text || '').toLowerCase();

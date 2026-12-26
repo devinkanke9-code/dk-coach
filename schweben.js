@@ -111,9 +111,9 @@
   window.DKSchweben = true;
   var wenig = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   // Offene Gruppen (dieselbe Liste wie in schweben.css, Teil 2) und die Behälter darin: Nicht sie schweben herein, sondern ihre Teile
-  var OFFEN = '.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block:has(> .tabelle-wrap), .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)';
+  var OFFEN = '.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block.plan-tag, .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)';
   var LANG = '.block.status-essen, .block.sz-notfall, .block.gs-info, .block.wenn-hakt, .block:has(> .wochen), .block:has(> .laeufe), .block:has(> div > ul.klein), .block:has(> p.klein:nth-of-type(5))';   // lange Text-Karten: jeder Absatz einzeln
-  var BEHAELTER = '.laeufe, .gs-info > ul, .wenn-hakt > ul, .sz-schritte, .block > div:has(> ul.klein), .block > div > ul.klein, .ueb-liste, .tabelle-wrap, table.ueb, table.ueb tbody, .stapel, .fs-liste, .fs-zahlen, .med-regal, .gs-liste, .st-figuren, .sk-buehne, .heute-mehr-inhalt';
+  var BEHAELTER = '.laeufe, .gs-info > ul, .wenn-hakt > ul, .sz-schritte, .block > div:has(> ul.klein), .block > div > ul.klein, .ueb-liste, .pt-liste, .stapel, .fs-liste, .fs-zahlen, .med-regal, .gs-liste, .st-figuren, .sk-buehne, .heute-mehr-inhalt';
   var LUFT = 40;   // px: So weit ist eine Karte im Bild, wenn sie losschwebt. Weniger sieht man nicht, mehr wirkt wie Warten
   var SCHNELL = 1.6;   // px je ms: ab hier ist es ein schneller Wisch
   function passt(el, s) { try { return el.matches(s); } catch (e) { return false; } }   // ältere Browser ohne :has(): die Gruppe schwebt dann als Ganzes

@@ -915,7 +915,7 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
 :root:root .block.heute .ueb-karte { border-radius: 0; }
 :root:root .block.heute .mini3d { --e: 12px; }
 /* Runde Symbol-Knöpfe: Apple-Form statt Kreis (Stufe B und C). Stufe A lässt sie rund. */
-:root:root :is(.rund, .blatt-zu, .zu, .zu-rund, .fs-pfeil, .look-wahl, .raum-zu, .rir-i) { border-radius: 50%; }
+:root:root :is(.rund, .blatt-zu, .zu:not(.live-plan), .zu-rund, .fs-pfeil, .look-wahl, .raum-zu, .rir-i) { border-radius: 50%; }
 
 /* Stufe B: die Kurve, die der Apple-Ecke am nächsten kommt (--e-form). Die Bedingung fragt weiter nach „squircle“: Wer das kann, kann auch superellipse(). */
 @supports (corner-shape: squircle) {
@@ -927,7 +927,7 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
     .es-liste li, .es-weg, .es-lm, .es-ampel-gruppe, .es-scan, .es-foto-bild, .gs-zeile, .gs-wert, .af-fehler, .af-wichtig, .devin-foto, .rg-weg-knopf img, nav.leiste, nav.leiste button) { border-radius: calc(var(--e) * var(--e-mal)); corner-shape: var(--e-form); }
   :root:root .blatt { border-radius: calc(var(--e) * var(--e-mal)) calc(var(--e) * var(--e-mal)) 0 0; corner-shape: var(--e-form); }
   :root:root .block.heute .ueb-karte { border-radius: 0; }
-  :root:root :is(.rund, .blatt-zu, .zu, .zu-rund, .fs-pfeil, .look-wahl, .raum-zu, .rir-i) { border-radius: 50%; corner-shape: var(--e-form); }
+  :root:root :is(.rund, .blatt-zu, .zu:not(.live-plan), .zu-rund, .fs-pfeil, .look-wahl, .raum-zu, .rir-i) { border-radius: 50%; corner-shape: var(--e-form); }
   :root:root :is(.dk-rahmen, .kg-licht, .sp-licht, .sp-rand) { corner-shape: var(--e-form); }   /* Licht und Welle im Knopf haben dieselbe Form */
   /* Training („Als Nächstes“, Timer-Blatt): Diese Teile stehen weiter unten in eigenen Blöcken und schreiben dort „corner-shape: squircle“ fest hin.
      Damit sie dieselbe Kurve haben wie alles andere, gilt hier für sie --e-form (ein :root mehr = schwerer als ihre eigene Regel). Maß und Radius bleiben ihre.
@@ -970,8 +970,8 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
   :root:root .eingabe[aria-invalid="true"] { border-color: transparent; box-shadow: inset 0 0 0 2.5px var(--stopp); }
   :root:root .eingabe:disabled { box-shadow: none; }
   /* Runde Symbol-Knöpfe: volle Apple-Form, Rand innen */
-  :root:root :is(.rund, .blatt-zu, .zu, .zu-rund, .fs-pfeil, .raum-zu) { -webkit-mask-box-image: var(--sq-maske) 50 / 50% stretch; border-radius: 42%; border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--hauch2); }
-  :root:root :is(.rund, .blatt-zu, .zu, .zu-rund, .fs-pfeil, .raum-zu):focus-visible { -webkit-mask-box-image: none; border-radius: 50%; }
+  :root:root :is(.rund, .blatt-zu, .zu:not(.live-plan), .zu-rund, .fs-pfeil, .raum-zu) { -webkit-mask-box-image: var(--sq-maske) 50 / 50% stretch; border-radius: 42%; border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--hauch2); }
+  :root:root :is(.rund, .blatt-zu, .zu:not(.live-plan), .zu-rund, .fs-pfeil, .raum-zu):focus-visible { -webkit-mask-box-image: none; border-radius: 50%; }
   /* Farbwelt-Knopf (32 px): Die Form liegt auf einer eigenen Ebene, der Knopf selbst bleibt ohne Maske. So behält er seinen unsichtbaren Treffer-Rand (44 × 44). */
   :root:root .look-wahl { isolation: isolate; background: none; border-color: transparent; box-shadow: none; border-radius: 42%; }
   :root:root .look-wahl::after { content: ""; position: absolute; z-index: -1; inset: -2px; pointer-events: none; background: var(--welt-verlauf); border-radius: 42%; -webkit-mask-box-image: var(--sq-maske) 50 / 50% stretch; }
@@ -985,7 +985,7 @@ nav.leiste div.mit-mehr button[aria-current="page"]::after { content: ""; positi
 :root:root .fs-pfeil { background: var(--knopf-grund); border-color: var(--hauch2); color: var(--text); }
 :root:root .fs-pfeil:disabled { opacity: 1; background: var(--gesperrt); color: var(--gesperrt-text); }
 :root:root .fs-kachel, :root:root .fs-hinweis { background: var(--feld); border-color: var(--hauch); text-shadow: none; }
-:root:root .blatt-zu, :root:root .zu { background: var(--knopf-grund); color: var(--text); border-color: var(--hauch2); }
+:root:root .blatt-zu, :root:root .zu:not(.live-plan) { background: var(--knopf-grund); color: var(--text); border-color: var(--hauch2); }
 /* Hinweise oben: Farben der Welt statt festem Grau */
 :root:root .update-hinweis { background: var(--blatt); color: var(--text); border: 1px solid var(--hauch2); box-shadow: 0 12px 34px -12px rgba(0, 0, 0, .5); }
 :root:root .update-hinweis small { color: var(--text2); }
@@ -1071,7 +1071,7 @@ body:has(.tm) .toast { z-index: 60; }
 /* Auftrag 17: Ein Hinweis fängt nie einen Tipp ab (er lag 2,6 s über der unteren Hälfte des Hauptknopfs und schluckte den Tipp) */
 :root:root .toast { pointer-events: none; }
 
-/* ---------- Training: „‹ Zurück“ und „Vor ›“ (Kundenfeedback 30.11.2026) ---------- */
+/* ---------- Gym-Station: „‹ Zurück“ und „Vor ›“ (Kundenfeedback 30.11.2026, seit 26.12.2026 nur noch dort) ---------- */
 :root:root .tm-schritte { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: -4px; }
 :root:root .tm-schritte .tm-pfeil { min-height: 44px; padding-inline: 16px; font-weight: 600; }
 :root:root .tm-schritte .tm-pfeil span { font-size: 20px; line-height: 1; }
@@ -1112,8 +1112,7 @@ body:has(.tm) .toast { z-index: 60; }
   font: inherit; font-size: 14px; line-height: 1.3; text-align: left; cursor: pointer; }
 :root:root .tm-kern-haken { flex: 0 0 auto; width: 18px; height: 18px; color: var(--akzent); }
 :root:root .tm-kern-haken svg { display: block; width: 100%; height: 100%; }
-:root:root .tm-kern-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root:root .tm-kern-mehr { flex: 0 0 auto; margin-left: auto; color: var(--akzent); font-size: 13px; }
+:root:root .tm-kern-text { min-width: 0; }
 :root:root .tm-kern .tm-aktion { position: static; margin: 0; padding: 0; background: none; box-shadow: none; }
 :root:root .tm-kern .tm-speichert { display: none; }
 :root:root .tm-geteilt .tm-mehr { flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; opacity: 0; transition: opacity .25s ease;
@@ -1338,12 +1337,76 @@ body:has(.tm) .toast { z-index: 60; }
   border: 1px solid color-mix(in srgb, currentColor 14%, transparent); background: color-mix(in srgb, currentColor 6%, transparent); color: var(--text);
   font: inherit; font-size: 12px; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
 :root:root .tm-wz-knopf .dk-ikon { color: var(--akzent); }
-:root:root .tm-wz-knopf.tm-wz-hilfe .dk-ikon { color: var(--stopp-voll); }
 :root:root .tm-wz-knopf span { overflow-wrap: normal; word-break: keep-all; hyphens: manual; white-space: normal; }
-:root:root .tm-wz.eng { gap: 6px; }
-:root:root .tm-wz.eng .tm-wz-knopf { padding: 8px 1px; font-size: 11px; letter-spacing: -.01em; }
+:root:root .tm-wz-knopf:only-child { grid-auto-flow: column; justify-content: center; min-height: 48px; font-size: 14px; }
 :root:root .tm-wz-knopf:active { transform: scale(.96); }
 :root:root .tm-wz-knopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+/* ---------- Training aufgeräumt (26.12.2026, Kundenwunsch): fest unten „‹ Vorige · Übung 2 von 6 · Nächste ›“, daneben nur Uhr, Hauptknopf und „Mehr“ ---------- */
+:root:root .tm { --nav-h: 0px; }
+:root:root .tm.mit-nav { --nav-h: calc(60px + env(safe-area-inset-bottom, 0px)); }
+:root:root .tm-nav { position: fixed; z-index: 8; left: 0; right: 0; bottom: 0; box-sizing: border-box; height: var(--nav-h); padding: 6px max(10px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  display: grid; grid-template-columns: minmax(96px, 1fr) minmax(0, auto) minmax(96px, 1fr); gap: 6px; align-items: stretch; justify-content: center; background: var(--blatt, var(--tm-grund, var(--seite))); border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); -webkit-user-select: none; user-select: none; }
+:root:root .tm-nav.fest { grid-template-columns: minmax(0, 1fr); }
+:root:root .tm-nav button { min-width: 0; min-height: 48px; margin: 0; padding: 0 10px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root:root .tm-nav-pfeil { display: flex; align-items: center; gap: 6px; }
+:root:root .tm-nav-pfeil .dk-ikon { flex: none; width: 22px; height: 22px; color: var(--akzent); }
+:root:root .tm-nav-vor { flex-direction: row-reverse; }
+:root:root .tm-nav-pfeil:disabled { opacity: .32; cursor: default; }
+:root:root .tm-nav-mitte { display: grid; align-content: center; justify-items: center; gap: 6px; }
+:root:root .tm-nav-mitte b { font-size: 14px; font-weight: 700; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root:root .tm-nav-punkte { display: flex; justify-content: center; gap: 4px; max-width: 100%; }
+:root:root .tm-nav-punkte i { flex: 0 1 8px; width: 8px; min-width: 3px; height: 8px; border-radius: 99px; box-sizing: border-box; border: 1.5px solid var(--text2); opacity: .75; }
+:root:root .tm-nav-punkte i.halb { background: linear-gradient(90deg, var(--akzent) 50%, transparent 50%); border-color: var(--akzent); opacity: 1; }
+:root:root .tm-nav-punkte i.an { background: var(--akzent); border-color: var(--akzent); opacity: 1; }
+:root:root .tm-nav-punkte i.jetzt { flex-basis: 18px; width: 18px; border-color: var(--text); opacity: 1; }
+:root:root .tm-nav button:active:not(:disabled) { background: color-mix(in srgb, currentColor 10%, transparent); }
+:root:root .tm-nav button:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
+@media (max-width: 359px) { :root:root .tm-nav { grid-template-columns: 90px minmax(0, 1fr) 90px; gap: 2px; padding-inline: 6px; } :root:root .tm-nav button { padding: 0 4px; font-size: 14px; } :root:root .tm-nav-mitte b { font-size: 13px; } }
+@media (min-width: 700px) { :root:root .tm-nav { grid-template-columns: 170px minmax(0, 220px) 170px; } :root:root .tm-nav-mitte { justify-self: center; } }
+:root:root .tm-geteilt.mit-nav .tm-unten { bottom: var(--nav-h); }
+:root:root .tm-geteilt.mit-nav .tm-sicher { height: 0; }   /* den Rand unten hat schon die Leiste */
+:root:root .tm.mit-nav:not(.tm-geteilt) { padding-bottom: 0; }   /* der Platz für die Leiste steckt in .tm-in: Safari rechnet Innenabstand beim Kleben mit */
+:root:root .tm.mit-nav:not(.tm-geteilt) > .tm-in { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(var(--nav-h) + 16px); }
+:root:root .tm.mit-nav:not(.tm-geteilt) > .tm-in > .tm-gross { position: sticky; z-index: 3; bottom: calc(var(--nav-h) + 10px); }
+:root:root .tm.mit-nav:not(.tm-geteilt) .tm-kopf { flex-wrap: wrap; }
+:root:root .tm.mit-nav:not(.tm-geteilt) .tm-aktion { bottom: var(--nav-h); padding-bottom: 12px; }
+:root:root .tm-frage-schicht { z-index: 9; }
+/* Zeile unter dem Hauptknopf: Stand links, „Pause“ und „Mehr“ rechts */
+:root:root .tm-kern-zeile { cursor: default; }
+:root:root .tm-kern-stand { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+:root:root button.tm-kern-stand { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root:root .tm-kern-text b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+:root:root .tm-kern-text small { font-size: 13px; line-height: 1.3; }
+:root:root .tm-kern-aendern { margin-left: 8px; color: var(--akzent-hell, var(--akzent)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+:root:root .tm-kern-zeile .tm-uhr-halt { flex: 0 0 auto; margin: 0; min-height: 44px; }
+:root:root .tm-kern-zeile .tm-mehr-knopf { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0; padding: 0 14px 0 10px; font-size: 14px; }
+:root:root .tm-mehr-knopf .dk-ikon { width: 20px; height: 20px; }
+/* Sätze zum Antippen und Ändern */
+:root:root .tm-saetze { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+:root:root .tm-satz-chip { display: grid; gap: 2px; min-height: 52px; padding: 8px 10px; border-radius: 14px; border: 1px solid color-mix(in srgb, currentColor 16%, transparent); background: color-mix(in srgb, currentColor 6%, transparent); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root:root .tm-satz-chip small { font-size: 12px; color: var(--text2); }
+:root:root .tm-satz-chip b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+:root:root .tm-satz-chip:focus-visible, :root:root .tm-ueber-zeile:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+:root:root .tm-satz-weg { justify-self: center; }
+:root:root body:has(.tm.tm-geteilt.mit-nav) .toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 138px); }   /* Hinweise über der Figur statt auf der Zeile mit „Ändern“ und „Mehr“ */
+:root:root body:has(.tm.tm-geteilt.mit-nav.voll) .toast { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 72px); }
+:root:root .tm-kern .tm-saetze-karte { padding: 10px 12px; }
+@media (max-height: 620px) { :root:root .tm-geteilt:has(.tm-kern > .tm-saetze-karte) .buehne .erklaer-knopf { display: none; } }   /* kleines Handy, fertige Übung ansehen: Der Knopf läge sonst auf dem Namen */
+:root:root .tm-offen { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--akzent) 45%, transparent); }
+:root:root .tm-offen > span { display: grid; gap: 1px; min-width: 0; }
+:root:root .tm-offen small { color: var(--text2); font-size: 13px; }
+:root:root .tm-offen .knopf { flex: 0 0 auto; min-height: 44px; margin: 0; }
+/* Alle Übungen: Liste hinter „Übung 2 von 6“ */
+:root:root .tm-ueber { display: grid; gap: 8px; }
+:root:root .tm-ueber-zeile { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 16px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); background: color-mix(in srgb, currentColor 5%, transparent); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root:root .tm-ueber-zeile > i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--text2); font-style: normal; font-size: 14px; font-weight: 700; box-sizing: border-box; }
+:root:root .tm-ueber-zeile > i svg { width: 16px; height: 16px; }
+:root:root .tm-ueber-zeile.an > i { border-color: var(--akzent); color: var(--akzent); }
+:root:root .tm-ueber-zeile.da { border-color: var(--akzent); }
+:root:root .tm-ueber-zeile span { display: grid; gap: 1px; min-width: 0; }
+:root:root .tm-ueber-zeile b { font-weight: 700; line-height: 1.2; }
+:root:root .tm-ueber-zeile small { font-size: 13px; color: var(--text2); }
+:root:root .tm-ueber-zeile:disabled { opacity: .6; cursor: default; }
 /* Oben rechts auf der Figur: zwei runde Knöpfe mit Wort darunter (statt „Ausblenden“ und „Beenden“ als Text) */
 :root:root .tm-figur-kopf { max-width: calc(100% - 150px); }
 :root:root .tm-figur-rechts .tm-rund { position: static; display: grid; justify-items: center; gap: 4px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
@@ -1362,7 +1425,7 @@ body:has(.tm) .toast { z-index: 60; }
 :root:root .st-mehr { display: grid; place-items: center; padding: 0; }
 :root:root .st-mehr .dk-ikon { width: 20px; height: 20px; }
 /* Hochgezogenes Blatt: was oben auf der Figur oder in der Knopfleiste steht, nicht noch einmal */
-:root:root .tm-geteilt .tm-mehr :is(.tm-kopf .tm-klein, .tm-kopf .tm-stopp, .tm-titel, .tm-ende, .sz-im-training, .tm-schritte, .tm-tausch-knopf, .tm-pm, .tm-tipp.tm-mitte, .tm-gespeichert, .tm-naechste:not(.neu), .tm-als-knopf) { display: none; }
+:root:root .tm-geteilt .tm-mehr :is(.tm-kopf .tm-klein, .tm-kopf .tm-stopp, .tm-titel, .tm-ende, .tm-tausch-knopf, .tm-pm, .tm-tipp.tm-mitte, .tm-gespeichert, .tm-naechste:not(.neu), .tm-als-knopf) { display: none; }
 /* Tipps als Auswahl: ein Knopf je Tipp, einer offen */
 :root:root .tm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 :root:root .tm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 999px;

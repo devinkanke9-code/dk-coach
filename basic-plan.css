@@ -211,11 +211,36 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 .rg-szene.vorbei > :not(h1, h2) { transform: translateY(-20px); }
 .rg-szene.ist .rg-wort > span { transform: none; opacity: 1; transition: transform .75s cubic-bezier(.16, 1, .3, 1) calc(.18s + var(--w) * 70ms); }
 .rg-szene.ist > :not(h1, h2) { opacity: 1; transform: none; visibility: visible; transition: opacity .6s ease .45s, transform .75s cubic-bezier(.16, 1, .3, 1) .45s; }
-.rg-szene:not(.ist) > .knopf, .rg-szene:not(.ist) > .rg-runter { visibility: hidden; }
-.rg-runter { display: grid; justify-items: center; gap: 2px; min-height: 56px; padding: 6px 18px; border: 0; background: none; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+.rg-szene:not(.ist) > :is(.knopf, .rg-wege, .rg-mit-code) { visibility: hidden; }
+/* Pfeil nach unten: am Handy klein unter den Punkten rechts, am PC mit Wort unten links. Nur auf dem ersten Bild */
+.rg-runter { position: absolute; right: 0; top: calc(42svh + 40px); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 15px; cursor: pointer; transition: opacity .3s ease, visibility 0s; }
+.rg-runter span { display: none; }
+.rg-reise[data-szene]:not([data-szene="0"]) .rg-runter { opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+/* Erster Bildschirm (26.12.2026): Gruß, Überschrift, ein Satz, Hauptknopf, ruhiger Zweitweg, leiser Weg mit Code */
+.rg-reise-foto { opacity: 0; transition: opacity .6s ease; }
+.rg-reise-foto.da, #ansicht.still .rg-reise-foto { opacity: 1; }
+#ansicht.still .rg-reise-foto { transition: none; }
+.rg-szene-start { z-index: 0; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); gap: 12px; }
+/* Eigener Schleier hinter dem Text: wächst mit ihm mit, damit auch vor dem weißen Hemd alles gut lesbar ist (mind. 4,5:1) */
+.rg-szene-start::before { content: ""; position: absolute; z-index: -1; inset: -90px 0 0; background: linear-gradient(rgba(8,10,12,0), rgba(8,10,12,.62) 84px, rgba(8,10,12,.8) 150px, rgba(8,10,12,.9)); opacity: 0; transition: opacity .5s ease; }
+.rg-szene-start.ist::before { opacity: 1; }
+/* Kopfzeile über dem Foto ohne dunklen Balken: Name und Farbknopf haben eigene Flächen. Klasse rg-foto setzt reiseStellen() */
+:root:root:root body.start .kopf::before { transition: opacity .35s ease; }
+:root:root:root body.start.rg-foto .kopf::before { opacity: 0; }
+.rg-szene-start .rg-hallo { color: #fff; }
+.rg-szene-start .rg-satz { font-size: 17px; max-width: 30ch; text-wrap: balance; }
+.rg-wege { display: grid; gap: 10px; width: 100%; justify-items: center; margin-top: 10px; }
+:root:root .rg-wege .knopf { min-height: 54px; font-size: 17px; }
+:root:root .rg-szene .rg-wege .knopf.zweit { min-height: 50px; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); }
+.rg-mit-code { min-height: 58px; /* so hoch wie der Menüknopf daneben: die Knöpfe darüber bleiben frei */ padding: 0 14px; border: 0; background: none; color: rgba(255,255,255,.92); font: inherit; font-size: 15px; text-decoration: underline; text-decoration-color: rgba(255,255,255,.4); text-underline-offset: 4px; cursor: pointer; margin-top: -4px; }
+#ansicht:not(.still) .rg-szene-start.ist > * { animation: rg-auf .7s cubic-bezier(.16, 1, .3, 1) backwards; }
+#ansicht:not(.still) .rg-szene-start.ist > :nth-child(2) { animation-delay: .06s; }
+#ansicht:not(.still) .rg-szene-start.ist > :nth-child(3) { animation-delay: .12s; }
+#ansicht:not(.still) .rg-szene-start.ist > :nth-child(n+4) { animation-delay: .18s; }
+@keyframes rg-auf { from { opacity: 0; transform: translateY(14px); } }
 .rg-runter i { width: 12px; height: 12px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); animation: rg-runter 1.8s ease-in-out infinite; }
 @keyframes rg-runter { 50% { transform: translateY(7px) rotate(45deg); } }
-.rg-szenenpunkte { position: absolute; right: 12px; top: 50svh; display: grid; gap: 8px; transform: translateY(-50%); }
+.rg-szenenpunkte { position: absolute; right: 12px; top: 42svh; display: grid; gap: 8px; transform: translateY(-50%); }
 .rg-szenenpunkte i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.4); transition: height .4s ease, background .4s ease; }
 .rg-szenenpunkte i.ist, .rg-reise:not([data-szene]) .rg-szenenpunkte i:first-child { height: 20px; background: #fff; }
 /* Kopfzeile am PC: genau so breit wie der Inhalt darunter (1280 px). Vorher zählte der Rand doppelt, ab 1400 px rutschte alles zur Mitte */
@@ -228,12 +253,21 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
   .rg-szene { top: 0; right: auto; width: min(50%, 700px); align-content: center; justify-items: start; text-align: left; gap: clamp(10px, 2.6svh, 24px); padding: 60px 0 0 max(24px, 6vw); }
   .rg-szene h1, .rg-szene h2 { font-size: clamp(30px, min(5.6vw, 13svh), 88px); }
   .rg-szene p { font-size: clamp(15px, 1.5vw, 22px); max-width: 36ch; }
-  .rg-runter { justify-items: start; padding-inline: 0; }
-  .rg-runter i { margin-left: 4px; }
-  .rg-szenenpunkte { right: 24px; }
+  .rg-szene-start .rg-satz { font-size: clamp(16px, 1.55vw, 22px); max-width: 34ch; }
+  .rg-wege { grid-auto-flow: column; grid-auto-columns: max-content; justify-items: start; justify-content: start; gap: 12px; }
+  :root:root .rg-wege .knopf { width: auto; padding-inline: 26px; }
+  :root:root .rg-szene .rg-wege .knopf.zweit { min-height: 54px; }
+  .rg-mit-code { padding-inline: 0; }
+  .rg-runter { top: auto; right: auto; left: max(24px, 6vw); bottom: calc(100lvh - 100svh + 22px); width: auto; grid-auto-flow: column; gap: 12px; }
+  .rg-runter span { display: block; }
+  .rg-szenenpunkte { right: 24px; top: 50svh; }
+  .rg-szene-start { padding-bottom: 0; }
+  .rg-szene-start::before { display: none; }
+  .rg-szene-start h1 { font-size: clamp(30px, min(4.9vw, 11.5svh), 84px); }
 }
-@media (max-height: 640px) and (max-width: 599px) { .rg-szene { gap: 10px; padding-bottom: 90px; } .rg-szene h1, .rg-szene h2 { font-size: 32px; } .rg-szene p { font-size: 16px; } }
-@media (prefers-reduced-motion: reduce) { .rg-reise-foto { transform: none; } .rg-runter i { animation: none; } .rg-wort > span, .rg-szene > :not(h1, h2) { transform: none !important; transition: none !important; } .rg-szene { opacity: 0; } .rg-szene.ist { opacity: 1; } }
+@media (max-height: 520px) and (min-width: 600px) { .rg-runter { display: none; } .rg-szene-start { gap: 6px; padding-top: 52px; } .rg-wege { margin-top: 4px; } .rg-mit-code { min-height: 44px; } }   /* Handy quer: kein Platz für den Pfeil */
+@media (max-height: 640px) and (max-width: 599px) { .rg-szene { gap: 10px; padding-bottom: 90px; } .rg-szene-start { gap: 8px; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); } .rg-szene-start .rg-satz { font-size: 15px; } .rg-wege { gap: 8px; margin-top: 4px; } :root:root .rg-szene .rg-wege .knopf.zweit { min-height: 46px; } .rg-mit-code { margin-top: 7px; } .rg-runter { display: none; } .rg-szenenpunkte { top: 34svh; } .rg-szene h1, .rg-szene h2 { font-size: 32px; } .rg-szene p { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .rg-reise-foto { transform: none; } .rg-runter i { animation: none; } #ansicht:not(.still) .rg-szene-start.ist > * { animation: none; } .rg-reise-foto { transition: none; } .rg-wort > span, .rg-szene > :not(h1, h2) { transform: none !important; transition: none !important; } .rg-szene { opacity: 0; } .rg-szene.ist { opacity: 1; } }
 
 /* Über mich und Ablauf */
 .rg-vorstellung { margin-top: 40px; }

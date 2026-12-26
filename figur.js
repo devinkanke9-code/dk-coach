@@ -1333,7 +1333,7 @@ export class Geraete {
     this.mBand = mat(0xc8463c, { roughness: 0.6 }); this.mBand.userData.biegsam = true;   // Gummiband
     this.mSeil = mat(0x1c1e22, { roughness: 0.66, metalness: 0.06 }); this.mSeil.userData.biegsam = true;   // Seilgriff: gibt nach, die Hand richtet sich nicht danach (sonst kippt der Unterarm)
     this.mGummi = mat(0x0f1012, { roughness: 0.85 });                       // Griffe, Füße, Kappen
-    this.mSechskant = mat(0x1c1e22, { roughness: 0.62, metalness: 0.06, flatShading: true });
+    this.mSechskant = mat(0x1c1e22, { roughness: 0.58, metalness: 0.06 });
     this.mAkzent = mat(0xff8a3d, { roughness: 0.4, metalness: 0.3 });       // Farbstreifen (Ansicht setzt die Farbe der Seite)
     // DK Line (Auftrag D, 9.11.2026): Designsprache der Maschinen. Rahmen Graphit, Hebel silbern, Kappen und Stecker Gold, Polster schwarz mit Goldnaht
     this.mDK = mat(0x2b2d31, { metalness: 0.5, roughness: 0.55 });          // Rahmen: schwere Rundrohre, matt-metallisch
@@ -1420,15 +1420,24 @@ export class Geraete {
     quer(new THREE.CylinderGeometry(0.03, 0.03, 0.035, 16), this.mGummi, sx * (x + 0.0175));   // Verschluss
   }
   sz() { const g = this.langhantel(); g.children[0].scale.y = 0.6; g.children.forEach((c, i) => { if (i > 0) c.position.x *= 0.62; c.scale.multiplyScalar(i > 0 ? 0.62 : 1); }); return g; }
-  // Kurzhantel mit Sechskant-Köpfen aus Gummi und gerändeltem Chromgriff (Achse X, Griff in der Mitte). schwer: größere Köpfe (Faktor, Hantel für beide Hände)
+  // Runder Hantelkopf (26.12.2026, Devin: „keine Ecken“; vorher ein Sechskant): Gummi mit weicher Kante, außen eine eingelassene Metallscheibe. Bleibt innerhalb des alten Sechskants, darum gelten alle Abstände der Übungen weiter
+  kopfGeo(r, h) {
+    const f = Math.min(0.014, h * 0.2), p = [new THREE.Vector2(0.0001, -h / 2)]; p.push(new THREE.Vector2(r * 0.5, -h / 2));
+    for (let i = 0; i <= 6; i++) { const w = i / 6 * Math.PI / 2; p.push(new THREE.Vector2(r - f + Math.sin(w) * f, -h / 2 + f - Math.cos(w) * f)); }
+    p.push(new THREE.Vector2(r + 0.0006, 0));
+    for (let i = 6; i >= 0; i--) { const w = i / 6 * Math.PI / 2; p.push(new THREE.Vector2(r - f + Math.sin(w) * f, h / 2 - f + Math.cos(w) * f)); }
+    p.push(new THREE.Vector2(r * 0.5, h / 2), new THREE.Vector2(0.0001, h / 2));
+    const g = new THREE.LatheGeometry(p, 40); g.parameters = Object.assign(g.parameters || {}, { height: h, radius: r }); return g;
+  }
+  // Kurzhantel mit Köpfen aus Gummi und gerändeltem Chromgriff (Achse X, Griff in der Mitte). schwer: größere Köpfe (Faktor, Hantel für beide Hände)
   kurzhantel(schwer = 1) {
     const g = new THREE.Group();
     const quer = (geo, m, x) => { const o = new THREE.Mesh(geo, m); o.rotation.z = Math.PI / 2; o.position.x = x; o.castShadow = true; g.add(o); return o; };
     quer(new THREE.CylinderGeometry(0.0165, 0.0165, 0.17, 16), this.mMetall, 0);
     for (const sx of [-1, 1]) {
       quer(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 20), this.mMetall, sx * 0.08);
-      const kopf = quer(new THREE.CylinderGeometry(0.068 * schwer, 0.068 * schwer, 0.085, 6), this.mSechskant, sx * 0.128);
-      kopf.rotation.x = Math.PI / 6;
+      const kopf = quer(this.kopfGeo(0.0625 * schwer, 0.085), this.mSechskant, sx * 0.128); kopf.userData.kopf = true;
+      const deckel = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * schwer, 0.031 * schwer, 0.0014, 32), this.mMetall); deckel.position.y = -sx * 0.0428; kopf.add(deckel);
     }
     g.userData.kopfR = 0.068 * schwer;
     this.gruppe.add(g); return g;
@@ -2108,6 +2117,7 @@ export class Ansicht {
       if (hut && !hutAuf && !this.figur.ohneHut && this.figur.hutSchnapp) hutAuf = this.hutAusweichen(animation, hutBox);   // sonst kleine Korrektur oder ablegen
     }
     if (hut) { hut.visible = hutAuf; if (this.figur.haarAnzeige) this.figur.haarAnzeige(); }
+    if (this.figur.brustTeil) this.brust = this.figur.brustTeil(this.g0, this.g1, animation.schluessel);   // obere, mittlere oder untere Brust
     if (this.lebendig && this.figur.spannung) this.figur.spannung(...seitenAnteil(this.g0, this.g1));
     if (hutAuf) box.union(hutBox);
     const nurFigur = box.clone();
@@ -2252,7 +2262,7 @@ export class Ansicht {
   schwingt(g) {
     const dt = this.lebenDt || 0, f = this.figur;
     if (!dt || !f.u || !f.u.uStoff) return;
-    const F = this.federn || (this.federn = { top: new Feder(1.6, 0.22, 0.03), l: new Feder(1.8, 0.22, 0.035), r: new Feder(1.8, 0.22, 0.035), stange: new Feder(3.2, 0.16, 0.05), alt: {}, e: { hut: 1, top: 0, l: 0, r: 0 } });
+    const F = this.federn || (this.federn = { top: new Feder(2.4, 0.62, 0.012), l: new Feder(2.3, 0.55, 0.016), r: new Feder(2.3, 0.55, 0.016), stange: new Feder(3.2, 0.16, 0.05), alt: {}, e: { hut: 1, top: 0, l: 0, r: 0 } });
     const z = this.lebenZeit || 0, tempo = (name, p) => { const a = F.alt[name], v = a ? a.distanceTo(p) / dt : 0; if (a) a.copy(p); else F.alt[name] = p.clone(); return Math.min(1, v / 0.55); };
     const huell = (name, v, an = 9, ab = 1.6) => { F.e[name] += (v - F.e[name]) * Math.min(1, dt * (v > F.e[name] ? an : ab)); return F.e[name]; };   // reagiert schnell, klingt langsam aus
     // Hut (Devin, 2.11.: „ein bisschen wackeln … wie ein bisschen locker“; 3.11.: „wackelt viel zu sehr“, „vielleicht sogar teilweise Standbild“; 4.11.: „nicht mehr bewegt, wenn er sich bewegt“): Er sitzt fest auf dem Kopf, bei jeder Bewegung des Körpers, auch in der Übung.
@@ -2266,10 +2276,10 @@ export class Ansicht {
       f.hutLage = (f.hutLage || new THREE.Matrix4()).compose(P.clone().sub(P2), dq, V(1, 1, 1));
       f.hut.userData.glocke.value.set(0.0009 * still, z * 8.5);
     }
-    // Shirt und Hosenbeine laufen nach, der Saum wellt sich, solange sie in Bewegung sind
+    // Shirt und Hosenbeine laufen nach, der Saum wellt sich, solange sie in Bewegung sind. 26.12.2026 (Devin: „dass da nicht zu viel gewackelt wird“): stark gedämpft, höchstens 1,6 cm, ein Drittel der Welle; der Stoff folgt ruhig und schwingt nicht nach
     const v0 = F.top.schritt(g.becken, dt), v1 = F.l.schritt(g.knie.l, dt), v2 = F.r.schritt(g.knie.r, dt);
     f.u.uStoff.value[0].copy(v0); f.u.uStoff.value[1].copy(v1); f.u.uStoff.value[2].copy(v2);
-    f.u.uWelle.value.set(0.012 + 0.17 * huell('top', tempo('top', g.becken)), 0.012 + 0.19 * huell('l', tempo('l', g.knie.l)), 0.012 + 0.19 * huell('r', tempo('r', g.knie.r)));
+    f.u.uWelle.value.set(0.05 * huell('top', tempo('top', g.becken)), 0.004 + 0.06 * huell('l', tempo('l', g.knie.l)), 0.004 + 0.06 * huell('r', tempo('r', g.knie.r)));
     f.u.uStoffZeit.value = z;
     const lh = this.zustand && this.zustand.lh;
     if (lh && lh.children.length >= 11 && lh.children[0].scale.y === 1) {

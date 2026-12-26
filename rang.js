@@ -1,5 +1,6 @@
 // DK Coach — Seite „Rang“: Punkte, Ränge und Bestleistungen mit Scheiben und Figur (09.11.2026).
 // Nur Anzeige. Die Regeln stehen in spiel.js und bestleistung.js. Alles bleibt auf dem Handy, Texte kommen nur als textContent in die Seite.
+import { konfetti } from './konfetti.js';
 import * as Spiel from './spiel.js';
 import * as B from './bestleistung.js';
 import * as Medaille from './medaille.js';
@@ -38,7 +39,8 @@ export function kurzKarte(c) {
 // Großer Moment beim Aufstieg: legt sich über alles, tippen schließt
 export function aufstiegZeigen(h, a, lade3d) {
   if (!a || !a.titel) return;
-  try { if (window.DKGefuehl) window.DKGefuehl.spiel('aufstieg'); } catch (e) { /* Töne und Vibration (10.11.2026): Fanfare und Applaus */ }
+  try { if (window.DKGefuehl) window.DKGefuehl.spiel('aufstieg'); } catch (e) { /* Applaus und Vibration */ }
+  konfetti('gross');   // 26.12.2026
   if (lade3d && Medaille.hatMedaille(a.level)) { const l = Spiel.LEVEL[a.level - 1]; Medaille.zeigen({ h, lade3d, nr: a.level, titel: a.titel, ab: l ? l.ab : 0, neu: true }); return; }
   const alt = document.querySelector('.rang-auf'); if (alt) alt.remove();
   const el = h('div', { class: 'rang-auf', role: 'dialog', 'aria-label': 'Neuer Rang: ' + a.titel, onclick: () => el.remove() },
@@ -71,7 +73,9 @@ export function formular(c, u, min, opt = {}) {
   const meldung = h('p', { class: 'klein pr-meldung', role: 'status' });
   const speichern = () => {
     const r = B.eintragen({ id: u.id, kg: kgZahl(), wdh: wZahl(), min, datum: c.datum(), sicher: sicherBox.checked });
-    if (r.ok && r.neu) { offen.form = null; c.toast('Neuer PR: ' + u.name + ' ' + komma(r.beste.kg) + ' kg'); if (opt.beiNeu) opt.beiNeu(r); else c.neu(); return; }
+    if (r.ok && r.neu) { offen.form = null; c.toast('Neuer PR: ' + u.name + ' ' + komma(r.beste.kg) + ' kg');
+      try { if (window.DKGefuehl) window.DKGefuehl.spiel('bestleistung'); } catch (e) { /* Ton ist Beiwerk */ } konfetti('gross');   // 26.12.2026: Rekord mit Applaus und Konfetti
+      if (opt.beiNeu) opt.beiNeu(r); else c.neu(); return; }
     meldung.textContent = r.ok ? 'Deine Bestleistung ist höher: ' + komma(r.beste.kg) + ' kg × ' + r.beste.w + '. Die bleibt stehen.'
       : r.grund === 'wdh' && wZahl() >= r.min ? 'Bitte die Wiederholungen prüfen, die Zahl ist zu hoch.'
       : r.grund === 'wdh' ? 'Das zählt ab ' + r.min + ' Wiederholungen. Ein einzelner Maximalversuch ist in deinem Plan gerade nicht freigegeben.'

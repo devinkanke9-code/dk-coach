@@ -1,0 +1,67 @@
+/* DK Coach — Als App aufs Handy (26.12.2026), gehört zu installieren.js. Farben aus der Farbwelt; nur die kleinen Bilder sind hell wie die Leisten auf dem iPhone. */
+.in-karte { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: center; }
+.in-app { width: 56px; height: 56px; border-radius: 13px; display: block; }
+.in-wort { display: grid; gap: 4px; min-width: 0; }
+.in-wort h2, .in-wort p { margin: 0; }
+.in-karte > .knopf, .in-knoepfe { grid-column: 1 / -1; }
+.in-karte > .knopf { width: 100%; }
+.in-knoepfe { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+:root:root:root:root .rg-install .in-karte { padding: 4px 0 0; margin: 0; border: 0; background: none; box-shadow: none; }
+
+.in-z { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.in-voll { fill: currentColor; stroke: none; }
+.in-z.wort { width: 22px; height: 22px; vertical-align: -5px; margin: 0 1px; }
+.in-z.klein { width: 16px; height: 16px; opacity: .5; }
+
+/* Anleitung: Schritte mit Nummer, darunter das nachgezeichnete Stück Bildschirm */
+.in-blatt { display: grid; gap: 14px; }
+.in-schritte { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: in; }
+.in-schritte > li { counter-increment: in; position: relative; padding-left: 42px; min-height: 30px; display: grid; gap: 10px; align-content: center; }
+.in-schritte > li::before { content: counter(in); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; background: var(--knopf-voll); color: var(--auf-voll); }
+.in-text p { margin: 0; font-size: 17px; line-height: 1.4; padding-top: 3px; }
+.in-plan { margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--feld); font-size: 15px; line-height: 1.45; }
+.in-blatt > .klein { margin: 0; }
+.in-ausweg { display: grid; gap: 8px; }
+.in-ausweg p { margin: 0; }
+
+.in-bild { box-sizing: border-box; max-width: 380px; border-radius: 16px; background: #E9EAEE; color: #1C1C1E; font: 500 14px/1.2 -apple-system, system-ui, sans-serif; overflow: hidden; }
+.in-leiste { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 9px 10px; min-height: 56px; }
+.in-taste { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #fff; flex: none; }
+.in-taste .in-z { width: 20px; height: 20px; }
+.in-feld { flex: 1 1 60px; min-width: 0; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 5px; border-radius: 19px; background: #fff; }
+.in-feld .in-taste { width: 30px; height: 30px; background: none; }
+.in-ort { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; color: #3C3C43; padding: 0 4px; }
+.in-danach { display: flex; align-items: center; gap: 4px; flex: none; }
+.in-chip { display: inline-flex; align-items: center; gap: 5px; height: 38px; padding: 0 12px 0 9px; border-radius: 19px; background: #fff; font-weight: 600; box-shadow: 0 0 0 2.5px #0A7AFF; margin-right: 3px; }
+.in-chip .in-z { width: 18px; height: 18px; }
+.in-leiste.eckig { background: #F1F1F3; }
+.in-liste { display: grid; padding: 6px; gap: 2px; }
+.in-zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 0 12px; border-radius: 11px; color: #5F5F64; font-size: 15px; }
+.in-zeile .in-z { width: 21px; height: 21px; }
+.in-zeile.ziel { background: #fff; color: #1C1C1E; font-weight: 600; }
+.in-dialog { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 11px; padding: 11px 12px; }
+.in-dialog img { width: 40px; height: 40px; border-radius: 9px; flex: none; }
+.in-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: #1C1C1E; }
+.in-web { flex: 1 0 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 11px; background: #fff; color: #1C1C1E; font-size: 15px; }
+.in-web i { flex: none; width: 40px; height: 24px; border-radius: 12px; background: #34C759; position: relative; }
+.in-web i::after { content: ""; position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
+.in-fertig { flex: none; padding: 9px 13px; border-radius: 18px; background: #0068DE; color: #fff; font-weight: 600; font-size: 14px; }
+.in-taste.ziel { box-shadow: 0 0 0 2.5px #0A7AFF; color: #0062D1; }
+.in-fertig.ziel { box-shadow: 0 0 0 2.5px rgba(10,122,255,.35); }
+
+/* Pfeil zur richtigen Stelle: klebt unten im Blatt, direkt über der Leiste des Browsers. iPad und Chrome am iPhone: oben rechts */
+.in-pfeil { position: sticky; bottom: -24px; margin: 0 -20px -24px; padding: 26px 20px 12px; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; background: linear-gradient(transparent, var(--blatt) 24px); pointer-events: none; }
+.in-pfeil .in-z, .in-oben .in-z { width: 28px; height: 28px; stroke-width: 2.6; animation: in-wink 1.3s ease-in-out infinite; }
+.in-pfeil.mitte { justify-content: center; }
+.in-pfeil.rechts { justify-content: flex-end; }
+.in-pfeil.links { flex-direction: row-reverse; justify-content: flex-end; padding-left: 14%; }
+.in-oben { position: fixed; z-index: 60; top: calc(8px + env(safe-area-inset-top, 0px)); right: 14px; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 10px; border-radius: 22px; background: #fff; color: #10161A; font-weight: 700; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,.4); pointer-events: none; }
+.in-oben .in-z { transform: rotate(180deg); animation-name: in-wink-hoch; }
+@keyframes in-wink { 50% { transform: translateY(6px); } }
+@keyframes in-wink-hoch { 0%, 100% { transform: rotate(180deg); } 50% { transform: translateY(-5px) rotate(180deg); } }
+@media (max-width: 359px) { .in-karte { grid-template-columns: 44px minmax(0, 1fr); gap: 12px; } .in-app { width: 44px; height: 44px; border-radius: 11px; } .in-schritte > li { padding-left: 38px; } .in-leiste { padding-inline: 7px; gap: 4px; } .in-taste { width: 34px; height: 34px; } .in-chip { padding-inline: 7px 9px; } .in-web { font-size: 14px; } .in-fertig { padding-inline: 10px; } .in-zeile { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .in-pfeil .in-z, .in-oben .in-z { animation: none; } }
+
+/* ---------- App-Gefühl ----------
+   Vom Home-Bildschirm geöffnet lädt Ziehen nach unten die Seite nicht mehr neu (Android, mitten im Training ärgerlich). Im Browser bleibt alles wie gewohnt. */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { overscroll-behavior-y: contain; } }

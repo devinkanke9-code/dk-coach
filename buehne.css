@@ -488,7 +488,7 @@ html:has(.raum), html:has(.raum) body { overflow: hidden; }
   .live-tasten { display: none; }
 }
 @media (hover: hover) and (pointer: fine) and (max-width: 520px) { .live-plan { width: calc(100% - 140px); } .raum.live .raum-unten { left: 12px; bottom: calc(140px + env(safe-area-inset-bottom, 0px)); justify-content: center; } }
-@media (hover: hover) and (pointer: fine) and (max-width: 1100px) { .raum.live .raum-tipp { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 300px); } }
+@media (hover: hover) and (pointer: fine) and (max-width: 1100px) { .raum.live .raum-tipp { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); max-width: max(250px, calc(100% - 300px)); } }
 
 /* Fehlersuche 16.11.2026 abends (Devin: „alle Fehler … in dem Spiel“), erster Kunde Di 17.11.:
    1) Die Stations-Karte erbte im Live-Gym die helle Spiel-Schrift (.raum.live { color: #F5F1E7 }): in Lagune und Klar standen Satz, Ziel und Reserve fast weiß auf hellem Grund.
@@ -509,7 +509,7 @@ html:has(.raum), html:has(.raum) body { overflow: hidden; }
 .raum-start-zeichen { font-style: normal; font-size: 16px; }
 .raum-hilfe { position: absolute; z-index: 5; right: 14px; top: calc(150px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--live-rand, rgba(232,196,104,.28)); background: var(--live-glas, rgba(14,14,18,.72)); color: var(--live-text, #F5F1E7); font: inherit; font-size: 20px; font-weight: 800; cursor: pointer; }
 .raum.an-station .raum-hilfe, .raum.faehrt .raum-hilfe { display: none; }
-@media (pointer: coarse), (hover: none) { .raum-hilfe { right: 8px; top: calc(178px + env(safe-area-inset-top, 0px)); } }
+@media (pointer: coarse), (hover: none), (max-width: 600px) { .raum-hilfe { right: 8px; top: calc(178px + env(safe-area-inset-top, 0px)); } }
 .raum-intro { position: absolute; z-index: 30; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(8, 8, 10, .55); }
 /* Rest-Fehler 09.12.2026: Farben der Welt wie die Karte an der Station (vorher immer weiß, in DK Dunkel eine grelle Fläche mitten im dunklen Gym) */
 .raum-intro-karte { width: min(420px, 100%); max-height: calc(100% - 32px); overflow: auto; padding: 22px 20px 18px; border-radius: 24px; background: var(--glas-dicht, #FBFAF7); color: var(--text, #1C1C1E); border: 1px solid var(--glas-rand, transparent); box-shadow: 0 18px 50px rgba(0,0,0,.35); }

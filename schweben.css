@@ -16,14 +16,14 @@
 /* ========== 2. Offene Gruppen ==========
    Dieselbe Liste steht in schweben.js (OFFEN). Nur in der App (#ansicht), nicht auf der Startseite ohne Konto. */
 body:not(.start) #ansicht { gap: 18px; }
-body:not(.start) #ansicht :is(.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block:has(> .tabelle-wrap), .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)) {
+body:not(.start) #ansicht :is(.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block.plan-tag, .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)) {
   padding: 0; gap: var(--sw-luecke); background: none; border: 0; border-radius: 0; corner-shape: round; box-shadow: none; }
 /* Safari malt Fläche und Rand einer Karte auf eigenen Ebenen (sport.css, Stufe C): hier weg */
-body:not(.start) #ansicht :is(.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block:has(> .tabelle-wrap), .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)):is(*, :hover)::before,
-body:not(.start) #ansicht :is(.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block:has(> .tabelle-wrap), .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte))::after { content: none; }
+body:not(.start) #ansicht :is(.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block.plan-tag, .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte)):is(*, :hover)::before,
+body:not(.start) #ansicht :is(.block.heute, .block.es-mahlzeiten, .block.rm-pfad-block, .block.gs-ampel, .block.status-gymwahl, .block.heute-mehr, .block.fs-zeitraum, .block.plan-tag, .block:has(> .fs-liste), .block:has(> .med-regal), .block:has(> .stapel > .pr-karte))::after { content: none; }
 
 /* Jeder Teil darin: eine eigene schwebende Karte */
-body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > :is(.tag-kopf, details, .fortschritt, .start-wahl),
+body:not(.start) #ansicht :is(.block.heute, .block.plan-tag) > :is(.tag-kopf, details, .fortschritt, .start-wahl),
 body:not(.start) #ansicht .block.heute .ueb-karte,
 body:not(.start) #ansicht .es-mahlzeit,
 body:not(.start) #ansicht .fs-liste > *,
@@ -32,13 +32,13 @@ body:not(.start) #ansicht :is(.fs-zeitraum .fs-kachel, .med-regal .med-fach, .st
 body:not(.start) #ansicht .heute-mehr > summary,
 body:not(.start) #ansicht .heute-mehr-inhalt > :is(.rang-kurz, .lp-kurz) {
   background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); corner-shape: round; box-shadow: var(--schatten); }
-body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > :is(.tag-kopf, .start-wahl) { padding: 16px 18px 18px; }
-body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details { padding: 2px 18px; }
-body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details[open] { padding-bottom: 16px; }
-body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details > summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 0; font-weight: 600; color: var(--text); list-style: none; }
-body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details > summary::-webkit-details-marker { display: none; }
-body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--text2); border-width: 0 2px 2px 0; border-radius: 1px; transform: rotate(45deg); transition: transform .2s; }
-body:not(.start) #ansicht :is(.block.heute, .block:has(> .tabelle-wrap)) > details[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+body:not(.start) #ansicht :is(.block.heute, .block.plan-tag) > :is(.tag-kopf, .start-wahl) { padding: 16px 18px 18px; }
+body:not(.start) #ansicht :is(.block.heute, .block.plan-tag) > details { padding: 2px 18px; }
+body:not(.start) #ansicht :is(.block.heute, .block.plan-tag) > details[open] { padding-bottom: 16px; }
+body:not(.start) #ansicht :is(.block.heute, .block.plan-tag) > details > summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 0; font-weight: 600; color: var(--text); list-style: none; }
+body:not(.start) #ansicht :is(.block.heute, .block.plan-tag) > details > summary::-webkit-details-marker { display: none; }
+body:not(.start) #ansicht :is(.block.heute, .block.plan-tag) > details > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--text2); border-width: 0 2px 2px 0; border-radius: 1px; transform: rotate(45deg); transition: transform .2s; }
+body:not(.start) #ansicht :is(.block.heute, .block.plan-tag) > details[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
 body:not(.start) #ansicht .block.heute > .fortschritt { padding: 15px 18px 13px; }
 
 /* Überschrift und Erklärung einer offenen Gruppe: eine runde Kapsel, damit die Schrift nie direkt vor dem Logo steht */
@@ -69,19 +69,59 @@ body:not(.start) #ansicht .block.heute .ueb-karte, body:not(.start) #ansicht .bl
 body:not(.start) #ansicht .block.heute .mini3d { --e: 16px; width: 54px; height: 54px; border-radius: 16px; corner-shape: round; }
 body:not(.start) #ansicht .block.heute .start-wahl { justify-items: center; text-align: center; }
 
-/* Plan: jede Übung eine Karte, mit breitem Bildschirm eine runde Zeile */
-body:not(.start) #ansicht .block:has(> .tabelle-wrap) { margin-bottom: 16px; }
-body:not(.start) #ansicht .tabelle-wrap { margin: 0; overflow: visible; }
-body:not(.start) #ansicht table.ueb { border-collapse: separate; border-spacing: 0 10px; margin: -10px 0; }
-body:not(.start) #ansicht table.ueb td { padding: 14px 10px; border: 0; vertical-align: middle; background: var(--karte); }
-body:not(.start) #ansicht table.ueb td:first-child { padding-left: 18px; border-radius: var(--sw-rund) 0 0 var(--sw-rund); }
-body:not(.start) #ansicht table.ueb td:last-child { padding-right: 18px; border-radius: 0 var(--sw-rund) var(--sw-rund) 0; }
-@media (max-width: 520px) {
-  body:not(.start) #ansicht table.ueb { display: block; margin: 0; }
-  body:not(.start) #ansicht table.ueb tbody { display: grid; gap: var(--sw-luecke); }
-  body:not(.start) #ansicht table.ueb tr { padding: 12px 16px 15px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); box-shadow: var(--schatten); }
-  body:not(.start) #ansicht table.ueb td, body:not(.start) #ansicht table.ueb td:is(:first-child, :last-child) { padding: 0; background: none; border-radius: 0; }
+/* Plan (26.12.2026, Devin: „dass die Trainingspläne gut aussehen“): oben der Plan auf einen Blick, je Training ein Kopf mit Muskelbild (vorn und hinten), je Übung eine Karte mit Bild.
+   Aufbau in app.js: planBlick(), tagBlock() */
+body:not(.start) #ansicht .plan-blick { gap: 16px; }
+.pb-werte { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.pb-werte > div { display: grid; gap: 1px; padding: 0 4px 0 16px; border-left: 1px solid var(--linie); }
+.pb-werte > div:first-child { padding-left: 0; border-left: 0; }
+.pb-werte b { font-size: 27px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pb-werte span { font-size: 14px; color: var(--text2); }
+.pb-wochen { display: grid; gap: 9px; }
+.pb-wochen p { margin: 0; font-size: 15px; color: var(--text2); }
+.pb-wochen p b { color: var(--text); font-weight: 600; }
+.pb-balken { display: flex; gap: 5px; }
+.pb-balken i { flex: 1; height: 7px; border-radius: 9px; background: color-mix(in srgb, var(--text) 15%, transparent); }
+.pb-balken i.war { background: color-mix(in srgb, var(--text) 48%, transparent); }
+.pb-balken i.jetzt { background: var(--akzent-hell); }
+body:not(.start) #ansicht .plan-tag { margin-bottom: 18px; }
+body:not(.start) #ansicht .plan-tag > .pt-kopf { background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); corner-shape: round; box-shadow: var(--schatten); }
+.pt-kopf { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+.pt-bild { display: grid; grid-template-columns: 1fr 1fr; height: 212px; background: linear-gradient(to bottom, color-mix(in srgb, #000 22%, transparent), transparent); overflow: hidden; }
+.pt-bild span { display: grid; min-width: 0; min-height: 0; overflow: hidden; }
+.pt-bild img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; animation: pt-an .35s ease-out; -webkit-mask-image: linear-gradient(to right, transparent 3%, #000 30%, #000 70%, transparent 97%), linear-gradient(to bottom, transparent, #000 9%, #000 86%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 3%, #000 30%, #000 70%, transparent 97%), linear-gradient(to bottom, transparent, #000 9%, #000 86%, transparent); mask-composite: intersect; }
+@keyframes pt-an { from { opacity: 0; } }
+.pt-text { display: grid; gap: 3px; padding: 2px 18px 0; }
+.pt-kopf.ohne-bild .pt-text { padding-top: 16px; }
+.pt-text .nr { font-size: 14px; font-weight: 600; color: var(--akzent-hell); }
+.pt-text h3 { margin: 0; font-size: 25px; font-weight: 700; line-height: 1.12; letter-spacing: -.015em; }
+.pt-text p { margin: 0; }
+.pt-fakten { font-size: 15px; color: var(--text2); }
+.pt-muskeln { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
+.pt-muskeln span { padding: 4px 11px; border-radius: 99px; font-size: 13px; line-height: 1.35; color: var(--text); background: color-mix(in srgb, var(--text) 11%, transparent); }
+.pt-kopf .tag-start { padding: 16px 18px 18px; }
+.pt-kopf .tag-start .knopf { width: 100%; }
+body:not(.start) #ansicht .pt-liste { display: grid; gap: var(--sw-luecke, 12px); margin: 0; padding: 0; list-style: none; }
+.pt-uebung { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 16px 12px 12px; background: var(--karte); border: 1px solid var(--hauch); border-radius: var(--sw-rund); corner-shape: round; box-shadow: var(--schatten); }
+.pt-uebung.pausiert .mini3d { opacity: .45; }
+:root:root .pt-uebung .mini3d { --e: 18px; width: 84px; height: 84px; border-radius: 18px; corner-shape: round; }
+.pt-ueb-text { display: grid; gap: 2px; min-width: 0; }
+.pt-ueb-text > p { margin: 0; }
+.pt-ueb-text .ueb-name { justify-self: start; }
+.pt-dosis { font-size: 16px; color: var(--text); }
+.pt-dosis b { font-weight: 600; }
+.pt-neben { font-size: 14px; color: var(--text2); }
+.pt-neben:empty { display: none; }
+.rir-mobil.immer { display: block; }
+@media (min-width: 700px) {
+  .pt-kopf { grid-template-columns: 250px minmax(0, 1fr) auto; align-items: center; }
+  .pt-kopf.ohne-bild { grid-template-columns: minmax(0, 1fr) auto; }
+  .pt-bild { height: 196px; }
+  .pt-text, .pt-kopf.ohne-bild .pt-text { padding: 18px 8px 18px 12px; }
+  .pt-kopf .tag-start { padding: 18px 22px 18px 8px; }
+  body:not(.start) #ansicht .pt-liste { grid-template-columns: 1fr 1fr; }
 }
+@media (max-width: 345px) { .pt-bild { height: 176px; } :root:root .pt-uebung .mini3d { width: 68px; height: 68px; } .pb-werte b { font-size: 22px; } }
 body:not(.start) #ansicht .ueb-name { overflow-wrap: anywhere; }
 body:not(.start) #ansicht .rir-mobil { justify-self: start; padding: 0 14px; background: var(--karte); border: 1px solid var(--hauch); border-radius: 99px; box-shadow: var(--schatten); }
 
@@ -148,7 +188,7 @@ main { overflow-x: clip; }
 :root:root:root:root:root :is(.knopf, .fs-wahl-knopf, .fs-wahl, .chip, .fs-chip, .schmerz-wert, .sz-wahl-knopf, .mehr-zeile, .erklaer-knopf, .eb-knopf, .es-haken-knopf, .cf-knopf, .live-schild, .tm-figur-zu, .tm-figur-stopp, .nz-knopf, .nz-wahl-knopf, .tm-chip, .cf-feld),
 :root:root:root:root:root .st-wahl button, :root:root:root:root:root .blatt .knopf { border-radius: 99px; corner-shape: round; -webkit-mask-box-image: none; }
 :root:root:root:root:root :is(.fb-wahl, .optionen span, .janein span) { border-radius: 22px; corner-shape: round; -webkit-mask-box-image: none; }
-:root:root:root:root:root :is(.rund, .blatt-zu, .zu, .zu-rund, .fs-pfeil, .rir-i):is(*, :hover) { border-radius: 50%; corner-shape: round; -webkit-mask-box-image: none; }
+:root:root:root:root:root :is(.rund, .blatt-zu, .zu:not(.live-plan), .zu-rund, .fs-pfeil, .rir-i):is(*, :hover) { border-radius: 50%; corner-shape: round; -webkit-mask-box-image: none; }
 :root:root:root:root:root .look-wahl, :root:root:root:root:root .look-wahl::after { border-radius: 50%; corner-shape: round; -webkit-mask-box-image: none; }
 :root:root:root:root:root .marke::before { border-radius: 50%; }
 :root:root:root:root:root :is(.eingabe, .naechstes, .meldung, .detail, .sz-frage, .sz-frei, .sz-tipp, .update-hinweis, .netz-hinweis, .tour-blase, .toast, .cf-schnell, .cf-sprechen, .cf-sk, .cf-unsicher, .cf-hilfe, .nz-sicher, .tm-getauscht) { border-radius: 20px; corner-shape: round; -webkit-mask-box-image: none; }
@@ -224,3 +264,5 @@ main { overflow-x: clip; }
 :root:root:root .inhalt .fuss :is(button, a, .knopf) { pointer-events: auto; }
 :root:root:root .inhalt .fuss::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 26px; pointer-events: none; background: linear-gradient(180deg, color-mix(in srgb, var(--seite) 96%, transparent), transparent); }   /* am Seitenende läuft der Streifen auch nach unten weich aus */
 :root:root:root .inhalt .fuss .knopf.haupt { box-shadow: 0 14px 22px -12px rgba(0, 0, 0, .7); }
+/* Knöpfe unter der Figur: „360°“ ist breiter als hoch, das war ein Ei (26.12.2026) */
+:root:root:root:root:root .steuer .rund:is(*, :hover) { border-radius: 99px; }

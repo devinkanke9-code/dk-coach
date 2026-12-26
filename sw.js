@@ -1,5 +1,5 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = '1a1b6c0d6b';
+const VERSION = 'da069c26c9';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
@@ -13,6 +13,7 @@ const OPTIONAL = ['skin-standard.jpg', 'skin-athlet.jpg', 'skin-kraftpaket.jpg',
   'koerper.bin', 'koerper-haut.jpg', 'koerper-haut-n.jpg', 'koerper-haar.jpg', 'koerper-augen.jpg'];
 KERN.push('steigerung.js', 'steigerung-daten.js');   // Steigerungs-Vorschlag (11.12.2026): app.js lädt beide fest, darum im Offline-Kern (eigene Zeile wie in build.js)
 OPTIONAL.push('partner.js', 'partner.css', 'partner-verbindung.js', 'partner-anzeige.js', 'qr-zeichnen.js', 'gast-regeln.js');   // Zusammen trainieren (15.12.2026): nicht im Kern, das Training allein geht auch ohne
+KERN.push('installieren.js', 'installieren.css', 'essen-foto-daten.js', 'konfetti.js');   // 26.12.2026: Installieren, Essen per Foto, Konfetti: app.js und essen.js laden sie fest
 const DATEIEN = KERN.concat(OPTIONAL);   // alle zusammen: so viele Dateien wie vorher
 const NAME = 'dk-coach-' + VERSION;
 // Foto vom Essen (26.11.2026): Bild-Modell und Laufzeit (ki/, ca. 35 MB) in einem eigenen Speicher. Der überlebt App-Updates, sonst müsste jeder Kunde nach jedem Update

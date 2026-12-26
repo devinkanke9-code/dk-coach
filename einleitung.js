@@ -432,6 +432,7 @@ function haendeNeben(p) {
 // steigen = { erst, bogen }: auf eine Box oder Stufe steigen: erst ein Fuß, dann der andere, jeder zuerst hoch (bogen über die höhere
 // Lage), dann hinüber; das Becken kommt erst hoch, wenn der erste Fuß oben steht
 function uebergang(von, s) {
+  if (s.bahn) return s.bahn;   // eigener Weg (26.12.2026, Handstand: die Wand hinauflaufen): u 0…1 → Pose, von sich aus fertig gerechnet
   const verzug = s.verzug || 0, A = s.dreh ? drehePose(von, s.dreh.m, s.dreh.w) : von;
   return (u) => {
     const g = glatt(u), h = glatt((u - verzug) / (1 - verzug)), p = mische(A, s.ziel, g, h, s.vorne || 0);
@@ -781,7 +782,9 @@ function klassisch(art, G, Gp, gg, hantel = false, frei = false, sitzVersatz = 0
       schritte: hantel ? [{ ziel: hantelnAufBeinen(sitz, hantel === 'beide', Gp.kelch), d: DAUER.setzen, aussen: 0.1 }, { ziel: Gp, d: DAUER.legen + DAUER.greifen, aussen: 0.06 }]
         : [{ ziel: haendeAufBeinen(sitz), d: DAUER.setzen }, { ziel: haendeNeben(Gp), d: DAUER.legen }, { ziel: Gp, d: DAUER.greifen, verzug: 0.35 }] };
   }
-  if ((art === 'bauchlage' || art === 'seitlage') && (gg.becken.y < 0.5 || Math.max(gg.knie.l.y, gg.knie.r.y) < 0.15)) {   // am Boden (oder Vierfüßler): erst knien
+  // 26.12.2026: auch mit hoher Hüfte (Pike- und Hindu-Liegestütz, Bärengang): Hände und Füße am Boden. Bis dahin schwebte die Figur dabei kurz in der Luft
+  const viere = art !== 'haengen' && aufAllenVieren(gg);
+  if (viere || (art === 'bauchlage' || art === 'seitlage') && (gg.becken.y < 0.5 || Math.max(gg.knie.l.y, gg.knie.r.y) < 0.15)) {   // am Boden (oder Vierfüßler): erst knien
     const blick = waag(gg.R.oben);   // Richtung Kopf
     const kniePunkt = gg.becken.clone().setY(0);
     const knien = stehen(kniePunkt, winkelVon(blick));
@@ -1105,16 +1108,18 @@ function aufhebePlan(stand, winkel, z, halter, Q) {
   // Griff in Greifrichtung; Höhe des Ursprungs über dem Boden aus der echten Form
   const lage = {}, ruhe = {}, auf = new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), Y);
   for (const n of namen) {
-    lage[n] = n === 'kb' ? (halter[n] === 'beide' ? q.clone() : q.clone().multiply(drehY(Math.PI / 2)))
+    lage[n] = n === 'scheibe' ? new THREE.Quaternion().setFromUnitVectors(Y, z[n].userData.paar ? quer : vor)   // steht auf dem Rand
+      : n === 'kb' ? (halter[n] === 'beide' ? q.clone() : q.clone().multiply(drehY(Math.PI / 2)))
       : halter[n] === 'beide' ? q.clone().multiply(auf).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 6)) : new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), vor);   // aufrecht: eine Fläche des Sechskants zu jeder Hand
     z[n].position.set(0, 0, 0); z[n].quaternion.copy(lage[n]); z[n].updateMatrixWorld(true);
     ruhe[n] = 0.002 - new THREE.Box3().setFromObject(z[n], true).min.y;
   }
   // Faustmitte zum Ursprung: Kettlebell im Griffbogen (bis 3.11. 3 cm unter dem Ursprung, die Hand steckte in der Kugel), eine Kurzhantel für beide Hände unter dem oberen Kopf
   const schwer = (z[namen[0]].userData.kopfR || 0.068) / 0.068;
-  const griff = (n) => (n === 'kb' ? 0.016 : halter[n] === 'beide' ? hakenGriff(V(), Y, vor, quer, schwer).hand.l.y : 0);
-  const breitGriff = 0.045;
-  const kh = beide && !namen.includes('kb');   // eine Kurzhantel in beiden Händen: Haken am oberen Kopf (figur.js)
+  const mitScheibe = namen.includes('scheibe');
+  const griff = (n) => (n === 'kb' ? 0.016 : n === 'scheibe' ? 0.02 : halter[n] === 'beide' ? hakenGriff(V(), Y, vor, quer, schwer).hand.l.y : 0);
+  const breitGriff = mitScheibe ? z.scheibe.userData.griffX : 0.045;
+  const kh = beide && !namen.includes('kb') && !mitScheibe;   // eine Kurzhantel in beiden Händen: Haken am oberen Kopf (figur.js)
   const griffY = Math.min(...namen.map((n) => ruhe[n] + griff(n)));
   const erlaubt = tiefen(gelenke(stehen(stand, winkel)), Q).map((t) => t + 0.015);
   // Nach dem Aufstehen: eine Hantel je Hand hängt neben dem Körper, eine für beide Hände vor den Oberschenkeln
@@ -1130,6 +1135,7 @@ function aufhebePlan(stand, winkel, z, halter, Q) {
   // Hantel (Kapsel) gegen Ober- und Unterschenkel: liegend beim Hinhocken, in der Hand (Lage wie am Boden) beim Aufstehen
   const hantelKapsel = (n, m) => {
     if (n === 'kb') { const c = m.clone().add(V(0, -0.13, 0)); return [c, c, 0.1]; }
+    if (n === 'scheibe') { const a = vor.clone().multiplyScalar(z[n].userData.paar ? 0.05 : 0); return [m.clone().add(a), m.clone().sub(a), z[n].userData.paar ? 0.045 : 0.05]; }
     const a = V(1, 0, 0).applyQuaternion(lage[n]).multiplyScalar(0.13); return [m.clone().add(a), m.clone().sub(a), 0.068];
   };
   const inBein = (g, A, B, r) => { let m = -1; for (const t of ['l', 'r']) for (const [C, D, rb] of [[g.huefte[t], g.knie[t], 0.08], [g.knie[t], g.knoechel[t], 0.055]]) m = Math.max(m, r + rb - streckenAbstand(A, B, C, D)); return m; };
@@ -1142,7 +1148,7 @@ function aufhebePlan(stand, winkel, z, halter, Q) {
     p.fuss = seiten((s, sg) => welt(sg * (beide ? 0.2 : 0.12), FY, 0));
     p.kniePol = seiten((s, sg) => V(sg * (beide ? 0.8 : 0.25), 0, 1).applyQuaternion(q));
     p.fussRicht = seiten((s, sg) => V(sg * (beide ? 0.4 : 0.15), 0, 1).applyQuaternion(q));
-    p.haken = beide && !namen.includes('kb');
+    p.haken = kh;
     const g0 = gelenke(p), sch = seiten((s) => lokal(g0.schulter[s])), knieZ = Math.max(lokal(g0.knie.l).z, lokal(g0.knie.r).z);
     const ort = {}, ziel = {};
     for (const n of namen) {
@@ -1202,7 +1208,7 @@ export function baueEinleitung(anim, ger, z, kamera) {
   const r6 = R6;   // gilt auch später in pose() (dort wird ALT wieder gesetzt, falls inzwischen ein anderer Ablauf gebaut wurde)
   QAKT = null;   // Geräte dieses Ablaufs erst, wenn sie bekannt sind (unten)
   const obj = Object.values(z).filter((o) => o && o.isObject3D);
-  const hanteln = anim.hantelnAufBlock ? [] : ['kh_l', 'kh_r', 'kb'].filter((n) => z[n] && z[n].isObject3D);   // hantelnAufBlock (Seal-Rudern): die Hanteln liegen am Platz, gegriffen wird im Liegen
+  const hanteln = anim.hantelnAufBlock ? [] : ['kh_l', 'kh_r', 'kb', 'scheibe'].filter((n) => z[n] && z[n].isObject3D && (n !== 'scheibe' || z[n].userData.aufheben));   // scheibe (26.12.2026): freie Hantelscheibe (userData.aufheben) steht am Boden und wird mit beiden Händen aufgehoben, bis dahin schwebte sie vor dem Greifen in der Luft. Davor   // hantelnAufBlock (Seal-Rudern): die Hanteln liegen am Platz, gegriffen wird im Liegen
   // Startzeitpunkt: Stange vom Boden (Kreuzheben) unten; Stange im Ständer dort, wo der Körper am aufrechtesten ist bzw. im Liegen oben
   // Griffachse der Kurzhanteln (setzen erst die props) vorher kennen, damit die Hand am Ende so greift wie in der Übung
   if (!z.griffAchse) { const e0 = anim.pose(0, z); if (e0.props) e0.props(gelenke(e0.pose), z); }
@@ -1391,7 +1397,7 @@ export function baueEinleitung(anim, ger, z, kamera) {
   const halter = {};
   for (const n of hanteln) {
     const p = z[n].getWorldPosition(V()), dl = p.distanceTo(gg.hand.l), dr = p.distanceTo(gg.hand.r);
-    halter[n] = dl < 0.2 && dr < 0.2 ? 'beide' : dl <= dr ? 'l' : 'r';
+    halter[n] = n === 'scheibe' || (dl < 0.2 && dr < 0.2) ? 'beide' : dl <= dr ? 'l' : 'r';
   }
   const hantelArt = hanteln.length ? (Object.values(halter).includes('beide') ? 'beide' : true) : false;
   const plaene = [eigen || kabel || latzug || klassisch(art, G, Gp, gg, hantelArt, !griffEnde.l && !griffEnde.r, anim.sitzVersatz || 0)];
@@ -1481,7 +1487,7 @@ export function baueEinleitung(anim, ger, z, kamera) {
       if (vorn > 0.05 && vorn < 0.5) for (const b of [0.24, 0.3]) plaene.push(untergleiten(Gp, gg, vorn, b));
     }   // Runde 4: über den Sitz mit hohen Knien (Knierolle, Polster vor den Oberschenkeln)   // niedriger Sitz: von hinten darübersteigen (Füße beim Hinsetzen neben dem Sitz)
     if (art === 'rueckenlage') for (const d of [0.35, 0.5, 0.62]) plaene.push(langsitz(Gp, gg, Q, d));
-    if (art === 'bauchlage' && gg.becken.y >= 0.5) for (const sg of [1, -1]) { const p = aufBauchlage(Gp, gg, Q, sg); if (p) plaene.push(p); }
+    if (art === 'bauchlage' && gg.becken.y >= 0.5 && !aufAllenVieren(gg)) for (const sg of [1, -1]) { const p = aufBauchlage(Gp, gg, Q, sg); if (p) plaene.push(p); }
     if (art === 'haengen' || art === 'sonst') { const p = aufKniepolster(Gp, gg, Q, art); if (p) plaene.push(p); }
     // Hoher Sitz unter dem Becken, Beine nach vorn hinauf oder lang (Beinpresse, Beinbeuger sitzend): seitlich hinsetzen, dann die Beine hinauf und eindrehen.
     // Davor stehen Rahmen, Rolle oder Plattform; weiter vorn absetzen, wo hinten eine schräge Lehne steht
@@ -1831,10 +1837,16 @@ export function baueEinleitung(anim, ger, z, kamera) {
 }
 
 // Art der Startpose aus den Gelenken
+// Hände am Boden, weit weg von den Füßen, Oberkörper waagerecht oder kopfüber (Dach, Pike- und Hindu-Liegestütz, Bärengang; Füße auch auf einer Box). 26.12.2026: galt vorher als „stehen“
+function aufAllenVieren(g) {
+  if (g.R.oben.y > 0.2 || g.R.vor.y > -0.05 || Math.max(g.hand.l.y, g.hand.r.y) > 0.13 || Math.max(g.knoechel.l.y, g.knoechel.r.y) > 0.8) return false;
+  const h = g.hand.l.clone().lerp(g.hand.r, 0.5), k = g.knoechel.l.clone().lerp(g.knoechel.r, 0.5); return Math.hypot(h.x - k.x, h.z - k.z) > 0.5;
+}
 export function kategorie(g) {
   const fussY = Math.max(g.knoechel.l.y, g.knoechel.r.y), oben = g.R.oben.y, vorY = g.R.vor.y;
   const haendeOben = Math.min(g.hand.l.y, g.hand.r.y) > g.kopf.y;
   if (fussY > 0.25 && haendeOben && oben > 0.5) return 'haengen';
+  if (aufAllenVieren(g)) return 'bauchlage';
   if (fussY < 0.2 && g.becken.y > 0.75) return 'stehen';
   if (fussY < 0.25 && oben > 0.5 && g.becken.y > 0.3) return 'sitzen';
   if (Math.abs(oben) < 0.6) return vorY > 0.4 ? 'rueckenlage' : vorY < -0.4 ? 'bauchlage' : 'seitlage';

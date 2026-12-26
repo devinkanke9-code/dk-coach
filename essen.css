@@ -60,7 +60,7 @@
 .es-blatt p { margin: 0; }
 
 /* Teller */
-.es-teller-oben { display: grid; grid-template-columns: minmax(120px, 168px) minmax(0, 1fr); gap: 14px; align-items: center; }
+.es-teller-oben { display: grid; grid-template-columns: minmax(120px, 168px) minmax(0, 1fr); gap: 14px; align-items: start; }
 .es-teller-bild { width: 100%; height: auto; display: block; }
 .es-teller-rand { fill: color-mix(in srgb, var(--text) 8%, transparent); stroke: color-mix(in srgb, var(--text) 18%, transparent); stroke-width: 1.5; }
 .es-t-gemuese, .es-f-gemuese { fill: #3FA66B; background: #3FA66B; }
@@ -130,10 +130,54 @@
 .es-gericht-knopf { display: flex; align-items: center; justify-content: center; min-height: 52px; }
 .es-gruppe { margin: 8px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text2); }
 
-/* Foto vom Essen (26.11.2026) */
+/* Foto vom Essen (26.11.2026, neu 26.12.2026: Karte auf der Seite, mehrere Teile je Foto, Menge mit − und +) */
 .es-datei { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.es-foto-knopf { display: flex; align-items: center; justify-content: center; min-height: 52px; cursor: pointer; }
+.es-foto-wahl { position: relative; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; }
+.es-foto-knopf { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 10px; font-size: 16px; white-space: nowrap; cursor: pointer; }
+.es-datei:focus-visible + .es-foto-knopf { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.es-kamera-bild { width: 26px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+.es-foto-karte p { margin: 0; }
+.es-foto-hinweis { margin: 0; }
+.es-foto-kopf .es-textknopf { margin-left: -4px; }
+.es-textknopf { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--akzent-text, var(--akzent)); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.es-zwei { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.es-zwei .knopf { padding-inline: 8px; font-size: 16px; }
 .es-foto-bild { display: block; width: 100%; height: auto; max-height: 260px; object-fit: cover; border-radius: 16px; }
-.es-vorschlag { gap: 6px; }
-.es-sicher { position: relative; display: block; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
-.es-sicher i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--akzent); }
+.es-blatt .es-spur[hidden], .es-chips[hidden] { display: none; }
+.es-foto-kopf { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: center; }
+.es-foto-klein { display: block; width: 76px; height: 76px; object-fit: cover; border-radius: 14px; }
+.es-foto-frage { font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.es-wahl { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+.es-wahl-chip { display: inline-flex; align-items: center; min-height: 42px; padding: 0 13px; border: 1px solid color-mix(in srgb, var(--text) 24%, transparent); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.es-wahl-chip.es-tipp { border: 2px solid color-mix(in srgb, var(--text) 70%, transparent); }
+.es-wahl-chip[aria-pressed="true"] { border-color: var(--gut); background: color-mix(in srgb, var(--gut) 24%, transparent); }
+.es-wahl-chip[aria-pressed="true"]::before { content: ""; width: 9px; height: 5px; margin-right: 8px; border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: translateY(-2px) rotate(-45deg); }
+.es-chip-suche { border-style: dashed; }
+.es-wie-zuletzt { justify-self: start; text-align: left; padding: 6px 14px; border-radius: 21px; }
+.es-teile { display: grid; gap: 8px; }
+.es-teil { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 6px 12px 10px; border-radius: 16px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.es-teil p b { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.es-teil p small { display: block; color: var(--text2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.es-stufen { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 8px; text-align: center; }
+.es-teil .es-stufen { grid-column: 1 / -1; }
+.es-stufen b { display: block; font-size: 16px; line-height: 1.2; }
+.es-stufen small { display: block; color: var(--text2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.es-stufe { width: 48px; height: 44px; border-radius: 14px; border: 1px solid var(--linie); background: color-mix(in srgb, var(--text) 6%, transparent); color: inherit; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.es-stufe:disabled { opacity: .35; cursor: default; }
+.es-foto-fuss { --es-unten: 24px; position: sticky; bottom: calc(var(--es-unten, 0px) * -1); z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0 -4px calc(var(--es-unten, 0px) * -1); padding: 10px 4px calc(10px + var(--es-unten, 0px)); background: var(--blatt, var(--flaeche)); border-top: 1px solid var(--linie); }
+.es-foto-fuss .knopf { min-height: 52px; min-width: 132px; }
+.es-foto-fuss .knopf:disabled { opacity: .4; }
+.es-summe b { display: block; white-space: nowrap; font-size: 18px; font-variant-numeric: tabular-nums; }
+.es-summe small { display: block; color: var(--text2); font-size: 13px; line-height: 1.3; }
+
+/* Eintrag antippen = ändern, kleines Foto davor (26.12.2026) */
+.es-eintrag { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.es-eintrag > span { min-width: 0; }
+.es-mini { width: 44px; height: 44px; flex: none; border-radius: 10px; object-fit: cover; }
+@media (max-width: 360px) {
+  .es-foto-wahl { grid-template-columns: minmax(0, 1fr); }
+  .fs-wahl.es-mwahl { grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 2px; }
+  .fs-wahl.es-mwahl .fs-wahl-knopf { font-size: 13px; }
+  .es-zwei .knopf { padding-inline: 16px; font-size: 15px; }
+  .es-foto-fuss .knopf { min-width: 0; padding-inline: 16px; font-size: 16px; }
+}
