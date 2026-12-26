@@ -3543,8 +3543,36 @@ function kopfueber(art) {
         fussFlaeche: art === 'pike_erhoeht' ? seiten(() => V(0, 1, 0)) : undefined, zehen: seiten(() => (art === 'pike_erhoeht' ? PIKE_FERSE : pike ? 35 : 0)) },
         props(g) { fingerStellen(g, (s, sg) => V(sg * 0.25, 0, 1)); } };
     },
-    blick: V(0, 0.8, 0.2), abstand: 3.6, kameraRicht: stand ? V(0.9, 0.2, 1) : V(1, 0.25, 0.35), dauer: art === 'handstand' ? STATISCH : undefined
+    blick: V(0, 0.8, 0.2), abstand: 3.6, kameraRicht: stand ? V(0.9, 0.2, 1) : V(1, 0.25, 0.35), dauer: art === 'handstand' ? STATISCH : undefined,
+    ablaufEigen: stand ? wandlauf : undefined
   };
+}
+// In den Handstand (26.12.2026): mit dem Rücken zur Wand, Hände auf den Boden, dann mit den Füßen die Wand hinauf, die Hände wandern zur Wand. Bis dahin drehte er sich im Stehen durch die Luft
+function wandlauf({ Gp, stehen }) {
+  const armL = STUETZ * 0.9992, rumpfL = MASS.rumpf - 0.03, ganz = rumpfL + BEIN * 0.98, W0 = -13 * RAD, W1 = Math.atan2(1, 0.125), N = 4;
+  const winkel = (p) => mix(W0, W1, p), handZ = (p) => (p >= 1 ? 0.16 : 0.03 + (ganz - 0.03) * Math.cos(winkel(p)));
+  const fussR = (p) => { const a = mix(-108, -213, glatt(p)) * RAD; return V(0, Math.sin(a), Math.cos(a)); };   // Zehen erst nach unten, dann zur Wand, zuletzt nach oben
+  const bild = (pf, ph, hebF, hebH) => {   // pf, ph: wie weit jeder Fuß und jede Hand schon ist; hebF, hebH: gerade in der Luft
+    const hz = seiten((s) => handZ(ph[s])), z = (hz.l + hz.r) / 2, dz = Math.abs(hz.l - hz.r) / 2, sch = V(0, 0.045 + Math.sqrt(armL * armL - dz * dz), z);
+    const fuss = seiten((s, sg) => {
+      const r = fussR(pf[s]), fz = Math.max(-0.015, -0.09 + 0.14 * Math.max(0, -r.z)), hoch = sch.y + Math.sqrt(Math.max(0, ganz * ganz - (z - fz) ** 2)), wunsch = sch.y + ganz * Math.sin(winkel(pf[s]));
+      return V(sg * 0.09, Math.min(hoch, wunsch), fz + 0.05 * hebF[s]);
+    });
+    const F = V(0, Math.max(fuss.l.y, fuss.r.y), (fuss.l.z + fuss.r.z) / 2), d = F.clone().sub(sch).normalize(), vorn = V(0, d.z, -d.y);
+    return Object.assign({}, Gp, { becken: sch.clone().addScaledVector(d, rumpfL), rumpf: { basis: basisAus(d.clone().negate(), vorn) }, kopf: Object.assign({}, Gp.kopf, { neigung: 25 }),
+      hand: seiten((s, sg) => V(sg * 0.22, 0.04 + 0.07 * hebH[s], hz[s])), ellbogenPol: seiten((s, sg) => V(sg * 0.5, 0.3, -1)), fuss, kniePol: seiten(() => vorn.clone()), fussRicht: seiten((s) => fussR(pf[s])), zehen: { l: 0, r: 0 } });
+  };
+  const klettern = (u) => {
+    const x = Math.min(N, u * N), k = Math.min(N - 1, Math.floor(x)), f = x - k, teil = (ab) => Math.max(0, Math.min(1, (f - ab) / 0.5)), a = teil(0), b = teil(0.5);
+    const A = (k + glatt(a)) / N, B = (k + glatt(b)) / N, ha = Math.sin(Math.PI * a), hb = Math.sin(Math.PI * b);
+    return bild({ l: A, r: B }, { l: B, r: A }, { l: ha, r: hb }, { l: hb, r: ha });
+  };
+  const start = klettern(0), hz = start.hand.l.z, fz = hz - 1.02;
+  // Hände am Boden, Becken hoch, die Füße stehen noch vor der Wand
+  const sch = V(0, 0.62, hz - 0.06), A = V(0, 0.143, fz), o = rumpfZuKnoechel(sch, A, 0.886), hund = Object.assign({}, start, { becken: sch.clone().sub(o.clone().multiplyScalar(rumpfL)), rumpf: { basis: basisAus(o, V(0, -1, -0.4)) },
+    fuss: seiten((s, sg) => A.clone().setX(sg * 0.1)), kniePol: seiten(() => V(0, 0.3, 1)), fussRicht: seiten(() => V(0, -0.4, 1)), zehen: { l: 35, r: 35 } });
+  return { name: 'wandlauf', blick: V(0, 0, 1), stand: V(0, 0, fz + 0.12), von: V(0.5, 0, 2.3), griffNach: 1,
+    schritte: [{ ziel: hund, d: 1.5, steigen: { bogen: 0.03, erst: 'l', mitBecken: true } }, { ziel: start, d: 1.1, steigen: { bogen: 0.08, erst: 'l', mitBecken: true } }, { ziel: klettern(1), d: 3.4, bahn: klettern }, { ziel: Gp, d: 0.5 }] };
 }
 
 // Schulterpresse an der Maschine: Becken und Rumpf wie sitzendes Drücken; Griffe (Neutralgriff) auf dem Bogen um eine Drehachse hinten
@@ -3747,7 +3775,7 @@ export function schulterheben(o = {}) {
       const z = {};
       if (maschine) r1_seithebenBauen(ger, z, SH_BECKEN, SH_RUMPF);   // R1: DK Line
       if (last === 'kurzhanteln') khAufbauen(ger, z, !angelehnt);
-      if (last === 'scheibe') { z.scheibe = ger.zyl(0.2, 0.05, ger.mScheibe, 28); }
+      if (last === 'scheibe') { z.scheibe = ger.zyl(0.2, 0.05, ger.mScheibe, 28); Object.assign(z.scheibe.userData, { aufheben: true, griffX: 0.19 }); }
       if (last === 'band') { z.band_l = ger.stab(V(), V(0, 1, 0), 0.012, ger.mBand); z.band_r = ger.stab(V(), V(0, 1, 0), 0.012, ger.mBand); z.band_unter = ger.stab(V(), V(0, 1, 0), 0.012, ger.mBand); }   // Band unter beiden Mittelfüßen, je ein Ende in der Hand
       if (angelehnt) ger.box(0.08, 1.8, 0.08, V(-0.45, 0.9, 0.05), ger.mRahmen);
       if (yKabel) { r3_setze(z, r3_turm(ger, V(-0.62, 0.15, 0.12), V(-1, 0, 0), V(0.35, 0.25, 1), 'KABELZUG', 'SCHULTERN', { hMax: 0.7 }), r3_turm(ger, V(0.62, 0.15, 0.12), V(1, 0, 0), V(0.35, 0.25, 1), 'KABELZUG', 'SCHULTERN', { hMax: 0.7 })); z.seil_l = ger.stab(V(), V(0, 1, 0), 0.004, ger.mKabel); z.seil_r = ger.stab(V(), V(0, 1, 0), 0.004, ger.mKabel); }   // R3: zwei DK-Kabeltürme, Seil kreuzt
@@ -8353,8 +8381,239 @@ function ghdRueckenS6() {
   };
 }
 const GR_HB = 1.04, GR_ZB = 0.0, GR_NB = 88, GR_ZEH = 50, GR_SX = 0.56, GR_FB = -0.24, GR_BOGEN = 0.09;
+/* ---------- Besondere Übungen (26.12.2026, Devin: „außergewöhnliche Übungen … komplette Übungen neu erstellen, die nochmal besonders sind“) ----------
+   art: thruster | wandsitz_seitheben | wandsitz_quetschen | zercher | windmuehle | standwaage_rudern | renegade | hocke_curl | halbkniend | svend | halo | baerengang | hindu | drachenfahne
+   Alle aus denselben Bausteinen wie die übrigen Vorlagen (rumpf, ruderEnde, kettlebellAn …). Eine Übung mehr: hier eine art ergänzen und in daten.js einen Eintrag mit { vorlage: 'besondere', optionen: { art } } */
+const BS_KNIEND = (sg) => ({ fussRicht: V(0, -0.574, -0.819), fussFlaeche: V(0, -0.819, 0.574) });   // Fuß liegt gestreckt hinter dem Knie, wie beim Liegestütz auf den Knien
+const bsHaenge = (k, s, sg, aussen = 0.03, vor = 0.02) => { const dx = aussen, dz = vor; return k.schulter[s].clone().add(V(sg * dx, -Math.sqrt((ARM * 0.998) ** 2 - dx * dx - dz * dz), dz)); };
+// Unterarm dreht um den ruhigen Ellbogen E: w = Beugung in Grad, ober = Richtung des Oberarms, zu = wohin die Hand beugt
+const bsBeuge = (E, ober, zu, w) => { const o = ober.clone().normalize(), n = zu.clone().addScaledVector(o, -zu.dot(o)).normalize(); return E.clone().addScaledVector(o, UNTERARM * Math.cos(w * RAD)).addScaledVector(n, UNTERARM * Math.sin(w * RAD)); };
+export function besondere(o = {}) {
+  const art = o.art || 'thruster', f = BESONDERE[art];
+  if (!f) throw new Error('Besondere Übung unbekannt: ' + art);
+  return f(o);
+}
+const BESONDERE = {
+  // Kein Training, nur ein Bild: ruhig stehen, Arme leicht vom Körper, damit man alle Muskeln eines Trainingstags sieht (Plan-Seite, 26.12.2026). hinten: von hinten
+  muskelbild(o) {
+    return {
+      pose() {
+        const breite = 0.15, becken = V(0, beckenGestreckt(FY, breite - MASS.hueftBreite, 0.01), 0), r = { neigung: 0 }, k = rumpf(becken, r);
+        const hand = seiten((s, sg) => k.schulter[s].clone().add(V(sg * 0.235, -ARM * 0.935, 0.03)));
+        return { pose: Object.assign({ becken, rumpf: r, hand, handflaeche: seiten((s, sg) => V(-sg * 0.7, 0, 0.7)), ellbogenPol: seiten((s, sg) => V(sg * 0.35, 0, -1)), kniePol: seiten((s, sg) => V(sg * 0.2, 0, 1)) }, stehFuesse(breite, 0, 0.35)) };
+      },
+      hinweis: o.hinten ? 'von hinten' : 'von vorn', dauer: 4, blick: V(0, 0.93, 0), abstand: 3.5, kameraRicht: o.hinten ? V(-0.12, 0.04, -1) : V(0.12, 0.04, 1)
+    };
+  },
+  // Thruster: aus der tiefen Kniebeuge in einem Zug über Kopf. Die Beine strecken zuerst, der Schwung geht in die Arme
+  thruster() {
+    return {
+      aufbau(ger) { const z = {}; khAufbauen(ger, z); return z; },
+      pose(t) {
+        const b = beinWeg(Math.min(1, t / 0.62), 122, 4), u = glatt((t - 0.5) / 0.5), breite = 0.225;
+        const becken = mv(V(0, 0.455, -0.175), V(0, beckenGestreckt(FY, breite - MASS.hueftBreite, 0.02), 0), b), r = { neigung: mix(22, -1, b) }, k = rumpf(becken, r);
+        const hand = seiten((s, sg) => mv(k.schulter[s].clone().add(V(sg * 0.05, 0.075, 0.185)), k.schulter[s].clone().add(V(sg * 0.05, ARM * 0.995, 0.015)), u).add(V(0, 0, 0.05 * Math.sin(Math.PI * u))));
+        return { pose: Object.assign({ becken, rumpf: r, hand, handflaeche: seiten((s, sg) => V(-sg, 0, 0)), ellbogenPol: seiten((s, sg) => V(sg * 0.35, -1, 0.75).lerp(V(sg, -0.6, 0.6), u)), kniePol: seiten((s, sg) => V(sg * 0.35, 0, 1)) }, stehFuesse(breite, 0, 0.35)),
+          props(g, z) { kurzhantelnAn(z, g, 'hammer'); } };
+      },
+      blick: V(0, 0.95, 0), abstand: 4.0, dauer: [1.3, 0.35, 1.7, 0.2]
+    };
+  },
+  // Wandsitzen mit Seitheben: Beine halten still, die Schultern arbeiten. Arme leicht vor der Wand (Schulterblattebene)
+  wandsitz_seitheben() {
+    return {
+      aufbau(ger) { const z = {}; wandBauen(ger, 1.7, 1.8, 0.06, V(0, 0.9, -0.42), 4); khAufbauen(ger, z); return z; },
+      pose(t) {
+        const becken = V(0, 0.52, -0.24), r = { neigung: 0 }, k = rumpf(becken, r), a = mix(13, 86, t) * RAD, e = 24 * RAD;
+        const hand = seiten((s, sg) => k.schulter[s].clone().add(V(sg * Math.sin(a) * Math.cos(e), -Math.cos(a), 0.05 + Math.sin(a) * Math.sin(e)).setLength(ARM * 0.985)));
+        return { pose: { becken, rumpf: r, hand, handflaeche: seiten((s, sg) => V(-sg * Math.cos(a), -Math.sin(a), 0)), ellbogenPol: seiten((s, sg) => V(sg * 0.3, -0.2, -1)), fuss: seiten((s, sg) => V(sg * 0.2, FY, 0.24)), kniePol: seiten((s, sg) => V(sg * 0.15, 0, 1)) },
+          props(g, z) { kurzhantelnAn(z, g, 'hammer'); } };
+      },
+      blick: V(0, 0.75, 0), abstand: 3.6, kameraRicht: V(0.55, 0.25, 1)
+    };
+  },
+  // Wandsitzen und Scheiben zusammenpressen: innen brennt die Brust, unten die Beine
+  wandsitz_quetschen() { return bsQuetschen(true); },
+  svend() { return bsQuetschen(false); },
+  // Zercher-Kniebeuge: Die Stange liegt in den Ellenbeugen, der Rumpf bleibt aufrecht
+  zercher() {
+    return {
+      ablaufT: 1,
+      aufbau(ger) { return { lh: ger.langhantel() }; },
+      pose(t) {
+        const b = beinWeg(t, 122, 4), breite = 0.25, becken = mv(V(0, 0.45, -0.165), V(0, beckenGestreckt(FY, breite - MASS.hueftBreite, 0.03), -0.05), b), r = { neigung: mix(20, 3, b) }, k = rumpf(becken, r);
+        const E = seiten((s, sg) => { const v = 0.62; return k.schulter[s].clone().addScaledVector(k.R.oben.clone().multiplyScalar(-0.85).addScaledVector(k.R.vor, v).addScaledVector(k.R.links, sg * 0.05).normalize(), MASS.oberarm); });
+        const hand = seiten((s, sg) => E[s].clone().addScaledVector(k.R.oben.clone().multiplyScalar(0.74).addScaledVector(k.R.vor, 0.62).addScaledVector(k.R.links, -sg * 0.4).normalize(), UNTERARM));
+        return { pose: Object.assign({ becken, rumpf: r, hand: { l: genau(hand.l), r: genau(hand.r) }, ellbogenPol: seiten((s) => E[s].clone().sub(k.schulter[s].clone().lerp(hand[s], 0.5))), handflaeche: seiten(() => k.R.vor.clone().negate()), kniePol: seiten((s, sg) => V(sg * 0.45, 0, 1)) }, stehFuesse(breite, 0, 0.45)),
+          props(g, z) {
+            // in der Ellenbeuge: auf der Winkelhalbierenden zwischen Ober- und Unterarm
+            const p = V(); for (const s of ['l', 'r']) { const E2 = g.ellbogen[s], a = g.schulter[s].clone().sub(E2).normalize().add(g.hand[s].clone().sub(E2).normalize()).normalize(); p.addScaledVector(E2.clone().addScaledVector(a, 0.062), 0.5); }
+            z.lh.position.set(0, p.y, p.z); z.lh.quaternion.identity();
+          } };
+      },
+      blick: V(0, 0.8, 0), abstand: 3.6
+    };
+  },
+  // Kettlebell-Windmühle: Der linke Arm steht senkrecht, der Rumpf klappt seitlich aus der Hüfte, die freie Hand gleitet am rechten Bein hinunter
+  windmuehle() {
+    return {
+      ablaufT: 0,
+      aufbau(ger) { return { kb: ger.kettlebell() }; },
+      pose(t) {
+        const u = glatt(t), breite = 0.27, becken = mv(V(0, 0.955, 0), V(0.085, 0.925, -0.07), u);
+        const r = { neigung: mix(0, 50, u), drehung: mix(0, 16, u), seit: mix(0, -20, u) }, w = { beuge: 0, seit: mix(0, -14, u), dreh: mix(0, 42, u) }, k = rumpf(becken, r, w);
+        const hand = { l: k.schulter.l.clone().add(V(0, ARM * 0.997, 0)), r: null };
+        const bein = V(-breite - 0.03, FY, 0.06), hueft = becken.clone().add(V(-MASS.hueftBreite, 0, 0.05)), ziel = mv(hueft.clone().add(V(-0.1, -0.02, 0.09)), bein.clone().add(V(0.03, 0.24, 0.1)), u), d = ziel.clone().sub(k.schulter.r); if (d.length() > ARM * 0.995) d.setLength(ARM * 0.995);
+        hand.r = k.schulter.r.clone().add(d);
+        return { pose: { becken, rumpf: r, wirbel: w, hand, kopf: { neigung: 0, dreh: mix(0, 48, u) }, handflaeche: { l: V(-0.15, 0, 1), r: V(0, 0, -1) }, handAuf: { l: 0, r: 1 }, ellbogenPol: { l: V(1, 0, -0.4), r: V(-0.6, 0, -1) }, fuss: { l: V(breite, FY, 0), r: V(-breite, FY, 0.05) }, fussRicht: { l: V(-0.35, 0, 1), r: V(-0.75, 0, 1) }, kniePol: { l: V(-0.2, 0, 1), r: V(-0.6, 0, 1) } },
+          props(g, z) { kettlebellAn(z.kb, g, 'l'); } };
+      },
+      blick: V(0, 1.0, 0), abstand: 4.2, kameraRicht: V(0.25, 0.18, 1), dauer: [1.8, 0.6, 1.8, 0.4]
+    };
+  },
+  // Standwaage-Rudern: Der Körper bleibt wie ein T auf einem Bein, nur die Arme ziehen
+  standwaage_rudern() {
+    return {
+      aufbau(ger) { const z = {}; khAufbauen(ger, z); return z; },
+      pose(t) {
+        const becken = V(0.03, 0.945, -0.08), r = { neigung: 80 }, k = rumpf(becken, r), huefteR = becken.clone().add(k.R.links.clone().multiplyScalar(-MASS.hueftBreite)).sub(k.R.oben.clone().multiplyScalar(0.02));
+        const frei = 80 * RAD, fussR = huefteR.clone().add(V(0, -Math.cos(frei), -Math.sin(frei)).multiplyScalar(BEIN * 0.995)), u = t;
+        const hand = seiten((s, sg) => mv(bsHaenge(k, s, sg, 0.03, 0.01), ruderEnde(k, s, sg, { ext: 32, abd: 22 }), u));
+        return { pose: { becken, rumpf: r, kopf: { neigung: -14 }, hand, handflaeche: seiten((s, sg) => V(-sg, 0, 0)), ellbogenPol: seiten((s, sg) => V(sg * 0.45, 0.3, -1)), fuss: { l: V(0.12, FY, 0.02), r: fussR }, fussRicht: { l: V(0.1, 0, 1), r: k.R.vor.clone().add(V(0, -0.2, 0)) }, kniePol: { l: V(0.1, 0, 1), r: k.R.vor.clone() } },
+          props(g, z) { kurzhantelnAn(z, g, 'hammer'); } };
+      },
+      blick: V(0, 0.8, 0), abstand: 3.6, kameraRicht: V(1, 0.3, 0.45)
+    };
+  },
+  // Rudern im Stütz (Renegade Row): Die Fäuste stehen auf den Hanteln, eine Seite zieht, das Becken bleibt still
+  renegade() {
+    return {
+      aufbau(ger) { ger.matte(); const z = {}; khAufbauen(ger, z); return z; },
+      pose(t) {
+        const handY = 0.078, handZ = 0.33, F = V(0, 0.11, -0.95), L = MASS.rumpf - 0.01 + BEIN * 0.985, y = handY + ARM * 0.992, sch = V(0, y, F.z + Math.sqrt(L * L - (y - F.y) ** 2)), b = brettPose(F, sch), becken = b.becken.clone().add(V(0.012 * t, 0, 0)), k = rumpf(becken, b.r);
+        const oben = k.schulter.r.clone().addScaledVector(k.R.oben, -MASS.oberarm * 0.72).addScaledVector(k.R.vor, -MASS.oberarm * 0.42).addScaledVector(k.R.links, -0.05).add(V(0, -UNTERARM, 0.02));
+        const hand = { l: V(k.schulter.l.x, handY, handZ), r: mv(V(k.schulter.r.x, handY, handZ), oben, t).add(V(0, 0, 0)) };
+        return { pose: { becken, rumpf: b.r, kopf: { neigung: -8 }, beinGerade: true, hand, greift: { l: true, r: true }, fest: { l: true }, handflaeche: seiten((s) => V(s === 'l' ? -Math.sign(k.schulter.l.x) : -Math.sign(k.schulter.r.x), 0, 0)), ellbogenPol: { l: V(Math.sign(k.schulter.l.x) * 0.4, 0.3, -1), r: V(Math.sign(k.schulter.r.x) * 0.35, 0.7, -1) },
+          fuss: seiten((s) => F.clone().add(V(Math.sign(k.schulter[s].x) * 0.22, 0, 0))), kniePol: seiten(() => V(0, -1, 0)), fussRicht: seiten(() => V(0, -1, 0.2)), zehen: seiten(() => 0) },
+          props(g, z) { for (const s of ['l', 'r']) khHalten(z, g, s, z['kh_' + s], V(0, 0, 1)); } };
+      },
+      blick: V(0, 0.4, 0), abstand: 3.4, kameraRicht: V(-1, 0.35, 0.45)
+    };
+  },
+  // Curl in der tiefen Hocke: Die Ellbogen lehnen innen an den Knien, die Beine halten, nur der Bizeps arbeitet
+  hocke_curl() {
+    return {
+      aufbau(ger) { const z = {}; khAufbauen(ger, z); return z; },
+      pose(t) {
+        const breite = 0.3, becken = V(0, 0.4, -0.2), r = { neigung: 34 }, k = rumpf(becken, r), ober = seiten((s, sg) => V(sg * 0.2, -0.72, 0.62));
+        const E = seiten((s) => k.schulter[s].clone().addScaledVector(ober[s].clone().normalize(), MASS.oberarm)), hand = seiten((s, sg) => bsBeuge(E[s], ober[s], V(-sg * 0.05, 1, 0.35), mix(12, 104, t)));
+        return { pose: Object.assign({ becken, rumpf: r, kopf: { neigung: -14 }, hand, handflaeche: seiten((s) => { const d = hand[s].clone().sub(E[s]).normalize(); return V(0, 1, 0).addScaledVector(d, -d.y).add(V(0, 0, d.y > 0 ? -d.y : 0)).normalize(); }), ellbogenPol: seiten((s) => E[s].clone().sub(k.schulter[s].clone().lerp(hand[s], 0.5)).normalize()), kniePol: seiten((s, sg) => V(sg * 0.75, 0, 1)) }, stehFuesse(breite, 0, 0.6)),
+          props(g, z) { kurzhantelnAn(z, g, 'quer'); } };
+      },
+      blick: V(0, 0.55, 0), abstand: 3.0, kameraRicht: V(0.7, 0.3, 1)
+    };
+  },
+  // Halbkniend einarmig drücken: linkes Knie am Boden, Kettlebell links. Der Po ist fest, die Rippen bleiben unten
+  halbkniend() {
+    return {
+      aufbau(ger) { ger.matte(); return { kb: ger.kettlebell() }; },
+      pose(t) {
+        const becken = V(0.01, 0.535, 0.02), r = { neigung: 0 }, k = rumpf(becken, r), sch = k.schulter.l, rackE = sch.clone().add(V(0.065, -0.26, 0.115)), unten = sch.clone().add(V(-0.03, 0.085, 0.22)), oben = sch.clone().add(V(0.03, ARM * 0.996, 0.02));
+        const u = t, hand = { l: mv(unten, oben, u).add(V(0.05 * Math.sin(Math.PI * u), 0, 0)) }, h = haendeAnHueften(k, becken, -1); hand.r = h.hand; if (u < 0.02) genau(hand.l);
+        const pol = rackE.clone().sub(sch.clone().lerp(unten, 0.5)).normalize().lerp(V(1, -0.6, 0.6).normalize(), glatt(t)), kn = BS_KNIEND(1);
+        return { pose: { becken, rumpf: r, hand, handflaeche: { l: mv(V(-1, 0, 0.25), V(-0.15, 0, 1), glatt(t)) }, ellbogenPol: { l: pol, r: h.pol }, fuss: { l: V(0.11, 0.075, 0.03 - MASS.unterschenkel * 0.998), r: V(-0.12, FY, 0.47) }, fussRicht: { l: kn.fussRicht, r: V(-0.1, 0, 1) }, fussFlaeche: { l: kn.fussFlaeche, r: null }, kniePol: { l: V(0, -0.6, 1), r: V(-0.1, 0.5, 1) } },
+          props(g, z) { kettlebellAn(z.kb, g, 'l'); } };
+      },
+      blick: V(0, 0.9, 0.05), abstand: 3.6, kameraRicht: V(0.9, 0.25, 0.9)
+    };
+  },
+  // Kettlebell-Halo: die Kugel kreist eng um den Kopf, der Rumpf bleibt still
+  halo() {
+    return {
+      aufbau(ger) { return { kb: ger.kettlebell() }; },
+      pose(t) {
+        const becken = V(0, 0.965, 0), r = { neigung: 0 }, k = rumpf(becken, r), u = glatt(t), w = mix(0, 180, u) * RAD, K = k.brust.clone().add(V(0, 0.19, 0.02));
+        const C = K.clone().add(V(0.215 * Math.sin(w), mix(-0.13, 0.01, Math.sin(Math.min(Math.PI / 2, w))) - 0.03 * Math.max(0, -Math.cos(w)), 0.235 * Math.cos(w))), q = V(Math.cos(w), 0, -Math.sin(w));
+        const hand = seiten((s, sg) => C.clone().addScaledVector(q, sg * 0.052));
+        return { pose: Object.assign({ becken, rumpf: r, hand, handflaeche: seiten((s, sg) => q.clone().multiplyScalar(-sg)), ellbogenPol: seiten((s, sg) => V(sg * mix(0.55, 0.9, u), mix(-1, 0.45, glatt(u * 1.3)), mix(0.35, 0.8, u))), kniePol: seiten((s, sg) => V(sg * 0.15, 0, 1)) }, stehFuesse(0.17, 0, 0.25)),
+          props(g, z) {
+            const m = g.hand.l.clone().add(g.hand.r).multiplyScalar(0.5), x = g.hand.l.clone().sub(g.hand.r).normalize(), unten = V(0, -1, 0), y = unten.clone().negate().addScaledVector(x, x.y).normalize();
+            z.kb.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))); z.kb.position.copy(m).addScaledVector(y, -0.016);
+          } };
+      },
+      blick: V(0, 1.2, 0), abstand: 3.4, kameraRicht: V(0.75, 0.2, 1), dauer: [1.7, 0.2, 1.7, 0.2]
+    };
+  },
+  // Bärengang: gegengleich krabbeln, die Knie schweben knapp über dem Boden. Zwei Schritte vor, zwei zurück
+  baerengang() {
+    const D = 0.34;
+    return {
+      aufbau(ger) { ger.matte(); return {}; },
+      pose(t) {
+        const bY = 0.6, r = { basis: BAUCHLAGE, neigung: -Math.asin((0.045 + STUETZ * 0.985 - bY) / (MASS.rumpf - 0.03)) / RAD }, z0 = 0.02 - D * (t - 0.5), becken = V(0.012 * Math.sin(2 * Math.PI * t), bY, z0 - 0.02), k = rumpf(becken, r), hZ = k.schulter.l.z - z0;
+        const p1 = glatt(t / 0.5), p2 = glatt((t - 0.5) / 0.5), h1 = Math.sin(Math.PI * Math.min(1, t / 0.5)), h2 = t > 0.5 ? Math.sin(Math.PI * (t - 0.5) / 0.5) : 0, start = 0.02 + D / 2;
+        // links Hand und rechter Fuß zuerst, dann rechts Hand und linker Fuß (Laufrichtung -z)
+        const lauf = { a: [mix(D / 4, -D * 0.75, p1), h1], b: [mix(-D / 4, -D * 1.25, p2), h2] }, x = (s) => Math.sign(k.schulter[s].x);
+        const hand = { l: V(x('l') * MASS.schulterBreite, 0.045 + 0.06 * lauf.a[1], start + hZ + lauf.a[0]), r: V(x('r') * MASS.schulterBreite, 0.045 + 0.06 * lauf.b[1], start + hZ + lauf.b[0]) };
+        const fZ = MASS.unterschenkel * 0.93, fuss = { r: V(x('r') * 0.11, 0.11 + 0.05 * lauf.a[1], start + fZ + lauf.a[0] * 0.98), l: V(x('l') * 0.11, 0.11 + 0.05 * lauf.b[1], start + fZ + lauf.b[0] * 0.98) };
+        return { pose: { becken, rumpf: r, kopf: { neigung: -6 }, hand, flach: seiten((s) => (hand[s].y < 0.05 ? V(0, 1, 0) : null)), ellbogenPol: seiten((s) => V(x(s) * 0.3, 1, 0.4)), fuss, kniePol: seiten(() => V(0, -1, -0.35)), fussRicht: seiten(() => V(0, -1, -0.3)), zehen: seiten(() => 60) },
+          props(g) { fingerStellen(g, () => V(0, 0, -1)); } };
+      },
+      blick: V(0, 0.35, 0), abstand: 3.4, kameraRicht: V(-1, 0.35, -0.5), dauer: [1.6, 0.15, 1.6, 0.15]
+    };
+  },
+  // Hindu-Liegestütz: aus dem Dach tief durch die Mitte und lang nach oben, eine fließende Welle
+  hindu() {
+    const H = V(0, 0.04, 0.34), F = V(0, 0.12, -0.93), LB = BEIN * 0.993;
+    // vier Stationen: Dach, Schultern tief zwischen den Händen, flach durch die Mitte, Brust hoch. Becken auf dem Kreis um die Füße (Beine bleiben lang), c = Richtung vom Becken zur Schulter, w = Biegung des Rückens
+    const ST = [[0.79, -46, -4], [0.52, -38, 0], [0.27, 1, -14], [0.235, 47, -50]];
+    const lauf = (t, i) => new THREE.CatmullRomCurve3(ST.map((p) => V(p[i], 0, 0)), false, 'catmullrom', 0.4).getPoint(t).x;
+    return {
+      aufbau(ger) { ger.matte(); return {}; },
+      pose(t) {
+        const y = lauf(t, 0), beuge = lauf(t, 2), c = (lauf(t, 1) + beuge / 2) * RAD, oben = V(0, Math.sin(c), Math.cos(c)), w = { beuge }, r = { basis: basisAus(oben, V(0, -oben.z, oben.y)), neigung: 0 };
+        const becken = V(0, y, F.z + Math.sqrt(LB * LB - (y - F.y) ** 2)); let k = rumpf(becken, r, w);
+        const x = (s) => Math.sign(k.schulter[s].x), H2 = V(0, H.y, H.z), S = k.schulter.l.clone().setX(0), d = S.clone().sub(H2), max = Math.sqrt((STUETZ * 0.996) ** 2 - 0.05 ** 2);
+        if (d.length() > max) { becken.add(d.clone().setLength(max).sub(d)); k = rumpf(becken, r, w); }   // Arme nie länger, als sie sind
+        return { pose: { becken, rumpf: r, wirbel: w, beinGerade: true, kopf: { neigung: mix(6, -24, glatt(t)) }, hand: seiten((s) => V(x(s) * 0.23, H.y, H.z)), flach: seiten(() => V(0, 1, 0)), ellbogenPol: seiten((s) => V(x(s) * 0.6, 0.5, -1)), fuss: seiten((s) => F.clone().add(V(x(s) * 0.14, 0, 0))), kniePol: seiten(() => V(0, -1, 0.1)), fussRicht: seiten(() => V(0, -1, 0.2)), zehen: seiten(() => 0) },
+          props(g) { fingerStellen(g, (s, sg) => V(Math.sign(g.schulter[s].x) * 0.2, 0, 1)); } };
+      },
+      blick: V(0, 0.45, 0), abstand: 3.4, kameraRicht: V(1, 0.3, 0.25), dauer: [1.7, 0.5, 1.5, 0.4]
+    };
+  },
+  // Drachenfahne: oberer Rücken auf der Bank, Hände halten die Bank neben dem Kopf, der Körper senkt sich als gerade Linie
+  drachenfahne() {
+    const BH = 0.43, S = V(0, BH + 0.115, -0.42);
+    return {
+      aufbau(ger) { ger.bank(-0.12, 1.2, BH, 0); return {}; },
+      pose(t) {
+        const a = mix(8, 52, t) * RAD, aus = V(0, Math.sin(a), Math.cos(a)), vor = V(0, Math.cos(a), -Math.sin(a)), w = { beuge: mix(4, 22, t) };
+        const r = { basis: basisAus(aus.clone().negate(), vor), neigung: 0 }, becken = beckenUnter(S, r, w), RB = rumpfRahmen(r);
+        const fuss = seiten((s, sg) => hueftGelenk(becken, RB, s).addScaledVector(aus, BEIN * 0.997).add(V(-sg * 0.05, 0, 0)));
+        return { pose: { becken, rumpf: r, wirbel: w, beinGerade: true, kopf: { neigung: mix(4, 26, t), hals: 0.6 }, greift: { l: true, r: true }, hand: seiten((s, sg) => genau(V(sg * 0.158, BH - 0.035, -0.6))), griffAchse: seiten(() => V(0, 0, 1)), ellbogenPol: seiten((s, sg) => V(sg * 0.7, 1, -0.35)), handflaeche: seiten((s, sg) => V(-sg, 0.35, 0)), fuss, kniePol: seiten(() => vor), fussRicht: seiten(() => aus.clone().addScaledVector(vor, 0.35)) } };
+      },
+      blick: V(0, 0.7, 0), abstand: 3.6, kameraRicht: V(1, 0.25, 0.3), dauer: [2.4, 0.2, 1.4, 0.4]
+    };
+  }
+};
+// Scheiben zwischen den Handflächen zusammenpressen und nach vorn schieben (Svend Press), stehend oder im Wandsitz
+function bsQuetschen(wand) {
+  return {
+    aufbau(ger) { const z = { scheibe: ger.teil(r4_scheibeGeo(NK_SCH_R, NK_SCH_D), ger.mScheibe) }, zwei = new THREE.Mesh(z.scheibe.geometry, ger.mScheibe); zwei.position.y = -0.022; zwei.castShadow = true; z.scheibe.add(zwei); Object.assign(z.scheibe.userData, { aufheben: true, paar: true, griffX: 0.042 }); if (wand) wandBauen(ger, 1.4, 1.8, 0.06, V(0, 0.9, -0.42), 4); return z; },
+    pose(t) {
+      const becken = wand ? V(0, 0.52, -0.24) : V(0, 0.97, 0), r = { neigung: 0 }, k = rumpf(becken, r), m = k.brust.clone().add(V(0, -0.085, mix(0.235, 0.57, t)));
+      const beine = wand ? { fuss: seiten((s, sg) => V(sg * 0.2, FY, 0.24)), kniePol: seiten((s, sg) => V(sg * 0.15, 0, 1)) } : Object.assign(stehFuesse(0.16, 0, 0.25), { kniePol: seiten((s, sg) => V(sg * 0.15, 0, 1)) });
+      return { pose: Object.assign({ becken, rumpf: r, hand: seiten((s, sg) => m.clone().add(V(sg * 0.042, 0, 0))), handAuf: seiten(() => 1), handflaeche: seiten((s, sg) => V(-sg, 0, 0)), ellbogenPol: seiten((s, sg) => V(sg, -0.35, -0.1)) }, beine),
+        props(g, z) {
+          const p = g.hand.l.clone().add(g.hand.r).multiplyScalar(0.5);
+          z.scheibe.position.copy(p).add(V(0.011, 0, 0.02)); z.scheibe.quaternion.setFromUnitVectors(V(0, 1, 0), V(1, 0, 0));
+        } };
+    },
+    blick: V(0, wand ? 0.75 : 1.05, 0.1), abstand: 3.3, kameraRicht: V(0.8, 0.25, 1), dauer: [1.4, 0.8, 1.4, 0.3]
+  };
+}
 export const VORLAGEN = { kniebeuge, kreuzheben, ausfallschritt, hueftheben, wadenheben, beinmaschine, bankdruecken, liegestuetz, schulterdruecken, schulterheben, rudern, klimmzug, curl, trizeps, rumpfuebung, tragen, kabelstand, swing, kniestand, seitlage,
-  einbeinkniebeuge, sonderkniebeuge, bandgang, beincurl, seitstuetz, schulterzug, brustmaschine, sprung, vierfuessler, bauchbank, dehnung, pendeln };
+  einbeinkniebeuge, sonderkniebeuge, bandgang, beincurl, seitstuetz, schulterzug, brustmaschine, sprung, vierfuessler, bauchbank, dehnung, pendeln, besondere };
 // Schulterdrücken und Schrägbank: Führung durch die Stange oben (gestreckt über dem Schultergelenk); flaches Bankdrücken: zwischen Brustpunkt
 // und Lockout (Schrägbank mit 'mitte' führte die Stange beim Hinlegen weiter durch den Rücken)
 for (const n of ['kniebeuge', 'ausfallschritt', 'hueftheben', 'wadenheben', 'bankdruecken', 'schulterdruecken', 'rudern', 'tragen']) VORLAGEN[n] = smithFuehren(VORLAGEN[n], n === 'bankdruecken' ? (o) => (o.neigung > 0 ? 'oben' : 'mitte') : n === 'schulterdruecken' ? 'oben' : null);
