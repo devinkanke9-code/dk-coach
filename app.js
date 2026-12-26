@@ -53,6 +53,7 @@ function ansagen(t) {   // QA 25.11.2026 (Rolle 15): feste, unsichtbare Ansage-F
   let ansage = document.getElementById('ansage');
   if (!ansage) { ansage = h('div', { id: 'ansage', 'aria-live': 'polite', style: 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap' }); document.body.append(ansage); }
   ansage.textContent = ''; setTimeout(() => { ansage.textContent = t; }, 60);
+  setTimeout(() => { if (ansage.textContent === t) ansage.textContent = ''; }, 8000);   // 26.12.2026: alte Ansagen bleiben nicht auf der Seite stehen
 }
 function toast(t) {
   document.querySelectorAll('.toast').forEach((x) => x.remove());
@@ -1173,7 +1174,7 @@ function ankunftTeil() {
         h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
         h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Testtraining machen' }),
         h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })),
-      h('div', { class: 'rg-stand', 'aria-hidden': 'true' }, Array.from({ length: REISE.length + 2 }, () => h('i')))));
+      h('div', { class: 'rg-szenenpunkte', 'aria-hidden': 'true' }, Array.from({ length: REISE.length + 2 }, () => h('i')))));
 }
 let REISE_BILD = 0;
 const reiseWeg = (el) => Math.max(1, el.offsetHeight - el.firstElementChild.offsetHeight);
@@ -1186,7 +1187,7 @@ function reiseStellen() {
   if (el.dataset.szene === String(jetzt)) return;
   el.dataset.szene = jetzt;
   szenen.forEach((s, i) => { s.classList.toggle('ist', i === jetzt); s.classList.toggle('vorbei', i < jetzt); });
-  el.querySelectorAll('.rg-stand i').forEach((s, i) => s.classList.toggle('ist', i === jetzt));
+  el.querySelectorAll('.rg-szenenpunkte i').forEach((s, i) => s.classList.toggle('ist', i === jetzt));
 }
 function reiseZu(i) {
   const el = document.querySelector('#ansicht .rg-reise'); if (!el) return;
@@ -2081,14 +2082,14 @@ let OHNE_3D = false;   // Der PR-Raum hat nicht geladen: Die Rang-Seite zeigt da
 function ansichtStatus() {
   // Figur überall (23.11.2026): eigen = die eigene Figur des Kunden (was er auf „Mein Charakter“ eingestellt hat, sonst Devins Charakter), jetzt und waehlen aus figurwahl.js
   const ei = Figurwahl.eigene(figurZiel());
-  return [figurHinweis(), Schutz.waechterKarte({ h, plan: S.plan, jung: !!(S.plan && S.plan.e && S.plan.e.ju) }), ...Status.ansicht({ h, ohneZahlen: Schutz.zahlenAus(S.plan), plan: Schutz.planFuerZahlen(S.plan), eigen: ei.c, eigenNotiz: ei.notiz, jetzt: figurJetzt(), waehlen: figurWaehlen, lies: speicher.lies, schreib: speicher.schreib, toast, neu: zeichne,
+  return [figurHinweis(), Schutz.waechterKarte({ h, plan: S.plan, jung: !!(S.plan && S.plan.e && S.plan.e.ju) }), ...Status.ansicht({ h, ohneZahlen: Schutz.zahlenAus(S.plan), plan: Schutz.planFuerZahlen(S.plan), eigen: ei.c, eigenNotiz: ei.notiz, jetzt: figurJetzt(), waehlen: figurWaehlen, lies: speicher.lies, schreib: speicher.schreib, toast, neu: zeichne, frage: S.plan && S.plan.id !== 'beispiel' ? frageBlatt : null,
     geh, vorladen: () => import('./charakter/gym.js').then((m) => m.vorladen()).catch(() => {}) })];
 }
 // Essen (26.11.2026): neu zeichnen ohne nach oben zu springen (Haken, Glas, Eintrag), nur der Tageswechsel bleibt oben
 function ansichtEssen() {
   const neu = () => { const y = window.scrollY; zeichne(); window.scrollTo(0, y); };
   // A-Lizenz (B43): Warnwort Essstörung in einer Nachricht → ohne Kalorien- und Gewichtszahlen, mit Hilfetelefon
-  const teile = [].concat(Essen.ansicht({ h, geschuetzt: Schutz.zahlenAus(S.plan), plan: Schutz.planFuerZahlen(S.plan), lies: speicher.lies, schreib: speicher.schreib, toast, neu, blatt: oeffneBlatt, blattZu: () => schliesseBlatt() }));
+  const teile = [].concat(Essen.ansicht({ h, geschuetzt: Schutz.zahlenAus(S.plan), plan: Schutz.planFuerZahlen(S.plan), lies: speicher.lies, schreib: speicher.schreib, toast, neu, blatt: oeffneBlatt, blattZu: () => schliesseBlatt(), frage: S.plan && S.plan.id !== 'beispiel' ? frageBlatt : null }));
   teile.splice(1, 0, Schutz.waechterKarte({ h, plan: S.plan, jung: !!(S.plan && S.plan.e && S.plan.e.ju) }));   // unter der Überschrift
   return teile;
 }
@@ -3912,7 +3913,7 @@ function trainingAusblenden() {
   if (TM.buehne) { TM.buehne.weg(); TM.buehne = null; TM.gezeigt = null; }
   if (TM.el) { TM.el.remove(); TM.el = null; }
   document.body.style.overflow = '';
-  if (history.state && history.state.training) { ZURUECK_LEISE = true; history.back(); }
+  if (history.state && history.state.training) { ZURUECK_LEISE = true; nachObenSpaeter(); history.back(); }   // 26.12.2026: Der Schritt zurück stellt sonst die alte Scroll-Stelle wieder her und die Karte „Training fortsetzen“ ist nicht zu sehen
   S.ansicht = 'heute'; zeichne(); window.scrollTo(0, 0);
   const t = document.querySelector('.rg-offen h2'); if (t) { t.setAttribute('tabindex', '-1'); try { t.focus({ preventScroll: true }); } catch (e) { /* nichts */ } }
 }
@@ -4154,7 +4155,7 @@ function ansichtStatistik() {
   if (r.leer) {
     // Erstes Training (25.11.2026, App-Store-Prüfung Punkt 1): sagen, was genau zählt, und ein Knopf zum Training statt einer leeren Seite
     teile.push(h('section', { class: 'block' }, h('h2', { text: 'Noch kein Training gespeichert' }),
-      h('p', { class: 'leise klein', text: 'Dein erstes Training erscheint hier, sobald du es abgeschlossen hast: Starte es unter Heute oder Plan, trag bei jedem Satz Gewicht und Wiederholungen ein und tippe am Ende auf „Training abschließen“. Danach siehst du hier jeden Tag, wie du dich steigerst.' }),
+      h('p', { class: 'leise klein', text: 'Dein erstes Training erscheint hier, sobald du es mit mindestens einem Satz beendet hast: Starte es unter Heute oder Plan, trag bei jedem Satz Gewicht und Wiederholungen ein und schieb am Ende den Knopf „Zum Abschließen schieben“ nach rechts. Danach siehst du hier jeden Tag, wie du dich steigerst.' }),
       h('div', { class: 'reihe' }, h('button', { class: 'knopf', type: 'button', onclick: () => geh('heute'), text: 'Zu deinem Training' }))));
     return teile;
   }
@@ -4939,7 +4940,7 @@ function timerFertig() {
       h('div', null, h('small', { text: 'Sätze' }), h('b', { text: String(saetzeGesamt(r)) })),
       h('div', null, h('small', { text: 'Übungen' }), h('b', { text: String(r.u.length) }))),
     schmerzFrage(),
-    h('section', { class: 'block' }, h('h2', { text: 'Training ' + r.t + ' · ' + r.tn }), laufTabelle(r, notizAendern(r)), notizSchluss(r)),
+    r.u.length ? h('section', { class: 'block' }, h('h2', { text: 'Training ' + r.t + ' · ' + r.tn }), laufTabelle(r, notizAendern(r)), notizSchluss(r)) : null,   // 26.12.2026: ohne einen Satz keine leere Tabelle
     nachtragBlock(r),   // Feinschliff (11.12.2026): vergessene Übung nachtragen, bis gesendet
     r.p === 'beispiel' ? h('section', { class: 'block' }, h('h2', { text: 'Das waren Beispieldaten' }),   // Beispiel (24.11.2026): nichts im Verlauf, nichts an Devin
       h('p', { class: 'leise klein', text: 'Im Beispiel landet nichts in deinem Verlauf und nichts geht an Devin. Mit deinem eigenen Plan schickst du dein Training mit einem Tipp.' }),

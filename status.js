@@ -72,7 +72,8 @@ function ohneKarte(o) {
   return h('section', { class: 'block st-ich' },
     h('h2', { text: 'Dein eigener Charakter' }),
     h('p', { class: 'klein', text: 'Devin kann dir eine eigene 3D-Figur bauen: mit deiner Größe, deinem Gewicht und deinem Körperfett, auf Wunsch mit deinem Gesicht aus Fotos.' }),
-    h('p', { class: 'leise klein', text: 'Frag Devin danach. Deine Figur kommt mit seinem nächsten Link und ist dann sofort hier.' }));
+    h('p', { class: 'leise klein', text: 'Frag Devin danach. Deine Figur kommt mit seinem nächsten Link und ist dann sofort hier.' }),
+    o.frage ? h('div', { class: 'reihe' }, h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: () => o.frage('Ich hätte gern eine eigene 3D-Figur. Was brauchst du dafür von mir?', true), text: 'Devin fragen' })) : null);   // 26.12.2026
 }
 
 // Deine Ernährung (23.11.2026, Devin: „Mit einem Status … wo du dein Gewicht verändern kannst“). Die Zahlen kommen aus dem Plan (Feld e, kompakt.js),

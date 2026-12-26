@@ -250,7 +250,8 @@ export function ansicht(o) {
   // (Essstörung, Schwangerschaft, Krankheit, sehr starkes Unter- oder Übergewicht, keine Ernährungstipps gewünscht). Dann redet Devin selbst mit dem Kunden.
   if (!e) {
     teile.push(h('section', { class: 'block es-ohne' }, h('h2', { text: 'Deine Ernährung' }),
-      h('p', { text: o.geschuetzt ? 'Hier zeigen wir dir gerade keine Zahlen. Iss regelmäßig und so, dass es dir guttut. Devin bespricht das mit dir persönlich.' : 'In deinem Plan stehen keine Ernährungszahlen. Frag Devin danach. Mit seinem nächsten Link steht hier dein Tagesplan.' })));
+      h('p', { text: o.geschuetzt ? 'Hier zeigen wir dir gerade keine Zahlen. Iss regelmäßig und so, dass es dir guttut. Devin bespricht das mit dir persönlich.' : 'In deinem Plan stehen keine Ernährungszahlen. Frag Devin danach. Mit seinem nächsten Link steht hier dein Tagesplan.' }),
+      !o.geschuetzt && o.frage ? h('div', { class: 'reihe' }, h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: () => o.frage('Frage zu meiner Ernährung: '), text: 'Devin fragen' })) : null));   // 26.12.2026: gleich fragen können statt Sackgasse
     return teile;
   }
   const jung = istJung(e), darf = darfZaehlen(e);

@@ -215,9 +215,9 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 .rg-runter { display: grid; justify-items: center; gap: 2px; min-height: 56px; padding: 6px 18px; border: 0; background: none; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
 .rg-runter i { width: 12px; height: 12px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); animation: rg-runter 1.8s ease-in-out infinite; }
 @keyframes rg-runter { 50% { transform: translateY(7px) rotate(45deg); } }
-.rg-stand { position: absolute; right: 12px; top: 50svh; display: grid; gap: 8px; transform: translateY(-50%); }
-.rg-stand i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.4); transition: height .4s ease, background .4s ease; }
-.rg-stand i.ist, .rg-reise:not([data-szene]) .rg-stand i:first-child { height: 20px; background: #fff; }
+.rg-szenenpunkte { position: absolute; right: 12px; top: 50svh; display: grid; gap: 8px; transform: translateY(-50%); }
+.rg-szenenpunkte i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.4); transition: height .4s ease, background .4s ease; }
+.rg-szenenpunkte i.ist, .rg-reise:not([data-szene]) .rg-szenenpunkte i:first-child { height: 20px; background: #fff; }
 /* Kopfzeile am PC: genau so breit wie der Inhalt darunter (1280 px). Vorher zählte der Rand doppelt, ab 1400 px rutschte alles zur Mitte */
 @media (min-width: 1024px) { :root:root body.start .kopf-innen { max-width: 1280px; margin-inline: auto; padding-inline: 24px; } }
 /* PC und Handy quer: Text links, Devin rechts. Gleiche Grenze wie <source> in app.js (ankunftTeil) */
@@ -230,7 +230,7 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
   .rg-szene p { font-size: clamp(15px, 1.5vw, 22px); max-width: 36ch; }
   .rg-runter { justify-items: start; padding-inline: 0; }
   .rg-runter i { margin-left: 4px; }
-  .rg-stand { right: 24px; }
+  .rg-szenenpunkte { right: 24px; }
 }
 @media (max-height: 640px) and (max-width: 599px) { .rg-szene { gap: 10px; padding-bottom: 90px; } .rg-szene h1, .rg-szene h2 { font-size: 32px; } .rg-szene p { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .rg-reise-foto { transform: none; } .rg-runter i { animation: none; } .rg-wort > span, .rg-szene > :not(h1, h2) { transform: none !important; transition: none !important; } .rg-szene { opacity: 0; } .rg-szene.ist { opacity: 1; } }

@@ -25,6 +25,7 @@
       document.body.appendChild(a);
     }
     a.textContent = ''; setTimeout(function () { a.textContent = t; }, 60);
+    setTimeout(function () { if (a.textContent === t) a.textContent = ''; }, 8000);
   }
   // Ganz kurze Rückmeldung zum Fühlen. gefuehl.js achtet selbst auf die Schalter „Töne“ und „Vibration“; ohne gefuehl.js (Analyse-Seite) bleibt es still.
   function tick(name) { try { var G = window.DKGefuehl; if (G && G.spiel) G.spiel(name || 'klick'); } catch (e) { /* nichts */ } }
