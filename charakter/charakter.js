@@ -5,7 +5,7 @@
 // Form und Farbe sind eigene Attribute und werden im Shader dazugerechnet: position bleibt, darum laufen Lidschlag und Mimik weiter
 import * as THREE from 'three';
 import { GESICHT_REF, FORM_PUNKTE } from './gesicht-ref.js';
-import { ANZAHL, PARTNER, duennplatte, glaette, hautAusZiel, hautMessen, farbAnalyse, irisMessen, brauenMessen, haareMessen, bartFarbe, muetzenRand } from './gesicht.js';
+import { ANZAHL, PARTNER, duennplatte, glaette, hautAusZiel, hautMessen, farbAnalyse, irisMessen, brauenMessen, haareMessen, bartFarbe, muetzenRand, verdeckt, haarHoehe } from './gesicht.js';
 
 const UNI = { uCharakter: { value: 0 }, uIris: { value: new THREE.Color(0.1, 0.06, 0.03) }, uIrisAn: { value: 0 } };
 const glatt = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
@@ -24,23 +24,40 @@ float dkBartFeld(vec3 p) {
 `;
 // eigene: Werte nur für diese Figur (Bart, Haaransatz). Die übrigen gelten wie bisher für alle
 export function patche(mat, name, eigene) {
-  const alt = mat.onBeforeCompile, vorher = mat.customProgramCacheKey.call(mat), haut = name === 'SuperHero_Male';
+  const alt = mat.onBeforeCompile, vorher = mat.customProgramCacheKey.call(mat), haut = name === 'SuperHero_Male', braue = name === 'Eyebrows';
   mat.onBeforeCompile = (s, r) => {
     if (alt) alt.call(mat, s, r);
     Object.assign(s.uniforms, UNI, eigene || {});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 kopfForm;\nattribute vec3 kopfNormD;\nattribute vec4 kopfFarbe;\nvarying vec4 vKopfFarbe;' + '\nuniform float uCharakter;' + (haut ? BART_GLSL : ''))
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + kopfNormD * uCharakter);\nvKopfFarbe = vec4(mix(vec3(1.0), kopfFarbe.rgb, uCharakter), kopfFarbe.a);')
       .replace('#include <skinning_vertex>', 'transformed += kopfForm * uCharakter;\n' + (haut ? 'if (uBart.a > 0.5) transformed += normal * dkBartFeld(position) * uCharakter * 0.0022 * smoothstep(0.5, 1.0, uBart.a);\n' : '') + '#include <skinning_vertex>');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uIris;\nuniform float uIrisAn;\nvarying vec4 vKopfFarbe;' + (haut ? '\nuniform float uCharakter;\nuniform vec3 uHaarTon;\nuniform float uHaarSchatten;' + BART_GLSL : ''))
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uIris;\nuniform float uIrisAn;\nvarying vec4 vKopfFarbe;' + (braue ? '\nuniform float uCharakter;' : '') + (haut ? '\nuniform float uCharakter;\nuniform vec3 uHaarTon;\nuniform float uHaarSchatten;' + BART_GLSL : ''))
       .replace('#include <roughnessmap_fragment>', `diffuseColor.rgb *= vKopfFarbe.rgb;
 #ifdef DK_AUGE
 {
-  float dkIr = (1.0 - smoothstep(0.0062, 0.0074, length(vec2(abs(vRuhe.x) - 0.034, vRuhe.y - 1.699)))) * uIrisAn;
+  vec2 dkIp = vec2(abs(vRuhe.x) - 0.034, vRuhe.y - 1.699); float dkId = length(dkIp), dkIr = (1.0 - smoothstep(0.0062, 0.0074, dkId)) * uIrisAn;
   float dkH = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
   diffuseColor.rgb = mix(diffuseColor.rgb, uIris * (0.55 + 2.6 * dkH), dkIr * 0.85);
+  // Pupille, dunkler Rand und feine Streifen (26.12.2026): Bei hellen Augen verschwand die Pupille sonst in der Augenfarbe
+  float dkIw = atan(dkIp.y, dkIp.x), dkIs = 0.5 + 0.5 * sin(dkIw * 31.0 + 2.0 * sin(dkIw * 7.0)) * sin(dkIw * 53.0);
+  diffuseColor.rgb *= mix(1.0, (0.86 + 0.3 * dkIs) * (1.0 - 0.5 * smoothstep(0.0048, 0.0066, dkId)), dkIr);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.004), (1.0 - smoothstep(0.0022, 0.0029, dkId)) * (1.0 - smoothstep(0.2, 0.45, dkH)) * uIrisAn);   // der gemalte Lichtpunkt bleibt
 }
 #endif
-` + (haut ? `float dkBart = 0.0;
+` + (braue ? `if (vKopfFarbe.a >= 0.0 && uCharakter > 0.01) {   // Brauen aus Härchen statt eines glatten Balkens (26.12.2026): Ober- und Unterkante fransen aus, innen und außen wird es lichter
+  float dkBx = abs(vRuhe.x), dkBt = vKopfFarbe.a, dkBu = (dkBx - dkBt * mix(0.0035, 0.009, smoothstep(0.01, 0.05, dkBx))) / 0.00052, dkBl = exp2(clamp(ceil(log2(max(1e-4, fwidth(dkBu) * 1.3))), 0.0, 2.0)), dkBz = floor(dkBu / dkBl), dkBw = smoothstep(0.9, 1.8, fwidth(dkBu) / dkBl);   // weiter weg gröbere Härchen, ganz weit weg eine ruhige Fläche
+  vec3 dkBh = fract(sin(vec3(dkBz * 12.9898, dkBz * 78.233 + 1.7, dkBz * 39.425 + 5.1)) * 43758.5453); dkBh = mix(dkBh, vec3(0.5), dkBw);
+  float dkBe = smoothstep(0.0075, 0.019, dkBx) * (1.0 - 0.8 * smoothstep(0.048, 0.063, dkBx)), dkBv = pow(dkBl, -0.9), dkBo = 1.0 - (0.08 + 0.21 * (1.0 - dkBv) + 0.42 * dkBv * dkBh.x) * (1.45 - 0.75 * dkBe), dkBn = (0.05 + 0.17 * (1.0 - dkBv) + 0.34 * dkBv * dkBh.y) * (1.35 - 0.6 * dkBe);   // gröbere Härchen stehen weniger weit vor, sonst wirkt die Braue zackig
+  if (mix(1.0, step(dkBn, dkBt) * step(dkBt, dkBo) * step(dkBh.z * 0.8, dkBe + 0.12) * step(dkBx, 0.0575 - 0.004 * dkBh.y), step(0.5, uCharakter)) < 0.5) discard;
+  diffuseColor.rgb *= mix(1.0, 0.7 + 0.75 * dkBh.z, uCharakter);
+}
+` : '') + (haut ? `float dkBart = 0.0, dkRuhig = 0.0;
+if (vRuhe.y > 1.55 && vRuhe.z > 0.03) {   // Die Figur ist mit Zornesfalte und hängenden Mundwinkeln gemalt. Mit eigenem Gesicht wird das ruhiger, sonst schaut jeder Kunde böse (26.12.2026)
+  vec2 dkZa = vec2(abs(vRuhe.x), vRuhe.y), dkZ1 = (dkZa - vec2(0.007, 1.717)) / vec2(0.015, 0.018), dkZ2 = (dkZa - vec2(0.038, 1.612)) / vec2(0.013, 0.014), dkZ3 = (dkZa - vec2(0.0165, 1.7075)) / vec2(0.0075, 0.008);
+  float dkF1 = exp(-dot(dkZ1, dkZ1)), dkF2 = exp(-dot(dkZ2, dkZ2)), dkF3 = exp(-dot(dkZ3, dkZ3));
+  dkRuhig = clamp(0.9 * dkF1 + 0.85 * dkF2, 0.0, 0.92) * uCharakter;
+  diffuseColor.rgb *= 1.0 + (0.1 * dkF1 + 0.14 * dkF2 + 0.42 * dkF3) * uCharakter;
+}
 if (vRuhe.y > 1.55) {
   // Härchen: schmale, hohe Zellen; aus der Ferne eine ruhige Fläche statt Flimmern
   vec3 dkHz = vRuhe * vec3(1250.0, 520.0, 1250.0); dkHz.y += sin(vRuhe.x * 900.0) * 0.8;
@@ -57,7 +74,7 @@ if (vRuhe.y > 1.55) {
   if (dkHs > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, uHaarTon * 0.24, clamp(dkHs * mix(0.74, 1.18, dkHr), 0.0, 0.94));
 }
 ` : '') + '#include <roughnessmap_fragment>');
-    if (haut) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.95, clamp(dkBart, 0.0, 1.0));\n#include <metalnessmap_fragment>').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - clamp(dkBart, 0.0, 1.0);\n#endif');
+    if (haut) s.fragmentShader = s.fragmentShader.replace('mapN.xy *= normalScale * (1.0 + 1.1 * vSpiel);', 'mapN.xy *= normalScale * (1.0 + 1.1 * vSpiel);\nmapN.xy *= 1.0 - dkRuhig;').replace('#include <metalnessmap_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.95, clamp(dkBart, 0.0, 1.0));\n#include <metalnessmap_fragment>').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - clamp(dkBart, 0.0, 1.0);\n#endif');
   };
   mat.customProgramCacheKey = () => vorher + '|charakter-' + name;
   mat.needsUpdate = true;
@@ -78,7 +95,15 @@ export function vorbereiten(figur) {
     patche(m.material, n, n === 'SuperHero_Male' ? figur.uKopf : null);
     figur.kopfNetze[n] = m;
   }
-  haarSchatten(figur);
+  haarSchatten(figur); brauenRand(figur.kopfNetze.Eyebrows);
+}
+// Wie hoch ein Punkt in der Braue liegt (0 = Unterkante, 1 = Oberkante), für die Härchen am Rand. Wimpern: -1, dort bleibt alles
+function brauenRand(m) {
+  const P = m.geometry.attributes.position.array, A = m.geometry.attributes.kopfFarbe, F = A.array, w = wimpern(m), n = P.length / 3, S = 24, x0 = 0.0083, x1 = 0.0622, fach = (x) => Math.max(0, Math.min(S, (Math.abs(x) - x0) / (x1 - x0) * S)), lo = new Float32Array(S + 1).fill(9), hi = new Float32Array(S + 1).fill(-9);
+  for (let i = 0; i < n; i++) if (!w[i]) { const k = Math.round(fach(P[i * 3])), y = P[i * 3 + 1]; lo[k] = Math.min(lo[k], y); hi[k] = Math.max(hi[k], y); }
+  for (let k = 0; k <= S; k++) if (hi[k] < 0) { const j = k ? k - 1 : lo.findIndex((v) => v < 9); lo[k] = lo[j]; hi[k] = hi[j]; }
+  for (let i = 0; i < n; i++) { if (w[i]) { F[i * 4 + 3] = -1; continue; } const t = fach(P[i * 3]), k = Math.min(S - 1, Math.floor(t)), q = t - k, a = lo[k] + (lo[k + 1] - lo[k]) * q, b = hi[k] + (hi[k + 1] - hi[k]) * q; F[i * 4 + 3] = Math.max(0, Math.min(1, (P[i * 3 + 1] - a) / Math.max(1e-4, b - a))); }
+  A.needsUpdate = true;
 }
 // Wie nah ein Hautpunkt an der Haarkappe liegt (1 = darunter, nach 8 mm 0). Kappe fein abgetastet, einmal je Figur
 function haarSchatten(figur) {
@@ -96,7 +121,7 @@ export function setzeStaerke(wert) { UNI.uCharakter.value = wert; if (irisGemess
 let irisGemessen = false;
 export const staerke = () => UNI.uCharakter.value;
 export function loesche(figur) {
-  setzeStaerke(0); UNI.uIrisAn.value = 0; irisGemessen = false;
+  setzeStaerke(0); UNI.uIrisAn.value = 0; irisGemessen = false; UNI.uIris.value.setRGB(0.1, 0.06, 0.03);   // auch die Augenfarbe geht auf den Anfang, sonst bleibt die vom alten Foto im Farbfeld stehen
   for (const m of Object.values(figur.kopfNetze || {})) {
     const a = m.geometry.attributes;
     a.kopfForm.array.fill(0); a.kopfNormD.array.fill(0); farbeLeer(a.kopfFarbe.array);
@@ -206,11 +231,22 @@ function formRechnen(figur, Z, dicke = 1) {
 }
 
 // Brauen dünner oder kräftiger: jede Stelle rückt zur Mittellinie der Braue hin oder von ihr weg, dünne liegen auch flacher auf
+// Im Netz der Brauen stecken auch die Wimpern (eigene Stücke darunter). Sie bleiben, wo sie sind; vorher rutschten beim Schmalermachen die Brauen aufs Auge und die Wimpern aufs Lid (26.12.2026)
+function wimpern(m) {
+  if (m.userData.wimpern) return m.userData.wimpern;
+  const P = m.geometry.attributes.position.array, I = m.geometry.index.array, n = P.length / 3, ort = new Map(), id = new Int32Array(n), v = [];
+  for (let i = 0; i < n; i++) { const s = Math.round(P[i * 3] * 2e4) + ',' + Math.round(P[i * 3 + 1] * 2e4) + ',' + Math.round(P[i * 3 + 2] * 2e4); let k = ort.get(s); if (k === undefined) { ort.set(s, (k = v.length)); v.push(k); } id[i] = k; }
+  const f = (a) => { while (v[a] !== a) a = v[a] = v[v[a]]; return a; };
+  for (let t = 0; t < I.length; t += 3) { v[f(id[I[t]])] = f(id[I[t + 1]]); v[f(id[I[t + 1]])] = f(id[I[t + 2]]); }
+  const hoch = new Map(); for (let i = 0; i < n; i++) { const k = f(id[i]); hoch.set(k, Math.max(hoch.get(k) || 0, P[i * 3 + 1])); }
+  return (m.userData.wimpern = Uint8Array.from(id, (k) => (hoch.get(f(k)) < 1.7085 ? 1 : 0)));
+}
 function brauenDick(m, f) {
   const P = m.geometry.attributes.position.array, A = m.geometry.attributes.kopfForm, F = A.array, n = P.length / 3, S = 12, x0 = 0.007, x1 = 0.063, lo = new Float32Array(S + 1).fill(9), hi = new Float32Array(S + 1).fill(-9), fach = (x) => Math.max(0, Math.min(S, (Math.abs(x) - x0) / (x1 - x0) * S));
-  for (let i = 0; i < n; i++) { const k = Math.round(fach(P[i * 3])), y = P[i * 3 + 1]; lo[k] = Math.min(lo[k], y); hi[k] = Math.max(hi[k], y); }
+  const wimper = wimpern(m);
+  for (let i = 0; i < n; i++) { if (wimper[i]) continue; const k = Math.round(fach(P[i * 3])), y = P[i * 3 + 1]; lo[k] = Math.min(lo[k], y); hi[k] = Math.max(hi[k], y); }
   let mi = Array.from(lo, (v, k) => (v + hi[k]) / 2); for (let r = 0; r < 3; r++) mi = mi.map((v, k) => (mi[Math.max(0, k - 1)] + 2 * v + mi[Math.min(S, k + 1)]) / 4);
-  for (let i = 0; i < n; i++) { const t = fach(P[i * 3]), k = Math.min(S - 1, Math.floor(t)), y = mi[k] + (mi[k + 1] - mi[k]) * (t - k); F[i * 3 + 1] += (P[i * 3 + 1] - y) * (f - 1); if (f < 1) F[i * 3 + 2] -= 0.0016 * (1 - f); }
+  for (let i = 0; i < n; i++) { if (wimper[i]) continue; const t = fach(P[i * 3]), k = Math.min(S - 1, Math.floor(t)), y = mi[k] + (mi[k + 1] - mi[k]) * (t - k); F[i * 3 + 1] += (P[i * 3 + 1] - y) * (f - 1); if (f < 1) F[i * 3 + 2] -= 0.0016 * (1 - f); }
   A.needsUpdate = true;
 }
 
@@ -259,7 +295,7 @@ function farbeRechnen(figur, an, bart) {
   const { liste, K } = farbNetz(figur), { E, W } = an, n = ANZAHL, F = new Float32Array(n * 4), S = new Float32Array(n * 4), FA = figur.kopfNetze.SuperHero_Male.geometry.attributes.kopfFarbe.array;
   for (let i = 0; i < n; i++) {
     const y = GESICHT_REF[i * 3 + 1], ax = Math.abs(GESICHT_REF[i * 3]), feld = bart.a > 0.05 ? glatt((1.65 + Math.max(0, ax - 0.03) * 0.9 - y) / 0.012) : 0, w = W[i] * (1 - feld);
-    const l = 0.3 * E[i * 3] + 0.6 * E[i * 3 + 1] + 0.1 * E[i * 3 + 2]; F[i * 4] = l * w; F[i * 4 + 1] = (E[i * 3] - l) * w; F[i * 4 + 2] = (E[i * 3 + 2] - l) * w; F[i * 4 + 3] = w;
+    const l = 0.3 * E[i * 3] + 0.6 * E[i * 3 + 1] + 0.1 * E[i * 3 + 2]; const u = glatt((1.645 - y) / 0.03); F[i * 4] = (l + 0.39 * u) * (1 - 0.5 * u) * w; F[i * 4 + 1] = (E[i * 3] - l - 0.09 * u) * w; F[i * 4 + 2] = (E[i * 3 + 2] - l + 0.09 * u) * w; F[i * 4 + 3] = w;   // u: Unter dem Mund kommt fast immer weniger Licht an. Das galt als dunklere Haut, an Testköpfen mit gleichmäßiger Haut immer um denselben Betrag; er wird jetzt abgezogen (26.12.2026)
   }
   for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) S[i * 4 + c] = F[i * 4 + c] + F[PARTNER[i] * 4 + c];
   glaette(S, 4, 5, 0.6);
@@ -310,9 +346,15 @@ function bartTon(fund, a, haar, braue, mal) {
   const n = natuerlich(c), h = 0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2], f = Math.min(1, 0.22 / h); return '#' + new THREE.Color().setRGB(...n.map((v) => Math.max(0.006, v * f))).getHexString();
 }
 
+// Haarlänge in Millimetern aus der Höhe über der Stirn. Geeicht an der Figur mit bekannten Längen, die Neigung des Kopfs ist herausgerechnet. Kurz geschoren ist auf ein paar Millimeter nicht zu unterscheiden, dann null (bleibt, wie es eingestellt ist). Mehr als 2,2 cm setzt der Scanner nie: Die Figur hat überall gleich lange Haare, echte Seiten sind fast immer kürzer, und längere decken die Ohren zu
+export function haarMm(t, passung) {
+  if (t == null) return null; const M = passung.M, h = M[28] + t * (M[31] - M[28]) - 1.7133 - 0.0013 * passung.nick * 180 / Math.PI;
+  return h < 0.09 || h > 0.19 ? null : h < 0.107 ? null : h < 0.112 ? 13 : h < 0.116 ? 18 : 22;
+}
+
 /* ---------- Alles zusammen ---------- */
 // Dicke der Brauen an der Grundfigur, mit demselben Verfahren gemessen (Anteil der Gesichtsbreite)
-const BRAUE_GRUND = 0.075;
+const BRAUE_GRUND = 0.044;   // 26.12.2026 neu geeicht an fünf bekannten Dicken, mit den Härchen gemessen
 // fund, passung aus gesicht.js; o: { hut, arm, regler, pruefung (Ergebnis von taugt) }. Merkt sich den Zustand für die Regler
 export function bauen(figur, fund, passung, o = {}) {
   vorbereiten(figur);
@@ -320,15 +362,15 @@ export function bauen(figur, fund, passung, o = {}) {
   const wackel = Math.max(((o.pruefung && o.pruefung.kante || 0) - 0.012) / 0.016, ((fund.streu || 0) - 0.007) / 0.02), ruhig = 1 - 0.6 * glatt(wackel);
   if (ruhig < 0.995) passung = { ...passung, M: Float32Array.from(passung.M, (v, i) => GESICHT_REF[i] + (v - GESICHT_REF[i]) * ruhig) };
   const pr = o.pruefung || {}, haut = hautMessen(fund, o.arm) || { F: [0.4, 0.25, 0.17], ziel: [0.5, 0.31, 0.2], kor: [1, 1, 1] }, netz = farbNetz(figur), an = farbAnalyse(fund, haut, netz.K, pr.stirnZu || o.hut), mal = (c) => c.map((v, i) => v * haut.kor[i]), netze = figur.kopfNetze;
-  const br = pr.sonnenbrille ? null : brauenMessen(fund, 0.2126 * haut.F[0] + 0.7152 * haut.F[1] + 0.0722 * haut.F[2]), haare = o.hut ? null : haareMessen(fund, haut), iris = pr.sonnenbrille || pr.augenZu ? null : irisMessen(fund), bart = bartAus(an.bart);
+  const br = pr.sonnenbrille ? null : brauenMessen(fund, 0.2126 * haut.F[0] + 0.7152 * haut.F[1] + 0.0722 * haut.F[2]), haare = o.hut ? null : haareMessen(fund, haut), iris = pr.sonnenbrille || pr.augenZu ? null : irisMessen(fund, haut), zu = verdeckt(fund), bart = zu.mund || zu.kinn ? { a: 0, roh: [0, 0, 0] } : bartAus(an.bart);
   const lk = an.lippe ? an.lippe.map((v, c) => v - (netz.lk[c] - med(WANGEN.map((i) => Math.log(netz.K[i * 3 + c]))))) : null, ll = lk ? weich(0.3 * lk[0] + 0.6 * lk[1] + 0.1 * lk[2], 0.22) : 0, l0 = lk ? 0.3 * lk[0] + 0.6 * lk[1] + 0.1 * lk[2] : 0;
-  const m = merkmaleSauber({ bart: { a: bart.a, c: bartTon(fund, bart.a, haare && haare.farbe ? mal(haare.farbe) : null, br ? mal(br.farbe) : null, mal) }, brauen: br ? Math.max(0.5, Math.min(1.12, br.dicke / BRAUE_GRUND)) : 1, lippen: lk ? lk.map((v) => Math.exp(ll + weich(v - l0, 0.2))) : null });
+  const m = merkmaleSauber({ bart: { a: bart.a, c: bartTon(fund, bart.a, haare && haare.farbe ? mal(haare.farbe) : null, br ? mal(br.farbe) : null, mal) }, brauen: br ? 1 + (Math.max(0.6, Math.min(1.3, br.dicke / BRAUE_GRUND)) - 1) * glatt((br.kontrast - 0.35) / 0.35) : 1, lippen: lk ? lk.map((v) => Math.exp(ll + weich(v - l0, 0.2))) : null });
   if (!figur.farbenUr) figur.farbenUr = { haut: figur.koerperMesh.material.color.clone(), haar: netze.Hair_Buzzed.material.color.clone(), brauen: netze.Eyebrows.material.color.clone() };
   formRechnen(figur, mitReglern(passung.M, o.regler), m.brauen);
   farbeRechnen(figur, an, m.bart); lippenAuf(figur, m.lippen); figur.kopfNetze.SuperHero_Male.geometry.attributes.kopfFarbe.needsUpdate = true;
   bartAuf(figur, m.bart);
   figur.koerperMesh.material.color.setRGB(...hautAusZiel(haut.ziel));
-  if (iris) { UNI.uIris.value.setRGB(...augenTon(mal(iris))); irisGemessen = true; }
+  if (iris) { UNI.uIris.value.setRGB(...augenTon(iris)); irisGemessen = true; }
   if (br && br.kontrast > 0.12) netze.Eyebrows.material.color.setRGB(...brauenWert(natuerlich(mal(br.farbe))));
   figur.hut.visible = !!o.hut; netze.Hair_Buzzed.visible = !o.hut; if (figur.haarAnzeige) figur.haarAnzeige();
   if (haare && haare.farbe) netze.Hair_Buzzed.material.color.setRGB(...haarWert(natuerlich(mal(haare.farbe))));
@@ -336,7 +378,7 @@ export function bauen(figur, fund, passung, o = {}) {
   const muetze = o.hut ? muetzenRand(fund) : null;
   if (muetze) { const M = passung.M, y = M[9 * 3 + 1] + muetze.t * (M[10 * 3 + 1] - M[9 * 3 + 1]); figur.hutHoch = Math.max(-0.005, Math.min(0.035, y - 1.7133)); }
   huetchenMit(figur);
-  figur.charakterKopf = { passung, regler: o.regler || {}, merkmale: m, gemessen: { haut, an, br, haare, iris, bart } };
+  figur.charakterKopf = { passung, regler: o.regler || {}, merkmale: m, gemessen: { haut, an, br, haare, iris, bart, haarMm: haarMm(haarHoehe(fund, haare), passung) } };
   return figur.charakterKopf;
 }
 const _hoch = new THREE.Matrix4();

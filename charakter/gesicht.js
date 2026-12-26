@@ -170,12 +170,15 @@ export function taugt(fund, passung) {
   const br = augenVerdeckt(fund, li.haut), stirnZu = stirnVerdeckt(fund);
   if (br) minus(22, 'Sonnenbrille: Augenform und Augenfarbe sind geschätzt. Besser ohne Brille.');
   else if (Math.min(f.eyeBlinkLeft || 0, f.eyeBlinkRight || 0) > 0.55) minus(10, 'Die Augen sind zu, die Augenfarbe bleibt wie eingestellt.');
+  const zu = verdeckt(fund);
+  if (zu.mund) minus(42, 'Mund und Kinn sind verdeckt (Handy, Hand oder Maske). Dieser Teil bleibt wie an der Startfigur. Besser ein Foto, auf dem das ganze Gesicht frei ist.');
+  else if (zu.kinn) minus(20, 'Das Kinn ist verdeckt, die Kinnform ist geschätzt.');
   if (stirnZu) minus(5, 'Haare oder Mütze verdecken die Stirn, die Stirnhöhe ist geschätzt.');
   const la = ((f.mouthSmileLeft || 0) + (f.mouthSmileRight || 0)) / 2;
   if ((f.jawOpen || 0) > 0.25) minus(9, 'Der Mund ist offen, das wird herausgerechnet.'); else if (la > 0.45) minus(5, 'Es wird gelächelt, das wird herausgerechnet.');
   if ((fund.streu || 0) > 0.012) minus((fund.streu - 0.012) * 1500, null);
   note = Math.round(grenze(note, 5, 100)); h.sort((a, b) => b[0] - a[0]);
-  return { ok: true, note, stufe: note >= 82 ? 'sehr gut' : note >= 62 ? 'gut' : 'geht so', hinweise: h.map((x) => x[1]), sonnenbrille: br, augenZu: Math.min(f.eyeBlinkLeft || 0, f.eyeBlinkRight || 0) > 0.55, stirnZu, leicht: Math.abs(gier) > 18, breitePx, gier, nick, kante, licht: li };
+  return { ok: true, note, stufe: note >= 82 ? 'sehr gut' : note >= 62 ? 'gut' : 'geht so', hinweise: h.map((x) => x[1]), sonnenbrille: br, verdeckt: zu, augenZu: Math.min(f.eyeBlinkLeft || 0, f.eyeBlinkRight || 0) > 0.55, stirnZu, leicht: Math.abs(gier) > 18, breitePx, gier, nick, kante, licht: li };
 }
 
 /* ---------- Einpassen auf den Kopf ---------- */
@@ -260,6 +263,8 @@ export function einpassen(fund, o = {}) {
     glaette(D, 3, 2, 0.5);
     for (let i = 0; i < n; i++) { const R = GESICHT_REF; D[i * 3] *= VERSTAERKT.x + VERSTAERKT.rand * glatt((Math.abs(R[i * 3]) - 0.05) / 0.018) + VERSTAERKT.nase * glocke(R[i * 3], 0, 0.02) * glocke(R[i * 3 + 1], 1.648, 0.014); D[i * 3 + 1] *= VERSTAERKT.y; D[i * 3 + 2] *= VERSTAERKT.z; }
     formGrenzen(D);
+    const weg = verdeckt(fund);
+    if (weg.mund || weg.kinn) for (let i = 0; i < n; i++) { const y = GESICHT_REF[i * 3 + 1], w = weg.mund ? glatt((y - 1.625) / 0.03) : glatt((y - 1.59) / 0.025); for (let c = 0; c < 3; c++) D[i * 3 + c] *= w; }
   }
   const M = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) M[i] = GESICHT_REF[i] + D[i];
   return { M, s: e.s, R: e.R, ma: e.ma, mb: e.mb, gier: eu.y, nick: eu.x, roll: eu.z, roh, ausdruck };
@@ -427,8 +432,20 @@ function fleckLin(fund, p, r) {
 // Mittel der Werte zwischen zwei Rängen (0…1)
 function mitteVon(l, von, bis) { const a = Math.floor(l.length * von), b = Math.max(a + 1, Math.ceil(l.length * bis)), s = [0, 0, 0, 0]; let n = 0; for (let i = a; i < b && i < l.length; i++) { for (let c = 0; c < 4; c++) s[c] += l[i][c]; n++; } return s.map((v) => v / Math.max(1, n)); }
 const HAUT_P = [50, 280, 101, 330, 36, 266, 205, 425, 118, 347, 117, 346, 123, 352, 100, 329, 142, 371, 151, 108, 337, 69, 299, 109, 338, 9, 6, 197, 195];
+// Handy, Maske oder Schild vor Mund und Kinn (26.12.2026): Lippen sind immer röter als die Haut daneben (an allen Testfotos um 0,34 und mehr). Sind sie es nicht und ist dort auch sonst keine Hautfarbe, steht etwas davor.
+// Vorher wurde aus einem schwarzen Handy ein schwarzer Vollbart. mund: Mund und Kinn verdeckt, kinn: nur das Kinn
+const ZU = { haut: [9, 8, 168, 6, 151, 108, 337, 118, 347], lippen: [0, 17, 37, 267, 84, 314, 82, 312, 87, 317], ober: [164, 167, 393, 165, 391], kinn: [199, 200, 175, 171, 396, 208, 428, 152, 148, 377] };
+const rotTeil = (c) => Math.log((c[0] + 0.003) / (c[1] + 0.003));
+export function verdeckt(fund) {
+  if (fund.zu) return fund.zu;
+  const med = (I) => { const l = I.map((i) => fleckLin(fund, fund.punkte[i], 0.012)).filter(Boolean).map((l) => rotTeil(mitteVon(l, 0.35, 0.65))).sort((a, b) => a - b); return l.length > 2 ? l[Math.floor(l.length / 2)] : null; };
+  const h = med(ZU.haut), l = med(ZU.lippen), o = med(ZU.ober), k = med(ZU.kinn), fremd = (v) => v != null && h != null && v < 0.22 && (v - h < -0.12 || h < 0.3 && v < 0.06);   // zweiter Teil: sehr helle Haut hat selbst kaum Rot
+  const mund = fremd(l) && (fremd(k) || fremd(o)), kinn = !mund && k != null && h != null && k - h < -0.5 && k < 0.1 && !fremd(o);
+  return (fund.zu = { mund, kinn, grenze: mund ? (h + Math.max(...[l, k, o].filter(fremd))) / 2 : -9 });   // grenze: weniger rot als das ist keine Haut, sondern das, was davor steht
+}
+const aufHaut = (fund, c) => { const z = verdeckt(fund); return !z.mund || rotTeil(c) > z.grenze; };
 function lichtAm(fund) {
-  const f = HAUT_P.map((i) => ({ i, x: GESICHT_REF[i * 3], l: fleckLin(fund, fund.punkte[i], 0.018) })).filter((q) => q.l).map((q) => ({ i: q.i, x: q.x, c: mitteVon(q.l, 0.4, 0.6) })), Y = f.map((q) => q.c[3]).sort((a, b) => a - b), med = (l) => { l = l.map((q) => q.c[3]).sort((a, b) => a - b); return l[Math.floor(l.length / 2)] || 0; };
+  const f = HAUT_P.map((i) => ({ i, x: GESICHT_REF[i * 3], l: fleckLin(fund, fund.punkte[i], 0.018) })).filter((q) => q.l).map((q) => ({ i: q.i, x: q.x, c: mitteVon(q.l, 0.4, 0.6) })).filter((q) => aufHaut(fund, q.c)), Y = f.map((q) => q.c[3]).sort((a, b) => a - b), med = (l) => { l = l.map((q) => q.c[3]).sort((a, b) => a - b); return l[Math.floor(l.length / 2)] || 0; };
   const wa = f.filter((q) => q.i !== 9 && !STIRN.includes(q.i)), li = med(wa.filter((q) => q.x < -0.01)), re = med(wa.filter((q) => q.x > 0.01));
   return { mitte: med(wa), schief: Math.max(li, re) / Math.max(1e-4, Math.min(li, re)), hellSeite: li > re ? -1 : 1, ueber: f.filter((q) => Math.max(q.c[0], q.c[1], q.c[2]) > 0.96 && q.c[2] > 0.8).length / f.length, haut: Y[Math.floor(Y.length * 0.6)] || 0, flecken: f };
 }
@@ -490,7 +507,13 @@ export function hautMessen(fund, arm) {
   return { F, ziel, kor: E.map((v) => L / leucht(Q) / v), sicher, weiss: W, licht: li };
 }
 // Iris: nur links und rechts der Pupille (oben und unten liegt das Lid), ohne Pupille und ohne Lichtpunkt
-export function irisMessen(fund) { const l = imAuge(fund, (r, w) => r > 0.48 && r < 0.88 && w < 42); return l.length > 14 ? mitteVon(l, 0.3, 0.75).slice(0, 3) : null; }
+// 26.12.2026: Verglichen wird mit dem Weißen im selben Auge. Beides liegt im selben Schatten, darum bleibt Blau blau. Vorher zählte das Licht auf der Wange: Helle Augen kamen nur mit einem Zehntel bis der Hälfte ihrer Helligkeit an, also fast schwarz.
+// Geeicht an fünf Augenfarben unter je drei Lichtern
+export function irisMessen(fund, haut) {
+  const l = imAuge(fund, (r, w) => r > 0.48 && r < 0.88 && w < 42); if (l.length <= 14) return null; const c = mitteVon(l, 0.3, 0.75).slice(0, 3), W = haut && haut.weiss;
+  if (!W || !(haut.sicher > 0)) return haut ? c.map((v, i) => v * haut.kor[i]) : c;
+  return c.map((v, i) => [0.57, 0.63, 0.575][i] * grenze(v / Math.max(1e-4, W[i]), 0.002, 1.2) ** 0.72);
+}
 // Brauen: Farbe (die dunkleren Haare), Dicke (Anteil der Gesichtsbreite), Kontrast zur Haut
 export function brauenMessen(fund, hautY) {
   const { b, k } = pixel(fund), p = fund.punkte, dunkel = [], dick = [], M = (a, c) => ({ x: (p[a].x + p[c].x) / 2, y: (p[a].y + p[c].y) / 2 });
@@ -498,7 +521,8 @@ export function brauenMessen(fund, hautY) {
     const m = M(o[i], un[i]), h = Math.max(0.012 * b / k, Math.hypot(p[o[i]].x - p[un[i]].x, p[o[i]].y - p[un[i]].y) / 2), l = fleckLin(fund, m, h * k / b * 0.9); if (!l) continue;
     dunkel.push(mitteVon(l, 0.12, 0.4)); const prof = [];
     for (let t = -2.4; t <= 1.7; t += 0.1) { const q = fleckLin(fund, { x: m.x, y: m.y + t * h }, 0.006); prof.push(q ? mitteVon(q, 0.3, 0.7)[3] : 1); }
-    const oben = Math.max(...prof.slice(0, 12)), tief = Math.min(...prof.slice(10, 36)), s = Math.sqrt(Math.max(1e-5, tief) * oben); let a = prof.indexOf(tief), e = a; while (a > 0 && prof[a - 1] < s) a--; while (e < prof.length - 1 && prof[e + 1] < s) e++;
+    // Echte Brauen laufen weich aus: Die Grenze liegt näher an der Haut als an der dunkelsten Stelle. Unter der Braue ist es meist schattiger als darüber, darum hat jede Seite ihre eigene
+    const tief = Math.min(...prof.slice(12, 31)), mi = prof.indexOf(tief, 12), oben = Math.max(...prof.slice(0, Math.max(3, Math.min(mi, 14)))), unten = Math.max(...prof.slice(Math.min(mi + 1, prof.length - 2))), gr = (v) => Math.max(1e-5, tief) ** 0.35 * v ** 0.65; let a = mi, e = mi; while (a > 0 && prof[a - 1] < gr(oben)) a--; while (e < prof.length - 1 && prof[e + 1] < gr(unten)) e++;
     dick.push((e - a + 1) * 0.1 * h * k / b);
   }
   if (!dunkel.length) return null;
@@ -516,11 +540,27 @@ export function haareMessen(fund, haut) {
       const q = fleckLin(fund, { x: X + dx * t, y: Y + dy * t }, 0.01); if (!q) break; if (anders(mitteVon(q, 0.4, 0.6), st) < 0.75) continue;
       const da = [0.1, 0.2, 0.3].map((e) => fleckLin(fund, { x: X + dx * (t + e), y: Y + dy * (t + e) }, 0.018)).filter(Boolean).map((e) => mitteVon(e, 0.35, 0.65)); if (!da.length) break;
       const c = da[Math.min(1, da.length - 1)], grund = ecken.length && ecken.some((e) => anders(c, e) < 0.22) && !(c[3] < 0.25 * YF);
-      if (grund) kahl++; else l.push({ c, t }); break;
+      if (grund) { kahl++; break; }
+      // Haarfarbe weiter oben messen (26.12.2026): Gleich am Ansatz scheint die Stirn durch die Strähnen, das gab zu helle, rötliche Haare
+      const tief = [0.35, 0.5, 0.65, 0.8].map((e) => fleckLin(fund, { x: X + dx * (t + e), y: Y + dy * (t + e) }, 0.02)).filter(Boolean).map((e) => mitteVon(e, 0.35, 0.65)).filter((e) => anders(e, st) > 0.6 && (e[3] < 0.25 * YF || !ecken.some((w) => anders(e, w) < 0.22))).sort((x, y) => x[3] - y[3]);
+      l.push({ c: tief.length > 1 ? tief[Math.floor(tief.length / 2)] : c, t }); break;
     }
   }
   if (l.length >= 2) { l.sort((x, y) => x.c[3] - y.c[3]); const m = mitteVon(l.map((e) => e.c), 0.2, 0.8); return { farbe: m.slice(0, 3), ansatz: l.map((e) => e.t).sort((x, y) => x - y)[Math.floor(l.length / 2)], glatze: false }; }
   return { farbe: null, ansatz: null, glatze: kahl >= 3 && spalten >= 4 };
+}
+// Wie hoch die Haare über dem Ansatz stehen (26.12.2026): in fünf Spalten vom Ansatz hinauf, bis der Hintergrund kommt. Zurück: Höhe über der Stirnmitte in Stirnlängen (Punkt 9 bis 10), oder null, wenn Haare und Hintergrund sich zu ähnlich sind oder der Kopf oben abgeschnitten ist
+export function haarHoehe(fund, haare) {
+  if (!haare || !haare.farbe) return null;
+  const { k, b } = pixel(fund), p = fund.punkte, a = p[9], o = p[10], dx = o.x - a.x, dy = o.y - a.y, qx = -dy, qy = dx, ql = Math.hypot(qx, qy) || 1, H = [...haare.farbe, leucht(haare.farbe)], l = [];
+  const ab = (c, d) => Math.abs(Math.log((c[3] + 0.006) / (d[3] + 0.006))) + 0.8 * Math.hypot(c[0] / (c[3] + 0.004) - d[0] / (d[3] + 0.004), c[2] / (c[3] + 0.004) - d[2] / (d[3] + 0.004));
+  const bei = (s, t, r) => { const x = a.x + qx / ql * s * b / k + dx * t, y = a.y + qy / ql * s * b / k + dy * t; if (x < 0.005 || y < 0.005 || x > 0.995 || y > 0.995) return null; const q = fleckLin(fund, { x, y }, r); return q && mitteVon(q, 0.3, 0.7); };
+  for (const s of [-0.16, -0.08, 0, 0.08, 0.16]) {
+    const grund = [-0.85, 0.85].map((q) => bei(q, 1.6, 0.03) || bei(q * 0.85, 1.4, 0.03)).filter(Boolean); if (!grund.length || grund.some((g) => ab(g, H) < 0.45)) continue;
+    let t = haare.ansatz + 0.1, leer = 0, oben = null; for (; t < 5; t += 0.05) { const c = bei(s, t, 0.008); if (!c) { if (leer > 1) oben = t - 0.05 * (leer + 1); break; } if (Math.min(...grund.map((g) => ab(c, g))) < 0.6 * ab(c, H)) { if (++leer === 8) { oben = t - 0.35; break; } } else leer = 0; }
+    if (oben != null) l.push(oben);
+  }
+  l.sort((x, y) => x - y); return l.length >= 3 && l[l.length - 1] - l[0] < 0.9 ? l[Math.floor(l.length / 2)] : null;
 }
 // Je Netzpunkt die Farbe (ohne Glanz und Schatten) und wie körnig es dort ist (Bartstoppeln, Haare)
 export function punktFarben(fund) {
@@ -542,7 +582,7 @@ const mitte50 = (l) => { l = l.filter((v) => Number.isFinite(v)).sort((a, b) => 
 export function farbAnalyse(fund, haut, karte, stirnZu) {
   const n = ANZAHL, R = GESICHT_REF, { C, K } = punktFarben(fund), N = normalen(ausrichten(DREIECKE.map((d) => [...d]), R), R, n), D = new Float32Array(n * 3), W = new Float32Array(n), YF = leucht(haut.F), ln = (v) => Math.log(Math.max(v, 1e-4));
   const kH = [0, 1, 2].map((c) => mitte50(HAUT_P.map((i) => ln(karte[i * 3 + c]))));   // gemalter Hautton der Figur
-  const kippe = passungNormale(fund);
+  const kippe = passungNormale(fund), zu = verdeckt(fund);
   for (let i = 0; i < n; i++) {
     const x = Math.abs(R[i * 3]), y = R[i * 3 + 1], c = [C[i * 3], C[i * 3 + 1], C[i * 3 + 2]], Y = leucht(c);
     for (let q = 0; q < 3; q++) D[i * 3 + q] = ln(c[q] / haut.F[q]) - (ln(karte[i * 3 + q]) - kH[q]);
@@ -554,6 +594,7 @@ export function farbAnalyse(fund, haut, karte, stirnZu) {
     if (x > 0.069) w *= 0.3; if (y > 1.755) w *= 0.3; if (stirnZu && y > 1.725) w = 0;
     if (Y < 0.12 * YF || Math.max(...c) > 0.97) w = 0;
     if (kippe && kippe(N, i) < 0.3) w = 0;
+    if (zu.mund && (y < 1.652 || !aufHaut(fund, c)) || zu.kinn && y < 1.612) w = 0;
     W[i] = w;
   }
   // Licht je Farbkanal: Helligkeit = a + b·Richtung, Ausreißer (Haare, Bart, Schatten) zählen kaum
@@ -577,7 +618,7 @@ export function farbAnalyse(fund, haut, karte, stirnZu) {
   const feld = (l0) => { const l = sl ? l0.filter((i) => R[i * 3] * sl > 0.004) : l0; return { y: mitte50(l.map(Y)), r: mitte50(l.map(rot)), k: mitte50(l.map((i) => K[i])) }; }, wa = feld(BART_P.wange), bart = {}; for (const t of ['lippe', 'kinn', 'kiefer']) { const f = feld(BART_P[t]); bart[t] = { y: (f.y - wa.y) * (f.y < wa.y ? stark : 1), r: f.r - wa.r, k: f.k / Math.max(wa.k, 0.004) }; }
   // Lippen gegen die Haut daneben, so wie sie die Figur schon gemalt hat
   const M = (a, b) => ({ x: (fund.punkte[a].x + fund.punkte[b].x) / 2, y: (fund.punkte[a].y + fund.punkte[b].y) / 2 }), lp = LIPPE_P.map(([a, b]) => { const l = fleckLin(fund, M(a, b), 0.01); return l ? mitteVon(l, 0.35, 0.65) : null; }).filter(Boolean).sort((a, b) => a[3] - b[3]);
-  const lippe = lp.length > 5 ? mitteVon(lp, 0.3, 0.7).slice(0, 3).map((v, q) => ln(v / haut.F[q]) - licht[q][0] - licht[q][3] * 0.85) : null;
+  const lippe = lp.length > 5 && !zu.mund ? mitteVon(lp, 0.3, 0.7).slice(0, 3).map((v, q) => ln(v / haut.F[q]) - licht[q][0] - licht[q][3] * 0.85) : null;
   return { E, W, K, licht, bart, lippe, wa };
 }
 function passungNormale(fund) { const q = fund.dreh; if (!q) return null; const v = new THREE.Vector3(0, 0, 1).applyQuaternion(q); return (N, i) => N[i * 3] * v.x + N[i * 3 + 1] * v.y + N[i * 3 + 2] * v.z; }
