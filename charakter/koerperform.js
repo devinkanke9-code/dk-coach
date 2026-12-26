@@ -277,6 +277,12 @@ export function vorbereiten(figur) {
     s.vertexShader = ersetze(s.vertexShader, '#include <skinning_vertex>', 'transformed += dkT4.xyz * dkFormNetz + dkT0.xyz * uForm.z + dkT1.xyz * uForm.w;\nvRuhe = position + dkT4.xyz * dkFormNetz;\n#include <skinning_vertex>');
     s.fragmentShader = ersetze(s.fragmentShader, '#include <common>', '#include <common>\nvarying float vGlatt;');
     s.fragmentShader = ersetze(s.fragmentShader, '#include <map_fragment>', MAP_GLATT);
+    // Unterkante der Schulter (26.12.2026): Bei schmalen Armen zeigt sie steil nach unten und wurde fast schwarz, wie ein blauer Fleck. Dort zählt „nach unten“ fürs Licht nur zum Teil, als käme etwas Licht vom Boden zurück
+    s.fragmentShader = ersetze(s.fragmentShader, '#include <clearcoat_normal_fragment_begin>', `{
+  float dkUs = smoothstep(0.17, 0.21, abs(vRuhe.x)) * (1.0 - smoothstep(0.38, 0.46, abs(vRuhe.x))) * step(1.25, vRuhe.y);
+  if (dkUs > 0.0) { vec3 dkWn = inverseTransformDirection(normal, viewMatrix); dkWn.y = dkWn.y < 0.0 ? dkWn.y * (1.0 - 0.72 * dkUs) : dkWn.y; normal = normalize((viewMatrix * vec4(dkWn, 0.0)).xyz); }
+}
+#include <clearcoat_normal_fragment_begin>`);
     // Schatten nur am Kopf: Die Schattenkarte kennt die Fettschichten nicht, am Rumpf lagen Schatten darum falsch. Der Hut beschattet das Gesicht weiter
     s.fragmentShader = ersetze(s.fragmentShader, '#include <lights_fragment_begin>', 'float dkSchattenW = smoothstep(1.46, 1.56, vRuhe.y);\n' + THREE.ShaderChunk.lights_fragment_begin.replace(/\? getShadow\(([^;]*)\) : 1\.0;/g, '? mix(1.0, getShadow($1), dkSchattenW) : 1.0;'));
     s.fragmentShader = ersetze(s.fragmentShader, 'mapN.xy *= normalScale * (1.0 + 1.1 * vSpiel);', 'mapN.xy *= normalScale * (1.0 + 1.1 * vSpiel) * (1.0 - 0.93 * vGlatt);');
@@ -290,7 +296,7 @@ export function vorbereiten(figur) {
     patche(mesh.material, 'stoff', (s) => {
       s.uniforms.uForm = uForm;
       s.vertexShader = ersetze(s.vertexShader, '#include <common>', '#include <common>\n' + FORM_PARS);
-      s.vertexShader = ersetze(s.vertexShader, '#include <skinning_vertex>', FORM_G + '{ vec3 dkFormV = formD * dkFormNetz + fettD1 * uForm.z + fettD2 * uForm.w; transformed += dkFormV; dkEng += dkFormV; }\n#include <skinning_vertex>');
+      s.vertexShader = ersetze(s.vertexShader, '#include <skinning_vertex>', FORM_G + '{ vec3 dkFormV = formD * dkFormNetz + fettD1 * uForm.z + fettD2 * uForm.w; transformed += dkFormV; dkEng += dkFormV; dkRuF += dkFormV; }\n#include <skinning_vertex>');
     });
   }
 }
@@ -298,6 +304,7 @@ export function vorbereiten(figur) {
 export function setzeForm(figur, w, L) {
   vorbereiten(figur);
   figur.uForm.value.set(w.bf, w.rel, w.a1, w.a2);
+  if (figur.u && figur.u.uRelief) figur.u.uRelief.value = glatt(25, 12, w.bf) * (0.3 + 0.7 * Math.max(0, Math.min(1, w.rel == null ? 1 : w.rel)));   // so viel drücken sich Brust und Bauchmuskeln durch das Shirt, wie auch die Haut sie zeigt
   if (L == null || figur.lockerWert === L) return;
   figur.lockerWert = L;
   for (const s of figur.k.form.stoff) {

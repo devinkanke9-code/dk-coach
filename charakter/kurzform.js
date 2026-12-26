@@ -28,8 +28,13 @@ const kurzText = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 const zeichen = (v) => (typeof v === 'string' && /^[A-Za-z0-9_-]{1,8000}$/.test(v) ? v : null);
 function kopfSauber(k) {
   if (!k || typeof k !== 'object' || Array.isArray(k)) return null;
-  if (k.ohneFoto === true) return { ohneFoto: true };
-  const form = zeichen(k.form), raster = zeichen(k.raster), rest = { hutHoch: zahl(k.hutHoch) || 0, iris: k.iris ? 1 : 0 };
+  // Merkmale seit 26.12.2026: ba [Bart in Prozent, Farbe], br Brauenstärke in Prozent, li Lippenton je Kanal in Prozent. Fehlen sie (alte Charaktere), bleibt alles wie früher
+  const merkmale = {}, ganz = (v, lo, hi) => (zahl(v) != null && v >= lo && v <= hi ? v / 100 : null);
+  if (Array.isArray(k.ba) && ganz(k.ba[0], 0, 100) != null && /^[0-9a-fA-F]{6}$/.test(k.ba[1])) merkmale.bart = { a: ganz(k.ba[0], 0, 100), c: '#' + k.ba[1] };
+  if (ganz(k.br, 40, 140) != null) merkmale.brauen = ganz(k.br, 40, 140);
+  if (Array.isArray(k.li) && k.li.length === 3 && k.li.every((v) => ganz(v, 50, 160) != null)) merkmale.lippen = k.li.map((v) => v / 100);
+  if (k.ohneFoto === true) return { ohneFoto: true, merkmale };
+  const form = zeichen(k.form), raster = zeichen(k.raster), rest = { hutHoch: zahl(k.hutHoch) || 0, iris: k.iris ? 1 : 0, merkmale };
   if (form && raster) return { form, raster, ...rest };
   if (Array.isArray(k.M) && k.M.every((v) => zahl(v) != null) && typeof k.farbe === 'string' && /^[A-Za-z0-9+/=]*$/.test(k.farbe)) return { M: k.M, farbe: k.farbe, ...rest };
   return null;

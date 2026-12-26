@@ -3,11 +3,12 @@
 // Maske mit dem Foto als Textur, sie sitzt fest am Kopfknochen wie der Hut. Der Kopf der Figur rückt mit (Kieferlinie, Nase, Stirn), damit nichts
 // durch die Maske kommt und ihr Rand in die Haut übergeht. GESICHT_REF: dieselben Punkte am Gesicht der Figur (Ruhelage, Meter), eingemessen in gesicht-werkstatt.html
 import * as THREE from 'three';
-import { GESICHT_REF } from './gesicht-ref.js';
+import { GESICHT_REF, GESICHT_MESS } from './gesicht-ref.js';
 
 const u = (p) => new URL(p, document.baseURI).href;
 let werkzeug = null, laden = null, DREIECKE = null, modell = null;
 export const ANZAHL = 468;   // die Iris-Punkte (468–477) zählen nicht zum Netz
+const grenze = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), GRAD = 180 / Math.PI;
 
 export function ladeGesicht() {
   if (laden) return laden;
@@ -21,48 +22,97 @@ export function ladeGesicht() {
       modell = b;
     }
     const fileset = { wasmLoaderPath: u('ki/vision_wasm_internal.js'), wasmBinaryPath: u('ki/vision_wasm_internal.wasm') };
+    // Bis zu vier Gesichter (26.12.2026): nur so fällt auf, dass noch jemand im Bild ist. Dazu der Gesichtsausdruck (Lächeln, offener Mund, Augen zu)
     werkzeug = await vision.FaceLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetBuffer: modell, delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 1,
+      baseOptions: { modelAssetBuffer: modell, delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 4, outputFaceBlendshapes: true,
       minFaceDetectionConfidence: 0.3, minFacePresenceConfidence: 0.3, minTrackingConfidence: 0.3
     });
     // Das Netz: je drei aufeinanderfolgende Verbindungen sind ein Dreieck
     const v = vision.FaceLandmarker.FACE_LANDMARKS_TESSELATION; DREIECKE = [];
     for (let i = 0; i + 2 < v.length; i += 3) DREIECKE.push([v[i].start, v[i].end, v[i + 1].end]);
     return werkzeug;
-  })().catch((err) => { laden = null; throw err; });
+  })();
+  laden.catch(() => { laden = null; });
   return laden;
 }
-
-// Quadratischer Ausschnitt ums Gesicht in voller Foto-Auflösung (box: x, y = Mitte, g = Kante, in Pixeln der Quelle). Im Ganzkörperfoto ist das Gesicht
-// sonst zu klein für die Erkennung. Liefert den Ausschnitt und die Punkte (x, y, z je 0…1 der Kante, z wie x, kleiner = näher an der Kamera)
-export async function findeGesicht(quelle, box, kante = 768) {
-  const fl = await ladeGesicht();
+// Spiegelpaare des Netzes (26.12.2026, am Netz nachgerechnet): Punkte auf der Mittellinie gehören zu sich selbst, die übrigen sind links und rechts gleich durchgezählt. Dazu die Iris
+const MITTE = [0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 94, 151, 152, 164, 168, 175, 195, 197, 199, 200];
+export const PARTNER = (() => {
+  const m = new Set(MITTE), p = new Int32Array(478); let k = 248;
+  for (let i = 0; i < 248; i++) { if (m.has(i)) p[i] = i; else { p[i] = k; p[k] = i; k++; } }
+  for (const [a, b] of [[468, 473], [469, 476], [470, 475], [471, 474], [472, 477]]) { p[a] = b; p[b] = a; }
+  return p;
+})();
+const neigung = (p) => Math.atan2(p[263].y - p[33].y, p[263].x - p[33].x);   // wie schief der Kopf im Bild liegt: Linie durch die äußeren Augenwinkel
+// Ausschnitt aus dem Foto. box: { x, y (Mitte), g (Seite) } in Foto-Pixeln, w: so weit ist er gedreht (dann steht der Kopf darin gerade), spiegel: seitenverkehrt
+function schneide(quelle, box, kante, spiegel) {
   const c = document.createElement('canvas'); c.width = c.height = kante;
   const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(quelle, box.x - box.g / 2, box.y - box.g / 2, box.g, box.g, 0, 0, kante, kante);
-  const erg = fl.detect(c);
-  if (!erg.faceLandmarks || !erg.faceLandmarks.length) return null;
-  return { c, punkte: erg.faceLandmarks[0], kante, box };
+  x.imageSmoothingQuality = 'high'; x.fillStyle = '#808080'; x.fillRect(0, 0, kante, kante);
+  x.translate(kante / 2, kante / 2); if (spiegel) x.scale(-1, 1); x.scale(kante / box.g, kante / box.g); x.rotate(-(box.w || 0)); x.translate(-box.x, -box.y);
+  x.drawImage(quelle, 0, 0);
+  return c;
 }
-// Genauer: dasselbe Gesicht aus mehreren leicht verschobenen und anders großen Ausschnitten messen und mitteln. Gibt ruhigere Punkte als ein einzelner Blick
-export async function findeGenau(quelle, box, kante = 768) {
-  const fund = await findeGesicht(quelle, box, kante);
+// Punkt im Ausschnitt (0…1) ↔ Punkt im Foto (Pixel)
+function insFoto(p, box, spiegel) {
+  const a = (spiegel ? 0.5 - p.x : p.x - 0.5) * box.g, b = (p.y - 0.5) * box.g, c = Math.cos(box.w || 0), s = Math.sin(box.w || 0);
+  return { x: box.x + c * a - s * b, y: box.y + s * a + c * b, z: p.z * box.g };
+}
+function insBild(p, box) { const a = p.x - box.x, b = p.y - box.y, c = Math.cos(box.w || 0), s = Math.sin(box.w || 0); return { x: (c * a + s * b) / box.g + 0.5, y: (c * b - s * a) / box.g + 0.5, z: p.z / box.g }; }
+// Dunkle Bilder nur für die Suche aufhellen: Das Modell findet die Punkte dann genauer. Die Farben werden immer am echten Bild gemessen
+function heller(c, f) {
+  if (!(f > 1.15)) return c;
+  const x = c.getContext('2d', { willReadFrequently: true }), b = x.getImageData(0, 0, c.width, c.height), d = b.data, t = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) t[i] = Math.round(255 * Math.min(1, Math.pow(Math.min(1, linear(i) * f), 1 / 2.2)));
+  for (let i = 0; i < d.length; i += 4) { d[i] = t[d[i]]; d[i + 1] = t[d[i + 1]]; d[i + 2] = t[d[i + 2]]; }
+  x.putImageData(b, 0, 0); return c;
+}
+async function schaue(c) {
+  const fl = await ladeGesicht(), e = fl.detect(c);
+  return (e.faceLandmarks || []).map((punkte, i) => { const f = {}; for (const k of (e.faceBlendshapes && e.faceBlendshapes[i] && e.faceBlendshapes[i].categories) || []) f[k.categoryName] = k.score; return { punkte, formen: f }; });
+}
+const spanneVon = (p, n = ANZAHL) => { let lo = 1e9, hi = -1e9, ob = 1e9, un = -1e9; for (let i = 0; i < n; i++) { const q = p[i]; lo = Math.min(lo, q.x); hi = Math.max(hi, q.x); ob = Math.min(ob, q.y); un = Math.max(un, q.y); } return { x: (lo + hi) / 2, y: (ob + un) / 2, b: hi - lo, h: un - ob }; };
+
+// Ein Gesicht im Ausschnitt; bei mehreren das, das am nächsten an der Mitte liegt (Körperfoto: dort ist der Kopf)
+export async function findeGesicht(quelle, box, kante = 768, hell = 1) {
+  const c = schneide(quelle, box, kante), alle = await schaue(heller(hell > 1 ? schneide(quelle, box, kante) : c, hell));
+  if (!alle.length) return null;
+  const mitte = (g) => { const s = spanneVon(g.punkte); return Math.hypot(s.x - 0.5, s.y - 0.5) - 0.5 * s.b; };
+  alle.sort((a, b) => mitte(a) - mitte(b));
+  return { c, punkte: alle[0].punkte, formen: alle[0].formen, kante, box };
+}
+// Genauer (neu 26.12.2026): Der Kopf wird gerade gedreht und groß in den Ausschnitt gesetzt, dann aus mehreren leicht anderen Ausschnitten gemessen, auch seitenverkehrt. Das Mittel ist ruhiger als ein einzelner Blick,
+// und Links-Rechts-Fehler des Modells heben sich auf. streu: wie weit die Blicke auseinanderliegen (Anteil der Gesichtsbreite), klein = verlässlich
+export async function findeGenau(quelle, box, kante = 1024) {
+  let fund = await findeGesicht(quelle, box, 640);
   if (!fund) return null;
-  const summe = fund.punkte.map((p) => ({ x: p.x, y: p.y, z: p.z })); let n = 1;
-  for (const [fg, ox, oy] of [[0.9, 0, 0], [1.12, 0, 0], [1, 0.03, 0], [1, -0.03, 0], [1, 0, 0.03], [1, 0, -0.03]]) {
-    const b = { x: box.x + ox * box.g, y: box.y + oy * box.g, g: box.g * fg }, f = await findeGesicht(quelle, b, 512);
-    if (!f) continue;
-    f.punkte.forEach((p, i) => {
-      // zurück in den ersten Ausschnitt
-      const X = (b.x - b.g / 2 + p.x * b.g - (box.x - box.g / 2)) / box.g, Y = (b.y - b.g / 2 + p.y * b.g - (box.y - box.g / 2)) / box.g;
-      summe[i].x += X; summe[i].y += Y; summe[i].z += p.z * fg;
-    });
-    n++;
+  let hell = 1;
+  for (let r = 0; r < 2; r++) {
+    const s = spanneVon(fund.punkte.map((p) => insFoto(p, fund.box))), w = (fund.box.w || 0) + neigung(fund.punkte), g = Math.max(Math.hypot(s.b, s.h) * 1.35, 24);
+    const b = { x: s.x, y: s.y, g, w };
+    hell = aufhellung(fund);
+    const f = await findeGesicht(quelle, b, 640, hell);
+    if (!f) break;
+    fund = f;
   }
-  fund.punkte = summe.map((p) => ({ x: p.x / n, y: p.y / n, z: p.z / n }));
-  fund.anzahl = n;
+  const b0 = fund.box, alle = [fund.punkte.map((p) => insFoto(p, b0))], formen = [fund.formen];
+  for (const [fg, ox, oy, dw, spiegel] of [[1, 0, 0, 0, true], [0.88, 0, 0, 0.05, false], [1.14, 0, 0, -0.05, true], [1, 0.04, 0, -0.07, false], [1, -0.04, 0, 0.07, true], [0.94, 0, 0.04, 0, true], [1.07, 0, -0.04, 0, false]]) {
+    const b = { x: b0.x + ox * b0.g, y: b0.y + oy * b0.g, g: b0.g * fg, w: b0.w + dw }, l = await schaue(heller(schneide(quelle, b, 512, spiegel), hell));
+    if (!l.length) continue;
+    const d = (g) => { const q = insFoto(g.punkte[1], b, spiegel), n = alle[0][1]; return Math.hypot(q.x - n.x, q.y - n.y); }; l.sort((p, q) => d(p) - d(q));
+    if (d(l[0]) > b0.g * 0.12) continue;
+    const roh = l[0].punkte.map((p) => insFoto(p, b, spiegel)), q = spiegel ? roh.map((_, i) => roh[PARTNER[i]]) : roh;
+    alle.push(q); formen.push(spiegel ? Object.fromEntries(Object.entries(l[0].formen).map(([k, v]) => [k.endsWith('Left') ? k.slice(0, -4) + 'Right' : k.endsWith('Right') ? k.slice(0, -5) + 'Left' : k, v])) : l[0].formen);
+  }
+  const n = alle.length, mittel = alle[0].map((_, i) => { const s = { x: 0, y: 0, z: 0 }; for (const p of alle) { s.x += p[i].x / n; s.y += p[i].y / n; s.z += p[i].z / n; } return s; });
+  let streu = 0; for (let i = 0; i < ANZAHL; i++) for (const p of alle) streu += Math.hypot(p[i].x - mittel[i].x, p[i].y - mittel[i].y) / (n * ANZAHL);
+  const s = spanneVon(mittel), endBox = { x: s.x, y: s.y - s.h * 0.1, g: Math.max(s.b, s.h) * 1.9, w: b0.w };
+  fund = { c: schneide(quelle, endBox, kante), kante, box: endBox, punkte: mittel.map((p) => insBild(p, endBox)), anzahl: n, streu: streu / s.b, breitePx: s.b, formen: {}, quelleB: quelle.naturalWidth || quelle.width, quelleH: quelle.naturalHeight || quelle.height, imFoto: mittel };
+  for (const k in formen[0]) fund.formen[k] = formen.reduce((t, f) => t + (f[k] || 0), 0) / formen.length;
   return fund;
 }
+// Wie viel heller das Gesicht für die Suche werden soll (1 = passt)
+function aufhellung(fund) { const h = WANGE.map((i) => fleckLin(fund, fund.punkte[i], 0.012)).filter(Boolean).map((l) => mitteVon(l, 0.4, 0.6)[3]).sort((a, b) => a - b), m = h[Math.floor(h.length / 2)] || 0.3; return grenze(0.28 / Math.max(m, 0.002), 1, 24); }
 
 // Wo im Foto der Kopf liegt, aus den Körperpunkten (e: Erkennung auf dem verkleinerten Bild, f: Foto-Pixel je Pixel dort)
 export function kopfBox(e, f) {
@@ -70,60 +120,170 @@ export function kopfBox(e, f) {
   return { x: k.nase.x * f, y: (k.nase.y - 0.18 * d) * f, g: 2.3 * d * f };
 }
 
-// Gesichtsfoto: erst im ganzen Bild suchen, dann eng ums Gesicht in voller Auflösung
+// Gesichtsfoto (neu 26.12.2026): erst das ganze Bild, dann in Teilen (kleines Gesicht im großen Bild), dann gedreht (Foto liegt quer oder kopfüber). Danach eng und gerade ums Gesicht in voller Auflösung
 export async function findeImSelfie(quelle) {
-  const W = quelle.naturalWidth || quelle.width, H = quelle.naturalHeight || quelle.height, f1 = await findeGesicht(quelle, { x: W / 2, y: H / 2, g: Math.max(W, H) }, 640);
-  if (!f1) return null;
-  let lo = 1, hi = 0, ob = 1, un = 0;
-  for (let i = 0; i < ANZAHL; i++) { const p = f1.punkte[i]; lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); ob = Math.min(ob, p.y); un = Math.max(un, p.y); }
-  const g0 = f1.box.g, x0 = f1.box.x - g0 / 2, y0 = f1.box.y - g0 / 2, fw = (hi - lo) * g0, fh = (un - ob) * g0;
-  return (await findeGenau(quelle, { x: x0 + (lo + hi) / 2 * g0, y: y0 + (ob + un) / 2 * g0 - fh * 0.12, g: Math.max(fw, fh) * 2 }, 1024)) || f1;
+  const W = quelle.naturalWidth || quelle.width, H = quelle.naturalHeight || quelle.height, G = Math.max(W, H), K = Math.min(W, H);
+  const suche = async (boxen, kante) => {
+    const da = [];
+    for (const b of boxen) for (const g of await schaue(schneide(quelle, b, kante))) {
+      const q = g.punkte.map((p) => insFoto(p, b)), s = spanneVon(q), n = Object.assign(s, { w: (b.w || 0) + neigung(g.punkte), gr: Math.max(s.b, s.h) });
+      if (s.x < 0 || s.y < 0 || s.x > W || s.y > H) continue;
+      if (!da.some((o) => Math.hypot(o.x - n.x, o.y - n.y) < 0.6 * Math.max(o.gr, n.gr))) da.push(n);
+    }
+    return da;
+  };
+  const ganz = { x: W / 2, y: H / 2, g: G };
+  let da = await suche([ganz], 768);
+  if (!da.length) { const l = []; for (const f of [0.6, 0.38]) { const g = K * f * (G / K > 1.5 ? 1.2 : 1), nx = Math.max(1, Math.ceil((W - g) / (g * 0.6)) + 1), ny = Math.max(1, Math.ceil((H - g) / (g * 0.6)) + 1); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) l.push({ x: nx > 1 ? g / 2 + (W - g) * i / (nx - 1) : W / 2, y: ny > 1 ? g / 2 + (H - g) * j / (ny - 1) : H / 2, g }); da = await suche(l.splice(0), 512); if (da.length) break; } }
+  if (!da.length) for (const w of [90, -90, 180]) { da = await suche([Object.assign({ w: w / GRAD }, ganz)], 640); if (da.length) break; }
+  if (!da.length) return null;
+  da.sort((a, b) => b.gr - a.gr);
+  const f = await findeGenau(quelle, { x: da[0].x, y: da[0].y, g: da[0].gr * 1.9, w: da[0].w });
+  if (f) f.andere = da.slice(1).map((d) => d.gr / da[0].gr);   // weitere Gesichter, Größe im Verhältnis zum größten
+  return f;
 }
 export function schliesseGesicht() { if (werkzeug) { try { werkzeug.close(); } catch (err) { /* schon zu */ } } werkzeug = null; laden = null; }
-// Taugt das Foto fürs Gesicht? Stark gedreht oder winzig gibt es kein gutes Ergebnis, dann bleibt das Gesicht der Figur
+
+/* ---------- Foto prüfen (26.12.2026) ---------- */
+// Wie gut ist das Foto? { ok, grund (Satz, wenn es nicht geht), note 0–100, stufe, hinweise (kurze Sätze), sonnenbrille, stirnZu, breitePx }. Lieber freundlich ablehnen als ein hässliches Gesicht bauen
 export function taugt(fund, passung) {
-  const p = fund.punkte; let lo = 1, hi = 0; for (const i of [234, 454, 127, 356, 93, 323]) { lo = Math.min(lo, p[i].x); hi = Math.max(hi, p[i].x); }
-  const breitePx = (hi - lo) * fund.box.g, gier = Math.abs(passung.gier) * 180 / Math.PI, nick = Math.abs(passung.nick) * 180 / Math.PI;
-  if (gier > 30 || nick > 24) return { ok: false, grund: 'Für dein Gesicht brauche ich ein Foto, auf dem du gerade in die Kamera schaust. Hier ist dein Kopf zu stark gedreht.', breitePx };
-  if (breitePx < 40) return { ok: false, grund: 'Dein Gesicht ist auf dem Foto zu klein. Geh etwas näher ran oder nimm ein schärferes Foto.', breitePx };
-  return { ok: true, leicht: gier > 18, breitePx };
+  const gier = passung.gier * GRAD, nick = passung.nick * GRAD, breitePx = fund.breitePx || spanneVon(fund.punkte).b * fund.box.g, f = fund.formen || {}, h = [], nein = (grund) => ({ ok: false, grund, note: 0, stufe: 'nicht brauchbar', hinweise: [], breitePx, gier, nick });
+  const li = lichtAm(fund), an = (fund.andere || []).filter((g) => g > 0.55).length;
+  let raus = 0; if (fund.imFoto && fund.quelleB) { const r = -0.01 * fund.breitePx; for (let i = 0; i < ANZAHL; i++) { const p = fund.imFoto[i]; if (p.x < r || p.y < r || p.x > fund.quelleB - r || p.y > fund.quelleH - r) raus++; } }
+  if (an) return nein('Auf dem Foto sind mehrere Gesichter. Bitte ein Foto nehmen, auf dem nur eine Person zu sehen ist.');
+  if (raus > 8) return nein('Das Gesicht ist am Rand abgeschnitten. Bitte ein Foto nehmen, auf dem der ganze Kopf zu sehen ist.');
+  if (Math.abs(gier) > 27) return nein('Der Kopf ist zu weit zur Seite gedreht. Bitte gerade in die Kamera schauen.');
+  if (Math.abs(nick) > 24) return nein(nick > 0 ? 'Der Kopf ist zu weit nach unten geneigt oder von oben fotografiert. Bitte die Kamera auf Augenhöhe halten.' : 'Der Kopf ist zu weit nach oben geneigt oder von unten fotografiert. Bitte die Kamera auf Augenhöhe halten.');
+  if (breitePx < 64) return nein('Das Gesicht ist auf dem Foto zu klein. Bitte näher rangehen oder ein Foto nur vom Gesicht nehmen.');
+  if (li.mitte < 0.012) return nein('Das Foto ist zu dunkel, das Gesicht ist kaum zu erkennen. Bitte ein Foto bei Tageslicht oder hellem Licht von vorn nehmen.');
+  if (li.ueber > 0.45) return nein('Das Gesicht ist überbelichtet, fast nur Weiß. Bitte ein Foto ohne Blitz und ohne direkte Sonne nehmen.');
+  const kante = schaerfe(fund);
+  if (kante > 0.032) return nein('Das Foto ist zu unscharf. Bitte ruhig halten, kurz auf das Gesicht tippen und noch einmal fotografieren.');
+  let note = 100; const minus = (n, satz) => { note -= n; if (satz) h.push([n, satz]); };
+  if (Math.abs(gier) > 8) minus((Math.abs(gier) - 8) * 2 + 4, 'Der Kopf ist etwas zur Seite gedreht.');
+  if (Math.abs(nick) > 10) minus((Math.abs(nick) - 10) * 1.6 + 4, nick > 0 ? 'Der Kopf ist etwas nach unten geneigt.' : 'Der Kopf ist etwas nach oben geneigt.');
+  if (breitePx < 170) minus(6 + (170 - breitePx) * 0.25, 'Das Gesicht ist recht klein, näher ran wird genauer.');
+  if (kante > 0.0155) minus(12 + (kante - 0.0155) * 1600, 'Das Foto ist etwas unscharf.');
+  if (li.mitte < 0.06) minus(8 + (0.06 - li.mitte) * 400, 'Es ist recht dunkel, die Hautfarbe ist geschätzt.');
+  if (li.ueber > 0.12) minus(6 + li.ueber * 40, 'Teile des Gesichts sind überbelichtet.');
+  if (li.schief > 1.9) minus(5 + grenze((li.schief - 1.9) * 6, 0, 18), 'Das Licht kommt stark von einer Seite.');
+  const br = augenVerdeckt(fund, li.haut), stirnZu = stirnVerdeckt(fund);
+  if (br) minus(22, 'Sonnenbrille: Augenform und Augenfarbe sind geschätzt. Besser ohne Brille.');
+  else if (Math.min(f.eyeBlinkLeft || 0, f.eyeBlinkRight || 0) > 0.55) minus(10, 'Die Augen sind zu, die Augenfarbe bleibt wie eingestellt.');
+  if (stirnZu) minus(5, 'Haare oder Mütze verdecken die Stirn, die Stirnhöhe ist geschätzt.');
+  const la = ((f.mouthSmileLeft || 0) + (f.mouthSmileRight || 0)) / 2;
+  if ((f.jawOpen || 0) > 0.25) minus(9, 'Der Mund ist offen, das wird herausgerechnet.'); else if (la > 0.45) minus(5, 'Es wird gelächelt, das wird herausgerechnet.');
+  if ((fund.streu || 0) > 0.012) minus((fund.streu - 0.012) * 1500, null);
+  note = Math.round(grenze(note, 5, 100)); h.sort((a, b) => b[0] - a[0]);
+  return { ok: true, note, stufe: note >= 82 ? 'sehr gut' : note >= 62 ? 'gut' : 'geht so', hinweise: h.map((x) => x[1]), sonnenbrille: br, augenZu: Math.min(f.eyeBlinkLeft || 0, f.eyeBlinkRight || 0) > 0.55, stirnZu, leicht: Math.abs(gier) > 18, breitePx, gier, nick, kante, licht: li };
 }
 
 /* ---------- Einpassen auf den Kopf ---------- */
-// Größe, Drehung und Lage (Horn): A → B, beides n×3
-function einpassung(A, B, n) {
-  const ma = [0, 0, 0], mb = [0, 0, 0];
-  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { ma[c] += A[i * 3 + c] / n; mb[c] += B[i * 3 + c] / n; }
-  const S = [0, 0, 0, 0, 0, 0, 0, 0, 0]; let sa = 0, sb = 0;
+// Größe, Drehung und Lage (Horn): A → B, beides n×3; g: Gewicht je Punkt (26.12.2026), sonst zählen alle gleich
+function einpassung(A, B, n, g) {
+  const ma = [0, 0, 0], mb = [0, 0, 0]; let sg = 0; for (let i = 0; i < n; i++) sg += g ? g[i] : 1;
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { const w = (g ? g[i] : 1) / sg; ma[c] += A[i * 3 + c] * w; mb[c] += B[i * 3 + c] * w; }
+  const S = [0, 0, 0, 0, 0, 0, 0, 0, 0]; let sa = 0;
   for (let i = 0; i < n; i++) {
-    const a = [A[i * 3] - ma[0], A[i * 3 + 1] - ma[1], A[i * 3 + 2] - ma[2]], b = [B[i * 3] - mb[0], B[i * 3 + 1] - mb[1], B[i * 3 + 2] - mb[2]];
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) S[r * 3 + c] += a[r] * b[c];
-    sa += a[0] * a[0] + a[1] * a[1] + a[2] * a[2]; sb += b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
+    const w = g ? g[i] : 1, a = [A[i * 3] - ma[0], A[i * 3 + 1] - ma[1], A[i * 3 + 2] - ma[2]], b = [B[i * 3] - mb[0], B[i * 3 + 1] - mb[1], B[i * 3 + 2] - mb[2]];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) S[r * 3 + c] += w * a[r] * b[c];
+    sa += w * (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
   }
   const [xx, xy, xz, yx, yy, yz, zx, zy, zz] = S;
   const N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, -xx + yy - zz, yz + zy], [xy - yx, zx + xz, yz + zy, -xx - yy + zz]];
   const spur = Math.abs(xx) + Math.abs(xy) + Math.abs(xz) + Math.abs(yx) + Math.abs(yy) + Math.abs(yz) + Math.abs(zx) + Math.abs(zy) + Math.abs(zz) + 1e-9;
   let q = [1, 0, 0, 0];
-  for (let it = 0; it < 80; it++) {
-    const w = [0, 1, 2, 3].map((r) => N[r][0] * q[0] + N[r][1] * q[1] + N[r][2] * q[2] + N[r][3] * q[3] + 3 * spur * q[r]), l = Math.hypot(...w);
+  for (let it = 0; it < 120; it++) {
+    const w = [0, 1, 2, 3].map((r) => N[r][0] * q[0] + N[r][1] * q[1] + N[r][2] * q[2] + N[r][3] * q[3] + 1.5 * spur * q[r]), l = Math.hypot(...w);
     q = w.map((v) => v / l);
   }
   const R = new THREE.Quaternion(q[1], q[2], q[3], q[0]);
   const v = new THREE.Vector3(); let oben = 0;
-  for (let i = 0; i < n; i++) { v.set(A[i * 3] - ma[0], A[i * 3 + 1] - ma[1], A[i * 3 + 2] - ma[2]).applyQuaternion(R); oben += v.x * (B[i * 3] - mb[0]) + v.y * (B[i * 3 + 1] - mb[1]) + v.z * (B[i * 3 + 2] - mb[2]); }
+  for (let i = 0; i < n; i++) { v.set(A[i * 3] - ma[0], A[i * 3 + 1] - ma[1], A[i * 3 + 2] - ma[2]).applyQuaternion(R); oben += (g ? g[i] : 1) * (v.x * (B[i * 3] - mb[0]) + v.y * (B[i * 3 + 1] - mb[1]) + v.z * (B[i * 3 + 2] - mb[2])); }
   return { R, s: oben / sa, ma, mb };
 }
-// Punkte im Foto → Punkte am Kopf der Figur (Ruhelage). gier/nick/roll: so ist der Kopf im Foto gedreht (Bogenmaß)
-export function einpassen(fund) {
-  const n = ANZAHL, A = new Float64Array(n * 3), B = GESICHT_REF;
-  for (let i = 0; i < n; i++) { const p = fund.punkte[i]; A[i * 3] = p.x; A[i * 3 + 1] = -p.y; A[i * 3 + 2] = -p.z; }
-  const { R, s, ma, mb } = einpassung(A, B, n), M = new Float32Array(n * 3), v = new THREE.Vector3();
-  for (let i = 0; i < n; i++) {
-    v.set(A[i * 3] - ma[0], A[i * 3 + 1] - ma[1], A[i * 3 + 2] - ma[2]).applyQuaternion(R).multiplyScalar(s);
-    M[i * 3] = v.x + mb[0]; M[i * 3 + 1] = v.y + mb[1]; M[i * 3 + 2] = v.z + mb[2];
+const glocke = (v, m, s) => Math.exp(-(((v - m) / s) ** 2)), glatt = (v) => { v = grenze(v, 0, 1); return v * v * (3 - 2 * v); };
+// Nachbarn im Netz (einmal), zum Glätten
+let _nachbarn = null;
+function nachbarn() {
+  if (_nachbarn) return _nachbarn;
+  const l = Array.from({ length: ANZAHL }, () => new Set()); for (const [a, b, c] of DREIECKE) { l[a].add(b).add(c); l[b].add(a).add(c); l[c].add(a).add(b); }
+  return (_nachbarn = l.map((s) => [...s]));
+}
+export function glaette(F, k, runden, anteil, nur) {
+  const nb = nachbarn();
+  for (let r = 0; r < runden; r++) { const Q = F.slice(); for (let i = 0; i < ANZAHL; i++) { if (nur && !nur(i)) continue; for (let c = 0; c < k; c++) { let s = 0; for (const j of nb[i]) s += Q[j * k + c]; F[i * k + c] = Q[i * k + c] * (1 - anteil) + anteil * s / nb[i].length; } } }
+}
+// Wie stark ein Punkt beim Ausrichten zählt: Augen, Nasenrücken, Stirn und Wangenknochen sind fest, Mund und Kiefer bewegen sich (Lachen, offener Mund)
+let _fest = null;
+function festGewicht() {
+  if (_fest) return _fest;
+  _fest = new Float64Array(ANZAHL);
+  for (let i = 0; i < ANZAHL; i++) { const x = Math.abs(GESICHT_REF[i * 3]), y = GESICHT_REF[i * 3 + 1]; _fest[i] = (0.12 + 0.88 * glatt((y - 1.635) / 0.02)) * (1 - 0.6 * glatt((y - 1.73) / 0.02)) * (1 - 0.6 * glocke(y, 1.722, 0.008) * (x < 0.065 ? 1 : 0)); }
+  return _fest;
+}
+// Gesichtsausdruck herausrechnen (26.12.2026): D = Abstand jedes Punkts zur Grundfigur (Meter). Offener Mund: Unterlippe, Kinn und Kiefer wandern zurück nach oben. Lächeln: Mundwinkel nach innen und unten, Wangen flacher. Brauen hoch oder zusammengezogen: zurück in Ruhe
+function neutral(D, fund) {
+  const f = fund.formen || {}, R = GESICHT_REF, w2 = (a, b) => ((f[a] || 0) + (f[b] || 0)) / 2, spalt = (D[13 * 3 + 1] + GESICHT_MESS[13 * 3 + 1]) - (D[14 * 3 + 1] + GESICHT_MESS[14 * 3 + 1]) - (GESICHT_MESS[13 * 3 + 1] - GESICHT_MESS[14 * 3 + 1]);
+  const auf = Math.max(0, spalt - 0.001), lach = grenze((w2('mouthSmileLeft', 'mouthSmileRight') - 0.12) / 0.75, 0, 1), hoch = grenze(0.6 * (f.browInnerUp || 0) + 0.4 * w2('browOuterUpLeft', 'browOuterUpRight') - 0.15, 0, 1), runter = grenze(w2('browDownLeft', 'browDownRight') - 0.2, 0, 1);
+  const kurve = lach > 0.05 ? grenze((D[61 * 3 + 1] + D[291 * 3 + 1]) / 2 - (D[13 * 3 + 1] + D[0 * 3 + 1]) / 2, 0, 0.012) : 0;
+  for (let i = 0; i < ANZAHL; i++) {
+    const x = R[i * 3], ax = Math.abs(x), sg = x < 0 ? -1 : 1, y = R[i * 3 + 1], z = R[i * 3 + 2];
+    if (auf > 0) D[i * 3 + 1] += auf * glatt((1.6255 - y) / 0.004) * glatt((z + 0.005) / 0.06);
+    if (lach > 0) {
+      const m = glocke(ax, 0.029, 0.015) * glocke(y, 1.6235, 0.013), wa = glocke(ax, 0.045, 0.018) * glocke(y, 1.658, 0.017), li = glocke(ax, 0, 0.022) * glocke(y, 1.629, 0.009);
+      D[i * 3] -= sg * lach * 0.0055 * m; D[i * 3 + 1] -= kurve * m; D[i * 3 + 2] += lach * 0.003 * m;
+      D[i * 3 + 1] -= lach * 0.003 * wa; D[i * 3 + 2] -= lach * 0.0022 * wa; D[i * 3 + 1] -= lach * 0.0012 * li;
+    }
+    if (hoch > 0 || runter > 0) D[i * 3 + 1] += (runter * 0.0035 - hoch * 0.006) * glocke(ax, 0.036, 0.034) * glocke(y, 1.72, 0.014);
   }
-  const e = new THREE.Euler().setFromQuaternion(R.clone().invert(), 'YXZ');
-  return { M, s, R, ma, mb, gier: e.y, nick: e.x, roll: e.z };
+  return { auf, lach, hoch, runter };
+}
+// Punkte im Foto → Punkte am Kopf der Figur (Ruhelage). gier/nick/roll: so ist der Kopf im Foto gedreht (Bogenmaß).
+// Neu 26.12.2026: Verglichen wird mit GESICHT_MESS, das ist die Grundfigur, durch dasselbe Modell gesehen. Vorher zählte jeder Fehler des Modells als Form: Selbst ein Foto der Grundfigur bekam aufgerissene Augen und spitze Ohren.
+// Übertragen wird nur der Unterschied zur Grundfigur, beide Seiten gemittelt, geglättet und nach oben begrenzt (keine Karikatur)
+export function einpassen(fund, o = {}) {
+  const n = ANZAHL, A = new Float64Array(n * 3), B = GESICHT_MESS, fest = festGewicht(), g = Float64Array.from(fest);
+  for (let i = 0; i < n; i++) { const p = fund.punkte[i]; A[i * 3] = p.x; A[i * 3 + 1] = -p.y; A[i * 3 + 2] = -p.z; }
+  let e = null; const D = new Float32Array(n * 3), v = new THREE.Vector3();
+  for (let r = 0; r < 4; r++) {
+    e = einpassung(A, B, n, g);
+    for (let i = 0; i < n; i++) { v.set(A[i * 3] - e.ma[0], A[i * 3 + 1] - e.ma[1], A[i * 3 + 2] - e.ma[2]).applyQuaternion(e.R).multiplyScalar(e.s); D[i * 3] = v.x + e.mb[0] - B[i * 3]; D[i * 3 + 1] = v.y + e.mb[1] - B[i * 3 + 1]; D[i * 3 + 2] = v.z + e.mb[2] - B[i * 3 + 2]; }
+    for (let i = 0; i < n; i++) g[i] = fest[i] / (1 + (Math.hypot(D[i * 3], D[i * 3 + 1], D[i * 3 + 2]) / 0.006) ** 2);   // was stark abweicht, soll nicht den ganzen Kopf verdrehen
+  }
+  fund.dreh = e.R.clone();
+  const eu = new THREE.Euler().setFromQuaternion(e.R.clone().invert(), 'YXZ'), roh = D.slice(), ausdruck = o.roh ? null : neutral(D, fund);
+  if (!o.roh) {
+    // Beide Hälften mitteln; ist der Kopf gedreht, zählt die Seite mehr, die zur Kamera zeigt
+    const zu = grenze(eu.y / 0.45, -1, 1) * 0.42, S = D.slice();
+    for (let i = 0; i < n; i++) { const j = PARTNER[i], a = i === j ? 0.5 : grenze(0.5 + zu * Math.sign(GESICHT_REF[i * 3] || 1), 0, 1), b = 1 - a; D[i * 3] = S[i * 3] * a - S[j * 3] * b; D[i * 3 + 1] = S[i * 3 + 1] * a + S[j * 3 + 1] * b; D[i * 3 + 2] = S[i * 3 + 2] * a + S[j * 3 + 2] * b; }
+    glaette(D, 3, 2, 0.5);
+    for (let i = 0; i < n; i++) { const R = GESICHT_REF; D[i * 3] *= VERSTAERKT.x + VERSTAERKT.rand * glatt((Math.abs(R[i * 3]) - 0.05) / 0.018) + VERSTAERKT.nase * glocke(R[i * 3], 0, 0.02) * glocke(R[i * 3 + 1], 1.648, 0.014); D[i * 3 + 1] *= VERSTAERKT.y; D[i * 3 + 2] *= VERSTAERKT.z; }
+    formGrenzen(D);
+  }
+  const M = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) M[i] = GESICHT_REF[i] + D[i];
+  return { M, s: e.s, R: e.R, ma: e.ma, mb: e.mb, gier: eu.y, nick: eu.x, roll: eu.z, roh, ausdruck };
+}
+const weich = (v, g) => g * Math.tanh(v / g);
+// Das Modell zieht jedes Gesicht Richtung Durchschnitt: An 16 Testköpfen mit bekannter Form kamen Breiten nur zu gut zwei Dritteln an, Nasenflügel noch weniger, Höhen etwa ganz. In die Tiefe sieht ein Foto von vorn fast nichts, darum zählt sie weniger
+const VERSTAERKT = { x: 1.35, nase: 0.55, rand: 0.2, y: 1, z: 0.6 };
+function formGrenzen(D) {
+  const R = GESICHT_REF;
+  // Augen als Ganzes: Lage und Größe aus dem Foto, die Lidform bleibt die der Figur. Ob jemand die Augen aufreißt oder kneift, ist keine Kopfform
+  for (const sg of [-1, 1]) {
+    const [a, b] = sg < 0 ? [33, 133] : [263, 362], cx = sg * 0.034, cy = 1.698, cz = 0.074, t = [0, 1, 2].map((c) => (D[a * 3 + c] + D[b * 3 + c]) / 2), s = grenze(1 + (D[a * 3] - D[b * 3]) * sg / (Math.abs(R[a * 3] - R[b * 3])), 0.9, 1.12);
+    t[1] = weich(t[1], 0.007); t[2] = weich(t[2], 0.006);
+    for (let i = 0; i < ANZAHL; i++) {
+      const dx = R[i * 3] - cx, dy = R[i * 3 + 1] - cy; if (Math.sign(R[i * 3]) !== sg) continue;
+      const w = 1 - glatt((Math.hypot(dx / 0.021, dy / 0.0125) - 0.75) / 0.6); if (w <= 0) continue;
+      const q = [t[0] + dx * (s - 1), t[1] + dy * (s - 1), t[2] + (R[i * 3 + 2] - cz) * (s - 1)];
+      for (let c = 0; c < 3; c++) D[i * 3 + c] += (q[c] - D[i * 3 + c]) * w;
+    }
+  }
+  for (let i = 0; i < ANZAHL; i++) {
+    const x = Math.abs(R[i * 3]), y = R[i * 3 + 1], oben = glatt((y - 1.735) / 0.02), rand = glatt((x - 0.062) / 0.012);
+    D[i * 3] = weich(D[i * 3], 0.013); D[i * 3 + 1] = weich(D[i * 3 + 1], 0.013) * (1 - 0.55 * oben); D[i * 3 + 2] = weich(D[i * 3 + 2], 0.011) * (1 - 0.45 * oben) * (1 - 0.6 * rand);
+  }
 }
 
 /* ---------- Netz ---------- */
@@ -242,7 +402,7 @@ export const hautAusZiel = (z) => z.map((v, i) => v / HAUT_BASIS[i] * [1, 0.89, 
 export function farbAbgleich(fund, arm) {
   const F = hautFarbe(fund);
   if (!F) return null;
-  const grenze = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), hell = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const hell = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   const Q = arm ? [0, 1, 2].map((i) => (F[i] + arm[i]) / 2) : F, LF = hell(F);
   // Dunkle Bilder sagen wenig über die Haut (Licht im Studio, Schatten der Mütze): unter 0,2 wird der Abstand kleiner gerechnet. Im Editor lässt sich der Ton jederzeit stellen
   const lRoh = arm ? 0.3 * LF + 0.7 * Math.max(LF, hell(arm)) : LF, rg = grenze(Q[0] / Q[1], 1.35, 2.2), bg = grenze(Q[2] / Q[1], 0.35, 0.8), L = lRoh < 0.2 ? 0.2 - (0.2 - lRoh) * 0.6 : lRoh;
@@ -251,6 +411,177 @@ export function farbAbgleich(fund, arm) {
   const roh = ziel.map((v, i) => v / F[i]), mittel = hell(ziel) / hell(F), C = roh.map((v) => mittel * grenze(v / mittel, 0.72, 1.38));
   return { F, ziel, C, T: ziel.map((v, i) => v / HAUT_BASIS[i] * [1, 0.89, 0.82][i]) };
 }
+
+/* ---------- Farben messen (neu 26.12.2026) ---------- */
+// Alles am echten Bild, linear. Ein Fleck ist nie ein einzelner Bildpunkt: sortiert nach Helligkeit, Glanz und Schatten fallen weg
+const LIN = new Float32Array(256); for (let i = 0; i < 256; i++) LIN[i] = linear(i);
+const leucht = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+function pixel(fund) { if (!fund.px || fund.px.c !== fund.c) { const k = fund.c.width; fund.px = { c: fund.c, k, d: fund.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, k, k).data, b: spanneVon(fund.punkte).b * k }; } return fund.px; }
+// Bildpunkte rund um p (r: Anteil der Gesichtsbreite), nach Helligkeit sortiert
+function fleckLin(fund, p, r) {
+  const { k, d, b } = pixel(fund), R = Math.max(1, Math.round(r * b)), cx = Math.round(p.x * k), cy = Math.round(p.y * k), s = Math.max(1, Math.floor(R / 7)), l = [];
+  for (let y = cy - R; y <= cy + R; y += s) for (let x = cx - R; x <= cx + R; x += s) { if (x < 0 || y < 0 || x >= k || y >= k || (x - cx) ** 2 + (y - cy) ** 2 > R * R) continue; const o = (y * k + x) * 4, c = [LIN[d[o]], LIN[d[o + 1]], LIN[d[o + 2]]]; c.push(leucht(c)); l.push(c); }
+  if (l.length < 4) return null;
+  return l.sort((p, q) => p[3] - q[3]);
+}
+// Mittel der Werte zwischen zwei Rängen (0…1)
+function mitteVon(l, von, bis) { const a = Math.floor(l.length * von), b = Math.max(a + 1, Math.ceil(l.length * bis)), s = [0, 0, 0, 0]; let n = 0; for (let i = a; i < b && i < l.length; i++) { for (let c = 0; c < 4; c++) s[c] += l[i][c]; n++; } return s.map((v) => v / Math.max(1, n)); }
+const HAUT_P = [50, 280, 101, 330, 36, 266, 205, 425, 118, 347, 117, 346, 123, 352, 100, 329, 142, 371, 151, 108, 337, 69, 299, 109, 338, 9, 6, 197, 195];
+function lichtAm(fund) {
+  const f = HAUT_P.map((i) => ({ i, x: GESICHT_REF[i * 3], l: fleckLin(fund, fund.punkte[i], 0.018) })).filter((q) => q.l).map((q) => ({ i: q.i, x: q.x, c: mitteVon(q.l, 0.4, 0.6) })), Y = f.map((q) => q.c[3]).sort((a, b) => a - b), med = (l) => { l = l.map((q) => q.c[3]).sort((a, b) => a - b); return l[Math.floor(l.length / 2)] || 0; };
+  const wa = f.filter((q) => q.i !== 9 && !STIRN.includes(q.i)), li = med(wa.filter((q) => q.x < -0.01)), re = med(wa.filter((q) => q.x > 0.01));
+  return { mitte: med(wa), schief: Math.max(li, re) / Math.max(1e-4, Math.min(li, re)), hellSeite: li > re ? -1 : 1, ueber: f.filter((q) => Math.max(q.c[0], q.c[1], q.c[2]) > 0.96 && q.c[2] > 0.8).length / f.length, haut: Y[Math.floor(Y.length * 0.6)] || 0, flecken: f };
+}
+const STIRN = [151, 108, 337, 69, 299, 109, 338];
+function stirnVerdeckt(fund) {   // jede Hälfte mit ihrer eigenen Wange verglichen, sonst gilt ein Schatten als Haar
+  const hell = (i) => { const l = fleckLin(fund, fund.punkte[i], 0.018); return l ? mitteVon(l, 0.4, 0.6)[3] : 0; }, med = (l) => l.map(hell).sort((a, b) => a - b)[1], li = med([50, 101, 118]), re = med([280, 330, 347]);
+  return STIRN.filter((i) => { const x = GESICHT_REF[i * 3]; return hell(i) < 0.42 * (x < -0.006 ? li : x > 0.006 ? re : Math.min(li, re)); }).length >= 3;
+}
+const AUGE = [[33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246], [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466]];
+const imVieleck = (V, x, y) => { let d = false; for (let i = 0, j = V.length - 1; i < V.length; j = i++) if ((V[i].y > y) !== (V[j].y > y) && x < (V[j].x - V[i].x) * (y - V[i].y) / (V[j].y - V[i].y) + V[i].x) d = !d; return d; };
+// Bildpunkte im offenen Auge: art(r, w) entscheidet nach Abstand zur Irismitte (in Irisradien) und Winkel zur Waagerechten
+function imAuge(fund, art) {
+  const { k, d } = pixel(fund), p = fund.punkte, l = []; if (p.length < 478) return l;
+  AUGE.forEach((V, s) => {
+    const m = p[s ? 473 : 468], ring = (s ? [474, 475, 476, 477] : [469, 470, 471, 472]).map((i) => p[i]), rad = ring.reduce((t, q) => t + Math.hypot(q.x - m.x, q.y - m.y), 0) / 4, v = V.map((i) => p[i]), t = spanneVon(v, v.length);
+    for (let y = Math.floor((t.y - t.h / 2) * k); y <= (t.y + t.h / 2) * k; y++) for (let x = Math.floor((t.x - t.b / 2) * k); x <= (t.x + t.b / 2) * k; x++) {
+      if (x < 0 || y < 0 || x >= k || y >= k || !imVieleck(v, (x + 0.5) / k, (y + 0.5) / k)) continue;
+      const ax = (x + 0.5) / k - m.x, ay = (y + 0.5) / k - m.y; if (!art(Math.hypot(ax, ay) / rad, Math.abs(Math.atan2(ay, Math.abs(ax))) * GRAD)) continue;
+      const o = (y * k + x) * 4, c = [LIN[d[o]], LIN[d[o + 1]], LIN[d[o + 2]]]; c.push(leucht(c)); l.push(c);
+    }
+  });
+  return l.sort((a, b) => a[3] - b[3]);
+}
+function augenVerdeckt(fund, haut) {
+  const l = imAuge(fund, () => true); if (l.length < 20) return false;
+  const um = [31, 261, 230, 450, 229, 449, 119, 348, 27, 257].map((i) => fleckLin(fund, fund.punkte[i], 0.012)).filter(Boolean).map((q) => mitteVon(q, 0.4, 0.6)[3]).sort((a, b) => a - b);
+  return mitteVon(l, 0.85, 0.95)[3] < 0.3 * haut && um[Math.floor(um.length * 0.4)] < 0.4 * haut;
+}
+// Wie breit eine scharfe Kante an Augen und Brauen verläuft (Anteil der Gesichtsbreite): klein = scharf
+function schaerfe(fund) {
+  const { k, d, b } = pixel(fund), g = (x, y) => { const o = (y * k + x) * 4; return 0.3 * d[o] + 0.59 * d[o + 1] + 0.11 * d[o + 2]; }, werte = [];
+  for (const [i, j] of [[70, 133], [300, 362]]) {
+    const p = fund.punkte[i], q = fund.punkte[j], x0 = Math.max(2, Math.floor(Math.min(p.x, q.x) * k)), x1 = Math.min(k - 3, Math.ceil(Math.max(p.x, q.x) * k)), y0 = Math.max(2, Math.floor(p.y * k - b * 0.05)), y1 = Math.min(k - 3, Math.ceil(q.y * k + b * 0.05)), G = [], H = [];
+    for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 2) { H.push(g(x, y)); G.push(Math.hypot(g(x + 1, y) - g(x - 1, y), g(x, y + 1) - g(x, y - 1)) / 2); }
+    if (H.length < 50) continue;
+    H.sort((a, c) => a - c); G.sort((a, c) => a - c); werte.push((H[Math.floor(H.length * 0.97)] - H[Math.floor(H.length * 0.03)]) / Math.max(0.3, G[Math.floor(G.length * 0.985)]) / b);
+  }
+  return werte.length ? Math.min(...werte) : 0;
+}
+// Hautton (26.12.2026): das Weiße im Auge ist die Vergleichskarte im Foto. Es zeigt, wie hell und wie farbig das Licht war, darum wird aus einem dunklen oder gelben Foto keine dunkle oder gelbe Haut.
+// Danach bleibt der Ton in dem, was Haut hergibt. Zurück: F (Haut im Foto), ziel (Hautfarbe), kor (je Kanal: Helligkeit und Farbstich des Lichts, gilt auch für Brauen, Augen, Bart und Haare)
+const AUGWEISS = { rg: 1.1, bg: 0.9, y: 0.34 };
+export function hautMessen(fund, arm) {
+  const f = fund.formen || {}, li = lichtAm(fund), gut = li.flecken.filter((q) => q.c[3] > 0.4 * li.mitte).sort((a, b) => a.c[3] - b.c[3]);
+  if (!gut.length) return null;
+  const F = mitteVon(gut.map((q) => q.c), 0.5, 0.9).slice(0, 3), LF = leucht(F);
+  const w = imAuge(fund, (r) => r > 1.14), W = w.length > 24 ? mitteVon(w, 0.45, 0.9) : null, E = [1, 1, 1]; let sicher = 0, LA = 0;
+  if (W && W[3] > 0.3 * LF && W[3] < 0.95 && Math.max(f.eyeBlinkLeft || 0, f.eyeBlinkRight || 0) < 0.5 && W[0] / W[1] < F[0] / F[1] * 1.05) {
+    sicher = grenze((w.length - 24) / 180, 0.25, 1) * (W[0] / W[1] > F[0] / F[1] * 0.94 ? 0.6 : 1); const k = 0.7 * sicher;
+    E[0] = grenze(W[0] / W[1] / AUGWEISS.rg, 0.6, 1.9) ** k; E[2] = grenze(W[2] / W[1] / AUGWEISS.bg, 0.4, 1.6) ** k; LA = LF / W[3] * AUGWEISS.y;
+  }
+  const Q = F.map((v, i) => v / E[i]);
+  if (arm) for (let i = 0; i < 3; i++) Q[i] = (Q[i] + arm[i] * leucht(Q) / leucht(arm)) / 2;
+  const lRoh = arm ? 0.3 * LF + 0.7 * Math.max(LF, leucht(arm)) : LF, lFoto = lRoh < 0.2 ? 0.2 - (0.2 - lRoh) * 0.6 : lRoh;
+  // Ist das Foto normal belichtet, gilt vor allem seine Helligkeit; ist es zu dunkel oder zu hell, der Vergleich mit dem Augenweiß
+  const normal = glatt((LF - 0.08) / 0.14) * (1 - glatt((LF - 0.6) / 0.15)), wA = LA > 0 ? sicher * (0.85 - 0.6 * normal) : 0, L = grenze(0.985 * Math.exp(Math.log(lFoto) * (1 - wA) + Math.log(grenze(LA || lFoto, 0.025, 0.7)) * wA) ** 1.16, 0.025, 0.64);
+  // Kamera und Anzeige machen helle Haut blasser, als sie ist: etwas kräftiger, aber nie außerhalb dessen, was Haut hergibt
+  const kraft = 1.35 + 0.4 * glatt((L - 0.12) / 0.25) + 0.7 * glatt((LF - 0.28) / 0.26), rg = grenze((Q[0] / Q[1]) ** kraft, 1.62 - 0.2 * glatt((L - 0.36) / 0.2), 2.5 - 0.95 * glatt((L - 0.12) / 0.5)), bg = grenze((Q[2] / Q[1]) ** kraft, 0.4 + 0.12 * glatt((L - 0.15) / 0.3), 0.8), g = L / (0.2126 * rg + 0.7152 + 0.0722 * bg), ziel = [rg * g, g, bg * g];
+  return { F, ziel, kor: E.map((v) => L / leucht(Q) / v), sicher, weiss: W, licht: li };
+}
+// Iris: nur links und rechts der Pupille (oben und unten liegt das Lid), ohne Pupille und ohne Lichtpunkt
+export function irisMessen(fund) { const l = imAuge(fund, (r, w) => r > 0.48 && r < 0.88 && w < 42); return l.length > 14 ? mitteVon(l, 0.3, 0.75).slice(0, 3) : null; }
+// Brauen: Farbe (die dunkleren Haare), Dicke (Anteil der Gesichtsbreite), Kontrast zur Haut
+export function brauenMessen(fund, hautY) {
+  const { b, k } = pixel(fund), p = fund.punkte, dunkel = [], dick = [], M = (a, c) => ({ x: (p[a].x + p[c].x) / 2, y: (p[a].y + p[c].y) / 2 });
+  for (const [o, un] of [[[63, 105, 66], [53, 52, 65]], [[293, 334, 296], [283, 282, 295]]]) for (let i = 0; i < 3; i++) {
+    const m = M(o[i], un[i]), h = Math.max(0.012 * b / k, Math.hypot(p[o[i]].x - p[un[i]].x, p[o[i]].y - p[un[i]].y) / 2), l = fleckLin(fund, m, h * k / b * 0.9); if (!l) continue;
+    dunkel.push(mitteVon(l, 0.12, 0.4)); const prof = [];
+    for (let t = -2.4; t <= 1.7; t += 0.1) { const q = fleckLin(fund, { x: m.x, y: m.y + t * h }, 0.006); prof.push(q ? mitteVon(q, 0.3, 0.7)[3] : 1); }
+    const oben = Math.max(...prof.slice(0, 12)), tief = Math.min(...prof.slice(10, 36)), s = Math.sqrt(Math.max(1e-5, tief) * oben); let a = prof.indexOf(tief), e = a; while (a > 0 && prof[a - 1] < s) a--; while (e < prof.length - 1 && prof[e + 1] < s) e++;
+    dick.push((e - a + 1) * 0.1 * h * k / b);
+  }
+  if (!dunkel.length) return null;
+  dunkel.sort((x, y) => x[3] - y[3]); dick.sort((x, y) => x - y); const c = mitteVon(dunkel, 0.2, 0.8);
+  return { farbe: c.slice(0, 3), dicke: dick[Math.floor(dick.length / 2)], kontrast: grenze(1 - c[3] / Math.max(1e-4, hautY), 0, 1) };
+}
+// Haare über der Stirn: in fünf Spalten die Stirn hinauf bis zum Farbwechsel. glatze: darüber kommt gleich der Hintergrund
+export function haareMessen(fund, haut) {
+  const { k, b } = pixel(fund), p = fund.punkte, a = p[9], o = p[10], dx = o.x - a.x, dy = o.y - a.y, qx = -dy, qy = dx, ql = Math.hypot(qx, qy) || 1, F = haut.F, YF = leucht(F), l = [], ton = (c) => [c[0] / (c[3] + 1e-4), c[2] / (c[3] + 1e-4)];
+  const anders = (c, d) => { const y = Math.abs(Math.log((c[3] + 0.004) / (d[3] + 0.004))), t = ton(c), s = ton(d); return y + 0.8 * Math.hypot(t[0] - s[0], t[1] - s[1]); };
+  const ecken = [[0.04, 0.05], [0.96, 0.05], [0.04, 0.3], [0.96, 0.3]].map(([x, y]) => fleckLin(fund, { x, y }, 0.04)).filter(Boolean).map((q) => mitteVon(q, 0.4, 0.6)); let kahl = 0, spalten = 0;
+  for (const s of [-0.2, -0.1, 0, 0.1, 0.2]) {
+    const X = a.x + qx / ql * s * b / k, Y = a.y + qy / ql * s * b / k, stirn = fleckLin(fund, { x: X + dx * 0.55, y: Y + dy * 0.55 }, 0.014); if (!stirn) continue; const st = mitteVon(stirn, 0.4, 0.6); spalten++;
+    for (let t = 0.7; t < 2.3; t += 0.05) {
+      const q = fleckLin(fund, { x: X + dx * t, y: Y + dy * t }, 0.01); if (!q) break; if (anders(mitteVon(q, 0.4, 0.6), st) < 0.75) continue;
+      const da = [0.1, 0.2, 0.3].map((e) => fleckLin(fund, { x: X + dx * (t + e), y: Y + dy * (t + e) }, 0.018)).filter(Boolean).map((e) => mitteVon(e, 0.35, 0.65)); if (!da.length) break;
+      const c = da[Math.min(1, da.length - 1)], grund = ecken.length && ecken.some((e) => anders(c, e) < 0.22) && !(c[3] < 0.25 * YF);
+      if (grund) kahl++; else l.push({ c, t }); break;
+    }
+  }
+  if (l.length >= 2) { l.sort((x, y) => x.c[3] - y.c[3]); const m = mitteVon(l.map((e) => e.c), 0.2, 0.8); return { farbe: m.slice(0, 3), ansatz: l.map((e) => e.t).sort((x, y) => x - y)[Math.floor(l.length / 2)], glatze: false }; }
+  return { farbe: null, ansatz: null, glatze: kahl >= 3 && spalten >= 4 };
+}
+// Je Netzpunkt die Farbe (ohne Glanz und Schatten) und wie körnig es dort ist (Bartstoppeln, Haare)
+export function punktFarben(fund) {
+  const C = new Float32Array(ANZAHL * 3), K = new Float32Array(ANZAHL), { k, d, b } = pixel(fund), R = Math.max(2, Math.round(b * 0.02)), e = Math.max(1, Math.round(b * 0.004)), y = (X, Y) => { X = grenze(X, 0, k - 1); Y = grenze(Y, 0, k - 1); const o = (Y * k + X) * 4; return Math.log(leucht([LIN[d[o]], LIN[d[o + 1]], LIN[d[o + 2]]]) + 0.004); };
+  for (let i = 0; i < ANZAHL; i++) {
+    const p = fund.punkte[i], l = fleckLin(fund, p, 0.015); if (l) { const c = mitteVon(l, 0.35, 0.75); for (let q = 0; q < 3; q++) C[i * 3 + q] = c[q]; }
+    const cx = Math.round(p.x * k), cy = Math.round(p.y * k), s = Math.max(1, Math.floor(R / 5)); let t = 0, n = 0;
+    for (let Y = cy - R; Y <= cy + R; Y += s) for (let X = cx - R; X <= cx + R; X += s) { const v = y(X, Y) - (y(X - e, Y) + y(X + e, Y) + y(X, Y - e) + y(X, Y + e)) / 4; t += v * v; n++; }
+    K[i] = Math.sqrt(t / n);
+  }
+  return { C, K };
+}
+
+// Farbverteilung ohne Beleuchtung (26.12.2026). karte: Farbe der gemalten Haut an jedem Netzpunkt (linear), damit nur zählt, was am Foto anders ist als an der Figur.
+// Aus den Richtungen der Oberfläche wird das Licht geschätzt und abgezogen (Seitenlicht macht sonst eine Gesichtshälfte dunkel). Übrig bleibt je Punkt: heller/dunkler, röter, blauer. Dazu Lippenfarbe und Bart
+const BART_P = { lippe: [164, 167, 393, 165, 391, 92, 322, 37, 267], kinn: [199, 200, 175, 171, 396, 208, 428, 32, 262, 201, 421, 194, 418], kiefer: [135, 364, 169, 394, 210, 430, 214, 434, 192, 416, 138, 367, 170, 395, 136, 365], wange: [50, 280, 101, 330, 118, 347, 117, 346, 36, 266] };
+const LIPPE_P = [[0, 13], [37, 82], [267, 312], [39, 81], [269, 311], [17, 14], [84, 87], [314, 317], [181, 178], [405, 402]];
+const mitte50 = (l) => { l = l.filter((v) => Number.isFinite(v)).sort((a, b) => a - b); return l.length ? l[Math.floor(l.length / 2)] : 0; };
+export function farbAnalyse(fund, haut, karte, stirnZu) {
+  const n = ANZAHL, R = GESICHT_REF, { C, K } = punktFarben(fund), N = normalen(ausrichten(DREIECKE.map((d) => [...d]), R), R, n), D = new Float32Array(n * 3), W = new Float32Array(n), YF = leucht(haut.F), ln = (v) => Math.log(Math.max(v, 1e-4));
+  const kH = [0, 1, 2].map((c) => mitte50(HAUT_P.map((i) => ln(karte[i * 3 + c]))));   // gemalter Hautton der Figur
+  const kippe = passungNormale(fund);
+  for (let i = 0; i < n; i++) {
+    const x = Math.abs(R[i * 3]), y = R[i * 3 + 1], c = [C[i * 3], C[i * 3 + 1], C[i * 3 + 2]], Y = leucht(c);
+    for (let q = 0; q < 3; q++) D[i * 3 + q] = ln(c[q] / haut.F[q]) - (ln(karte[i * 3 + q]) - kH[q]);
+    let w = 1;
+    if (Math.hypot((x - 0.034) / 0.026, (y - 1.699) / 0.0135) < 1) w = 0;                       // Augen
+    if (y > 1.703 && y < 1.735 && x > 0.004 && x < 0.066) w = 0;                                // Brauen
+    if (Math.hypot(x / 0.034, (y - 1.621) / 0.0115) < 1) w = 0;                                 // Mund
+    if (y > 1.637 && y < 1.6475 && x < 0.017) w = 0;                                            // Nasenlöcher
+    if (x > 0.069) w *= 0.3; if (y > 1.755) w *= 0.3; if (stirnZu && y > 1.725) w = 0;
+    if (Y < 0.12 * YF || Math.max(...c) > 0.97) w = 0;
+    if (kippe && kippe(N, i) < 0.3) w = 0;
+    W[i] = w;
+  }
+  // Licht je Farbkanal: Helligkeit = a + b·Richtung, Ausreißer (Haare, Bart, Schatten) zählen kaum
+  const licht = [0, 1, 2].map((q) => {
+    let g = Float32Array.from(W, (w, i) => w * (R[i * 3 + 1] < 1.65 ? 0.25 : 1)), b = [0, 0, 0, 0];
+    for (let r = 0; r < 6; r++) {
+      const A = [0, 1, 2, 3].map(() => new Float64Array(5));
+      for (let i = 0; i < n; i++) { if (!g[i]) continue; const v = [1, N[i * 3], N[i * 3 + 1], N[i * 3 + 2]]; for (let a = 0; a < 4; a++) { for (let e = 0; e < 4; e++) A[a][e] += g[i] * v[a] * v[e]; A[a][4] += g[i] * v[a] * D[i * 3 + q]; } }
+      for (let a = 0; a < 4; a++) A[a][a] += a ? 0.6 : 1e-6;
+      for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) if (i !== k) { const f = A[i][k] / A[k][k]; for (let j = k; j < 5; j++) A[i][j] -= f * A[k][j]; }
+      b = A.map((z, i) => z[4] / z[i]);
+      for (let i = 0; i < n; i++) if (W[i]) { const e = (D[i * 3 + q] - b[0] - b[1] * N[i * 3] - b[2] * N[i * 3 + 1] - b[3] * N[i * 3 + 2]) / 0.16; g[i] = W[i] * (R[i * 3 + 1] < 1.65 ? 0.25 : 1) / (1 + e * e * (e < 0 ? 2 : 1)); }
+    }
+    return b;
+  });
+  const E = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { const b = licht[q]; E[i * 3 + q] = D[i * 3 + q] - b[0] - b[1] * N[i * 3] - b[2] * N[i * 3 + 1] - b[3] * N[i * 3 + 2]; }
+  const Y = (i) => 0.45 * E[i * 3] + 0.45 * E[i * 3 + 1] + 0.1 * E[i * 3 + 2], rot = (i) => E[i * 3] - E[i * 3 + 1];
+  // Bart: dunkler, weniger rot und körniger als die Wangen
+  // Kommt das Licht stark von einer Seite, zählt nur die helle: Ein Schlagschatten am Kinn ist kein Bart
+  const sl = haut.licht && haut.licht.schief > 1.7 ? haut.licht.hellSeite : 0, stark = sl ? grenze(2.4 - haut.licht.schief, 0, 1) : 1;
+  const feld = (l0) => { const l = sl ? l0.filter((i) => R[i * 3] * sl > 0.004) : l0; return { y: mitte50(l.map(Y)), r: mitte50(l.map(rot)), k: mitte50(l.map((i) => K[i])) }; }, wa = feld(BART_P.wange), bart = {}; for (const t of ['lippe', 'kinn', 'kiefer']) { const f = feld(BART_P[t]); bart[t] = { y: (f.y - wa.y) * (f.y < wa.y ? stark : 1), r: f.r - wa.r, k: f.k / Math.max(wa.k, 0.004) }; }
+  // Lippen gegen die Haut daneben, so wie sie die Figur schon gemalt hat
+  const M = (a, b) => ({ x: (fund.punkte[a].x + fund.punkte[b].x) / 2, y: (fund.punkte[a].y + fund.punkte[b].y) / 2 }), lp = LIPPE_P.map(([a, b]) => { const l = fleckLin(fund, M(a, b), 0.01); return l ? mitteVon(l, 0.35, 0.65) : null; }).filter(Boolean).sort((a, b) => a[3] - b[3]);
+  const lippe = lp.length > 5 ? mitteVon(lp, 0.3, 0.7).slice(0, 3).map((v, q) => ln(v / haut.F[q]) - licht[q][0] - licht[q][3] * 0.85) : null;
+  return { E, W, K, licht, bart, lippe, wa };
+}
+function passungNormale(fund) { const q = fund.dreh; if (!q) return null; const v = new THREE.Vector3(0, 0, 1).applyQuaternion(q); return (N, i) => N[i * 3] * v.x + N[i * 3 + 1] * v.y + N[i * 3 + 2] * v.z; }
+export function bartFarbe(fund) { const l = [199, 200, 175, 208, 428, 262, 32, 210, 430, 164].map((i) => fleckLin(fund, fund.punkte[i], 0.02)).filter(Boolean).map((q) => mitteVon(q, 0.2, 0.6)).sort((a, b) => a[3] - b[3]); return l.length > 4 ? mitteVon(l, 0.2, 0.7).slice(0, 3) : null; }
 
 /* ---------- Mütze ---------- */
 const farbAbstand = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -332,14 +663,6 @@ export function duennplatte(c, z, n, glatt, merk) {
   };
 }
 
-// Partner je Punkt: der Punkt am Gesicht der Figur, der ihm gespiegelt am nächsten liegt
-let _partner = null;
-function gesichtsPartner() {
-  if (_partner) return _partner;
-  _partner = new Int32Array(ANZAHL);
-  for (let i = 0; i < ANZAHL; i++) { let b = 1e9, w = i; const x = -GESICHT_REF[i * 3], y = GESICHT_REF[i * 3 + 1], z = GESICHT_REF[i * 3 + 2]; for (let j = 0; j < ANZAHL; j++) { const d = Math.hypot(GESICHT_REF[j * 3] - x, GESICHT_REF[j * 3 + 1] - y, GESICHT_REF[j * 3 + 2] - z); if (d < b) { b = d; w = j; } } _partner[i] = w; }
-  return _partner;
-}
 // Welche Seite (x in Ruhelage) vom Fotografen wegzeigt: dort stehen die Punkte im Foto enger, als sie am Kopf liegen
 function fernSeite(fund, M) {
   let l = 0, r = 0;
@@ -408,7 +731,7 @@ export function legeAuf(figur, fund, passung, o = {}) {
     return { t, Ziel };
   });
   // Maske. Ist der Kopf im Foto gedreht, fehlt die abgewandte Wange: Diese Hälfte bekommt die Stelle der zugewandten (Partnerpunkt gespiegelt an der Gesichtsmitte)
-  const geo = new THREE.BufferGeometry(), uv = new Float32Array(n * 2), partner = gesichtsPartner();
+  const geo = new THREE.BufferGeometry(), uv = new Float32Array(n * 2), partner = PARTNER;
   const ferne = Math.abs(passung.gier) > 18 * Math.PI / 180 ? fernSeite(fund, M) : 0;
   for (let i = 0; i < n; i++) { const q = ferne && M[i * 3] * ferne > 0.004 ? partner[i] : i; uv[i * 2] = fund.punkte[q].x; uv[i * 2 + 1] = 1 - fund.punkte[q].y; }
   geo.setAttribute('position', new THREE.BufferAttribute(M.slice(), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -439,7 +762,7 @@ export function legeAuf(figur, fund, passung, o = {}) {
     figur.stelleOhneMaske = figur.stelle;
     figur.stelle = function (g) {
       const b = this.stelleOhneMaske(g);
-      if (this.gesichtMaske) { this.gesichtMaske.matrix.copy(this.A[this.k.index.Head]); this.gesichtMaske.matrixWorldNeedsUpdate = true; if (this.hutHoch && !this.hutFest) { this.hut.matrix.multiply(_hoch.makeTranslation(0, this.hutHoch, 0)); } }
+      if (this.gesichtMaske) { this.gesichtMaske.matrix.copy(this.A[this.k.index.Head]); this.gesichtMaske.matrixWorldNeedsUpdate = true; if (this.hutHoch && !this.hutFest) { this.hut.matrix.multiply(_hoch.makeTranslation(0, hutVersatz(this.hutHoch), 0)); } }
       return b;
     };
   }
@@ -448,6 +771,8 @@ export function legeAuf(figur, fund, passung, o = {}) {
   return { maske, teile };
 }
 const _hoch = new THREE.Matrix4();
+// Die neue Mütze (26.12.2026) sitzt von sich aus 1,72 cm höher; hutHoch (auch in gespeicherten Charakteren) zählt ab der alten Höhe 1,7133. Höchstens 6 mm tiefer als normal: darunter kommt die Stirn durch den Stoff
+const hutVersatz = (h) => Math.max(-0.006, h - 0.0172);
 export function setzeStaerke(figur, s) {
   figur.kopfWert = s;
   if (figur.gesichtMaske) figur.gesichtMaske.material.opacity = s;
