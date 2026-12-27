@@ -8,6 +8,7 @@
 //   v.fortsetzen();                                                     nach Neuladen der Seite: true, wenn es etwas fortzusetzen gibt
 //   v.tat('satz_fertig');                                               false = gerade nicht möglich (ein anderer Tipp ist noch unterwegs)
 //   v.zustand() → { rolle, verbindung, versuche, sicht, name, unterwegs, ende, hier, genau }
+//   Gruppen-Rundlauf (27.12.2026, gruppe.js): v.anlegen({ gruppe: true, name }); zustand().namen = { a, b, c }. Die eigene Rolle (a, b, c) steht dann in sicht.rolle
 //       verbindung: 'verbindet' (allererste Verbindung) | 'da' | 'weg' (sucht neu) | 'offline' (Handy ohne Netz) | 'zu'
 //
 // Geheimes: Schlüssel und Einladung erzeugt das Handy selbst. Der Server bekommt beim Anlegen nur Prüfsummen. Nichts Geheimes steht in der Server-Adresse.
@@ -28,7 +29,7 @@ export const namePutzen = (n) => String(n || '').replace(/[^\p{L}\p{M}' .-]/gu, 
 
 export function partnerVerbindung({ server, ablage = null, schluesselName = 'dk-partner', melde = () => {}, WS = globalThis.WebSocket, dok = globalThis.document, fenster = globalThis.window }) {
   let S = null;            // { sid, rolle, schluessel, token, angelegt, plan, modus, name, da }  – alles, was dieses Handy über die Sitzung weiß
-  let ws = null, lauf = 0, seit = 0, versuche = 0, jeDa = false, verbunden = false, ende = null, sicht = null, partnerName = '';
+  let ws = null, lauf = 0, seit = 0, versuche = 0, jeDa = false, verbunden = false, ende = null, sicht = null, partnerName = '', namen = null;
   let offen = null;        // der eine Tipp, den der Server noch nicht bestätigt hat: { nr, tat, schritt, …, wann, gesendet }
   let uhrPing = 0, uhrPong = 0, uhrWieder = 0, uhrUhr = 0, uhrNochmal = 0, uhrAuf = 0;
 
@@ -52,7 +53,7 @@ export function partnerVerbindung({ server, ablage = null, schluesselName = 'dk-
   const gemerkt = () => { try { const o = JSON.parse(ablage.getItem(schluesselName)); return o && GEHEIM.test(o.sid) && GEHEIM.test(o.schluessel) && Date.now() - o.wann < ZEIT.alt ? o : null; } catch (e) { return null; } };
 
   const zustand = () => ({ rolle: S && S.rolle, verbindung: !S || ende ? 'zu' : verbunden ? 'da' : fenster && fenster.navigator && fenster.navigator.onLine === false ? 'offline' : jeDa ? 'weg' : 'verbindet',
-    versuche, sicht, name: partnerName, unterwegs: offen ? { tat: offen.tat, wann: offen.wann } : null, ende, hier: Date.now(), genau: guete });
+    versuche, sicht, name: partnerName, namen, unterwegs: offen ? { tat: offen.tat, wann: offen.wann } : null, ende, hier: Date.now(), genau: guete });
   const sag = () => { try { melde(zustand()); } catch (e) { console.error(e); } };
   const vorbei = () => !!sicht && (sicht.phase === 'fertig' || sicht.phase === 'beendet');
   const sende = (o) => { if (ws && ws.readyState === 1) { try { ws.send(typeof o === 'string' ? o : JSON.stringify(o)); return true; } catch (e) { /* gleich weg */ } } return false; };
@@ -71,6 +72,7 @@ export function partnerVerbindung({ server, ablage = null, schluesselName = 'dk-
   }
   async function hallo() {
     const name = S.name ? { name: S.name } : {};
+    if (S.rolle === 'a' && !S.angelegt && S.gruppe) return { t: 'neu', g: 1, ich: await pruefsumme(S.schluessel), einladung: await pruefsumme(S.token), ...name };
     if (S.rolle === 'a' && !S.angelegt) return { t: 'neu', ich: await pruefsumme(S.schluessel), einladung: await pruefsumme(S.token), plan: S.plan, ...(S.modus ? { modus: S.modus } : {}), ...name };
     if (S.rolle === 'b' && !S.da) return { t: 'hallo', einladung: S.token, ich: await pruefsumme(S.schluessel), hinweis: true, ...name };
     return { t: 'hallo', schluessel: S.schluessel, ...name };
@@ -103,7 +105,7 @@ export function partnerVerbindung({ server, ablage = null, schluesselName = 'dk-
     if (m.t === 'weg') { abschied(m.grund); return; }
     if (m.t === 'nein') { if (offen && offen.nr === m.nr) { offen = null; merken(); } return; }   // der aktuelle Stand kommt gleich hinterher
     if (m.t !== 'sicht') return;
-    const neu = !verbunden; sicht = m.sicht; partnerName = m.name || '';
+    const neu = !verbunden; sicht = m.sicht; partnerName = m.name || ''; namen = m.namen || null;
     if (versatz == null) versatz = m.sicht.jetzt - Date.now();   // grob, bis die erste Messung da ist
     if (offen && sicht.ich.nr >= offen.nr) offen = null;
     if (neu) {
@@ -131,13 +133,13 @@ export function partnerVerbindung({ server, ablage = null, schluesselName = 'dk-
     merken(); if (verbunden) schick(); sag(); return true;
   }
 
-  async function starten(s) { ende = null; sicht = null; offen = null; versuche = 0; jeDa = false; versatz = null; S = s; merken(); verbinde(); }
+  async function starten(s) { ende = null; sicht = null; namen = null; offen = null; versuche = 0; jeDa = false; versatz = null; S = s; merken(); verbinde(); }
   const beiSichtbar = () => { if (dok && dok.visibilityState === 'visible') aufwecken(); }, beiNetz = () => aufwecken(), ohneNetz = () => spaeter();   // sofort ehrlich anzeigen und trotzdem weiter versuchen: Die Netz-Meldung der Handys stimmt nicht immer
   if (dok) dok.addEventListener('visibilitychange', beiSichtbar);
   if (fenster) { fenster.addEventListener('online', beiNetz); fenster.addEventListener('offline', ohneNetz); fenster.addEventListener('pageshow', beiSichtbar); }
 
   return {
-    anlegen: ({ plan, modus, name }) => starten({ sid: geheim(), rolle: 'a', schluessel: geheim(), token: geheim(), angelegt: false, plan, modus: modus || null, name: namePutzen(name) }),
+    anlegen: ({ plan, modus, name, gruppe }) => starten({ sid: geheim(), rolle: 'a', schluessel: geheim(), token: geheim(), angelegt: false, plan, modus: modus || null, name: namePutzen(name), ...(gruppe ? { gruppe: 1 } : {}) }),
     mitmachen: ({ sid, token, name }) => starten({ sid, rolle: 'b', schluessel: geheim(), token, da: false, name: namePutzen(name) }),
     // sid: nur fortsetzen, wenn es diese Sitzung ist. So gewinnt ein frisch gescannter QR-Code gegen eine alte, gemerkte Sitzung.
     fortsetzen(sid) { const o = ablage && gemerkt(); if (!o || (sid && o.sid !== sid)) return false; const { wann, offen: alt, ...s } = o; starten(s); if (alt) { offen = alt; merken(); } return true; },
