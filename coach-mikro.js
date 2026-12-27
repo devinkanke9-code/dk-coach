@@ -10,12 +10,12 @@ const Erkennung = () => (typeof window !== 'undefined' && (window.SpeechRecognit
 export const kannHoeren = () => !!Erkennung();
 
 // Hören: eine Erkennung, nur nach einem Tipp gestartet (iPhone verlangt das). Deutsch, ein Satz (continuous = false), höchstens 10 Sekunden.
-// cb = { laut(), zwischen(text), fertig(text), fehler(art) }, art: 'fehlt' | 'nichts' | 'verboten' | 'netz' | 'fehler'.
+// cb = { laut(), zwischen(text), fertig(text), fehler(art) }, art: 'fehlt' | 'nichts' | 'verboten' | 'netz' | 'fehler' | 'taub' (nach dem Stopp keine Antwort).
 // Zurück: { stopp() = fertig machen, abbrechen() = verwerfen }. Geht die Seite in den Hintergrund, wird verworfen.
 export function hoeren(cb) {
   const E = Erkennung(), leer = { stopp() {}, abbrechen() {} };
   if (!E) { cb.fehler('fehlt'); return leer; }
-  let r = null, vorbei = false, text = '', uhr = 0;
+  let r = null, vorbei = false, text = '', uhr = 0, notUhr = 0;
   try { r = new E(); } catch (e) { cb.fehler('fehlt'); return leer; }
   r.lang = 'de-DE';
   r.continuous = false;
@@ -25,12 +25,19 @@ export function hoeren(cb) {
   const weg = () => { if (document.hidden && !vorbei) { ende(() => cb.fehler('weg')); try { r.abort(); } catch (e) { /* schon aus */ } } };
   function ende(fn) {
     if (vorbei) return;
-    vorbei = true; clearTimeout(uhr);
+    vorbei = true; clearTimeout(uhr); clearTimeout(notUhr);
     document.removeEventListener('visibilitychange', weg);
     r.onresult = r.onerror = r.onend = r.onspeechstart = null;
     if (fn) fn();
   }
   function abbrechen() { if (vorbei) return; ende(null); try { r.abort(); } catch (e) { /* schon aus */ } }
+  // Nach dem Stopp kommt am iPhone manchmal weder Ergebnis noch Ende (WebKit-Fehler 321436). Dann nach 3 Sekunden selbst Schluss machen,
+  // sonst bleibt der Kreis für immer auf „Ich hör zu …“. Was schon verstanden wurde, geht trotzdem weiter.
+  function fertigMachen() {
+    if (vorbei || notUhr) return;
+    notUhr = setTimeout(() => { ende(() => (text.length >= 2 ? cb.fertig(text) : cb.fehler('taub'))); try { r.abort(); } catch (e) { /* schon aus */ } }, 3000);
+    try { r.stop(); } catch (e) { /* die Not-Uhr macht Schluss */ }
+  }
   r.onspeechstart = () => { if (!vorbei && cb.laut) cb.laut(); };
   r.onresult = (e) => {
     let t = '';
@@ -45,9 +52,9 @@ export function hoeren(cb) {
   };
   r.onend = () => ende(() => (text.length >= 2 ? cb.fertig(text) : cb.fehler('nichts')));
   document.addEventListener('visibilitychange', weg);
-  uhr = setTimeout(() => { try { r.stop(); } catch (e) { abbrechen(); } }, 10000);
+  uhr = setTimeout(fertigMachen, 10000);
   try { r.start(); } catch (e) { ende(() => cb.fehler('fehler')); }
-  return { stopp() { if (!vorbei) { try { r.stop(); } catch (e) { abbrechen(); } } }, abbrechen };
+  return { stopp: fertigMachen, abbrechen };
 }
 
 // Mikro-Zeichen als SVG-Element (kein HTML-Text)

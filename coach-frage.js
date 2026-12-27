@@ -153,8 +153,11 @@ export function blatt(c) {
   }
   // iPhone: Die Antwort kommt erst nach dem Zuhören, also ohne Tipp. Ton spielt dann nur, wenn dieses Audio schon einmal in einem Tipp lief.
   // Darum im Tipp auf „Sprechen“ eine vorhandene Sprachdatei stumm kurz anspielen und gleich wieder anhalten (kein Ton zu hören).
+  // NICHT am iPhone und iPad (WebKit-Fehler 321436, ab iOS 27): Lief vorher ein Ton, hört die Spracherkennung danach oft nichts mehr.
+  // Lieber richtig zuhören. Die Antwort steht dann als Text da, die Stimme kommt mit „Nochmal hören“.
+  const APPLE_HANDY = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function tonFreischalten() {
-    if (!ton || !tonAn || !BANK || !BANK.tonUnbekannt) return;
+    if (APPLE_HANDY || !ton || !tonAn || !BANK || !BANK.tonUnbekannt) return;
     const marke = ++tonMarke;
     try {
       ton.muted = true; ton.src = stimmeUrl(BANK.tonUnbekannt);
