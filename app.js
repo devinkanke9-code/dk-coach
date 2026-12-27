@@ -3710,14 +3710,14 @@ function mitWem(p) {
     const weg = (tun) => () => { schliesseBlatt(true); nachDemBlatt(tun); }, k = (f, t) => m.kreisBild(h, f, t);
     oeffneBlatt('Mit wem trainierst du?', null, h('div', { class: 'gp-mitwem' },
       h('button', { type: 'button', onclick: weg(() => partnerEinladen(p, tagFuer(p, heuteIndex()))) }, h('span', { class: 'gp-mitwem-bild', 'aria-hidden': 'true' }, k('eins', 'DU'), k('zwei', '+1')), h('span', null, h('b', { text: 'Mit einem Partner' }), h('small', { text: 'Dein Plan von heute. Ihr wechselt euch Satz für Satz ab.' }))),
-      h('button', { type: 'button', onclick: weg(() => gruppeStarten(p)) }, h('span', { class: 'gp-mitwem-bild', 'aria-hidden': 'true' }, k('eins', 'DU'), k('zwei', '+1'), k('drei', '+2')), h('span', null, h('b', { text: 'Als Gruppe' }), h('small', { text: 'Rundlauf für 2 oder 3, extra für euch gebaut.' })))));
+      h('button', { type: 'button', onclick: weg(() => gruppeStarten(p, true)) }, h('span', { class: 'gp-mitwem-bild', 'aria-hidden': 'true' }, k('eins', 'DU'), k('zwei', '+1'), k('drei', '+2')), h('span', null, h('b', { text: 'Als Gruppe' }), h('small', { text: 'Rundlauf für 2 oder 3, extra für euch gebaut.' })))));
   }).catch(() => toast('Das lädt gerade nicht. Prüf kurz dein Internet.'));
 }
-// Ein Tipp auf „Als Gruppe“ zählt wie START („Ich bin heute fit“), der Tages-Check gilt genauso
-function gruppeStarten(p) {
+// Tages-Check: „Als Gruppe“ steht am Trainingstag unter START und dessen Hinweisen (hinweisStand) und zählt darum wie START. Die Zeile am Ruhetag hat keine Hinweise über sich: Dort fragt immer das Blatt „Bist du heute fit?“
+function gruppeStarten(p, hinweisStand) {
   if (!gruppeGeht(p)) return;
   if (navigator.onLine === false) { toast('Zum Einladen brauchst du kurz Internet.'); return; }
-  Schutz.fitMerken(p); if (!Schutz.vorTraining(p, () => gruppeStarten(p), schutzOpt(p))) return;
+  if (hinweisStand) Schutz.fitMerken(p); if (!Schutz.vorTraining(p, () => gruppeStarten(p), schutzOpt(p))) return;
   gruppeLaden().then((m) => { if (gruppeGeht(p)) gruppeFenster(m, p).neu(); }).catch(() => toast('Das lädt gerade nicht. Prüf kurz dein Internet.'));
 }
 function gruppeFenster(m, p) {

@@ -55,9 +55,13 @@ export function gruppe(W) {
     if (warte.length) setTimeout(schicken, 0);
     malen();
   }
-  function schicken() { if (aus || !warte.length || !da() || letzter.unterwegs) return; const [t, o] = warte[0]; if (v.tat(t, o)) warte.shift(); }
+  // Pause und Weiter dürfen kurz warten, wenn noch eine andere Meldung unterwegs ist (langsames Netz im Studio). Nach 5 Sekunden verfallen sie, damit keine Pause zu spät kommt
+  function schicken() {
+    while (warte.length && warte[0][2]) { const [t, o, seit] = warte[0], halt = letzter.sicht && letzter.sicht.halt, spaet = Date.now() - seit > 5000; if (!spaet && (t === 'anhalten' ? !halt : halt && halt.nr === o.halt)) break; warte.shift(); if (spaet) W.toast('Das kam nicht an. Tipp bitte nochmal.'); }
+    if (aus || !warte.length || !da() || letzter.unterwegs) return; const [t, o] = warte[0]; if (v.tat(t, o)) warte.shift();
+  }
   const tu = (t, o) => { warte.push([t, o]); schicken(); };
-  const direkt = (t, o) => { if (!da() || letzter.unterwegs || !v.tat(t, o)) W.toast('Einen Moment, ich verbinde noch.'); };
+  const direkt = (t, o) => { if (da() && letzter.unterwegs && (t === 'anhalten' || t === 'fortsetzen')) { if (!warte.some((x) => x[0] === t)) warte.push([t, o, Date.now()]); } else if (!da() || letzter.unterwegs || !v.tat(t, o)) W.toast('Einen Moment, ich verbinde noch.'); };
 
   /* ---------- Bausteine ---------- */
   const knopf = (text, tun, o = {}) => h('button', { class: 'knopf' + (o.haupt ? ' haupt pt-los' : o.text ? ' text klein' : ' gp-knopf'), type: 'button', disabled: !!o.aus, 'aria-label': o.label, onclick: () => { if (performance.now() - gebaut < (o.haupt || o.schnell ? 180 : 350)) return; tun(); } }, o.zeichen ? zeichen(o.zeichen) : null, h('span', { text }));
