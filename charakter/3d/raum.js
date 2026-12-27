@@ -577,7 +577,7 @@ function spiegelFlaeche(THREE, breite, hoehe, opt) {
 }
 
 // pr (optional): Die Halle ist der PR-Raum. { rang, titel, level, ausgang }, die Übungen tragen scheiben und wert. prTuer (optional): Im Gym steht die Tür zum PR-Raum, der Aufruf kommt, wenn die Figur durch ist. abTuer: Die Figur kommt gerade aus dem PR-Raum zurück.
-export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStationWeg, beiZu, spieler, status, pr, prTuer, abTuer, test, beiSchwach }) {   // beiSchwach(ms) (optional, 27.11.): das Gerät ist für das Gym zu langsam, die App wechselt zu „Nur mein Plan“   // status (optional): liefert den Spielstand für die Waage im Eingang; ohne ihn gibt es keine Waage
+export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStationWeg, beiZu, spieler, status, pr, prTuer, abTuer, test, beiSchwach, frei: umsehen }) {   // im Raum heißt der Schalter „umsehen“: frei() gibt es hier schon (Figur freistellen)   // frei (27.12.2026, Devin: „im Fitnessstudio rumlaufen“): nur umsehen, keine Reihenfolge, kein Weg zur nächsten Station, an den Geräten zeigt die Figur die Übung, nichts zählt   // beiSchwach(ms) (optional, 27.11.): das Gerät ist für das Gym zu langsam, die App wechselt zu „Nur mein Plan“   // status (optional): liefert den Spielstand für die Waage im Eingang; ohne ihn gibt es keine Waage
   // 29.11.2026 (Devin: „beim PA-Raum die Kamerasicht, wenn du reinkommst, besser machen … den Raum erhöhen … genauso wie beim wo du deinen Trainingsplan siehst, normal bewegen“):
   // Der PR-Raum ist höher (WAND gilt ab hier je Raum) und hat Kamera und Steuerung wie die Halle (PRK). Plan, Karte, Statuen und Einführung der Halle bleiben nur in der Halle (LIVE).
   const WAND = pr ? Math.max(WAND_PR, WAND_STD) : WAND_STD, PRK = !!pr;
@@ -594,7 +594,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const bild = el('canvas', 'raum-bild'); bild.setAttribute('aria-label', 'Begehbares Gym mit den Geräten des Tages, von oben');
   const zu = el('button', 'raum-zu', '✕'); zu.type = 'button'; zu.setAttribute('aria-label', 'Raum verlassen');
   const kopf = el('div', 'raum-kopf'), kopfT = el('b', null, titel || 'Dein Gym heute'), kopfS = el('span', 'raum-stand');
-  const punkte = el('div', 'raum-punkte'); if (!pr) uebungen.forEach(() => punkte.append(el('i')));
+  const punkte = el('div', 'raum-punkte'); if (!pr && !umsehen) uebungen.forEach(() => punkte.append(el('i')));
   const kopfText = el('div', 'raum-kopftext'); kopfText.append(kopfT, kopfS); kopf.append(zu, kopfText, punkte);
   const tipp = el('div', 'raum-tipp', pr ? (matchMedia('(pointer: coarse)').matches ? 'Knüppel: laufen · Wischen: umsehen · Kreis am Gerät: PR eintragen' : 'WASD: laufen · Maus ziehen: umsehen · Kreis am Gerät: PR eintragen') : spieler ? 'Knüppel: laufen · Wischen: Kamera' + (status ? ' · Waage: Status' : '') : 'Station' + (status ? ', Waage' : '') + ' oder Spiegel antippen · Knüppel: selbst laufen');
   const stick = el('div', 'raum-stick'), stickK = el('i'); stick.append(stickK); stick.setAttribute('aria-hidden', 'true');
@@ -1122,7 +1122,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const TUER_P = pilleMass(640, 128, 628, 112, 768), tuerSchild = zeichne(TUER_P.B, TUER_P.H, () => {}), tuerTex = tex(tuerSchild);   // Gym-Grafik b: Stil wie die Stationsschilder
   const schild = new THREE.Sprite(new THREE.SpriteMaterial({ map: tuerTex, transparent: true, depthWrite: false, toneMapped: false, fog: false })); schild.scale.set(4.2 * TUER_P.sx, 0.84 * TUER_P.sy, 1); schild.position.set(0, TUER_H + 0.5, zEnde + 0.2); schild.renderOrder = 6; raum.add(schild);
   function schildMalen(fertig) {
-    pilleMalen(tuerSchild.getContext('2d'), TUER_P.B, TUER_P.H, { altPH: 112, schrift: '600 54px', zeilen: [pr ? (pr.ausgang || 'Zurück') : fertig ? 'Raus, geschafft!' : 'Ziel'] });
+    pilleMalen(tuerSchild.getContext('2d'), TUER_P.B, TUER_P.H, { altPH: 112, schrift: '600 54px', zeilen: [pr ? (pr.ausgang || 'Zurück') : umsehen ? 'Ausgang' : fertig ? 'Raus, geschafft!' : 'Ziel'] });
     tuerTex.needsUpdate = true;
   }
   schildMalen(false);
@@ -1806,7 +1806,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     GROSS_Z.forEach((z, i) => tafel(tx[(i + 2) % tx.length], 2.0, 3.0, -BREITE / 2 + WAND_D / 2 + 0.03, 7.35, z, Math.PI / 2, wandL).layers.set(2));   // Stufe 2b: große Poster über der Galerie, von der ganzen Halle zu sehen
   }
   const prT = prTuer ? { pos: V(PR_TUER_X, 0, PR_TUER_Z), r: 1.5, istTuer: true, schild: null, vorn: V(PR_TUER_X - 3.2, 0, PR_TUER_Z - 0.4), raus: Math.atan2(-3.2, -0.4) } : null;
-  let naheTuer = false, tuerUnterwegs = false;
+  let naheTuer = false, tuerUnterwegs = false, freiGesehen = null;   // freiGesehen (nur rumlaufen): das Gerät, das man gerade angesehen hat. Solange man noch im Kreis steht, bietet der große Knopf den Ausgang an
   if (prT) {
     const g = new THREE.Group(); g.position.copy(prT.pos); g.rotation.y = PR_TUER_W; raum.add(g); prT.gruppe = g;
     const wand = new THREE.Mesh(kiste(3.6, TUER_H + 0.3, 0.36), grund(0xffffff, { vertexColors: true })); wand.position.set(0, (TUER_H + 0.3) / 2, -0.22);
@@ -1910,7 +1910,8 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     F.set(p.x, 0, p.z); ebene = 'unten'; trep = null; sitzt = null; H = zielH = w; legeHalle(F, 0); spielerRing.visible = true; if (namensTafel) namensTafel.visible = true;
   }
   const offeneZahl = () => stationen.filter((s) => !s.fertig).length;
-  const naechste = () => { if (pr) return null; const s = stationen.find((x) => !x.fertig); return s ? s.i : null; };   // im PR-Raum gibt es keine Reihenfolge, die Tür ist offen
+  const freiZeigen = () => nahe != null && nahe !== freiGesehen;
+  const naechste = () => { if (pr || umsehen) return null; const s = stationen.find((x) => !x.fertig); return s ? s.i : null; };   // im PR-Raum gibt es keine Reihenfolge, die Tür ist offen
 
   // Stufe 2e (Alex, Punkt 3a): Zeile „Nächste Station: <Übung>“, solange man läuft (nicht an der Station, nicht im Einstieg, nicht in der Sauna, wo die Uhr an derselben Stelle steht)
   const naechstZeile = el('div', 'raum-naechste'); naechstZeile.setAttribute('aria-live', 'polite');
@@ -1930,6 +1931,15 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       kopfS.textContent = pr.rang || ''; weiter.textContent = ''; vonZiel = 0; bisZiel = 1; wegU.von.value = 0;
       if (nahe != null) weiter.append(el('small', null, 'PR eintragen'), el('b', null, stationen[nahe].u.name));
       else weiter.append(el('small', null, LOOKL ? 'Direkt zurück' : 'Zur Tür'), el('b', null, pr.ausgang || 'Zurück'));
+      schildMalen(true); lichtSaeule.visible = false; rahmenM.opacity = 1;
+      return;
+    }
+    if (umsehen) {
+      if (modus === 'gehen' && nahe !== freiGesehen) freiGesehen = null;
+      kopfS.textContent = 'Zählt nicht als Training'; weiter.textContent = ''; vonZiel = 0; bisZiel = 1; wegU.von.value = 0;
+      if (naheTuer) weiter.append(el('small', null, 'Tür öffnen'), el('b', null, 'PR-Raum'));
+      else if (freiZeigen()) weiter.append(el('small', null, 'Übung ansehen'), el('b', null, stationen[nahe].u.name));
+      else weiter.append(el('small', null, 'Genug gesehen?'), el('b', null, 'Gym verlassen'));
       schildMalen(true); lichtSaeule.visible = false; rahmenM.opacity = 1;
       return;
     }
@@ -2013,13 +2023,13 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     F.copy(s.start); H = zielH = s.startH;
     if (s.anim) setzeAktiv(i);
     else { s.sichtLokal = V(0.8, 1.6, 4.2); s.zielLokal = V(0, 0.9, 0); }
-    pop(pr ? 'PR-Raum' : 'Station ' + (i + 1), s.u.name);
+    pop(pr ? 'PR-Raum' : umsehen ? 'Schau zu' : 'Station ' + (i + 1), s.u.name);
     s.schild.visible = false; lichtSaeule.visible = false;
     const { bahn, start, blick } = stationsBahn(s);   // Stufe 2f: Rechnung in stationsBahn (auch nach einem Tausch)
     kameraZu({ pos: V(start.x, start.y, start.z), blick, fov: start.fov || sichtStation() }, 1.5, () => {
       orbit = bahn; bahn.heim = { w: bahn.w, r: bahn.r, y: bahn.y }; ankommt = false;   // Stufe 2e: Blick der Station für „Zurück zum Satz“
-      kNr.textContent = pr ? s.u.name : 'Station ' + (i + 1) + ' von ' + N; kNr.dataset.station = i; kInhalt.textContent = ''; kName.textContent = pr ? (s.u.wert || 'Noch offen') : s.u.name; karteUnten(false, true);
-      if (s.fertig || !beiStation) kInhalt.append(el('h2', null, s.u.name), el('p', 'raum-dosis', s.u.dosis || ''), el('p', 'raum-klein', s.fertig ? 'Diese Station hast du schon geschafft.' : (s.u.pause || '')));
+      if (umsehen) freiGesehen = i; kNr.textContent = pr ? s.u.name : umsehen ? 'Nur ansehen' : 'Station ' + (i + 1) + ' von ' + N; kNr.dataset.station = i; kInhalt.textContent = ''; kName.textContent = pr ? (s.u.wert || 'Noch offen') : s.u.name; karteUnten(false, true);
+      if (s.fertig || !beiStation) kInhalt.append(el('h2', null, s.u.name), el('p', 'raum-dosis', s.u.dosis || ''), el('p', 'raum-klein', s.fertig ? 'Diese Station hast du schon geschafft.' : umsehen ? 'Die Figur zeigt dir die Bewegung. Zum Trainieren tippst du auf „Heute“ auf START.' : (s.u.pause || '')));
       else if (pr) beiStation(i, kInhalt);
       else if (satzBei === i) beiStation(i, kInhalt);   // Stufe 2e: hier lief schon ein Satz, die Karte kommt ohne „Übung starten“ wieder
       else startSchirm(i);
@@ -2080,7 +2090,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     const oben = offenK ? karte.offsetTop + (unten ? karte.offsetHeight - blick : 0) : wurzel.clientHeight, h = Math.max(160, Math.round(oben - 6)) + 'px';
     if (erkFlaeche.style.height !== h) erkFlaeche.style.height = h;
   };
-  const erkLaden = () => (beiStation ? erkMod || (erkMod = Promise.all([import('./buehne.js'), import('./coach.js')]).then(([b, c]) => (b.erklaerung && c.erklaerPunkte ? { erklaerung: b.erklaerung, punkte: c.erklaerPunkte } : null)).catch(() => null)) : null);
+  const erkLaden = () => (beiStation || umsehen ? erkMod || (erkMod = Promise.all([import('./buehne.js'), import('./coach.js')]).then(([b, c]) => (b.erklaerung && c.erklaerPunkte ? { erklaerung: b.erklaerung, punkte: c.erklaerPunkte } : null)).catch(() => null)) : null);
   function stationHilfe(i) {
     const s = stationen[i]; erkKnopf.hidden = true; erkHoehe();
     if (!s || pr || modus !== 'station') return;
@@ -2180,10 +2190,10 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     blitz.classList.remove('an'); void blitz.offsetWidth; blitz.classList.add('an');
     // 27.11. (Strand-Gym Stufe 1, kurze Wege): Nach der Übung steht die Figur am Rand des Kreises, auf der Seite zur nächsten Station (ist alles geschafft: zur Zieltür; nur „Zurück“: zum Gang).
     // Vorher stand sie am Platz vor dem Gerät, oft auf der abgewandten Seite, und musste erst um das eigene Gerät herum (gemessen bis 9,6 s bis zur nächsten Station statt rund 4 s).
-    const n0 = naechste(), zm = n0 == null ? V(0, 0, zEnde) : n0 === i ? V(0, 0, s.pos.z) : stationen[n0].pos, ax = zm.x - s.pos.x, az = zm.z - s.pos.z, al = Math.hypot(ax, az) || 1;
+    const n0 = naechste(), zm = umsehen ? V(0, 0, s.pos.z) : n0 == null ? V(0, 0, zEnde) : n0 === i ? V(0, 0, s.pos.z) : stationen[n0].pos, ax = zm.x - s.pos.x, az = zm.z - s.pos.z, al = Math.hypot(ax, az) || 1;
     if (SELBST && LOOKL) frei(V(s.pos.x + ax / al * 1.9, 0, s.pos.z + az / al * 1.9), Math.atan2(ax, az)); else frei(s.start, s.startH);
     stand();
-    const n = naechste(), ziel = n == null ? V(0, 0, zEnde) : stationen[n].start;
+    const n = naechste(), ziel = umsehen ? V(0, 0, s.pos.z) : n == null ? V(0, 0, zEnde) : stationen[n].start;
     zielH = Math.atan2(ziel.x - F.x, ziel.z - F.z);
     if (STRAFE) kamW = zielH + Math.PI;   // die Kamera geht hinter die Figur, Blick zur nächsten Übung
     if (hochspringen) hupf = 1;
@@ -2481,7 +2491,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   kGriff.addEventListener('click', (e) => { if (e.detail === 0) karteUnten(!karte.classList.contains('unten')); });   // Tastatur (Enter, Leertaste); Finger und Maus laufen über pointerup
 
   function rausgehen() {
-    if (!pr && offeneZahl()) { sag('Noch offen: ' + stationen.filter((s) => !s.fertig).map((s) => s.u.name).join(', ')); return; }
+    if (!pr && !umsehen && offeneZahl()) { sag('Noch offen: ' + stationen.filter((s) => !s.fertig).map((s) => s.u.name).join(', ')); return; }
     karte.classList.remove('offen');
     if (pr && LOOKL) { if (aktiv != null) frei(stationen[aktiv].start, stationen[aktiv].startH); zeigeEnde(); return; }   // PR-Raum: direkt zurück ins Gym, ohne Weg zur Tür (16.11.)
     if (aktiv != null) frei(stationen[aktiv].start, stationen[aktiv].startH);
@@ -2513,6 +2523,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   }
   weiter.addEventListener('click', () => {
     if (naheTuer) return zurPrTuer(LOOKL);
+    if (umsehen) { if (freiZeigen()) zurStation(nahe); else schliessen(false); return; }
     const n = nahe != null && !stationen[nahe].fertig ? nahe : naechste();
     if (n == null) { if (pr || !SELBST || naheZiel) rausgehen(); else wegZeigen(V(0, 0, zEnde + 0.2), 'Zur Tür'); }
     else if (n === nahe || !LIVE) zurStation(n);
@@ -2560,7 +2571,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     }
     if (d.y >= -0.01) return;
     const t = -o.y / d.y, x = o.x + d.x * t, z = o.z + d.z * t;
-    if (Math.abs(x) < TUER_B && z < zEnde + 3.6) return SELBST && !pr && !naheZiel ? (offeneZahl() ? rausgehen() : wegZeigen(V(0, 0, zEnde + 0.2), 'Zur Tür')) : rausgehen();
+    if (Math.abs(x) < TUER_B && z < zEnde + 3.6) return SELBST && !pr && !naheZiel ? (offeneZahl() && !umsehen ? rausgehen() : wegZeigen(V(0, 0, zEnde + 0.2), 'Zur Tür')) : rausgehen();
     // 17.11.2026 nachts (Devin: „manchmal läuft er einfach weg von mir, läuft ohne, dass ich irgendwas mache“): Boden antippen schickt die Figur nicht mehr los.
     // Laufen geht nur noch mit dem Knüppel oder WASD (wie im Spiel); Gerät, Waage, Spiegel und Tür antippen bringen die Figur weiter hin.
   }
@@ -2717,7 +2728,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   function strichLegen(dt) {
     strichU.zeit.value = STILL ? 0 : zeit;
     const n = naechste(), ziel = n == null ? V(0, 0, zEnde + 0.2) : stationen[n].start;
-    const an = !pr && ebene === 'unten' && aktiv == null && modus !== 'station' && Math.hypot(ziel.x - F.x, ziel.z - F.z) > 1.15 && F.z > zEnde + 1.2 ? 1 : 0;
+    const an = !pr && !umsehen && ebene === 'unten' && aktiv == null && modus !== 'station' && Math.hypot(ziel.x - F.x, ziel.z - F.z) > 1.15 && F.z > zEnde + 1.2 ? 1 : 0;
     strichU.sicht.value += (an - strichU.sicht.value) * Math.min(1, dt * (an ? 4 : 9));
     strich.visible = strichU.sicht.value > 0.01;
     if (!strich.visible || !an) return;   // beim Ausblenden bleibt die Linie, wie sie war
@@ -3799,7 +3810,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     pk.append(pkZahl, pkT, el('i', 'live-plan-pfeil', '›'));
     const liste = el('ol', 'live-plan-liste');
     const zeilen = stationen.map((s) => { const li = el('li'); li.append(el('i', 'live-haken'), el('span', null, s.u.name), el('em', null, s.u.dosis || '')); liste.append(li); return li; });
-    plan.append(pk, liste); wurzel.append(plan);
+    plan.append(pk, liste); wurzel.append(plan); if (umsehen) plan.style.display = 'none';
     if (planKlein) { plan.classList.add('klein', 'zu'); pk.setAttribute('aria-expanded', 'false'); }
     livePlan = {
       klein: planKlein,
@@ -3838,7 +3849,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       const hb = BREITE / 2; ecke([[-hb, zAnfang], [hb, zAnfang], [hb, zEnde], [-hb, zEnde]], 'rgba(40,40,46,0.9)', 'rgba(232,196,104,0.55)', 1.4);
       { const [u0, v0] = S(hb, zAnfang), [u1, v1] = S(hb, zEnde); kx.strokeStyle = 'rgba(120,170,230,0.8)'; kx.lineWidth = 2.4 * d; kx.beginPath(); kx.moveTo(u0, v0); kx.lineTo(u1, v1); kx.stroke(); }   // Glasfront
       const n = naechste(), ziel = n == null ? V(0, 0, zEnde + 0.2) : stationen[n].start;
-      { const [u0, v0] = S(F.x, F.z), [u1, v1] = S(ziel.x, ziel.z); kx.setLineDash([3 * d, 3 * d]); kx.strokeStyle = 'rgba(247,222,147,0.9)'; kx.lineWidth = 1.6 * d; kx.beginPath(); kx.moveTo(u0, v0); kx.lineTo(u1, v1); kx.stroke(); kx.setLineDash([]); }
+      if (!umsehen) { const [u0, v0] = S(F.x, F.z), [u1, v1] = S(ziel.x, ziel.z); kx.setLineDash([3 * d, 3 * d]); kx.strokeStyle = 'rgba(247,222,147,0.9)'; kx.lineWidth = 1.6 * d; kx.beginPath(); kx.moveTo(u0, v0); kx.lineTo(u1, v1); kx.stroke(); kx.setLineDash([]); }
       for (const s of stationen) { const [u, v] = S(s.pos.x, s.pos.z); kx.fillStyle = s.fertig ? 'rgba(150,140,120,0.7)' : s.i === n ? '#F7DE93' : 'rgba(230,226,215,0.85)'; kx.fillRect(u - 3.2 * d, v - 3.2 * d, 6.4 * d, 6.4 * d); }
       if (waage) { const [u, v] = S(waage.pos.x, waage.pos.z); kx.strokeStyle = 'rgba(247,222,147,0.8)'; kx.lineWidth = 1.4 * d; kx.beginPath(); kx.arc(u, v, 3.4 * d, 0, Math.PI * 2); kx.stroke(); }
       kx.restore();
@@ -3846,7 +3857,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       kx.fillStyle = '#F5F1E7'; kx.font = '700 ' + Math.round(10 * d) + 'px ' + SCHRIFT; kx.textAlign = 'center'; kx.textBaseline = 'middle'; kx.fillText('N', R + si * (R - 11 * d), R - co * (R - 11 * d));
       kx.save(); kx.translate(R, R); kx.rotate(kamW - H + Math.PI); kx.fillStyle = '#FFFFFF'; kx.beginPath(); kx.moveTo(0, -7 * d); kx.lineTo(5 * d, 6 * d); kx.lineTo(0, 3 * d); kx.lineTo(-5 * d, 6 * d); kx.closePath(); kx.fill(); kx.restore();
     };
-    tipp.textContent = STRAFE ? (matchMedia('(pointer: coarse)').matches ? 'Knüppel: laufen · Wischen: umsehen · ' + (SELBST ? 'Kreis am Gerät: Training' : 'Gerät antippen: hingehen') : 'WASD: laufen · Maus ziehen: umsehen · ' + (SELBST ? 'Kreis am Gerät: Training' : 'Gerät anklicken: hingehen'))
+    tipp.textContent = STRAFE ? (matchMedia('(pointer: coarse)').matches ? 'Knüppel: laufen · Wischen: umsehen · ' + (umsehen ? 'Kreis am Gerät: ansehen' : SELBST ? 'Kreis am Gerät: Training' : 'Gerät antippen: hingehen') : 'WASD: laufen · Maus ziehen: umsehen · ' + (umsehen ? 'Kreis am Gerät: ansehen' : SELBST ? 'Kreis am Gerät: Training' : 'Gerät anklicken: hingehen'))
       : matchMedia('(pointer: coarse)').matches ? 'Boden antippen: hingehen · Gerät antippen: trainieren' : 'Boden anklicken: hingehen · Gerät anklicken: trainieren · WASD geht auch';
   }
 
@@ -4355,31 +4366,31 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   setTimeout(() => laden.remove(), 500);
   if (LIVE) {
     const hilfe = el('button', 'raum-hilfe', '?'); hilfe.type = 'button'; hilfe.setAttribute('aria-label', 'So geht’s'); wurzel.append(hilfe);
-    const INTRO_NR = !STRAFE ? '1' : SELBST ? '3' : '2';   // 27.11.: Die neue Einführung (selbst laufen, Knopf zeigt den Weg) sehen alle einmal
+    const INTRO_KEY = umsehen ? 'dk_gym_intro_frei' : 'dk_gym_intro', INTRO_NR = !STRAFE ? '1' : SELBST ? '3' : '2';   // 27.11.: Die neue Einführung (selbst laufen, Knopf zeigt den Weg) sehen alle einmal
     const einfuehrung = () => {
       if (wurzel.querySelector('.raum-intro')) return;
       const touch = matchMedia('(pointer: coarse)').matches, box = el('div', 'raum-intro'), k = el('div', 'raum-intro-karte'), los = el('button', 'raum-intro-los', 'Los geht’s');
       box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'So geht dein Gym'); los.type = 'button';
       const zeile = (z, b, t) => { const d = el('div', 'raum-intro-zeile'); d.append(el('i', null, z), el('p', null, b), el('small', null, t)); return d; };
-      if (STRAFE) k.append(el('h2', null, 'So geht dein Gym'),   // 17.11. nachts: Steuerung wie im Spiel
+      if (STRAFE) k.append(el('h2', null, umsehen ? 'Einfach rumlaufen' : 'So geht dein Gym'),   // 17.11. nachts: Steuerung wie im Spiel
         touch ? zeile('🕹️', 'Knüppel links: laufen', 'Nach vorn, zur Seite und zurück.') : zeile('⌨️', 'W A S D: laufen', 'W vor, S zurück, A links, D rechts.'),
         touch ? zeile('👉', 'Rechts wischen: umsehen', 'Deine Figur dreht sich mit. Zwei Finger: zoomen.') : zeile('🖱️', 'Maus gedrückt ziehen: umsehen', 'Deine Figur dreht sich mit. Mausrad: zoomen.'),
-        SELBST ? zeile('🏋️', 'Lauf in den Kreis am Gerät', 'Dann geht deine Übung los. Am Gerät kannst du rundum drehen und „Coach DK erklärt“ antippen.')
+        umsehen ? zeile('🏋️', 'Lauf in den Kreis am Gerät', 'Dann zeigt dir die Figur die Übung. Es zählt nicht als Training.') : SELBST ? zeile('🏋️', 'Lauf in den Kreis am Gerät', 'Dann geht deine Übung los. Am Gerät kannst du rundum drehen und „Coach DK erklärt“ antippen.')
           : zeile('🏋️', touch ? 'Gerät antippen' : 'Gerät anklicken', 'Die Figur geht hin. Am Gerät kannst du rundum drehen und „Coach DK erklärt“ antippen.'),
-        SELBST ? zeile('🧭', 'Großer Knopf unten', 'Zeigt dir den Weg zur nächsten Übung. Die Striche am Boden führen dich hin.')
+        umsehen ? zeile('🚪', 'Wieder raus', 'Mit ✕ oben oder dem großen Knopf unten.') : SELBST ? zeile('🧭', 'Großer Knopf unten', 'Zeigt dir den Weg zur nächsten Übung. Die Striche am Boden führen dich hin.')
           : zeile('⏩', 'Direkt zur nächsten Übung', 'Der große Knopf unten bringt dich sofort hin, ohne Laufen.'), los);
-      else k.append(el('h2', null, 'So geht dein Gym'),
+      else k.append(el('h2', null, umsehen ? 'Einfach rumlaufen' : 'So geht dein Gym'),
         zeile('👆', touch ? 'Boden antippen' : 'Boden anklicken', 'Deine Figur geht dorthin.'),
         zeile('🏋️', touch ? 'Gerät antippen' : 'Gerät anklicken', 'Die Figur geht hin, dann tippst du auf „Übung starten“.'),
         zeile('⏩', 'Direkt zur nächsten Übung', 'Der große Knopf unten bringt dich sofort hin, ohne Laufen.'),
         touch ? zeile('🕹️', 'Knüppel unten links', 'Geht auch: selbst laufen.') : zeile('⌨️', 'WASD', 'Geht auch: selbst laufen.'), los);
       box.append(k); wurzel.append(box);
-      const zu = () => { box.remove(); try { localStorage.setItem('dk_gym_intro', INTRO_NR); } catch (e) {} try { hilfe.focus({ preventScroll: true }); } catch (e) {} };
+      const zu = () => { box.remove(); try { localStorage.setItem(INTRO_KEY, INTRO_NR); } catch (e) {} try { hilfe.focus({ preventScroll: true }); } catch (e) {} };
       los.addEventListener('click', zu); box.addEventListener('keydown', (e) => { if (e.key === 'Escape') zu(); e.stopPropagation(); });
       setTimeout(() => { try { los.focus({ preventScroll: true }); } catch (e) {} }, 60);
     };
     hilfe.addEventListener('click', einfuehrung);
-    let gesehen = false; try { gesehen = localStorage.getItem('dk_gym_intro') === INTRO_NR; } catch (e) {}
+    let gesehen = false; try { gesehen = localStorage.getItem('dk_gym_intro') === INTRO_NR || localStorage.getItem(INTRO_KEY) === INTRO_NR; } catch (e) {}   // die Steuerung ist dieselbe: Wer schon im Gym trainiert hat, kennt sie
     if (!gesehen && !ausPr) einfuehrung();
   }
   if (ausPr) pop('Zurück im', 'Gym');
