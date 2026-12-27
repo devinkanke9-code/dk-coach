@@ -336,7 +336,7 @@
   if (breitMq) { if (breitMq.addEventListener) breitMq.addEventListener('change', studioBild); else if (breitMq.addListener) breitMq.addListener(studioBild); }
   function abspielen() {
     if (!v || still || !v.play) return;
-    if (document.hidden || document.querySelector('.raum, .tm, .blatt.offen')) { if (!v.paused) v.pause(); return; }
+    if (document.hidden || document.querySelector('.raum, .tm, .gp-fenster, .blatt.offen')) { if (!v.paused) v.pause(); return; }
     if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }   // Stromsparmodus am iPhone: Standbild bleibt stehen
   }
   function setzen() {

@@ -150,6 +150,16 @@ export function welle(von, tun, seite) {   // seite: Es geht zu einer Seite der 
   return WELLE;
 }
 
+// „Im Fitnessstudio rumlaufen“ (27.12.2026): eigene Zeile, damit man es nur bewusst auswählt. Kein Training, zählt nicht
+export function rumlaufen({ h, tun }) {
+  const kreis = h('i', { class: 'sk-rum-bild', 'aria-hidden': 'true' }); kreis.append(symbol('M13.4 5.2a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4z', 'M8 21.5l2.6-5.4M15.6 21.5l-1.4-4.6-2.9-2.8.9-5.6M7.4 11.9l1.7-2.8 3.1-.6 2.2 2.6 2.9.9'));
+  return h('button', { class: 'sk-rum', type: 'button', onclick: tun }, kreis, h('span', { class: 'sk-zu-text' }, h('b', { text: 'Im Fitnessstudio rumlaufen' }), h('small', { text: 'Nur umsehen. Zählt nicht als Training.' })), h('span', { class: 'sk-rum-pfeil', 'aria-hidden': 'true', text: '›' }));
+}
+// Rundlauf mit Freunden, wenn „Zusammen trainieren“ gerade nicht da steht (Ruhetag, heute schon trainiert): dieselbe schmale Zeile
+export function rundlauf({ h, tun }) {
+  const kreis = h('i', { class: 'sk-rum-bild', 'aria-hidden': 'true' }); kreis.append(symbol('M4 9h14l-3.5-3.5', 'M20 15H6l3.5 3.5'));
+  return h('button', { class: 'sk-rum', type: 'button', onclick: tun }, kreis, h('span', { class: 'sk-zu-text' }, h('b', { text: 'Rundlauf mit Freunden' }), h('small', { text: 'Für 2 oder 3 Leute, mit QR-Code.' })), h('span', { class: 'sk-rum-pfeil', 'aria-hidden': 'true', text: '›' }));
+}
 /* „Zusammen trainieren“ (15.12.2026, Abschnitt 7): eine schwebende Karte gleich unter START. Zwei Kreise zeigen, worum es geht: Du und dein Partner. Einer trainiert (groß, hell, ▶), der andere hat Pause (klein, ❚❚),
    einmal tauschen sie die Rollen, dann stehen sie still. Die ganze Karte ist ein Knopf: ein Tipp bis zum QR-Code. vorladen() holt partner.js schon beim Berühren.
    Ohne partner_server in kontakt.json ruft app.js das hier gar nicht auf (Aus-Schalter).
@@ -165,7 +175,7 @@ export function zusammen({ h, tun, vorladen }) {
   const kreis = (k, zeichen) => { const e = h('i', { class: 'sk-k sk-k-' + k }); e.append(zeichen); return e; };
   const paar = h('span', { class: 'sk-paar', 'aria-hidden': 'true' }, kreis('du', symbol('M9 6.2v11.6L18.2 12z')), kreis('er', symbol('M8.6 7v10M15.4 7v10')));
   const b = h('button', { class: 'sk-zusammen', type: 'button', onpointerdown: vorladen, onfocus: vorladen, onclick: tun }, paar,
-    h('span', { class: 'sk-zu-text' }, h('b', { text: 'Zusammen trainieren' }), h('small', { text: 'Dein Partner scannt den Code und macht sofort mit.' })),
+    h('span', { class: 'sk-zu-text' }, h('b', { text: 'Zusammen trainieren' }), h('small', { text: 'Zu zweit oder als Gruppe bis 3. Die anderen scannen deinen Code.' })),
     h('span', { class: 'sk-zu-los' }, 'Dual-System starten'));
   b.classList.toggle('sk-flach', flach());
   if (!zuBreite) { zuBreite = -1; setTimeout(() => { zuBreite = window.innerWidth; window.addEventListener('resize', gedreht); }, 900); }

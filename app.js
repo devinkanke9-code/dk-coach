@@ -529,7 +529,7 @@ function tourPlanen() {
   setTimeout(() => { if (S.ansicht === 'heute' && S.plan) tourStarten(); else TOUR_GEPLANT = false; }, 900);
 }
 function tourStarten() {
-  if (TOUR_AUS || document.querySelector('.tm, .raum, .blatt.offen') || (window.DKMenue && window.DKMenue.offen())) { TOUR_GEPLANT = false; return; }
+  if (TOUR_AUS || document.querySelector('.tm, .raum, .gp-fenster, .blatt.offen') || (window.DKMenue && window.DKMenue.offen())) { TOUR_GEPLANT = false; return; }
   const sichtbar = (el) => !!el && el.getClientRects().length > 0;
   const schritte = TOUR.filter((s) => sichtbar(s.ziel()));
   if (!schritte.length) { TOUR_GEPLANT = false; return; }
@@ -737,7 +737,7 @@ async function zugangPruefen(vonHand) {
   const ko = aktivesKonto();
   if (!ko || !ko.code || !KONTAKT.briefkasten) return 'kein';
   if (navigator.onLine === false) return 'offline';
-  if (!vonHand && (Date.now() - STAND_ZULETZT < 60000 || document.querySelector('.raum, .tm, .blatt.offen'))) return 'warte';
+  if (!vonHand && (Date.now() - STAND_ZULETZT < 60000 || document.querySelector('.raum, .tm, .gp-fenster, .blatt.offen'))) return 'warte';
   STAND_ZULETZT = Date.now();
   const hatPlan = !!speicher.lies('dk_plaene', {})[ko.id];
   const r = await briefFragen(Object.assign({ a: 'stand', t: hatPlan || !ko.plan ? ko.t || 0 : 0 }, await codeFrage(ko.code)));   // Plan fehlt (war aus): ganz neu holen
@@ -751,7 +751,7 @@ async function zugangPruefen(vonHand) {
   if (!st || st.d.k !== ko.id) { if (warAus) zeichne(); return 'passt-nicht'; }
   if (!siegelGilt(st.siegel)) { if (warAus) zeichne(); return 'siegel'; }   // nicht übernehmen, der Plan auf dem Handy bleibt
   const d = st.d;
-  if (!vonHand && document.querySelector('.raum, .tm, .blatt.offen')) { STAND_ZULETZT = 0; return 'warte'; }   // inzwischen ein Training geöffnet: später
+  if (!vonHand && document.querySelector('.raum, .tm, .gp-fenster, .blatt.offen')) { STAND_ZULETZT = 0; return 'warte'; }   // inzwischen ein Training geöffnet: später
   const ansichtVorher = S.ansicht;
   anmelden(d, ko.code, r.z);
   bisUebernehmen(ko.id, r);   // der Plan trägt das Ende vom Erstellen, der Briefkasten kennt die Verlängerung
@@ -2160,7 +2160,7 @@ function ansichtHeute() {
   const istBeispiel = p.id === 'beispiel';
   const datum = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   const oben = startBereich(p, heute, datum);   // S3: START, WEITER oder „geschafft“. Beispiel, Ruhetag, anderer Tag und fehlende Trainingstage: null, dann bleibt alles wie bisher
-  const teile = [oben || kopf(datum, istBeispiel ? 'App mit Beispieldaten' : null), oben && !oben.classList.contains('sk-fertig') ? partnerLeiste(p) : null, oben ? Schutz.heuteKarte(schutzOpt(p)) : null, oben ? Schutz.bremsKarte(schutzOpt(p)) : null, figurHinweis()];   // figurHinweis: neue Figur von Devin (23.11.2026), meist null
+  const teile = [oben || kopf(datum, istBeispiel ? 'App mit Beispieldaten' : null), oben ? (oben.classList.contains('sk-fertig') ? rundlaufZeile(p) : partnerLeiste(p)) : null, oben ? rumlaufen(p, tagFuer(p, heute)) : null, oben ? Schutz.heuteKarte(schutzOpt(p)) : null, oben ? Schutz.bremsKarte(schutzOpt(p)) : null, figurHinweis()];   // figurHinweis: neue Figur von Devin (23.11.2026), meist null
   // Beispiel offen zeigen (Redesign 24.11.2026): was es ist, was nicht gespeichert wird, und der Weg zum eigenen Plan
   if (istBeispiel) teile.push(h('section', { class: 'rg-beispiel', 'aria-label': 'App mit Beispieldaten' },
     h('p', null, h('b', { text: 'Nur zum Ansehen, mit erfundenen Daten. ' }), 'Schau dir Plan, Übungen und Statistik in Ruhe an. Nichts davon geht an Devin.'),
@@ -2187,6 +2187,7 @@ function ansichtHeute() {
   const offen = offenesTraining(p), ti = tagFuer(p, S.tagWahl);
   if (offen) teile.push(oben ? offenesTraining(p, true) : offen);
   teile.push(ti >= 0 ? trainingsKarte(p, ti, S.tagWahl === heute, !!oben) : ruhetagKarte(p, S.tagWahl, heute));
+  if (!oben) teile.push(rundlaufZeile(p), rumlaufen(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti));   // Ruhetag, anderer Tag, Beispiel: im Startbereich steht der Knopf sonst gleich unter START
   teile.push(wegeKarte(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti, istBeispiel));   // Stufe 4 (07.12.2026): die Wege als Kacheln
   teile.push(wochenKarte(p, heute));
   const appAngebot = Installieren.angebot(); teile.push(appAngebot);   // Als App aufs Handy (26.12.2026): erst wenn der Plan da und die Tour vorbei ist, mit „Später“
@@ -2954,7 +2955,7 @@ function schliesseBlatt(sofort, ohneZurueck) {
 // Tastatur bleibt im offenen Fenster (25.12.2026): Tab läuft im Kreis, statt hinter Blatt, Hinweis oder Training zu springen
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab') return;
-  const fenster = document.querySelector('.sz-schicht') || (BLATT && BLATT.el) || (TM.el && !TM.klein ? TM.el.querySelector('.tm-frage-schicht') || TM.el : null);
+  const fenster = document.querySelector('.sz-schicht') || (BLATT && BLATT.el) || (GRUPPE && (GRUPPE.el.querySelector('.gp-menue') || GRUPPE.el)) || (TM.el && !TM.klein ? TM.el.querySelector('.tm-frage-schicht') || TM.el : null);
   if (!fenster || !fenster.isConnected) return;
   const ziele = [...fenster.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex="0"]')].filter((x) => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
   if (!ziele.length) return;
@@ -2966,6 +2967,7 @@ window.addEventListener('popstate', (ev) => {
   if (ZURUECK_LEISE) { ZURUECK_LEISE = false; return; }
   if (document.querySelector('.sz-schicht')) { Schutz.schichtZu(); if (TM.el && LAUF && LAUF.phase !== 'fertig') history.pushState({ training: 1 }, ''); return; }
   if (BLATT) { BLATT.eintrag = false; schliesseBlatt(false, true); return; }
+  if (GRUPPE) { GRUPPE.zurueck(); if (GRUPPE) history.pushState({ gruppe: 1 }, ''); return; }   // Rundlauf: eine Frage zurück oder einmal nachfragen, nie einfach weg
   // Zurück, während der Raum noch lädt (25.12.2026): wie „Abbrechen“ auf der Ladeanzeige (schließt und räumt auf). Gibt es den Raum noch gar nicht, räumt er sich nach dem Laden selbst weg
   const raumAbbrechen = () => { const b = document.querySelector('.raum .raum-abbrechen'); if (!b) return false; b.click(); return true; };
   if (GYM) { if (GYM.raum) GYM.raum.schliessen(false); else if (!raumAbbrechen()) gymZu(false); return; }
@@ -2974,7 +2976,7 @@ window.addEventListener('popstate', (ev) => {
   if (seiteAusVerlauf(ev.state)) return;
   if (S.plan && S.plan.id === 'beispiel' && !TM.el && !(ev.state && (ev.state.demo || ev.state.training || ev.state.blatt))) beispielEnde(true);
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') schliesseBlatt(); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (!BLATT && GRUPPE && !document.querySelector('.sz-schicht')) GRUPPE.zurueck(); else schliesseBlatt(); });
 document.addEventListener('touchstart', () => {}, { passive: true });   // iOS: sonst greift :active (Antipp-Effekt) nicht
 
 function tauschBlatt(u) {
@@ -3349,6 +3351,26 @@ function raumStarten(p, ti, abTuer) {
   raumLaden(wie, p)
     .then((r) => { if (GYM === dieser) GYM.raum = r; else if (r && r.schliessen) r.schliessen(false, true); }, () => { if (GYM !== dieser) return; toast('Das Gym lädt gerade nicht.'); gymZu(false); });
 }
+/* Im Fitnessstudio rumlaufen (27.12.2026, Devin: „… im Fitnessstudio rumlaufen ein bisschen … man muss halt aber extra spezifisch auswählen“): dieselbe Halle, aber ohne Training.
+   Kein LAUF, kein Tages-Check, keine Haken, keine Punkte, keine Statistik. An den Geräten zeigt die Figur nur die Übung. Raus mit ✕, dem großen Knopf oder „Zurück“. */
+function gymFrei(p, ti, abTuer) {
+  if (TOUR_AUS) TOUR_AUS();
+  if (GYM || PR || !p) return;
+  if (LAUF && LAUF.phase !== 'fertig') { toast('Dein Training läuft noch. Danach kannst du rumlaufen.'); return; }
+  if (gymGeraet()) { toast('Das Gym in 3D braucht ein stärkeres Gerät.'); return; }
+  const t = p.t[ti] || p.t[0]; if (!t || !t.u.length) return;
+  const dieser = GYM = { frei: true };
+  if (!(history.state && history.state.training)) history.pushState({ training: 1 }, '');
+  const zu = () => { GYM = null; document.body.style.overflow = ''; if (history.state && history.state.training) { ZURUECK_LEISE = true; history.back(); } zeichne(); };
+  const alle = t.u.map((roh) => uebung(roh)), ohne = Schutz.ohnePause(alle, p), zeigen = ohne.length ? ohne : alle;   // Übungen für eine verletzte Stelle stehen auch hier nicht da
+  raumLaden({ lade3d, frei: true, titel: 'Einfach rumlaufen', beiZu: zu, status: () => Spiel.status(), abTuer: !!abTuer,
+    beiSchwach: () => { zu(); toast('Dein Gerät ist für das Gym zu langsam.'); },
+    prTuer: () => { GYM = null; prRaumOeffnen(() => gymFrei(p, ti, true)); },
+    uebungen: zeigen.map((u) => ({ id: u.id, name: anzeigeName(u), dosis: '', pause: '', d: UEBUNGEN[u.id] || { n: u.name, m: [] }, fertig: false })) }, p)
+    .then((r) => { if (GYM === dieser) GYM.raum = r; else if (r && r.schliessen) r.schliessen(false, true); }, () => { if (GYM !== dieser) return; toast('Das Gym lädt gerade nicht.'); zu(); });
+}
+// Der Knopf dazu, ganz bewusst ein eigener: unter START und am Ruhetag. Auf zu schwachen Geräten und während eines Trainings gibt es ihn nicht
+const rumlaufen = (p, ti) => (ti >= 0 && !gymGeraet() && !(LAUF && LAUF.phase !== 'fertig') ? StartKnopf.rumlaufen({ h, tun: () => gymFrei(p, ti) }) : null);
 // „Im Gym spielen“ auf „Mein Charakter“ (#gym, 23.11.2026): Der eigene Charakter wird gewählt und trainiert dann überall (vorher nur bei diesem einen Besuch, Status blieb beim Skin).
 // Läuft vor dem ersten Zeichnen, damit die Vorschaubilder gleich mit derselben Figur entstehen (eine 3D-Kopie)
 function figurAusLink() {
@@ -3672,7 +3694,51 @@ function partnerWieder() {
   partnerLaden().then((m) => { if (PARTNER) return; PARTNER = partnerSteuerung(m); if (PARTNER.fortsetzen()) { if (TM.el) timerZeigen(); return; } PARTNER = null; if (zuZweit()) partnerAllein('weg'); else partnerVergessen(); }).catch(() => { if (zuZweit()) partnerAllein('weg'); });
 }
 // Die Leiste auf „Heute“: nur wenn auch START da ist
-const partnerLeiste = (p) => (KONTAKT.partner && !(LAUF && LAUF.phase !== 'fertig') ? StartKnopf.zusammen({ h, tun: () => partnerEinladen(p, tagFuer(p, heuteIndex())), vorladen: () => { partnerLaden().catch(() => {}); } }) : null);
+const partnerLeiste = (p) => (KONTAKT.partner && !(LAUF && LAUF.phase !== 'fertig') ? StartKnopf.zusammen({ h, tun: () => mitWem(p), vorladen: () => { partnerLaden().catch(() => {}); gruppeLaden().catch(() => {}); } }) : null);
+/* ---------- Als Gruppe: Rundlauf für 2 oder 3 (27.12.2026, Devin: „ich will mit meinem Partner trainieren, ich will mit Kollegen trainieren, das ist maximal, dann sind 3 Leute da“) ----------
+   „Mit einem Partner“ bleibt genau wie bisher (der eigene Plan, abwechselnd). „Als Gruppe“ baut ein eigenes Workout für alle (gruppe.js, gruppe-plan.js), jeder steht an einer anderen Station, alle paar Sekunden wird gewechselt.
+   Der Rundlauf läuft in einem eigenen Fenster über der App. Er ist KEIN Training aus dem Plan: LAUF, Verlauf, Punkte und Haken bleiben unberührt, gemerkt wird nur eine kurze Liste (dk_gruppe, ohne Namen). */
+let GRUPPE = null, gruppeModul = null;
+const GRUPPE_KEY = 'dk_gruppe_sitzung', GRUPPE_LISTE = 'dk_gruppe';
+const gruppeLaden = () => { if (!gruppeModul) { gruppeModul = import('./gruppe.js').then(async (m) => { await m.bereitMachen(); return m; }); gruppeModul.catch(() => { gruppeModul = null; }); } return gruppeModul; };
+const gruppeGeht = (p) => !!KONTAKT.partner && !!p && !PARTNER && !GRUPPE && !nurAnsehen(p) && !(LAUF && LAUF.phase !== 'fertig');
+const rundlaufZeile = (p) => (gruppeGeht(p) ? StartKnopf.rundlauf({ h, tun: () => gruppeStarten(p) }) : null);   // Ruhetag oder heute schon trainiert: Freunde sind trotzdem da
+function mitWem(p) {
+  if (!gruppeGeht(p)) return;
+  gruppeLaden().then((m) => {
+    if (!gruppeGeht(p) || BLATT) return;
+    const weg = (tun) => () => { schliesseBlatt(true); nachDemBlatt(tun); }, k = (f, t) => m.kreisBild(h, f, t);
+    oeffneBlatt('Mit wem trainierst du?', null, h('div', { class: 'gp-mitwem' },
+      h('button', { type: 'button', onclick: weg(() => partnerEinladen(p, tagFuer(p, heuteIndex()))) }, h('span', { class: 'gp-mitwem-bild', 'aria-hidden': 'true' }, k('eins', 'DU'), k('zwei', '+1')), h('span', null, h('b', { text: 'Mit einem Partner' }), h('small', { text: 'Dein Plan von heute. Ihr wechselt euch Satz für Satz ab.' }))),
+      h('button', { type: 'button', onclick: weg(() => gruppeStarten(p)) }, h('span', { class: 'gp-mitwem-bild', 'aria-hidden': 'true' }, k('eins', 'DU'), k('zwei', '+1'), k('drei', '+2')), h('span', null, h('b', { text: 'Als Gruppe' }), h('small', { text: 'Rundlauf für 2 oder 3, extra für euch gebaut.' })))));
+  }).catch(() => toast('Das lädt gerade nicht. Prüf kurz dein Internet.'));
+}
+// Ein Tipp auf „Als Gruppe“ zählt wie START („Ich bin heute fit“), der Tages-Check gilt genauso
+function gruppeStarten(p) {
+  if (!gruppeGeht(p)) return;
+  if (navigator.onLine === false) { toast('Zum Einladen brauchst du kurz Internet.'); return; }
+  Schutz.fitMerken(p); if (!Schutz.vorTraining(p, () => gruppeStarten(p), schutzOpt(p))) return;
+  gruppeLaden().then((m) => { if (gruppeGeht(p)) gruppeFenster(m, p).neu(); }).catch(() => toast('Das lädt gerade nicht. Prüf kurz dein Internet.'));
+}
+function gruppeFenster(m, p) {
+  const wurzel = h('div', { class: 'gp' }), el = h('div', { class: 'gp-fenster', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Rundlauf als Gruppe' }, wurzel), vorher = document.activeElement;
+  const roh = speicher.lies(GRUPPE_LISTE, []), liste = Array.isArray(roh) ? roh.filter((x) => x && typeof x === 'object') : [], l = liste[0];
+  document.body.append(el); document.body.style.overflow = 'hidden';
+  if (!(history.state && history.state.gruppe)) history.pushState({ gruppe: 1 }, '');
+  GRUPPE = m.gruppe({ h, wurzel, server: KONTAKT.partner, ablage: localStorage, schluessel: GRUPPE_KEY, seite: new URL('partner/gruppe/', location.href.split('#')[0].split('?')[0]).href, toast, ansagen, wach, ton: gefuehl, lade3d,
+    buehne: () => Promise.resolve({ buehne }), daten: (id) => UEBUNGEN[id] || null, sperre: (id) => Schutz.pausiert(id, p), zuletzt: l && Array.isArray(l.s) ? l.s : [],
+    letzter: l && l.n > 0 && l.m > 0 ? 'Dein letzter Rundlauf: ' + l.n + (l.n === 1 ? ' Station' : ' Stationen') + ' in ' + l.m + (l.m === 1 ? ' Minute.' : ' Minuten.') : '',
+    bericht: (b) => { if (b.stationen > 0) speicher.schreib(GRUPPE_LISTE, [{ d: datumHeute(), m: b.min, n: b.stationen, l: b.leute, s: b.plan }].concat(liste).slice(0, 30)); },
+    zu: () => { GRUPPE = null; el.remove(); document.body.style.overflow = ''; if (history.state && history.state.gruppe) { ZURUECK_LEISE = true; history.back(); } if (vorher && vorher.isConnected) { try { vorher.focus({ preventScroll: true }); } catch (e) { /* egal */ } } } });
+  GRUPPE.el = el; return GRUPPE;
+}
+// App neu geöffnet: offener Rundlauf geht an derselben Stelle weiter
+function gruppeWieder() {
+  let da = false; try { da = !!KONTAKT.partner && !!localStorage.getItem(GRUPPE_KEY); } catch (e) { /* ohne Speicher gibt es nichts */ }
+  const weg = () => { speicher.schreib(GRUPPE_KEY, null); speicher.schreib(GRUPPE_KEY + '_ich', null); };
+  if (!da) return; if (!gruppeGeht(S.plan)) { weg(); return; }
+  gruppeLaden().then((m) => { if (!gruppeGeht(S.plan)) return; const g = gruppeFenster(m, S.plan); if (!g.fortsetzen()) g.weg(); }).catch(() => {});
+}
 const aktUe = () => LAUF.uebungen[LAUF.ue];
 /* ---------- Zwischen den Übungen hin und zurück (26.12.2026, Kundenwunsch über Devin: „mit den Übungen hin und zurück gehen … aber nicht zu viele Knöpfe“) ----------
    Unten steht immer an derselben Stelle „‹ Vorige · Übung 2 von 6 · Nächste ›“ (ueNav). Gewechselt wird nur, was man sieht: Kein eingetragener Satz geht dabei verloren.
@@ -5346,7 +5412,7 @@ function gespeichertesPruefen() {
 if ('serviceWorker' in navigator) {
   const hatteFassung = !!navigator.serviceWorker.controller, START = Date.now();
   let neuLaden = false, reg = null, hinweis = null, zurueck = 0;
-  const offenesEtwas = () => !!document.querySelector('.raum, .tm, .rg-offen, .blatt.offen, .rang-auf');   // .rg-offen: ausgeblendetes Training auf Heute
+  const offenesEtwas = () => !!document.querySelector('.raum, .tm, .rg-offen, .blatt.offen, .rang-auf, .gp-fenster');   // .rg-offen: ausgeblendetes Training auf Heute
   const tippt = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
   const jetztNeu = () => { if (!neuLaden || offenesEtwas()) return; neuLaden = false; location.reload(); };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatteFassung) return; neuLaden = true; jetztNeu(); });
@@ -5409,6 +5475,7 @@ function kurzbefehl() {
   fotosVorladen();
   gymAusLink();
   partnerWieder();   // Zusammen trainieren: offenes gemeinsames Training oder offene Einladung wieder aufnehmen
+  gruppeWieder();
   umzugPruefen();
   netzAnzeigen();
   zugangPruefen().catch(() => {});

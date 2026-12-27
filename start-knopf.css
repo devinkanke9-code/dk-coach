@@ -38,7 +38,7 @@
 .sk-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .sk-ring-text { fill: var(--text); stroke: none; opacity: .92; font-size: 15.5px; font-weight: 700; letter-spacing: 1.2px; font-family: inherit; }
 @keyframes sk-runde { to { transform: rotate(360deg); } }
-.sk-ring.sk-ruht, :root:has(.tm, .raum, .blatt.offen) .sk-ring, :root[data-grund-pause] .sk-ring { animation-play-state: paused; }
+.sk-ring.sk-ruht, :root:has(.tm, .raum, .gp-fenster, .blatt.offen) .sk-ring, :root[data-grund-pause] .sk-ring { animation-play-state: paused; }
 :root[data-grund="ruhig"] .sk-ring { animation: none; will-change: auto; }
 /* Der Knopf selbst: in jeder Farbwelt weiß mit schwarzer Schrift, rund, mit sichtbarer Höhe. Mulde (dunkler Ring), Rand (Seitenwand, steht fest) und Kappe liegen übereinander.
    Beim Drücken sinkt nur die Kappe 7 px in die Mulde, der weiche Schatten wird schwächer und oben legt sich ein Schatten hinein. Bewegt werden nur transform und opacity. */
@@ -104,6 +104,16 @@
 .sk-flach { --k: 28px; width: calc(100% - 70px); min-height: 62px; padding: 8px 14px; gap: 1px 14px; border-radius: var(--dw-rund-kachel); }
 .sk-flach .sk-paar { grid-row: 1 / 3; } .sk-flach .sk-zu-text b { font-size: min(var(--dw-wichtig), 4.2vw); } .sk-flach .sk-zu-text small { display: none; }
 .sk-flach .sk-zu-los { grid-column: 2; display: block; width: auto; min-height: 0; padding: 0; border: 0; background: none; text-align: left; font-size: var(--dw-klein); color: var(--akzent-hell); } .sk-flach .sk-zu-los::after { content: " ›"; }
+
+/* Im Fitnessstudio rumlaufen (27.12.2026): ruhige Zeile unter „Zusammen trainieren“, deutlich kleiner als START */
+.sk-rum { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 66px; margin: 0; padding: 10px 16px; text-align: left; font: inherit; color: var(--text); background: var(--karte); border: 1px solid var(--hauch2); border-radius: var(--dw-rund-kachel); box-shadow: var(--schatten); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform var(--dw-schnell) var(--dw-kurve); }
+.sk-rum:active { transform: scale(.985); }
+.sk-rum:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+.sk-rum .sk-zu-text b { font-size: min(var(--dw-wichtig), 4.6vw); }
+.sk-rum-bild { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--akzent-hell); }
+.sk-rum-bild svg { width: 62%; height: 62%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sk-rum-pfeil { font-size: 1.5rem; line-height: 1; color: var(--akzent-hell); }
+@media (prefers-reduced-motion: reduce) { .sk-rum { transition: none; } }
 
 /* Niedrige Bildschirme (kleine Handys, Safari mit Leisten): enger, damit START und die Zeile darunter ohne Scrollen zu sehen sind */
 @media (max-height: 700px) and (max-width: 899px) { .sk-buehne { gap: 10px; } .sk-heute { padding: 12px 18px 14px; } }
