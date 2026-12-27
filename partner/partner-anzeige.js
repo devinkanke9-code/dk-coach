@@ -99,7 +99,7 @@ export function naechster(s, name, jetzt) {
   if (s.halt || !p) return '';
   const uebungAus = s.ue.naechste ? 'Danach kommt die nächste Übung' : 'Danach habt ihr es geschafft', offen = (x) => Math.max(0, x.soll - x.satz - (x.lage === 'satz' || x.lage === 'dran' ? 1 : 0));   // Sätze nach diesem
   if (i.lage === 'raus') return uebungAus;
-  if (s.modus === 'gemeinsam') return i.lage === 'satz' && jetzt < i.seit ? 'Mach dich bereit' : i.lage === 'wartet' || i.lage === 'satz' ? (s.ue.naechste || offen(i) || offen(p) ? 'Danach habt ihr beide Pause' : uebungAus) : i.bereit ? 'Warte auf ' + wer : 'Tippe, wenn du bereit bist';
+  if (s.modus === 'gemeinsam') return i.lage === 'satz' && jetzt < i.seit ? 'Mach dich bereit' : i.lage === 'wartet' || i.lage === 'satz' ? (s.ue.naechste || offen(i) || offen(p) ? 'Danach habt ihr beide Pause' : uebungAus) : i.bereit ? 'Warte auf ' + (name || 'deinen Partner') : 'Tippe, wenn du bereit bist';
   if (i.lage === 'satz') return p.lage === 'raus' ? (i.satz + 1 >= i.soll ? uebungAus : 'Danach hast du Pause') : 'Danach ist ' + wer + ' dran';
   return i.lage === 'dran' ? 'Starte, wann du willst' : 'Danach bist du dran';
 }
