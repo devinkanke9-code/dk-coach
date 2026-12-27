@@ -72,7 +72,7 @@ export function gruppe(W) {
     const neu = art !== name, m = !neu && menue ? W.wurzel.querySelector('.gp-menue') : null; art = name; if (neu) menue = false; W.wurzel.dataset.art = name; W.wurzel.replaceChildren(...el.flat().filter(Boolean), ...(m ? [m] : []));   // die offene Nachfrage bleibt stehen, wenn sich dahinter etwas ändert
     if (!neu) return; gebaut = performance.now(); (W.wurzel.closest('.gp-fenster') || document.scrollingElement || W.wurzel).scrollTop = 0; const t = W.wurzel.querySelector('h1'); if (t && !gast) { t.tabIndex = -1; try { t.focus({ preventScroll: true }); } catch (e) { /* egal */ } }
   }
-  const kreis = (r, o = {}) => h('i', { class: 'gp-kreis ' + FARBE[r] + (o.weg ? ' weg' : '') }, o.zeichen ? zeichen(o.zeichen) : (wer(r) === 'Du' ? 'DU' : (wer(r).charAt(0) || '?').toUpperCase()));
+  const kreis = (r, o = {}) => h('i', { class: 'gp-kreis ' + FARBE[r] + (o.weg ? ' gp-fort' : '') }, o.zeichen ? zeichen(o.zeichen) : (wer(r) === 'Du' ? 'DU' : (wer(r).charAt(0) || '?').toUpperCase()));
 
   /* ---------- Vor dem Start ---------- */
   function willkommen() {   // Gastgeber
@@ -206,7 +206,7 @@ export function gruppe(W) {
     }
     T.uebung.replaceChildren(h('small', { text: oben }), h('b', { text: name }), ...(satz ? [h('span', { text: satz })] : [])); figurZeigen(id);
     // Wer hat was
-    const wo = JSON.stringify([nr, s.leute, namen]); if (wo !== T.leute0) { T.leute0 = wo; T.leute.replaceChildren(...s.leute.map((p) => h('li', { class: (p.r === s.rolle ? 'ich ' : '') + (p.da ? '' : 'weg') }, kreis(p.r, { weg: !p.da }), h('b', { text: wer(p.r) }), h('span', { text: !t || t.art === 'warm' ? 'Aufwärmen' : t.art === 'kalt' ? 'Auslaufen' : stationsName(stationVon(s.plan, t, p.r)) }), h('small', { text: !p.da ? 'kein Netz' : p.gemacht ? p.gemacht + ' geschafft' : 'dabei' })))); }
+    const wo = JSON.stringify([nr, s.leute, namen]); if (wo !== T.leute0) { T.leute0 = wo; T.leute.replaceChildren(...s.leute.map((p) => h('li', { class: (p.r === s.rolle ? 'ich ' : '') + (p.da ? '' : 'gp-fort') }, kreis(p.r, { weg: !p.da }), h('b', { text: wer(p.r) }), h('span', { text: !t || t.art === 'warm' ? 'Aufwärmen' : t.art === 'kalt' ? 'Auslaufen' : stationsName(stationVon(s.plan, t, p.r)) }), h('small', { text: !p.da ? 'kein Netz' : p.gemacht ? p.gemacht + ' geschafft' : 'dabei' })))); }
     unten(s, st, ruht);
     const sag = ruht ? 'Pause' : !t ? '' : t.art === 'arbeit' ? 'Los: ' + name : t.art === 'wechsel' ? 'Wechsel. Als Nächstes: ' + name : ''; if (sag && sag !== ansage) { ansage = sag; if (W.ansagen) W.ansagen(sag); }
   }
