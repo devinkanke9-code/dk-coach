@@ -123,7 +123,7 @@ export function vorbereiten(figur) {
   figur.schalen = m;
   figur.haarAnzeige = () => {
     const cm = figur.haarCm == null ? 0.6 : figur.haarCm, hut = figur.hut.visible && !figur.hutFest;   // abgelegt (liegt am Boden): die Haare sind zu sehen
-    kappe.visible = !hut && cm > 0;
+    kappe.visible = cm > 0;   // 28.12.2026: auch unter dem Hut, er sitzt jetzt locker und man sieht Schläfen und Nacken (die langen Schalen bleiben weg, sie kämen durch den Filz)
     m.visible = !hut && cm >= 0.3 && !figur.haarAus;
     figur.uKopf.uHaarSchatten.value = kappe.visible && !figur.haarAus ? 0.95 : 0;
   };
