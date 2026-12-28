@@ -395,18 +395,20 @@ float dkRippe(vec3 p) {
   return 0.5 + 0.5 * sin(a * 44.0);
 }
 `;
-// Saunahut aus weißem Filz (Devins Markenzeichen, wie im Video vom 31.10.): zwei Filzhälften mit Naht von vorn über den Scheitel nach
-// hinten, oben schmal und gerundet, unten glockig mit dicker, weicher Kante; sitzt bis an die Augenbrauen, hinten tiefer. Vorn seitlich
-// das DK-Logo als Aufdruck. Geometrie in der Ruhelage; stelle() legt ihn jedes Bild mit dem Kopfknochen
-// Neu 26.12.2026 (Devin: „dass die Mütze passt“, „keine Ecken“): vorher 25 cm breit und 22 cm hoch wie ein Lampenschirm, sie verdeckte die Brauen und hatte oben eine Kerbe. Jetzt am Kopf gemessen (halbe Breite 7,7 cm, halbe Länge 10 cm):
-// sitzt mit gut 1 cm Luft über den Ohren auf der Stirn, Brauen frei, runde Kuppel aus einer glatten Kurve. Sie liegt ganz im Raum der alten, darum gelten die gerechneten Lagen (HUT_TABELLE) weiter
-const HUT_LAGE = () => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-10 * RAD, 0, -1.6 * RAD)).setPosition(0, 1.711, -0.0125);
-const HUT_LOGO = { winkel: 27 * RAD, hoehe: 0.063, groesse: 0.056 };   // Aufdruck: Richtung von vorn zur linken Seite, Höhe über der Kante
-export const HUT_H = 0.146, HUT_OVAL = 1.18;   // Höhe über der Kante, Länge zu Breite
+// Saunahut aus weißem Filz (Devins Markenzeichen, wie im Video vom 31.10.): zwei Filzhälften mit Naht von vorn über den Scheitel nach hinten, vorn seitlich das DK-Logo als Aufdruck. Geometrie in der Ruhelage; stelle() legt ihn jedes Bild mit dem Kopfknochen
+// Neu 28.12.2026 (Devin: „lockerer auf dem Kopf“, „ein bisschen abstehen“, „natürlicher mit Fäden“): Rand ausgestellt, gewellt und rundum mit Luft zum Kopf, sitzt etwas schief und höher, die Krone sackt weich zur Seite, dazu lose Fäden (filzFaeden).
+// Er wackelt trotzdem nicht mehr als vorher (Devin, 4.11.: „nicht mehr bewegt, wenn er sich bewegt“)
+const HUT_BASIS = 1.719, HUT_NEIG = 0.020;   // Höhe der Kante; so weit sackt die Spitze zur Seite (m)
+const HUT_LAGE = () => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-11 * RAD, 0, -4.5 * RAD)).setPosition(0, HUT_BASIS, -0.0135);
+const HUT_LOGO = { winkel: 27 * RAD, hoehe: 0.066, groesse: 0.060 };   // Aufdruck: Richtung von vorn zur linken Seite, Höhe über der Kante
+export const HUT_H = 0.168, HUT_OVAL = 1.18;   // Höhe über der Kante, Länge zu Breite
+// Außenseite als eine Kurve ohne Knick: runde Kuppel, nach unten weiter, die Krempe schwingt aus
+function hutKurve(h) {
+  const t = Math.min(1, Math.max(0, h / HUT_H));
+  return Math.pow(1 - t ** 2.5, 0.54) * (0.0845 + 0.012 * (1 - t) + 0.0155 * Math.exp(-h / 0.017));
+}
 // Höhe der vorderen Kante über dem Boden der Ruhelage (m): so weiß charakter.js, wie hoch sie auf der Stirn eines Fotos sitzt
-export const HUT_VORN = 1.711 + 0.112 * Math.sin(10 * RAD);
-// Außenseite als eine Kurve ohne Knick: Kuppel (abgerundet wie ein Ei), nach unten leicht glockig
-const hutKurve = (h) => { const t = Math.min(1, Math.max(0, h / HUT_H)); return 0.0895 * Math.pow(Math.max(0, 1 - Math.pow(t, 2.45)), 0.52) * (1 + 0.05 * Math.exp(-h / 0.016) + 0.05 * (1 - t)); };
+export const HUT_VORN = HUT_BASIS + hutKurve(0) * HUT_OVAL * Math.sin(10 * RAD);
 const HUT_AUSSEN = Array.from({ length: 41 }, (_, i) => { const h = HUT_H * Math.sin(i / 40 * Math.PI / 2); return [i === 40 ? 0 : hutKurve(h), h]; });   // Außenseite: Radius, Höhe über der Kante (m), oben dichter
 // Radius der Außenseite in der Höhe y (zwischen den Profilpunkten linear)
 function hutRadius(y) {
@@ -446,6 +448,40 @@ function kastenAbstand2(p, k) {
   for (let i = 0; i < 3; i++) { const t = Math.abs((p.x - k.c.x) * k.ax[i].x + (p.y - k.c.y) * k.ax[i].y + (p.z - k.c.z) * k.ax[i].z) - k.hx[i]; if (t > 0) s += t * t; }
   return s;
 }
+// Lose Fäden am Filz: schmale, spitz zulaufende Bänder in den Koordinaten des Huts (attribut lokal), darum bleiben sie auch beim Wogen dran. Immer dieselben (fester Zufall), vorn über den Augen kurz
+function filzFaeden(geo, nP, nS, nInnen) {
+  const { position, lokal, normal, innen, uv } = geo.attributes, start = position.count, P = [], N = [], X = [];
+  let seed = 573;
+  const zufall = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const faden = (basis, n, quer, lang, breit, raus, runter, teile) => {
+    const kringel = (zufall() - 0.5) * 1.1, takt = 2 + 3 * zufall(), ph = 6.28 * zufall(), schraeg = (zufall() - 0.5) * 0.9, j = start + P.length / 3;
+    for (let i = 0; i <= teile; i++) {
+      const u = i / teile, b = breit * (1 - 0.85 * u * u), seite = schraeg * u + kringel * (Math.sin(takt * u + ph) - Math.sin(ph)) * u;
+      const p = basis.clone().addScaledVector(n, lang * raus * u * (1 - 0.3 * u)).addScaledVector(quer, lang * seite);
+      p.y -= lang * runter * u ** 1.4;
+      for (const k of [-1, 1]) { P.push(p.x + quer.x * b * k, p.y + quer.y * b * k, p.z + quer.z * b * k); N.push(n.x, n.y, n.z); }
+      if (i) { const o = j + 2 * i; X.push(o - 2, o - 1, o, o - 1, o + 1, o); }
+    }
+  };
+  // Stelle auf dem Hut: s = Spalte (0..nS, mit Bruchteil), z = Zeile im Profil
+  const stelle = (s, z) => {
+    const a = Math.floor(s) * nP + z, basis = V().fromBufferAttribute(lokal, a), quer = V().fromBufferAttribute(lokal, a + nP).sub(basis);
+    basis.addScaledVector(quer, s % 1); return { basis, quer: quer.normalize(), n: V().fromBufferAttribute(normal, a), w: Math.atan2(basis.x, basis.z) };
+  };
+  const viel = SCHWACH ? 0.5 : 1, kante = () => nInnen + 3 + Math.floor(zufall() * 5);
+  const kurz = (w) => 1 - 0.6 * Math.exp(-((w / 0.75) ** 4));   // vorn kürzer: hängt nicht vor den Augen
+  for (let i = 0; i < 420 * viel; i++) { const q = stelle(zufall() * nS, kante()); faden(q.basis, q.n, q.quer, 0.002 + 0.004 * zufall(), 0.00022, 0.7, 0.5, 2); }   // Flaum an der Kante
+  for (let i = 0; i < 170 * viel; i++) { const q = stelle(zufall() * nS, kante()); faden(q.basis, q.n, q.quer, (0.006 + 0.009 * zufall()) * kurz(q.w), 0.00036, 0.35 + 0.5 * zufall(), 0.5 + 0.5 * zufall(), 4); }   // Fransen
+  for (let i = 0; i < 20; i++) { const q = stelle(((i + 0.8 * zufall()) / 20) * nS, kante()); faden(q.basis, q.n, q.quer, (0.015 + 0.012 * zufall()) * kurz(q.w), 0.00055, 0.3 + 0.4 * zufall(), 0.75, 8); }   // einzelne lange Fäden
+  const oben = nP - 1 - nInnen - 9;   // Zeilen der Außenseite
+  for (let i = 0; i < 900 * viel; i++) { const q = stelle(zufall() * nS, nInnen + 9 + Math.floor(zufall() * (oben - 2))); if (zufall() * 0.1 < Math.hypot(q.basis.x - HUT_NEIG * (q.basis.y / HUT_H) ** 2, q.basis.z)) faden(q.basis, q.n, q.quer, 0.0015 + 0.0035 * zufall() ** 2, 0.00018, 0.8, 0.25, 2); }   // Flaum auf dem Filz
+  for (let i = 0; i < 26; i++) { const q = stelle((i % 2 ? nS / 2 : 0) + (i % 2 ? zufall() - 0.5 : 0.5 * zufall()), nInnen + 12 + Math.floor(zufall() * (oben - 14))); faden(q.basis, q.n, q.quer, 0.005 + 0.007 * zufall(), 0.0003, 0.6, 0.3 * zufall(), 4); }   // Garn an der Naht
+  const mehr = P.length / 3, setze = (name, attr, neu) => { const w = new Float32Array((start + mehr) * attr.itemSize); w.set(attr.array); if (neu) w.set(neu, start * attr.itemSize); geo.setAttribute(name, new THREE.BufferAttribute(w, attr.itemSize)); };
+  setze('position', position, P); setze('lokal', lokal, P); setze('normal', normal, N); setze('innen', innen); if (uv) setze('uv', uv);
+  const alt = geo.index.array, idx = new Uint32Array(alt.length + X.length); idx.set(alt); idx.set(X, alt.length); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.userData.filz = start;   // Punkte des Huts selbst: Fäden zählen nicht, wenn geprüft wird, ob er irgendwo anstößt oder aufliegt
+}
+
 function saunahut() {
   const DICK = 0.0055, aussen = HUT_AUSSEN;
   // innen: dieselbe Kurve, eine Filzdicke weiter innen (entlang der Normale), von oben nach unten
@@ -464,10 +500,12 @@ function saunahut() {
     innenA[i] = (i % nP) < innen.length ? 1 : 0;
     const t = Math.min(1, Math.max(0, y / HUT_H)), nx = r > 1e-6 ? x / r : 0, nz = r > 1e-6 ? z / r : 0, rand = stufe(0, 0.03, r);
     const naht = innenA[i] ? 0 : 0.0011 * Math.exp(-((x / 0.0032) ** 2)) * stufe(0.006, 0.03, r) * stufe(-0.002, 0.006, y);
-    const beule = rand * (0.0026 * Math.sin(2 * w + 0.7) * t + 0.0016 * Math.sin(3 * w + 2.1 + y * 14) * Math.sin(Math.PI * t));
-    const delle = -0.005 * Math.exp(-(((w - 1.15) / 0.75) ** 2) - (((t - 0.68) / 0.2) ** 2));   // links oben, wie kurz angefasst
-    const d = beule + delle + naht, wel = 0.0016 * Math.sin(3 * w + 0.5) * (1 - t) ** 4;
-    pos.setXYZ(i, x + nx * d + 0.004 * t * t, y + wel, z * HUT_OVAL + nz * d - 0.004 * t * t);
+    const beule = rand * (0.0034 * Math.sin(2 * w + 0.7) * t + 0.0020 * Math.sin(3 * w + 2.1 + y * 14) * Math.sin(Math.PI * t));
+    const mulde = (w0, b, t0, h) => { let a = w - w0; if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; return Math.exp(-((a / b) ** 2) - (((t - t0) / h) ** 2)); };
+    const delle = rand * (-0.0085 * mulde(1.75, 0.65, 0.66, 0.15) + 0.0035 * mulde(1.75, 0.8, 0.40, 0.14) - 0.0060 * mulde(-1.2, 0.6, 0.74, 0.16) - 0.0050 * mulde(-2.6, 0.55, 0.5, 0.2));   // weiche Dellen, wo die Krone einsackt (neben dem Logo, nicht darauf)
+    const unten = (1 - t) ** 5, krempe = unten * (0.0042 * Math.sin(2 * w - 0.9) + 0.0030 * Math.sin(5 * w + 0.4));   // Krempe steht mal mehr, mal weniger ab
+    const d = beule + delle + naht + krempe, wel = unten * (0.0042 * Math.sin(3 * w + 0.5) + 0.0018 * Math.sin(5 * w + 2.2));
+    pos.setXYZ(i, x + nx * d + HUT_NEIG * t * t, y + wel, z * HUT_OVAL + nz * d - 0.004 * t * t);
   }
   geo.setAttribute('innen', new THREE.BufferAttribute(innenA, 1));
   geo.setAttribute('lokal', pos.clone());
@@ -479,6 +517,7 @@ function saunahut() {
     nor.setXYZ(j, n.x, n.y, n.z); nor.setXYZ(nS * nP + j, n.x, n.y, n.z);
     if (profil[j].x < 1e-6) for (let i = 0; i <= nS; i++) nor.setXYZ(i * nP + j, 0, innenA[j] ? -1 : 1, 0);
   }
+  filzFaeden(geo, nP, nS, innen.length);
   geo.applyMatrix4(HUT_LAGE());
   const mat = new THREE.MeshPhysicalMaterial({ color: 0xe6dfd0, roughness: 0.97, metalness: 0, sheen: 1, sheenRoughness: 0.55,
     sheenColor: new THREE.Color(0xfff8ec), side: THREE.DoubleSide });
@@ -491,8 +530,16 @@ function saunahut() {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vInnen;\nvarying vec3 vLokal;\nuniform sampler2D uLogo;\nuniform float uLogoAn;\n' + FILZ_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float dkF = dkFilz(vLokal * 300.0) * 0.5 + dkFilz(vLokal * 90.0) * 0.3 + dkFilz(vLokal * 22.0) * 0.2;
-float dkNahtR = (1.0 - smoothstep(0.0012, 0.0032, abs(vLokal.x))) * (1.0 - vInnen);
-float dkStichH = dkNahtR * step(0.5, fract(vLokal.y / 0.0065)) * smoothstep(0.0006, 0.0018, abs(vLokal.x));
+float dkNahtAbstand = abs(vLokal.x - ${HUT_NEIG.toFixed(4)} * pow(clamp(vLokal.y / ${HUT_H.toFixed(4)}, 0.0, 1.0), 2.0));
+float dkNahtR = (1.0 - smoothstep(0.0012, 0.0032, dkNahtAbstand)) * (1.0 - vInnen);
+float dkWinkel = atan(vLokal.x, vLokal.z);
+float dkSaum = vLokal.y - 0.0033 * sin(3.0 * dkWinkel + 0.5) - 0.0014 * sin(5.0 * dkWinkel + 2.2);
+float dkBand = abs(dkSaum - 0.008);
+float dkGarn = 1.0 - smoothstep(0.0005, 0.0015, dkBand);
+float dkStich = smoothstep(-0.8, -0.35, cos(88.0 * dkWinkel + dkSaum * 320.0));
+float dkNah = 1.0 - smoothstep(0.001, 0.004, fwidth(dkSaum));
+diffuseColor.rgb *= 1.0 - dkNah * (1.0 - vInnen) * dkGarn * dkStich * vec3(0.19, 0.26, 0.34);
+float dkStichH = dkNahtR * step(0.5, fract(vLokal.y / 0.0065)) * smoothstep(0.0006, 0.0018, dkNahtAbstand);
 diffuseColor.rgb *= (0.86 + 0.2 * dkF) * (1.0 - 0.1 * dkNahtR) * (1.0 - 0.12 * dkStichH) * (1.0 - 0.3 * vInnen);
 diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.965, 0.9), smoothstep(0.42, 0.68, dkFilz(vLokal * 9.0)) * 0.7);   // gewalkter Filz: leichte Flecken, an der Kante abgegriffen
 diffuseColor.rgb *= 1.0 - 0.1 * (1.0 - smoothstep(0.0, 0.014, vLokal.y));
@@ -1691,7 +1738,7 @@ export class FigurModell {
     this.hut.geometry.boundingBox = new THREE.Box3();
     const hp = this.hut.geometry.attributes.position, hi = this.hut.geometry.attributes.innen;
     this.hutPunkte = [];
-    for (let i = 0; i < hp.count; i += 7) if (!hi.getX(i)) this.hutPunkte.push(V().fromBufferAttribute(hp, i));
+    for (let i = 0, n = this.hut.geometry.userData.filz || hp.count; i < n; i += 7) if (!hi.getX(i)) this.hutPunkte.push(V().fromBufferAttribute(hp, i));
     this.ruhe = this.ruhelage();
     this.markiere([]);
   }
@@ -1898,7 +1945,7 @@ export class FigurModell {
   hutTiefe() {
     if (this._hutTiefe != null) return this._hutTiefe;
     const l = this.hut.geometry.attributes.lokal, hi = this.hut.geometry.attributes.innen; let m = 9;
-    for (let i = 0; i < l.count; i++) if (!hi.getX(i)) m = Math.min(m, l.getY(i));
+    for (let i = 0, n = this.hut.geometry.userData.filz || l.count; i < n; i++) if (!hi.getX(i)) m = Math.min(m, l.getY(i));
     return (this._hutTiefe = m);
   }
   // Hut mit der Kante flach auf die Unterlage (Höhe y) bei (x, z) stellen, das Logo zur Kamera (28° = Richtung des Logos, HUT_LOGO.winkel) → { M: hutFest in Gruppen-Koordinaten, W: Welt }
@@ -1910,6 +1957,7 @@ export class FigurModell {
   // Prüfsumme über Kopf, Körper und Geräteteile der Schnappschüsse (auf 2 mm gerundet, FNV-1a): ändert sich die Übung oder die Maschine, passt eine gerechnete Hut-Lage nicht mehr
   hutPruefsumme(snaps) {
     let h = 2166136261; const mix = (v) => { h = Math.imul(h ^ Math.round(v * 500), 16777619); };
+    mix(HUT_BASIS); mix(HUT_H); mix(HUT_OVAL); mix(hutKurve(0)); mix(HUT_NEIG);
     for (const s of snaps) {
       mix(s.kopf.x); mix(s.kopf.y); mix(s.kopf.z);
       for (const q of s.koerper) { mix(q.a.x); mix(q.a.y); mix(q.a.z); mix(q.b.x); mix(q.b.y); mix(q.b.z); }
