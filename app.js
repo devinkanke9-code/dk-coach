@@ -1088,11 +1088,6 @@ function rundeStand() {
   const belegt = Number.isInteger(r.belegt) ? r.belegt : null;
   return { plaetze: r.plaetze, belegt, frei: belegt == null ? null : Math.max(0, r.plaetze - belegt), voll: belegt != null && belegt >= r.plaetze };
 }
-function rundeZeile(klasse) {
-  const r = rundeStand(); if (!r) return null;
-  const text = r.voll ? 'Die erste Runde ist voll.' : r.frei != null ? 'Noch ' + r.frei + ' von ' + r.plaetze + ' Coachingplätzen frei.' : r.plaetze + ' Coachingplätze in der ersten Runde';
-  return h('p', { class: 'rg-plaetze ' + (klasse || ''), text });
-}
 function wartelisteBlock() {
   const r = rundeStand(), l = interesseLink('Warteliste');
   if (!r || !r.voll || !l) return null;
@@ -1117,8 +1112,8 @@ function kursSatz(a) {
   return a.monate + ' Monate persönliches Coaching. Monat ' + (a.gratis === 1 ? '1 ist' : '1 bis ' + a.gratis + ' sind') + ' gratis, Monat ' + (a.gratis + 1) + ' bis ' + a.monate + ' kosten je ' + a.preis + ' €, insgesamt ' + kursGesamt(a) + '.';
 }
 const beispielKnopf = (klasse, text) => h('button', { class: 'knopf ' + (klasse || 'zweit'), type: 'button', onclick: beispiel, text: text || BasicPlan.TEXTE.beispiel /* B18 */ });
-// Preis in einem Satz, schon beim ersten Preis mit dem Ende der Gratiszeit
-function preisSatz(a) { return gratisZeit(a) + ' kostenlos, endet automatisch. Danach ' + a.preis + ' € im Monat, nur wenn du weitermachen willst.'; }
+// Testphase (29.12.2026): sechs Monate kostenlos, endet automatisch, ohne Zahlungsdaten und ohne Verlängerung
+const TESTPHASE_SATZ = 'Sechs Monate kostenlos. Danach endet dein Zugang automatisch. Du gibst keine Zahlungsdaten an, es verlängert sich nichts und es kostet dich nichts.';
 const heldBild = () => { const hell = /^(klar|lagune)$/.test(document.documentElement.dataset.look || ''); return 'hintergrund-breit' + (hell ? '-hell' : '') + '.jpg'; };
 // 3D-Standbilder (27.11.2026): je Farbwelt eine Fassung (wie startBild), je zwei Breiten, feste Maße gegen Springen beim Laden
 const START_WEG = 'split_squat';   // Übung der Bilder im ersten Bildschirm und bei „So sieht dein Training aus“ (Antippen öffnet sie)
@@ -1475,23 +1470,21 @@ function angebotTeil(a, ue, voll, vorstellung, abrechnung) {
   if (!a) return null;
   return h('section', { class: 'rg-teil rg-angebot', id: 'angebot', 'aria-labelledby': 'rg-angebot' },
     h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Dein Coaching' }),
-      h('h2', { id: 'rg-angebot', text: 'Persönliches Coaching.' }),   // ohne Laufzeit und Gratiszeit (13.12.2026)
-      h('div', { class: 'rg-angebot-teil' }, h('h3', { text: 'Persönlich betreut' }),
+      h('h2', { id: 'rg-angebot', text: 'Teste die App mit eigenem Plan.' }),   // ohne Laufzeit und Gratiszeit (13.12.2026)
+      h('div', { class: 'rg-angebot-teil' }, h('h3', { text: 'Das bekommst du' }),
         ue ? h('p', { class: 'rg-zitat' }, h('b', { text: ue.zeile + ' ' }), vorstellung.join(' ')) : null,
-        h('p', { class: 'leise', text: 'Für die erste Runde nehme ich zehn Leute auf. So kann ich mir neben der Dachdecker-Ausbildung nach Feierabend Zeit für jeden Einzelnen nehmen.' }),   // Devins Satz (vorher oben auf der Startseite)
-        h('ul', { class: 'rg-leistung' }, h('li', { text: 'Ich passe deinen Plan an, wenn sich deine Woche ändert' }), h('li', { text: 'Fragen zum Plan? Du schreibst mir direkt' }), a.punkte.map((x) => h('li', { text: x })))),
+        h('p', { class: 'leise', text: 'Ich baue die App neben meiner Dachdecker-Ausbildung nach Feierabend. In der Testphase nutzt du sie kostenlos und hilfst mir, sie besser zu machen.' }),
+        h('ul', { class: 'rg-leistung' }, h('li', { text: 'Unterstützung in der Gruppe' }), a.punkte.map((x) => h('li', { text: x })))),
       h('div', { class: 'rg-angebot-teil' }, h('h3', { text: 'So läuft es ab' }),
         h('ol', { class: 'rg-schritte' },
           h('li', null, h('b', { text: 'Du schickst mir die kurze Analyse.' }), h('span', { class: 'leise', text: 'Dein Ziel, was dich gerade bremst, und wenn du willst deine Beschwerden. Kostenlos und unverbindlich.' })),
           h('li', null, h('b', { text: 'Ich melde mich bei dir.' }), h('span', { class: 'leise', text: 'Wir besprechen, welche Unterstützung zu deinem Ziel und deinem Alltag passt.' })),
           h('li', null, h('b', { text: 'Dann geht es richtig los.' }), h('span', { class: 'leise', text: 'Du füllst die ausführliche Analyse mit Gesundheits-Check aus, ich baue deinen Plan. Mit Link und Code öffnest du ihn auf deinem Handy.' }))))),
-    // Der Preis steht öffentlich, gleich wie in der Widerrufsbelehrung (Devin 25.12.2026)
     h('div', { class: 'rg-preis-karte', id: 'preis' },
-      h('h3', { text: 'Preis' }),
-      h('p', { class: 'leise', text: preisSatz(a) }),
+      h('h3', { text: 'Testphase' }),
+      h('p', { class: 'leise', text: TESTPHASE_SATZ }),
       h('p', { class: 'leise klein', text: 'Die kurze Analyse und deine Anfrage sind unverbindlich. Sie lösen keine Buchung und keine Zahlung aus.' }),
       h('p', { class: 'leise klein', text: 'Unter 18 nur zusammen mit deinen Eltern.' + (abrechnung.length ? ' ' + abrechnung.join(' ') : '') }),
-      rundeZeile(),
       analyseKnopf(voll ? 'zweit rg-gross' : 'rg-gross')));
 }
 
