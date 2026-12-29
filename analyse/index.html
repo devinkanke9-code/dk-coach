@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-dWhIS/WUKoI1rbSAh8dHJt6b9K44KxAvU27k5z7Ir2c=' 'sha256-sAdB79ID8sGLk0K0sFnFTzWPbvdSZ8l8Y9Ytnpb72Bk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3e5wDaW8L4yphvbvDTpgzKW3jpQ1xnmbWfUA9Kul9C4=' 'sha256-dWhIS/WUKoI1rbSAh8dHJt6b9K44KxAvU27k5z7Ir2c=' 'sha256-x1hIF8MWicQTnUjdcmqJ7/jst0MraLixMu4c/8anA+c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com/macros/s/AKfycbyLPzLHNzum-pwciI3_dzC59O2ORegEOl_eoz95GNV7-4xVumbC5oZRW1EZlCbvzE4xHg/exec https://script.google.com/macros/s/AKfycbwofPgO4jXPLF2rDLcdsKnaqlUsS_NixoJAse5VNOWo_lFWP9stt2c4OD38qZ70nn5rbQ/exec https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kurze Analyse · Devin Kanke Coach</title>
 <meta name="description" content="Kostenlose Analyse bei Coach Devin Kanke: 7 kurze Fragen zu Ziel und Alltag, danach meldet sich Devin bei dir. Unverbindlich, ohne Zahlungsdaten.">
@@ -489,10 +489,8 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
     return RECHTLICHES.length ? h('p', { class: 'rechtliches' }, RECHTLICHES.map(function (r) { return h('a', { href: r[1], text: r[0] }); })) : null;
   }
   // Angebot (21.11.2026): erst gratis und ohne Zahlungsdaten, danach ein Preis im Monat
-  function euro(p) { return p + ' €'; }
-  function gratisZeit() { return ABO.gratis === 1 ? '1 Monat' : ABO.gratis + ' Monate'; }
-  function aboPreis() {   // Der Preis steht öffentlich (Devin 25.12.2026)
-    return h('p', { class: 'leise' }, gratisZeit() + ' kostenlos, endet automatisch. Danach ' + euro(ABO.preis) + ' im Monat, nur wenn du weitermachen willst.');
+  function aboPreis() {   // Testphase (29.12.2026)
+    return h('p', { class: 'leise' }, 'Sechs Monate kostenlos, endet automatisch. Keine Zahlungsdaten, keine Verlängerung.');
   }
   // Nach der Analyse bezahlt niemand: Die Gratis-Zeit startet mit dem Plan. Bezahlt wird erst danach in der App (Zugang abgelaufen)
   function aboBlock() {
@@ -500,7 +498,7 @@ var ANALYSE = {"bogen":{"id":"ueber_dich","titel":"Über dich","frage":"Erzähl 
     var c = checkAuswahl();
     if (c.ja.length + c.unsicher.length) return h('p', { class: 'meldung klein', text: 'Devin schaut sich zuerst deinen Gesundheits-Check an und meldet sich bei dir. Kosten entstehen dir dadurch keine.' });
     return h('div', { class: 'abo stapel' }, h('h2', { text: 'Wie es weitergeht' }),
-      h('p', { class: 'leise', text: 'Du zahlst jetzt nichts und gibst keine Zahlungsdaten an. ' + gratisZeit() + ' kostenlos, endet automatisch. Danach ' + euro(ABO.preis) + ' im Monat, nur wenn du weitermachen willst.' }),
+      h('p', { class: 'leise', text: 'Du zahlst nichts und gibst keine Zahlungsdaten an. Dein Zugang ist sechs Monate kostenlos und endet automatisch.' }),
       unter18() ? h('p', { class: 'leise klein', text: 'Weil du noch nicht 18 bist, brauchst du für das Coaching deine Eltern.' }) : null);
   }
   function start() {
