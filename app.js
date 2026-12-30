@@ -1061,7 +1061,7 @@ function beispielEnde(bleib) {
 // Neuer Einstieg (27.11.2026, Devin: „Neuen Besuchern soll sofort klar sein, dass ich persönliches Fitness-Coaching anbiete“):
 // /analyse/ ist jetzt die kurze Coaching-Anfrage (Ziel, Unterstützung, passende Rückfragen, Kontakt). Ohne Gesundheitsdaten, ohne Plan, keine Buchung.
 // Die ausführliche Analyse mit Gesundheits-Check bleibt unter analyse/?onboarding: Den Link schickt Devin nach der ersten Kontaktaufnahme.
-// Runde: 10 Plätze (kontakt.json → runde). Restplätze nur aus bestätigten Buchungen (runde.belegt, trägt Devin ein), Anfragen belegen keinen Platz.
+// Keine Plätze mehr (30.12.2026, Devin): statt „10 Plätze“ gilt ein Zeitraum für die Anmeldung (anmeldeSatz)
 const ANFRAGE_KEY = 'dk_anfrage1';
 const anfrageAngefangen = () => { const a = speicher.lies(ANFRAGE_KEY, null); return !!(a && !a.gesendet && a.schritt > 0); };
 const analyseAngefangen = () => { if (anfrageAngefangen()) return true; const a = speicher.lies('dk_analyse10', null); return !!(a && !a.gesendet && a.schritt > 0); };   // Kunden-Test 23.11.2026: angefangen heißt „fortsetzen“
@@ -1087,19 +1087,6 @@ const eigenerPlanKnopf = (klasse) => (echterPlanId() ? h('button', { class: klas
 const interesseLink = (wort) => KONTAKT.mail ? 'mailto:' + KONTAKT.mail + '?subject=' + encodeURIComponent(wort) + '&body=' + encodeURIComponent(wort) : null;
 const interesseKnopf = (klasse) => { if (KONTAKT.eingang) return h('button', { class: 'knopf ' + (klasse || 'zweit'), type: 'button', text: 'Schreib mir „Interesse“',
   onclick: () => nachrichtBlatt({ wort: 'Interesse', titel: 'Interesse am Coaching', text: 'Devin meldet sich bei dir per E-Mail.' }) }); const l = interesseLink('Interesse'); return l ? h('a', { class: 'knopf ' + (klasse || 'zweit'), href: l, text: 'Schreib mir „Interesse“' }) : null; };
-// Runde: { plaetze, belegt (null = keine verlässliche Zahl), frei, voll }
-function rundeStand() {
-  const r = KONTAKT.runde; if (!r) return null;
-  const belegt = Number.isInteger(r.belegt) ? r.belegt : null;
-  return { plaetze: r.plaetze, belegt, frei: belegt == null ? null : Math.max(0, r.plaetze - belegt), voll: belegt != null && belegt >= r.plaetze };
-}
-function wartelisteBlock() {
-  const r = rundeStand(), l = interesseLink('Warteliste');
-  if (!r || !r.voll || !l) return null;
-  return h('div', { class: 'rg-warteliste meldung' }, h('p', { text: 'Alle ' + r.plaetze + ' Plätze sind vergeben. Schreib mir „Warteliste“, dann melde ich mich, sobald ein Platz frei wird.' }),
-    KONTAKT.eingang ? h('button', { class: 'knopf haupt', type: 'button', text: 'Auf die Warteliste', onclick: () => nachrichtBlatt({ wort: 'Warteliste', titel: 'Auf die Warteliste', text: 'Devin meldet sich, sobald ein Platz frei wird.' }) })
-      : h('a', { class: 'knopf haupt', href: l, text: 'Auf die Warteliste' }));
-}
 // Kursschwerpunkte (gleicher Preis). Die Wahl kommt als änderbare Vorauswahl in die kurze Analyse (?schwerpunkt=…).
 const SCHWERPUNKTE = [
   { id: 'training', name: 'Regelmäßig trainieren', ziel: 'Beispielziel: zwei Einheiten pro Woche, die du wirklich schaffst.',
@@ -1120,6 +1107,17 @@ const beispielKnopf = (klasse, text) => h('button', { class: 'knopf ' + (klasse 
 // Testphase (29.12.2026): sechs Monate kostenlos, endet automatisch, ohne Zahlungsdaten und ohne Verlängerung
 const TESTPHASE_SATZ = 'Sechs Monate kostenlos. Danach endet dein Zugang automatisch. Du gibst keine Zahlungsdaten an, es verlängert sich nichts und es kostet dich nichts.';
 const heldBild = () => { const hell = /^(klar|lagune)$/.test(document.documentElement.dataset.look || ''); return 'hintergrund-breit' + (hell ? '-hell' : '') + '.jpg'; };
+// Anmeldung zur Testphase (30.12.2026, Devin: „vom 31. bis zum 1. verfügbar, kostenlos“). Der Text wechselt von selbst, gerechnet nach deutscher Zeit.
+const ANMELDUNG = { ab: '2026-12-31', bis: '2027-01-01' };
+function anmeldeStand(jetzt = new Date()) {
+  const tag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(jetzt);   // JJJJ-MM-TT
+  return tag < ANMELDUNG.ab ? 'vor' : tag > ANMELDUNG.bis ? 'zu' : 'offen';
+}
+function anmeldeZeile() {
+  const stand = anmeldeStand();
+  return h('div', { class: 'rg-anmeldung', 'data-stand': stand },
+    stand === 'zu' ? h('b', { text: 'Die Anmeldung zur Testphase ist beendet.' }) : [h('b', { text: '31. Dezember bis 1. Januar' }), h('span', { text: stand === 'offen' ? 'Jetzt offen: kostenlos anmelden' : 'Kostenlos anmelden' })]);
+}
 // 3D-Standbilder (27.11.2026): je Farbwelt eine Fassung (wie startBild), je zwei Breiten, feste Maße gegen Springen beim Laden
 const START_WEG = 'split_squat';   // Übung der Bilder im ersten Bildschirm und bei „So sieht dein Training aus“ (Antippen öffnet sie)
 // Look 5 (27.11.2026): je Farbwelt eigene Bilder, Endung = technischer Name der Welt (champagner, gold, sport, lagune, klar); unbekannt = Start-Welt
@@ -1207,7 +1205,9 @@ function ankunftTeil() {
         h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
         h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Testtraining machen' }),
         h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })),
-      h('div', { class: 'rg-szenenpunkte', 'aria-hidden': 'true' }, Array.from({ length: REISE.length + 2 }, () => h('i')))));
+      h('div', { class: 'rg-szenenpunkte', 'aria-hidden': 'true' }, Array.from({ length: REISE.length + 2 }, () => h('i')))),
+    // Haltepunkte (30.12.2026, Devin: „Dein Plan“ wird übersprungen, wenn man zu schnell runtergeht): je Text einer, dort hält jeder Wisch an (basic-plan.css, .rg-halt)
+    Array.from({ length: REISE.length + 2 }, (_, i) => h('i', { class: 'rg-halt', 'aria-hidden': 'true', style: '--h:' + i / (REISE.length + 1) })));
   reiseFest(el); return el;
 }
 let REISE_BILD = 0, REISE_WECHSEL = -1e4;
@@ -1246,21 +1246,45 @@ function reiseZu(i) {
   const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top + reiseWeg(el) * i / (REISE.length + 1), behavior: ruhig ? 'auto' : 'smooth' });
 }
+// Mausrad und Trackpad: eine Geste = ein Text (30.12.2026). Der Nachlauf des Trackpads gehört zur Geste und wird nur schwächer; erst eine Pause oder ein kräftigerer Ausschlag zählt neu.
+// Vor dem ersten und nach dem letzten Text rollt die Seite wie gewohnt weiter.
+const REISE_RAD = { zuletzt: 0, betrag: 0, richtung: 0, summe: 0, fertig: false, frei: false, bis: 0 };
+function reiseRad(e) {
+  const el = document.querySelector('#ansicht .rg-reise'), r = REISE_RAD;
+  if (!el || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !el.contains(e.target)) return;
+  const jetzt = performance.now(), d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1), b = Math.abs(d), pause = jetzt - r.zuletzt;
+  const neu = pause > 600 || (pause > 160 && (b >= r.betrag || Math.sign(d) !== r.richtung)) || (jetzt > r.bis && b >= 80 && b >= r.betrag);
+  r.zuletzt = jetzt; r.betrag = b; if (d) r.richtung = Math.sign(d);
+  if (neu && jetzt > r.bis) { r.summe = 0; r.fertig = false; r.frei = false; }
+  if (r.frei) return;
+  const ende = REISE.length + 1, stelle = -el.getBoundingClientRect().top / reiseWeg(el) * ende, vor = d > 0;
+  if (!r.fertig && (vor ? stelle > ende - 0.05 : stelle < 0.05)) { r.frei = true; return; }
+  e.preventDefault();
+  if (r.fertig) return;
+  r.summe += d; if (Math.abs(r.summe) < 4) return;
+  r.fertig = true; r.bis = jetzt + 700;
+  reiseZu(Math.max(0, Math.min(ende, vor ? Math.floor(stelle + 0.05) + 1 : Math.ceil(stelle - 0.05) - 1)));
+}
+window.addEventListener('wheel', reiseRad, { passive: false });
 const reisePlanen = () => { if (!REISE_BILD) REISE_BILD = requestAnimationFrame(reiseStellen); };
 window.addEventListener('scroll', reisePlanen, { passive: true });
 window.addEventListener('resize', () => { const el = document.querySelector('#ansicht .rg-reise'); if (el) reiseFest(el, true); reisePlanen(); });
 // Der Flug ins DK Studio (26.12.2026): das Haus aus Devins acht Konzeptbildern in 3D (studio3d.js), von außen durch die Tür in die Halle, übers offene Dach, in Umkleide und Sauna
 // bis zu den Geräten am Meer. Danach die Stationen oder selbst umsehen. Geht kein 3D (altes Gerät, Daten sparen, kein Netz), fliegt man durch die Bilder selbst.
+// „Vision“ steht an jedem Bild vom Studio, auch beim Reinfliegen (30.12.2026, Devin): Das Studio gibt es noch nicht
+const visionSchild = () => h('span', { class: 'rg-vision-schild', 'aria-hidden': 'true', text: 'Vision' });
 const FLUG_ORTE = [['Von außen', 1.4], ['Eingang', 5.4], ['Halle', 9.4], ['Von oben', 17.6], ['Umkleide', 20.05], ['Sauna', 27], ['Geräte', 33.6]];
 function flugZeigen() {
   const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches, netz = navigator.connection || {};
   let offen = true, danach = null, studio = null, zeit = 0, name = '';
   const buehne = h('div', { class: 'fl-buehne' }), raum = h('img', { class: 'fl-raum', src: 'start/konzept-1.jpg', alt: '' });
   const laden = h('p', { class: 'fl-laden', role: 'status' }, h('span', { text: 'Dein Studio wird aufgebaut …' }), h('i'));
-  const schild = h('p', { class: 'fl-name', 'aria-live': 'polite' });
+  const ort = h('span'), schild = h('p', { class: 'fl-name', 'aria-live': 'polite' }, h('small', { text: 'Vision' }), ort);
   const weg = () => { window.removeEventListener('popstate', weg); offen = false; clearTimeout(zeit); if (studio) studio.ende(); d.close(); d.remove(); if (danach) setTimeout(danach, 30); };
   // Zurück-Taste schließt den Flug, statt die Seite zu verlassen
-  const zu = (dann) => { danach = typeof dann === 'function' ? dann : null; if (history.state && history.state.flug) history.back(); else weg(); };
+  // Nur einmal (30.12.2026): history.back() kommt verzögert, ein Doppeltipp auf ✕ ging sonst zwei Schritte zurück und verließ die Seite
+  let geht = false;
+  const zu = (dann) => { if (geht) return; geht = true; danach = typeof dann === 'function' ? dann : null; if (history.state && history.state.flug) history.back(); else weg(); };
   const hin = (id) => () => zu(() => { const z = document.getElementById(id); if (z) z.scrollIntoView({ behavior: ruhig ? 'auto' : 'smooth' }); });
   const station = (titel, text, tun) => h('button', { class: 'fl-station', type: 'button', onclick: tun }, h('b', { text: titel }), h('span', { text }));
   const umsehen = h('button', { class: 'fl-umsehen', type: 'button', onclick: () => modus('umsehen'), text: 'Im Studio umsehen' });
@@ -1272,9 +1296,9 @@ function flugZeigen() {
     station('Die Vision', 'Alle Bilder vom Studio', hin('rg-vision-titel')), umsehen);
   const orte = h('div', { class: 'fl-orte', role: 'group', 'aria-label': 'Orte im Studio' }, FLUG_ORTE.map(([text, t]) => h('button', { type: 'button', text, onclick: (e) => geh(t, e.currentTarget) })), h('button', { type: 'button', class: 'fl-fertig', text: 'Weiter', onclick: () => modus('da') }));
   const vor = h('button', { class: 'fl-weiter', type: 'button', text: 'Überspringen', onclick: () => { if (studio) studio.springe(studio.DAUER, true); modus('da'); } });
-  const d = h('dialog', { class: 'fl laedt', 'aria-label': 'Flug ins DK Studio', oncancel: (e) => { e.preventDefault(); zu(); } },
-    raum, buehne, laden, schild, vor, stationen, orte, h('button', { class: 'fl-zu', type: 'button', onclick: () => zu(), 'aria-label': 'Schließen', text: '✕' }));
-  const modus = (m) => { if (!offen) return; clearTimeout(zeit); d.classList.remove('laedt', 'fliegt', 'da', 'umsehen'); d.classList.add(m); if (m === 'umsehen') geh(9.4, orte.children[2]); if (m === 'da') { schild.textContent = name = ''; stationen.scrollTop = 0; stationen.firstChild.focus({ preventScroll: true }); } };
+  const d = h('dialog', { class: 'fl laedt', 'aria-label': 'Vision: Flug ins DK Studio', oncancel: (e) => { e.preventDefault(); zu(); } },
+    raum, buehne, h('p', { class: 'rg-vision-schild fl-vision', text: 'Vision' }), laden, schild, vor, stationen, orte, h('button', { class: 'fl-zu', type: 'button', onclick: () => zu(), 'aria-label': 'Schließen', text: '✕' }));
+  const modus = (m) => { if (!offen) return; clearTimeout(zeit); d.classList.remove('laedt', 'fliegt', 'da', 'umsehen'); d.classList.add(m); if (m === 'umsehen') geh(9.4, orte.children[2]); if (m === 'da') { ort.textContent = name = ''; stationen.scrollTop = 0; stationen.firstChild.focus({ preventScroll: true }); } };
   // Ein Ort antippen: kurz abdunkeln, dort wieder auf
   const geh = (t, knopf) => { orte.querySelectorAll('button').forEach((k) => k.setAttribute('aria-pressed', String(k === knopf))); if (!studio) return; buehne.classList.add('dunkel'); clearTimeout(zeit); zeit = setTimeout(() => { if (!offen) return; studio.springe(t, true); buehne.classList.remove('dunkel'); }, ruhig ? 0 : 260); };
   document.body.append(d); d.showModal();
@@ -1284,7 +1308,7 @@ function flugZeigen() {
     modus('fliegt'); let i = 1; const naechstes = () => { if (!offen) return; if (i > 4) { modus('da'); return; } raum.classList.remove('zoom'); raum.src = 'start/konzept-' + i + '.jpg'; void raum.offsetWidth; raum.classList.add('zoom'); i++; zeit = setTimeout(naechstes, 1900); }; naechstes(); };
   if (ruhig || netz.saveData || !window.WebGL2RenderingContext) { fotoFlug(); return; }
   const lahm = new Promise((_, nein) => { zeit = setTimeout(() => nein(new Error('zu langsam')), 25000); });
-  Promise.race([Promise.all([import('three'), import('./studio3d.js')]).then(([THREE, m]) => { if (!offen) return null; return m.studio3d(THREE, buehne, { gilt: () => offen && !d.classList.contains('fotos'), beiEnde: () => modus('da'), beiFehler: fotoFlug, beiOrt: (n) => { if (n !== name && d.classList.contains('fliegt')) schild.textContent = name = n; }, beiSchnitt: (an) => buehne.classList.toggle('dunkel', an) }); }), lahm])
+  Promise.race([Promise.all([import('three'), import('./studio3d.js')]).then(([THREE, m]) => { if (!offen) return null; return m.studio3d(THREE, buehne, { gilt: () => offen && !d.classList.contains('fotos'), beiEnde: () => modus('da'), beiFehler: fotoFlug, beiOrt: (n) => { if (n !== name && d.classList.contains('fliegt')) ort.textContent = name = n; }, beiSchnitt: (an) => buehne.classList.toggle('dunkel', an) }); }), lahm])
     .then((s) => { if (!s) return; if (!offen) { s.ende(); return; } studio = s; modus('fliegt'); requestAnimationFrame(() => s.los());
       let zug = null; buehne.addEventListener('pointerdown', (e) => { zug = [e.clientX, e.clientY, ...s.blick()]; buehne.setPointerCapture(e.pointerId); }); buehne.addEventListener('pointermove', (e) => { if (zug) s.dreh(zug[2] + (e.clientX - zug[0]) / 320, zug[3] + (e.clientY - zug[1]) / 420); }); for (const n of ['pointerup', 'pointercancel']) buehne.addEventListener(n, () => { zug = null; if (d.classList.contains('fliegt')) s.dreh(0, 0); }); })
     .catch(() => { if (offen && !studio) fotoFlug(); });
@@ -1314,14 +1338,14 @@ function visionTeil() {
     h('p', { text: 'So stelle ich mir das DK Studio am Meer vor. Noch gibt es das nicht, die Bilder sind Entwürfe.' }),
     h('button', { class: 'knopf zweit rg-flug-knopf', type: 'button', onclick: flugZeigen, text: 'Reinfliegen' }),
     h('div', { class: 'rg-vision-bilder', tabindex: '0', role: 'group', 'aria-label': 'Bilder zum Wischen' }, bilder.map(([n, text]) =>
-      h('figure', null, h('img', { src: 'start/konzept-' + n + '.jpg', alt: text, loading: 'lazy', decoding: 'async', width: 830, height: 465 }), h('figcaption', { text })))));
+      h('figure', null, visionSchild(), h('img', { src: 'start/konzept-' + n + '.jpg', alt: 'Vision: ' + text, loading: 'lazy', decoding: 'async', width: 830, height: 465 }), h('figcaption', { text })))));
 }
 function startseite() {
   const basic = BasicPlan.seite(); if (basic) { startWeg(); return basic; }   // B2 Auswahl, Übersicht, Aufwärmen
   startWeg(true);   // Neuzeichnen derselben Seite: die laufende 3D-Übung bleibt, wo sie ist
   if (installiert()) { const w = willkommen(); return [w[0], BasicPlan.karten(), ...w.slice(1)]; }   // B2 Code-Feld bleibt oben: In der installierten App sind vor allem Kunden
   setTimeout(rundgangBeobachten, 0); setTimeout(reiseStellen, 0);
-  const a = KONTAKT.abo, ue = KONTAKT.ueber_mich, voll = !!(rundeStand() || {}).voll;
+  const a = KONTAKT.abo, ue = KONTAKT.ueber_mich;
   // Devins Text aus kontakt.json: die Sätze zur Prüfung beim Vorstellen, der Satz zur Abrechnung bei Preis und Bedingungen
   const saetze = ue ? ue.text.split(/(?<=\.)\s+/) : [], abrechnung = saetze.filter((x) => /Abrechnung/.test(x)), vorstellung = saetze.filter((x) => !/Abrechnung/.test(x));
   return [
@@ -1339,12 +1363,11 @@ function startseite() {
         h('ul', { class: 'rg-punkte' }, START_PUNKTE.map(([frage, antwort]) => h('li', null, h('b', { text: frage }), ' ' + antwort)))),
       demoBlock(),
       h('div', { class: 'rg-held-aktion' },
-        wartelisteBlock(),
-        h('div', { class: 'rg-aktionen' }, analyseKnopf(voll ? 'zweit rg-gross' : 'rg-gross')),
+        h('div', { class: 'rg-aktionen' }, analyseKnopf('rg-gross')),
         h('p', { class: 'rg-preis', text: 'Kostenlos und unverbindlich: keine Buchung, keine Zahlungsdaten.' }),
         h('p', { class: 'rg-neben' }, beispielKnopf('text klein'),
           h('a', { class: 'knopf text klein', href: 'analyse/?vorlage', text: 'Plan aus Vorlage wählen' })))),   // Plan aus Vorlage (02.12.2026)
-    angebotTeil(a, ue, voll, vorstellung, abrechnung),
+    angebotTeil(a, ue, vorstellung, abrechnung),
       h('section', { class: 'rg-teil rg-erscheint', 'aria-labelledby': 'rg-vorschau' },
         h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Das bekommst du' }), h('h2', { id: 'rg-vorschau', text: 'Ein Plan, der auf eine Handfläche passt.' }),
           h('p', { class: 'leise', text: 'Sätze, Wiederholungen, Reserve und Pause auf einen Blick. Hier ein Ausschnitt mit Beispieldaten.' }),
@@ -1358,7 +1381,7 @@ function startseite() {
         h('div', { class: 'rg-kurs-liste' }, SCHWERPUNKTE.map((k) => h('article', { class: 'rg-kurs', 'aria-labelledby': 'kurs-' + k.id },
           h('h3', { id: 'kurs-' + k.id, text: k.name }), h('p', { class: 'rg-kurs-ziel', text: k.ziel }),
           h('ul', { class: 'rg-leistung' }, k.punkte.map((x) => h('li', { text: x }))),
-          h('a', { class: 'knopf ' + (voll ? 'zweit' : 'haupt'), href: 'analyse/?schwerpunkt=' + k.id, 'aria-label': 'Schwerpunkt ' + k.name + ' wählen und kurze Analyse starten', text: 'Diesen Schwerpunkt wählen' }))))) : null,
+          h('a', { class: 'knopf haupt', href: 'analyse/?schwerpunkt=' + k.id, 'aria-label': 'Schwerpunkt ' + k.name + ' wählen und kurze Analyse starten', text: 'Diesen Schwerpunkt wählen' }))))) : null,
       h('section', { class: 'rg-teil rg-gym', 'aria-labelledby': 'rg-gym' },
         h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Optional' }), h('h2', { id: 'rg-gym', text: 'Dein Gym mit Meerblick. In 3D.' }),
           h('p', { class: 'leise', text: 'Geh von Gerät zu Gerät. Jede geschaffte Station bringt Punkte, die Punkte ergeben deinen Rang. Dein Plan funktioniert genauso ohne das Gym. Das 3D lädt erst, wenn du es öffnest.' }),
@@ -1489,7 +1512,7 @@ function demoBlock() {
   return el;
 }
 // Angebot (Klarer, 02.12.2026): persönliche Betreuung, Ablauf, Preis und Laufzeit an einer Stelle. Zahlen aus kontakt.json („abo“), Rechtliches wörtlich wie bisher.
-function angebotTeil(a, ue, voll, vorstellung, abrechnung) {
+function angebotTeil(a, ue, vorstellung, abrechnung) {
   if (!a) return null;
   return h('section', { class: 'rg-teil rg-angebot', id: 'angebot', 'aria-labelledby': 'rg-angebot' },
     h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Dein Coaching' }),
@@ -1505,10 +1528,11 @@ function angebotTeil(a, ue, voll, vorstellung, abrechnung) {
           h('li', null, h('b', { text: 'Dann geht es richtig los.' }), h('span', { class: 'leise', text: 'Du füllst die ausführliche Analyse mit Gesundheits-Check aus, ich baue deinen Plan. Mit Link und Code öffnest du ihn auf deinem Handy.' }))))),
     h('div', { class: 'rg-preis-karte', id: 'preis' },
       h('h3', { text: 'Testphase' }),
-      h('p', { class: 'leise', text: TESTPHASE_SATZ }),
+      anmeldeZeile(),
+      anmeldeStand() === 'zu' ? null : h('p', { class: 'leise', text: TESTPHASE_SATZ }),
       h('p', { class: 'leise klein', text: 'Die kurze Analyse und deine Anfrage sind unverbindlich. Sie lösen keine Buchung und keine Zahlung aus.' }),
       h('p', { class: 'leise klein', text: 'Unter 18 nur zusammen mit deinen Eltern.' + (abrechnung.length ? ' ' + abrechnung.join(' ') : '') }),
-      analyseKnopf(voll ? 'zweit rg-gross' : 'rg-gross')));
+      analyseKnopf('rg-gross')));
 }
 
 /* ---------- Code, Sperre, Warten ---------- */
@@ -2941,8 +2965,9 @@ function oeffneBlatt(titel, unter, inhalt, beimSchliessen) {
   const el = h('div', { class: 'blatt', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'blatt-titel' }, griff, kopfEl, h('div', { class: 'blatt-inhalt' }, inhalt));
   document.body.append(hg, el);
   document.body.style.overflow = 'hidden';
-  if (!eintrag) history.pushState({ blatt: 1 }, '');
-  BLATT = { el, hg, vorher, beimSchliessen, eintrag: true };
+  // Geht gerade noch ein Blatt zu (history.back() kommt verzögert), entsteht der Eintrag erst danach: sonst blieb in Safari ein leerer Zurück-Schritt übrig (30.12.2026)
+  const b = BLATT = { el, hg, vorher, beimSchliessen, eintrag: !!eintrag }, merken = () => { if (BLATT !== b || b.eintrag) return; b.eintrag = true; history.pushState({ blatt: 1 }, ''); };
+  if (ZURUECK_LEISE) { window.addEventListener('popstate', () => setTimeout(merken, 0), { once: true }); setTimeout(merken, 600); } else merken();
   void el.offsetHeight;
   hg.classList.add('offen'); el.classList.add('offen');
   setTimeout(() => { try { zu.focus({ preventScroll: true }); } catch (e) { zu.focus(); } }, 60);
