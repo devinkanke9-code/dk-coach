@@ -198,5 +198,9 @@ export function einrichten(w) {
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); EREIGNIS = e; neuZeichnen(); });
   window.addEventListener('appinstalled', () => fertig());
   const g = hier();
-  if ((g.art === 'iphone' || g.art === 'ipad') && !w.installiert()) setTimeout(() => { startbild().catch(() => {}); }, 6000);   // auch wer ohne die Anleitung hinzufügt, bekommt das Startbild
+  if ((g.art === 'iphone' || g.art === 'ipad') && !w.installiert()) {
+    let gescrollt = 0; window.addEventListener('scroll', () => { gescrollt = Date.now(); }, { passive: true });
+    const malen = () => { if (Date.now() - gescrollt < 800) setTimeout(malen, 800); else startbild().catch(() => {}); };   // nie mitten im Wischen
+    setTimeout(malen, 6000);
+  }   // auch wer ohne die Anleitung hinzufügt, bekommt das Startbild
 }

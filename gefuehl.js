@@ -226,10 +226,9 @@
     var jetzt = Date.now();
     if (offen && jetzt - offen.zeit < 900) klopfer(offen.n);
     offen = null;
-    bereit();
+    // Das iPhone gibt Töne erst nach einem Antippen frei. Nur beim Antippen, nie beim Loslassen nach einem Wisch: Das Vorbereiten hält die Seite bis 0,3 s an (30.12.2026). Auf der Startseite erst im Testtraining
+    if (!document.body.classList.contains('start') || document.querySelector('.tm, .raum, .bp')) bereit();
   }, true);
-  // Das iPhone gibt Töne erst nach einer Berührung frei: beim ersten Antippen vorbereiten
-  ['touchend', 'pointerup', 'keydown'].forEach(function (art) { document.addEventListener(art, function () { bereit(); }, { capture: true, passive: true }); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && ctx && ctx.state !== 'running') { try { ctx.resume(); } catch (e) { /* nichts */ } } });
 
   window.DKGefuehl = {

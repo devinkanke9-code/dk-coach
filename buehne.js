@@ -290,6 +290,10 @@ export function erklaerung(ansicht, d, buehneEl, fertig, frage) {   // frage: op
 // Standbilder der Figur für Listen (eine unsichtbare Bühne malt sie nacheinander, danach aus dem Zwischenspeicher)
 const standCache = new Map();
 let standAnsicht = null;
+// Nie mitten im Wischen malen (30.12.2026): erst wenn die Seite 0,6 s ruht
+let letztScroll = -1e9;
+window.addEventListener('scroll', () => { letztScroll = performance.now(); }, { passive: true });
+const scrollRuhe = async (ab = 0) => { while (performance.now() - Math.max(letztScroll, ab) < 600) await new Promise((r) => setTimeout(r, 120)); };
 // Farbwelt mit einem Tipp (18.11.2026, antippen.js „dk-look“): Die Vorschaubilder entstehen danach neu in den neuen Farben; vorher half dafür nur Neuladen
 window.addEventListener('dk-look', () => { standCache.clear(); if (standAnsicht) { try { standAnsicht.entsorgen(); } catch (e) { /* schon weg */ } if (standAnsicht.canvas) standAnsicht.canvas.remove(); standAnsicht = null; } });
 // Reparatur 09.12.2026 (Beispiel friert 5,1 s ein): Die Bilder entstehen jetzt mit Pausen (Übersetzen in Portionen, Warten auf den Grafikchip ohne Anhalten).
@@ -302,7 +306,7 @@ export function standbilder(lade3d, ziele, datenZu) {
 }
 async function standbilderJetzt(lade3d, ziele, datenZu) {
   if (!ziele.length) return;
-  const M = await lade3d();
+  await scrollRuhe(performance.now() + 600); const M = await lade3d(); await scrollRuhe();
   if (!standAnsicht) {
     const c = document.createElement('canvas'); c.width = 192; c.height = 192; c.style.cssText = 'position:fixed;left:-500px;top:0;width:192px;height:192px';
     document.body.append(c);
@@ -316,6 +320,7 @@ async function standbilderJetzt(lade3d, ziele, datenZu) {
       const a = M.animation(d.a);
       if (!a) continue;
       while (document.documentElement.dataset.welle) await new Promise((r) => setTimeout(r, 120));   // B1: nicht mitten in die Welle vom START-Knopf
+      await scrollRuhe();
       if (!standAnsicht) return;
       const ansicht = standAnsicht, weg = () => ansicht !== standAnsicht;   // Farbwelt gewechselt: die Bühne ist dann neu
       ansicht.zeige(a, d.m);

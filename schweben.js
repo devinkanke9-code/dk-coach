@@ -21,7 +21,9 @@
     requestAnimationFrame(function () { setTimeout(holen, 0); });
     setTimeout(holen, 400);   // Seite im Hintergrund geöffnet: dort malt der Browser nichts
   });
-  window.DKStile = function () { return alleDa.then(function () { spaeter.forEach(function (x) { x.media = 'all'; }); }); };
+  // Eingeschaltet wird im geladenen Stil selbst, nicht am <link>: Dort holt Safari jede Datei noch einmal, und beim ersten Besuch stand die Seite bis 0,2 s ohne Aussehen da und sprang danach (30.12.2026, 6 von 10 Mal gemessen)
+  function an(x) { try { x.sheet.media.mediaText = 'all'; if (x.sheet.media.mediaText === 'all') return; } catch (e) { /* noch nicht da: am Link */ } x.media = 'all'; }
+  window.DKStile = function () { return alleDa.then(function () { spaeter.forEach(an); }); };
 
   var ansicht = document.getElementById('ansicht');
   if (!ansicht || !('IntersectionObserver' in window) || !('MutationObserver' in window)) return;

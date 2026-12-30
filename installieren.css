@@ -64,4 +64,4 @@
 
 /* ---------- App-Gefühl ----------
    Vom Home-Bildschirm geöffnet lädt Ziehen nach unten die Seite nicht mehr neu (Android, mitten im Training ärgerlich). Im Browser bleibt alles wie gewohnt. */
-@media (display-mode: standalone), (display-mode: fullscreen) { html, body { overscroll-behavior-y: contain; } }
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { overscroll-behavior-y: none; } }

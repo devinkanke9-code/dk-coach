@@ -603,7 +603,7 @@ function seiteMerken(id) {
   const st = history.state, da = !!(st && st.seite);
   if (S.ansicht === 'heute') HEUTE_Y = window.scrollY;
   if (ZURUECK_LEISE) { nachObenSpaeter(); window.addEventListener('popstate', () => setTimeout(() => seiteMerken(S.ansicht), 0), { once: true }); return; }   // ein Blatt oder Training geht gerade erst zu (history.back() kommt verzögert): danach eintragen
-  if (id !== 'heute') { const neu = { ...(st && st.demo ? { demo: 1 } : {}), seite: id }; if (da) history.replaceState(neu, ''); else history.pushState(neu, ''); }
+  if (id !== 'heute') { const neu = { ...(st && st.demo ? { demo: 1 } : {}), seite: id }; if (da) history.replaceState(neu, ''); else { try { history.scrollRestoration = 'manual'; } catch (e) { /* alte Browser */ } history.pushState(neu, ''); } }
   else if (da) { ZURUECK_LEISE = true; nachObenSpaeter(); history.back(); }
 }
 // Zurück oder vor im Verlauf: true = hat die Seite gewechselt
@@ -1037,7 +1037,12 @@ function probeFensterZu() {
   if (TM.el || TM.buehne) laufSchliessen();
   return zurueck;
 }
-function nachObenSpaeter() { const oben = () => window.scrollTo(0, 0); window.addEventListener('popstate', () => requestAnimationFrame(oben), { once: true }); setTimeout(oben, 250); }
+function nachObenSpaeter() {   // der späte Sprung entfällt, wenn schon jemand selbst scrollt oder tippt (30.12.2026)
+  let selbst = false; const arten = ['touchstart', 'pointerdown', 'wheel', 'keydown'], merk = () => { selbst = true; }, oben = () => window.scrollTo(0, 0);
+  arten.forEach((a) => window.addEventListener(a, merk, { capture: true, passive: true }));
+  window.addEventListener('popstate', () => requestAnimationFrame(oben), { once: true });
+  setTimeout(() => { arten.forEach((a) => window.removeEventListener(a, merk, true)); if (!selbst) oben(); }, 250);
+}
 // Verlauf (25.12.2026): Das Beispiel hat einen eigenen Eintrag, die Zurück-Taste führt zur Startseite statt von der Webseite weg. bleib: kein Schritt zurück (danach kommt gleich eine neue Seite, oder die Zurück-Taste war es selbst)
 function beispielEnde(bleib) {
   const plaene = speicher.lies('dk_plaene', {}); delete plaene.beispiel; speicher.schreib('dk_plaene', plaene);
@@ -1179,7 +1184,7 @@ const REISE = [
 ];
 function ankunftTeil() {
   const gross = (tag, text, a) => h(tag, { ...a, 'aria-label': text }, text.split(' ').map((w, i) => h('span', { class: 'rg-wort', 'aria-hidden': 'true', style: '--w:' + i }, h('span', { text: w }), ' ')));
-  return h('section', { class: 'rg-reise', 'aria-label': 'Vorstellung' },
+  const el = h('section', { class: 'rg-reise', 'aria-label': 'Vorstellung' },
     h('div', { class: 'rg-buehne' },
       // Zwei Fotos (25.12.2026, Devin): am PC und beim quer gehaltenen Handy das breite, sonst das hochkante. Der Browser wählt selbst und lädt nur das passende (gleiche Grenze in basic-plan.css)
       h('picture', { class: 'rg-reise-bild' },
@@ -1203,18 +1208,36 @@ function ankunftTeil() {
         h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Testtraining machen' }),
         h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })),
       h('div', { class: 'rg-szenenpunkte', 'aria-hidden': 'true' }, Array.from({ length: REISE.length + 2 }, () => h('i')))));
+  reiseFest(el); return el;
 }
-let REISE_BILD = 0;
-const reiseWeg = (el) => Math.max(1, el.offsetHeight - el.firstElementChild.offsetHeight);
+let REISE_BILD = 0, REISE_WECHSEL = -1e4;
+const reiseWeg = (el) => Math.max(1, el.offsetHeight - (REISE_FEST.l || el.firstElementChild.offsetHeight));
+// Höhen einmal je Breite festhalten (Handy): Manche App-Browser ändern beim Scrollen svh und lvh. rl/rs = Länge des Einstiegs, rf = Foto (wächst höchstens), rk = kleinste sichtbare Höhe (Knöpfe)
+const REISE_FEST = { b: 0, l: 0, s: 0, k: 0, f: 0 };
+function reiseFest(el, messen) {   // messen = nach resize; beim Neuzeichnen nur bei neuer Breite, sonst rechnet der Browser mit leerer Seite und springt nach oben
+  if (!matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px)').matches) { REISE_FEST.b = REISE_FEST.l = 0; for (const n of ['--rl', '--rs', '--rk', '--rf']) el.style.removeProperty(n); return; }
+  const F = REISE_FEST, neu = F.b !== innerWidth, a = document.activeElement;
+  if (!neu && a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;   // Tastatur offen: nichts anpassen
+  if (neu || messen) {
+  const m = document.body.appendChild(h('div', { style: 'position:fixed;top:0;left:0;width:0;height:100svh;visibility:hidden' })), s = m.offsetHeight; m.style.height = '100lvh'; const l = m.offsetHeight; m.remove();
+  if (neu) Object.assign(F, { b: innerWidth, l, s, k: s, f: l });
+  F.f = Math.max(F.f, l); if (s >= F.l * .75) F.k = Math.min(F.k, s);
+  }
+  const setze = (n, v) => { if (el.style.getPropertyValue(n) !== v + 'px') el.style.setProperty(n, v + 'px'); };
+  setze('--rl', F.l); setze('--rs', F.s); setze('--rk', F.k); setze('--rf', F.f);
+}
 function reiseStellen() {
   REISE_BILD = 0;
   const el = document.querySelector('#ansicht .rg-reise'); if (!el) return;
-  const kopf = document.querySelector('.kopf'), hoch = kopf ? -kopf.offsetHeight + 'px' : '0px'; if (el.style.marginTop !== hoch) el.style.marginTop = hoch;   // das Foto beginnt hinter der Kopfzeile, sonst rutscht die erste Szene unten heraus
-  const szenen = el.querySelectorAll('.rg-szene'), u = Math.min(1, Math.max(0, -el.getBoundingClientRect().top / reiseWeg(el))), jetzt = Math.round(u * (szenen.length - 1));
-  el.style.setProperty('--weg', u.toFixed(3));
-  document.body.classList.toggle('rg-foto', el.getBoundingClientRect().bottom > 90);   // solange das Foto hinter der Kopfzeile liegt, braucht sie keinen dunklen Balken
+  // Erst alles messen, dann schreiben, und nur was sich geändert hat (30.12.2026): sonst rechnet der Browser je Scroll-Bild doppelt
+  const kopf = document.querySelector('.kopf'), hoch = kopf ? -kopf.offsetHeight + 'px' : '0px', szenen = el.querySelectorAll('.rg-szene'), r = el.getBoundingClientRect();
+  const u = Math.min(1, Math.max(0, -r.top / reiseWeg(el))), jetzt = Math.round(u * (szenen.length - 1));
+  if (el.style.marginTop !== hoch) { el.style.marginTop = hoch; reisePlanen(); }   // das Foto beginnt hinter der Kopfzeile, sonst rutscht die erste Szene unten heraus
+  document.body.classList.toggle('rg-foto', r.bottom > 90);   // solange das Foto hinter der Kopfzeile liegt, braucht sie keinen dunklen Balken
   if (el.dataset.szene === String(jetzt)) return;
+  const nun = performance.now(); el.classList.toggle('eilig', nun - REISE_WECHSEL < 700); REISE_WECHSEL = nun;   // schnelles Hin und Her: Text sofort da, sonst stünde das Foto ohne Text
   el.dataset.szene = jetzt;
+  if (jetzt) el.classList.add('rg-war');   // der Auftritt des ersten Bildes läuft nur einmal, sonst springt sein Text beim Zurückkommen
   szenen.forEach((s, i) => { s.classList.toggle('ist', i === jetzt); s.classList.toggle('vorbei', i < jetzt); });
   el.querySelectorAll('.rg-szenenpunkte i').forEach((s, i) => s.classList.toggle('ist', i === jetzt));
 }
@@ -1225,7 +1248,7 @@ function reiseZu(i) {
 }
 const reisePlanen = () => { if (!REISE_BILD) REISE_BILD = requestAnimationFrame(reiseStellen); };
 window.addEventListener('scroll', reisePlanen, { passive: true });
-window.addEventListener('resize', reisePlanen);
+window.addEventListener('resize', () => { const el = document.querySelector('#ansicht .rg-reise'); if (el) reiseFest(el, true); reisePlanen(); });
 // Der Flug ins DK Studio (26.12.2026): das Haus aus Devins acht Konzeptbildern in 3D (studio3d.js), von außen durch die Tür in die Halle, übers offene Dach, in Umkleide und Sauna
 // bis zu den Geräten am Meer. Danach die Stationen oder selbst umsehen. Geht kein 3D (altes Gerät, Daten sparen, kein Netz), fliegt man durch die Bilder selbst.
 const FLUG_ORTE = [['Von außen', 1.4], ['Eingang', 5.4], ['Halle', 9.4], ['Von oben', 17.6], ['Umkleide', 20.05], ['Sauna', 27], ['Geräte', 33.6]];
@@ -2082,7 +2105,7 @@ function checkinKarte(p) {
 // Aufgeklappt bleibt es beim Neuzeichnen (Farbwelt, Code); ein Sprung auf #kurse, #preis oder #mehr öffnet es.
 function mehrErfahren(teile) {
   const d = h('details', { class: 'rg-mehr', id: 'mehr' }, h('summary', null, h('span', { text: 'Mehr erfahren' }), h('small', { text: 'App ansehen, Schwerpunkte und das 3D-Gym' })), teile);   // Klarer 02.12.: Ablauf und Preis stehen jetzt offen im Angebot darüber
-  if (S.mehrOffen || /^#(kurse|preis|mehr)$/.test(location.hash)) d.open = true;
+  if (S.mehrOffen || /^#(kurse|preis|mehr|angebot)$/.test(location.hash)) d.open = true;
   d.addEventListener('toggle', () => { S.mehrOffen = d.open; if (d.open) setTimeout(rundgangBeobachten, 0); });
   return d;
 }
@@ -5404,20 +5427,25 @@ function gespeichertesPruefen() {
 // Nachgesehen wird beim Öffnen, bei Rückkehr in die App, wenn das Internet wiederkommt und alle 30 Minuten. Trainings und Plan liegen im Speicher des Handys und bleiben.
 if ('serviceWorker' in navigator) {
   const hatteFassung = !!navigator.serviceWorker.controller, START = Date.now();
-  let neuLaden = false, reg = null, hinweis = null, zurueck = 0;
+  let neuLaden = false, reg = null, hinweis = null, zurueck = 0, gewollt = false, beruehrt = window.scrollY > 4;
   const offenesEtwas = () => !!document.querySelector('.raum, .tm, .rg-offen, .blatt.offen, .rang-auf, .gp-fenster');   // .rg-offen: ausgeblendetes Training auf Heute
   const tippt = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
-  const jetztNeu = () => { if (!neuLaden || offenesEtwas()) return; neuLaden = false; location.reload(); };
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatteFassung) return; neuLaden = true; jetztNeu(); });
+  // Nie neu laden, während jemand scrollt oder schon gescrollt oder getippt hat: dann Hinweis, oder still im Hintergrund, oder beim nächsten Öffnen
+  for (const n of ['pointerdown', 'touchstart', 'touchmove', 'wheel', 'keydown']) window.addEventListener(n, () => { beruehrt = true; }, { passive: true, capture: true });
+  window.addEventListener('scroll', () => { if (window.scrollY > 4) beruehrt = true; }, { passive: true });
+  const eingabeDa = () => [...document.querySelectorAll('#ansicht input, #ansicht textarea')].some((f) => !/^(radio|checkbox|hidden)$/.test(f.type) && f.value && f.value !== f.defaultValue);
+  const jetztNeu = () => { if (!neuLaden || offenesEtwas()) return; if (!gewollt && (document.visibilityState === 'visible' ? beruehrt || zustand() === 'willkommen' : tippt() || eingabeDa())) return; neuLaden = false; location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatteFassung && !neuLaden) return; neuLaden = true; jetztNeu(); wartet(); });
   const anwenden = () => { if (reg && reg.waiting) { neuLaden = true; reg.waiting.postMessage('jetzt'); } else location.reload(); };
   const pruefen = () => { if (reg && navigator.onLine !== false) reg.update().catch(() => {}); };
   const hinweisWeg = () => { if (hinweis) { hinweis.remove(); hinweis = null; } };
   const wartet = () => {
-    if (!reg || !reg.waiting || !navigator.serviceWorker.controller) { hinweisWeg(); return; }
+    if (!reg || !(reg.waiting || neuLaden) || !navigator.serviceWorker.controller) { hinweisWeg(); return; }
     if (offenesEtwas()) { hinweisWeg(); return; }
-    if (!tippt() && Date.now() - Math.max(START, zurueck) < 12000) { anwenden(); return; }
+    if (reg.waiting && !beruehrt && zustand() !== 'willkommen' && !tippt() && Date.now() - Math.max(START, zurueck) < 12000) { anwenden(); return; }
+    if (Date.now() - Math.max(START, zurueck) < 12000) return;   // gerade am Scrollen: erst in Ruhe hinweisen
     if (hinweis) return;
-    const knopf = h('button', { class: 'knopf haupt', type: 'button', text: 'Jetzt aktualisieren', onclick: () => { knopf.disabled = true; knopf.textContent = 'Lädt …'; anwenden(); } });
+    const knopf = h('button', { class: 'knopf haupt', type: 'button', text: 'Jetzt aktualisieren', onclick: () => { knopf.disabled = true; knopf.textContent = 'Lädt …'; gewollt = true; anwenden(); } });
     hinweis = h('div', { class: 'update-hinweis', role: 'status' }, h('div', { class: 'update-text' }, h('b', { text: 'Neue Version da' }), h('small', { text: 'Dauert nur einen Moment. Dein Plan und deine Trainings bleiben.' })), knopf);
     document.body.append(hinweis);
   };
@@ -5425,7 +5453,8 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
     reg = r;
     r.addEventListener('updatefound', () => { const n = r.installing; if (n) n.addEventListener('statechange', wartet); });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { zurueck = Date.now(); pruefen(); } else jetztNeu(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { zurueck = Date.now(); beruehrt = window.scrollY > 4; pruefen(); wartet(); return; } jetztNeu();
+      setTimeout(() => { if (document.visibilityState === 'hidden' && zustand() === 'willkommen' && reg.waiting && !offenesEtwas() && !tippt() && !eingabeDa()) anwenden(); }, 1500); });   // Startseite im Hintergrund: still übernehmen
     window.addEventListener('online', pruefen);
     pruefen(); wartet();
   }).catch(() => {});
@@ -5448,6 +5477,17 @@ function kurzbefehl() {
   const ziel = { training: 'heute', essen: 'essen', fortschritt: 'statistik' }[zu];
   if (ziel && zustand() === 'plan' && ziel !== S.ansicht) geh(ziel);
 }
+// Neu geladen oder zurück: wieder an dieselbe Stelle. Der Browser versucht es schon beim kurzen Platzhalter und bleibt dann oben hängen
+const STELLE = 'dk_stelle', stellenArt = () => zustand() + '|' + S.ansicht;
+window.addEventListener('pagehide', () => { try { sessionStorage.setItem(STELLE, JSON.stringify({ y: Math.round(window.scrollY), a: stellenArt() })); history.scrollRestoration = 'manual'; } catch (e) { /* nichts */ } });
+window.addEventListener('pageshow', (e) => { if (e.persisted) history.scrollRestoration = 'auto'; });
+function stelleZurueck() {
+  try {
+    const w = JSON.parse(sessionStorage.getItem(STELLE) || 'null'), n = performance.getEntriesByType('navigation')[0]; sessionStorage.removeItem(STELLE); 
+    if (w && n && /^(reload|back_forward)$/.test(n.type) && w.a === stellenArt() && w.y > 4 && window.scrollY <= 4) window.scrollTo(0, w.y);
+  } catch (e) { /* nichts */ }
+  history.scrollRestoration = 'auto';
+}
 (async () => {
   altesAbhakenWeg();
   statistikMerken(verlaufListe());   // Dein Fortschritt: Trainings aus dem Verlauf übernehmen (auch die von vor dem 17.11.2026)
@@ -5461,7 +5501,8 @@ function kurzbefehl() {
   const figurNeu = (() => { try { const x = JSON.parse(sessionStorage.getItem('dk_figur_neu') || 'null'); sessionStorage.removeItem('dk_figur_neu'); return x; } catch (e) { return null; } })();   // nach dem Neuladen wegen neuer Figur (figurGewechselt)
   if (figurNeu && typeof figurNeu.ansicht === 'string') S.ansicht = figurNeu.ansicht;
   else if (history.state && MENUE_REIHE.includes(history.state.seite)) S.ansicht = history.state.seite;   // neu geladen: dieselbe Seite (26.12.2026)
-  zeichne();
+  zeichne(); stelleZurueck();
+  if (/^#(preis|angebot|kurse|mehr)$/.test(location.hash) && window.scrollY < 2) { const z = document.getElementById(location.hash.slice(1)); if (z) z.scrollIntoView(); }   // Link auf eine Stelle: Beim Sprung des Browsers gab es sie noch nicht
   kurzbefehl();
   if (figurNeu && figurNeu.text) toast(String(figurNeu.text).slice(0, 80));
   try { if (sessionStorage.getItem('dk_geloescht')) { sessionStorage.removeItem('dk_geloescht'); toast('Alle Daten auf diesem Handy sind gelöscht.'); } } catch (e) { /* nichts */ }
@@ -5482,6 +5523,6 @@ const loginStand = () => { try { return ['dk_konten', 'dk_konto', 'dk_aktiv', 'd
 window.addEventListener('pagehide', () => { LOGIN_BEIM_VERLASSEN = loginStand(); });
 window.addEventListener('pageshow', (e) => { if (e.persisted && LOGIN_BEIM_VERLASSEN !== null && LOGIN_BEIM_VERLASSEN !== loginStand()) location.reload(); });
 // Beim Netzwechsel nichts wegwischen, was gerade getippt wird (25.12.2026)
-const zeichneRuhig = () => { const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) zeichne(); };
+const zeichneRuhig = () => { if (zustand() === 'willkommen' && !S.codeLink) return; const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) zeichne(); };
 window.addEventListener('online', () => { zeichneRuhig(); umzugPruefen(); netzAnzeigen(); zugangPruefen().catch(() => {}); if (S.codeLink && !S.laedt) codeLinkEinlesen(S.codeLink).then(() => { zeichne(); window.scrollTo(0, 0); }); });
 window.addEventListener('offline', () => { zeichneRuhig(); netzAnzeigen(); });

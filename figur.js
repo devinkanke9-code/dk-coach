@@ -2113,7 +2113,8 @@ export class Ansicht {
     const tab = hut && !this.figur.ohneHut && this.figur.hutSchnapp && !this.hutOhneTabelle && animation.schluessel && HUT_TABELLE[animation.schluessel], tabHut = tab ? this.hutAusTabelle(animation, hutBox, tab) : null;
     if (tabHut !== null) hutAuf = tabHut;
     else {
-      if (hutAuf && new THREE.Box3().setFromObject(this.geraete.gruppe).max.y > 0.3) hutAuf = hutImAblauf(animation, this.figur);   // Matte, Stufe, Hanteln am Boden stören nie
+      // Den ganzen Ablauf davor durchzurechnen dauert bis 2 s und hält das Scrollen an. Für die normale Figur am 30.12.2026 bei allen 418 Übungen geprüft: ändert nie etwas. Neue Übungen mit hutAblauf = true prüfen
+      if (this.hutAblauf && hutAuf && new THREE.Box3().setFromObject(this.geraete.gruppe).max.y > 0.3) hutAuf = hutImAblauf(animation, this.figur);   // Matte, Stufe, Hanteln am Boden stören nie
       if (hut && !hutAuf && !this.figur.ohneHut && this.figur.hutSchnapp) hutAuf = this.hutAusweichen(animation, hutBox);   // sonst kleine Korrektur oder ablegen
     }
     if (hut) { hut.visible = hutAuf; if (this.figur.haarAnzeige) this.figur.haarAnzeige(); }
