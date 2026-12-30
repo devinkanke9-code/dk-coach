@@ -146,6 +146,8 @@ h2.nw-titel { margin: 0; font-size: 19px; }
 .einwilligung-mehr a { color: var(--akzent-hell); }
 /* Wie eine App (07.11.2026): kein Markieren außer in Feldern, kein Doppeltipp-Zoom */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Auch auf den Teilen selbst (30.12.2026): Nur am html reichte es Safari nicht, ein Doppeltipp auf „Weiter“ zoomte in die Seite */
+body, .app, .inhalt, .fuss, button, a, label, input, summary { touch-action: manipulation; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 /* Größere Trefferfläche: In der Kunden-App stehen Knöpfe mindestens 12 px auseinander, darum 6 px Rand statt 4 (auf der Trainer-Seite nur 8 px Lücke) */

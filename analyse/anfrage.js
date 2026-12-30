@@ -14,6 +14,29 @@
  *   und vor der Zusammenfassung „Kurz nachgefragt“: nur mit Häkchen und angetippten Stellen. Je Stelle „Stimmt das so?“ (Ja / Doch nicht), dann seit wann, wann, wie stark
  *   (freiwillig) und ob ein Warnzeichen dabei ist (wissen/daten/regeln_training.json → anfrage_nachfrage, A-Lizenz Modul 09 und sicherheit.json). Bei einem Warnzeichen
  *   steht ein ruhiger Satz: ärztlich abklären lassen, Devin meldet sich persönlich. Keine Diagnose, nur Antippen, kein Pflicht-Freitext. */
+/* Schutz vor Doppeltipps (30.12.2026), für beide Analysen. „Weiter“ und „Coaching anfragen“ liegen an derselben Stelle: Wer schnell zweimal tippte, übersprang die Frage nach
+ * Beschwerden und schickte ab, ohne die Zusammenfassung zu sehen. Darum gilt kurz nach einem Seitenwechsel kein Tipp, und die Knöpfe unten nehmen nur einen Tipp auf einmal an.
+ * Tippt jemand schnell weiter (Abstand unter 0,35 s), zählt die ganze Serie an dieser Stelle nicht, bis eine kurze Pause kommt. */
+(function () {
+  'use strict';
+  var box = document.getElementById('inhalt'), RUHE = 450, SERIE = 350, seite = null, neu = -1e9, unten = -1e9, zuletzt = -1e9, serie = false, x = 0, y = 0;
+  if (!box || !window.MutationObserver) return;
+  new MutationObserver(function () {
+    var t = document.getElementById('titel'), name = t ? t.textContent : '';
+    if (name === seite) return;
+    if (seite !== null) neu = performance.now();
+    seite = name;
+  }).observe(box, { childList: true });
+  document.addEventListener('click', function (e) {
+    var ziel = e.target.closest ? e.target.closest('button, a, label, input, summary') : null, jetzt = performance.now(); if (!ziel) return;
+    var fuss = box.contains(ziel) && !!ziel.closest('.fuss');
+    var schnell = jetzt - zuletzt < SERIE && jetzt - zuletzt > 5 && Math.abs(e.clientX - x) + Math.abs(e.clientY - y) < 60; zuletzt = jetzt; x = e.clientX; y = e.clientY;   // unter 5 ms: derselbe Tipp (Beschriftung und ihr Feld)
+    serie = serie && schnell;
+    var ruhe = fuss && /Stimmt alles/.test(seite || '') ? 1200 : RUHE;   // Absenden lässt sich nicht zurückholen: erst, wenn die Zusammenfassung wirklich zu sehen war
+    if (serie || jetzt - neu < ruhe || (fuss && jetzt - unten < RUHE)) { serie = true; e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (fuss) unten = jetzt;
+  }, true);
+})();
 (function () {
   'use strict';
   var KEY = 'dk_anfrage1', MAIL_RE = /^[^\s@<>()",;:\\]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
