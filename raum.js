@@ -475,6 +475,26 @@ export function spiegelBremse(opt = {}) {
 // normalen Bildes (nichts muss extra übersetzt werden, kein Ruckeln beim ersten Blick) und hat denselben Farbton. Gezeichnet wird nur, wenn der Spiegel im Bild ist und die Kamera in der Halle steht.
 // Leuchten (Live-Gym, 10.11.2026, Devin: „richtig gute Grafik … wie GTA 6“): helle Stellen (LED, Leuchtschrift, Sonne) bekommen einen weichen Schein wie in einem Spiel.
 // Nach dem fertigen Bild wird es kopiert, nur das Helle bleibt, wird in zwei kleinen Bildern (ein Viertel und ein Achtel) weichgezeichnet und darübergelegt. Kostet wenig, weil die Weichzeichnung klein rechnet.
+// Form vereinfachen (31.12.2026, Rückmeldung „das Gym ruckelt, die Statuen flackern“): alle Punkte in einem kleinen Würfel (zelle, Meter) werden einer, Dreiecke darin fallen weg. Die Richtungen (nor) werden
+// gemittelt, so bleibt die Fläche rund. Aus der Ferne sieht das gleich aus, zeichnet sich aber viel schneller und glitzert nicht mehr. Reine Rechnung, geprüft in test/gym-regeln.js.
+export function formVereinfachen(pos, nor, idx, zelle) {
+  const nr = new Map(), von = new Int32Array(pos.length / 3), P = [], N = [], n = [], I = [];
+  for (let i = 0; i < von.length; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], k = Math.floor(x / zelle) + '/' + Math.floor(y / zelle) + '/' + Math.floor(z / zelle);
+    let j = nr.get(k); if (j === undefined) { j = n.length; nr.set(k, j); n.push(0); P.push(0, 0, 0); N.push(0, 0, 0); }
+    von[i] = j; n[j]++; P[j * 3] += x; P[j * 3 + 1] += y; P[j * 3 + 2] += z; for (let c = 0; c < 3; c++) N[j * 3 + c] += nor[i * 3 + c];
+  }
+  for (let j = 0; j < n.length; j++) { const l = Math.hypot(N[j * 3], N[j * 3 + 1], N[j * 3 + 2]) || 1; for (let c = 0; c < 3; c++) { P[j * 3 + c] /= n[j]; N[j * 3 + c] /= l; } }
+  const da = new Set();
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = von[idx[i]], b = von[idx[i + 1]], c = von[idx[i + 2]]; if (a === b || b === c || a === c) continue;
+    const m = Math.min(a, b, c), k = m === a ? a + '/' + b + '/' + c : m === b ? b + '/' + c + '/' + a : c + '/' + a + '/' + b; if (da.has(k)) continue; da.add(k); I.push(a, b, c);
+  }
+  return { pos: P, nor: N, idx: I };
+}
+// Qualität im Lauf (31.12.2026): Was tun, wenn die Bilder zu langsam kommen? mittel: Abstand der Bilder in ms, arbeit: was ein Bild wirklich braucht (Rechnen und Grafikchip) in ms.
+// Kommen sie langsam, obwohl die Arbeit locker reicht, begrenzt der Browser selbst (Stromsparmodus: 30 Bilder). Unschärfer machen hilft dann nichts. Sonst eine Stufe tiefer, bei starkem Ruckeln gleich zwei.
+export function stufenSchritt(mittel, arbeit) { if (arbeit < mittel * 0.6) return 0; return mittel > 27 ? 2 : 1; }
 function leuchtenBauen(THREE) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), szeneQ = new THREE.Scene(), kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; szeneQ.add(quad);
   const vs = 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', o = { vertexShader: vs, depthTest: false, depthWrite: false };
@@ -529,7 +549,7 @@ function spiegelFlaeche(THREE, breite, hoehe, opt) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, hoehe), mat), virt = new THREE.PerspectiveCamera();
   const refPos = new THREE.Vector3(), camPos = new THREE.Vector3(), rot = new THREE.Matrix4(), normal = new THREE.Vector3(), view = new THREE.Vector3(), look = new THREE.Vector3(), ziel = new THREE.Vector3();
   const ebene = new THREE.Plane(), klipp = new THREE.Vector4(), q = new THREE.Vector4(), fr = new THREE.Frustum(), pv = new THREE.Matrix4(), vp = new THREE.Vector4(), gr = new THREE.Vector2(), ursprung = new THREE.Vector2(0, 0);
-  let fb = null, fbB = 0, fbH = 0, ausgefallen = false, letzt = 0, letzteMitSpiegel = false;
+  let fb = null, fbB = 0, fbH = 0, ausgefallen = false, letzt = 0, letzteMitSpiegel = false, halbDran = false, gezeichnet = 0;
   const bremse = spiegelBremse(), neueFolge = +THREE.REVISION >= 166;   // copyFramebufferToTexture: three bis r165 nimmt (Ort, Textur), ab r166 (Textur, Ort)
   // Vor dem normalen Bild aufrufen (nach Kamera und Figur). Gibt zurück, ob gezeichnet wurde.
   const zeichne = (renderer, szene, kamera) => {
@@ -548,6 +568,9 @@ function spiegelFlaeche(THREE, breite, hoehe, opt) {
       view.subVectors(refPos, camPos);
       if (view.dot(normal) > 0) return false;   // die Kamera steht hinter dem Spiegel
       renderer.getDrawingBufferSize(gr);
+      // opt.halb (31.12.2026): nur jedes zweite Bild neu spiegeln (Marmorboden am Handy). Bild und Lage (textureMatrix) stammen immer aus demselben Durchgang, darum bleibt die Spiegelung an ihrem Platz
+      halbDran = !halbDran; if (opt.halb && halbDran && fb && fbB === Math.max(64, Math.round(gr.x * opt.skala)) && fbH === Math.max(64, Math.round(gr.y * opt.skala)) && jetzt - gezeichnet < 60) return false;
+      gezeichnet = jetzt;
       const bs = opt.voll ? 1 : bremse.skala, bw = Math.max(64, Math.round(gr.x * opt.skala * bs)), bh = Math.max(64, Math.round(gr.y * opt.skala * bs)), pr = renderer.getPixelRatio();   // opt.voll (20.11.): beim Posen ohne Bremse
       if (!fb || fbB !== bw || fbH !== bh) { if (fb) fb.dispose(); fb = new THREE.FramebufferTexture(bw, bh); fb.minFilter = fb.magFilter = THREE.LinearFilter; fbB = bw; fbH = bh; uni.tSpiegel.value = fb; }   // 19.11.2026: weich gefiltert (FramebufferTexture nimmt sonst den nächsten Bildpunkt, Devin: „der Spiegel ist richtig pixelig“)
       view.reflect(normal).negate(); view.add(refPos);
@@ -1710,10 +1733,13 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const LEGENDEN = ['ATLAS', 'TITAN', 'KOLOSS', 'HERKULES'];
   /* Live-Gym (10.11.2026, Devin: „Bodybuilder-Legenden … cool ästhetisch, du fühlst dich zu Hause“): zwei goldene Statuen auf schwarzen Sockeln links und rechts der Zieltür.
      Die Figur wird in die Pose gestellt und ihre Form einmal fest abgegossen (die Knochen auf die Punkte gerechnet), danach kostet eine Statue nur noch zwei Zeichenaufrufe. */
+  const statuen = [];
+  const statuenNah = (p) => { for (const s of statuen) { const d = Math.hypot(p.x - s.x, p.z - s.z), nah = d < (s.nah.visible ? 7.6 : 6.8); s.nah.visible = nah; s.fern.visible = !nah; } };   // zwei Grenzen, damit es an der Kante nicht hin und her springt
   function statuenMachen() {
     if (!LIVE || !a.figur.meshes) return;
     const altH = H, env = a.geraete.mMetall && a.geraete.mMetall.envMap;
     const gold = new THREE.MeshStandardMaterial({ color: 0xd9b066, metalness: 1, roughness: 0.3, envMap: env || null, envMapIntensity: 1.2 }), sockelM = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.25, metalness: 0.3 });
+    const goldFern = gold.clone(); goldFern.roughness = 0.42;   // aus der Ferne etwas matter, sonst blitzen einzelne Bildpunkte
     const v = new THREE.Vector3();
     try {
       [[0, -3.3, 0], [7, 3.3, 1]].forEach(([nr, x, li]) => {   // Statuen: Front Double Biceps und Most Muscular (Nummern seit 19.11.2026 mit acht Posen)
@@ -1731,8 +1757,13 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
         const st = new THREE.Group(); st.position.set(x, 0, zEnde + 2.5); raum.add(st); hindernisse.push({ x, z: zEnde + 2.5, r: 0.8 });
         const sockel = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.9, 1.15), sockelM); sockel.position.y = 0.45; st.add(sockel);
-        const band = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.04, 1.18), gold); band.position.y = 0.88; st.add(band);
-        const figur = new THREE.Mesh(geo, gold); figur.position.y = 0.9; figur.scale.setScalar(1.08); figur.castShadow = false; st.add(figur);
+        const band = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.04, 1.18), gold); band.position.y = 0.89; st.add(band);   // 31.12.2026: 1 cm über dem Sockel. Vorher lagen beide Oberkanten genau aufeinander und flackerten
+        // 31.12.2026: zwei Fassungen. Nah die genaue (67 000 Dreiecke), ab rund 7 m eine leichte (die Statuen stehen am Ende der Halle und sind fast immer weit weg im Bild, dazu noch einmal im Bodenspiegel)
+        const leicht = formVereinfachen(pos, geo.attributes.normal.array, idx, 0.022), geoF = new THREE.BufferGeometry();
+        geoF.setAttribute('position', new THREE.Float32BufferAttribute(leicht.pos, 3)); geoF.setAttribute('normal', new THREE.Float32BufferAttribute(leicht.nor, 3)); geoF.setIndex(leicht.idx);
+        const figur = new THREE.Mesh(geo, gold), figurF = new THREE.Mesh(geoF, goldFern); figur.visible = false; figur.name = 'StatueNah'; figurF.name = 'StatueFern';
+        for (const f of [figur, figurF]) { f.position.y = 0.91; f.scale.setScalar(1.08); f.castShadow = false; st.add(f); }
+        statuen.push({ x, z: zEnde + 2.5, nah: figur, fern: figurF });
         const schildT = tex(zeichne(512, 160, (c, b, h) => { c.fillStyle = '#0c0c0e'; c.fillRect(0, 0, b, h); c.strokeStyle = '#D9B066'; c.lineWidth = 5; c.strokeRect(8, 8, b - 16, h - 16); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#F2D48A'; c.font = '800 64px ' + SCHRIFT; c.fillText(LEGENDEN[li], b / 2, 66); c.fillStyle = '#B9B2A2'; c.font = '600 26px ' + SCHRIFT; c.fillText('DK LEGENDE', b / 2, 122); }));
         const tafelS = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.28), grund(0xffffff, { map: schildT })); tafelS.position.set(0, 0.5, 0.58); st.add(tafelS);
       });
@@ -3884,16 +3915,32 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   const qStart = { an: LOOKL, bild: 0, t0: 0, werte: [], runden: 0, richt: 0, px: new Uint8Array(4) };   // Grafik (20.11.): Start-Messung, siehe qStartBild
   const qAnwenden = () => {
     const q = QS[qStufe]; a.renderer.setPixelRatio(Math.max(0.75, Math.min(q.pr, FEIN ? Math.max(DPR, 1.25) : DPR))); a.groesse();
-    if (bodenSp) { bodenOpt.skala = q.boden; bodenSp.mesh.material.uniforms.an.value = q.boden > 0 ? 1 : 0; }
+    if (bodenSp) { bodenOpt.skala = q.boden; bodenOpt.halb = !FEIN || qStufe < 4;   // am PC erst, wenn er die volle Stufe nicht schafft
+      bodenSp.mesh.material.uniforms.an.value = q.boden > 0 ? 1 : 0; }
     if (leuchten) leuchten.an = q.schein;
     const reich = qStufe >= (FEIN ? 2 : 3); windU.fein.value = reich ? 1 : 0; if (wolken) wolken.visible = reich; if (voegel) { voegel.an = reich; voegel.netz.visible = voegel.tag && reich; }   // Gym-Grafik d: Wolken und Möwen gehen als Erstes, wenn das Gerät zu langsam wird (Handy ab QS 2, PC ab QS 1)
   };
   const qMessen = (dt) => {
-    if (!(dt > 0.002 && dt < 0.25) || document.hidden || qFest || qStart.an || performance.now() < qAb) return;   // Grafik (20.11.): nicht während der Start-Messung und 2 s danach
+    if (!(dt > 0.002 && dt < 0.25) || document.hidden || qFest || qStart.an || qProbe.an || performance.now() < qAb) return;   // Grafik (20.11.): nicht während der Start-Messung und 2 s danach
     qSumme += Math.min(dt, 0.04); qN++; if (qSumme < 1.5) return;   // ein einzelner Ruckler (z. B. ein neues Teil kommt ins Bild) zählt höchstens 40 ms
     const mittel = qSumme / qN * 1000; qSumme = 0; qN = 0;
     qSchlecht = mittel > 18.8 ? qSchlecht + 1 : 0;
-    if (qSchlecht >= 2 && qStufe > 0) { qStufe--; qAnwenden(); qSchlecht = 0; }   // erst nach zwei langsamen Abschnitten hintereinander (rund 3 s)
+    if (qStufe > 0 && (qSchlecht >= 2 || mittel > 27)) { qProbe.an = true; qProbe.hoch = false; qProbe.werte = []; qProbe.mittel = mittel; qSchlecht = 0; }   // nach zwei langsamen Abschnitten (rund 3 s), bei starkem Ruckeln schon nach einem
+    // War es nur eine kurze Störung (Handy hatte nebenbei zu tun), darf es nach 12 ruhigen Sekunden wieder eine Stufe hoch, nie über die Stufe der Start-Messung. Ruckelt es danach gleich wieder, nie mehr.
+    qGut = mittel < 17.5 ? qGut + 1 : 0;
+    if (qGut >= 8 && qStufe < qOben && !qHochAus) { qGut = 0; qProbe.an = true; qProbe.hoch = true; qProbe.werte = []; }
+  };
+  let qGut = 0, qOben = 0, qHochAus = false, qHochT = -1e9;
+  // 31.12.2026: Vor jedem Schritt nach unten kurz nachmessen, was ein Bild wirklich braucht (6 Bilder, wie bei der Start-Messung), siehe stufenSchritt
+  const qProbe = { an: false, werte: [], mittel: 0, t0: 0, begrenzt: 0 };
+  const qProbeBild = () => {
+    const gl = a.renderer.getContext(); try { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, qStart.px); } catch (e) { qProbe.an = false; return; }
+    qProbe.werte.push(performance.now() - qProbe.t0); if (qProbe.werte.length < 6) return;
+    qProbe.an = false; const w = qProbe.werte.sort((x, y) => x - y), arbeit = (w[2] + w[3]) / 2, n = qProbe.hoch ? 0 : stufenSchritt(qProbe.mittel, arbeit);
+    if (qProbe.hoch) { if (arbeit < 10) { qStufe++; qHochT = performance.now(); qAnwenden(); qAb = qHochT + 500; } return; }
+    if (n && performance.now() - qHochT < 15000) qHochAus = true;
+    if (n) { qStufe = Math.max(0, qStufe - n); qAnwenden(); } else qProbe.begrenzt++;
+    qAb = performance.now() + (n ? 500 : 15000);   // begrenzt der Browser, erst in 15 s wieder nachsehen
   };
   // Grafik (20.11.2026, Devin: „ab iPhone X … bevor die überhaupt starten, kriegen die direkt die passende Grafikeinstellung“): In den ersten Sekunden misst das Gym, wie lange ein
   // ganzes Bild wirklich braucht, Rechnen UND Grafikchip (am Ende des Bildes wird ein Bildpunkt gelesen, dann ist alles fertig gezeichnet). Nach 40 Bildern zum Aufwärmen je 6 Bilder:
@@ -3912,7 +3959,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     else if (m < 8 && qStart.richt >= 0 && qStufe < QS.length - 1) { neu++; qStart.richt = 1; } else if (m > (FEIN ? 24 : 18) && qStufe > 0) { qStart.vor = { stufe: qStufe, ms: m }; neu--; qStart.richt = -1; }   // 27.11.: am Handy schon ab 18 ms eine Stufe tiefer (flüssig geht vor: gemessen mit 4-fach gedrosseltem Rechner 22 ms = nur rund 40 Bilder pro Sekunde)
     if (neu !== qStufe && qStart.runden < 5) { qStufe = neu; qAnwenden(); qStart.bild = 30; return; }   // nach dem Wechsel 10 Bilder Pause, dann neu messen
     if (neu !== qStufe) { qStufe = neu; qAnwenden(); }
-    qStart.an = false; qAb = performance.now() + 2000;
+    qStart.an = false; qOben = qStufe; qAb = performance.now() + 2000;
     // 27.11. (Strand-Gym Stufe 1): das Urteil über das Gerät. Zu langsam selbst auf der kleinsten Einstellung = kein Gym, sondern „Nur mein Plan“
     qUrteil = LIVE && (qStufe === 0 || qStart.keinGewinn) && m > SCHWACH_MS && (!ohneChip() || pruefSchwach) ? 'schwach' : 'ok';
     if (qUrteil === 'schwach') { geraetMerken({ schwach: 1, ms: Math.round(m) }); if (beiSchwach && !test) setTimeout(() => { if (offen) { schliessen(false, true); beiSchwach(Math.round(m)); } }, 0); }
@@ -3922,13 +3969,14 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   // Atmen, Meer und Ringe laufen weiter, nur in halber Bildrate. Sobald etwas passiert (Knüppel, Laufen, Kamera, Station), sofort wieder volle Rate. Am PC nie.
   let spar = 0, ruhigT = 0, sparBild = false; const zaehler = { bilder: 0, gerechnet: 0 };   // zaehler: nur für die Prüfseite
   const sparen = (dt) => {
-    const ruhig = !FEIN && aktiv == null && modus === 'gehen' && !gang && !kamFlug && !auftritt && !gehX && !gehY && gehV === 0 && !standSchritt && fussAusT === 0 && hupf === 0 && !posAn && schrittL < 0.005;
+    const schaut = performance.now() - kamHand < 700 || kamDreh != null || zeiger.size > 0 || !!kamStickX || !!kamStickY;   // 31.12.2026: Umsehen und Zoomen im Stand laufen mit voller Rate (vorher nur halb: das ruckelte)
+    const ruhig = !FEIN && !schaut && aktiv == null && modus === 'gehen' && !gang && !kamFlug && !auftritt && !gehX && !gehY && gehV === 0 && !standSchritt && fussAusT === 0 && hupf === 0 && !posAn && schrittL < 0.005;
     ruhigT = ruhig ? ruhigT + dt : 0; sparBild = ruhigT > 1.5 && !sparBild;
     if (sparBild) spar += dt;
     return sparBild;
   };
   { const malen = a.renderer.render.bind(a.renderer); a.renderer.render = (s, k) => { if (!sparBild) malen(s, k); }; }
-  if (LOOKL) { qAnwenden(); a.beiBild = () => { if (!sparBild) leuchten.zeichne(a.renderer); if (modus === 'station' && erkAn) erkHoehe(); if (erkBild) erkBild(); if (!sparBild && qStart.an) qStartBild(); if (bildMess.an && !sparBild) { try { const gl = a.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, qStart.px); bildMess.werte.push(performance.now() - bildMess.t0); } catch (e) { bildMess.an = false; } } }; }
+  if (LOOKL) { qAnwenden(); a.beiBild = () => { if (!sparBild) leuchten.zeichne(a.renderer); if (modus === 'station' && erkAn) erkHoehe(); if (erkBild) erkBild(); if (!sparBild && qStart.an) qStartBild(); else if (!sparBild && qProbe.an) qProbeBild(); if (bildMess.an && !sparBild) { try { const gl = a.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, qStart.px); bildMess.werte.push(performance.now() - bildMess.t0); } catch (e) { bildMess.an = false; } } }; }
 
   // Stufe 2d (Bitte von LOOK, 30.11.2026): Ist ein Blatt der App offen, laufen keine zwei 3D-Bilder gleichzeitig: das Gym rechnet und zeichnet nichts (sparBild), die Zeit steht.
   // Nach dem Schließen geht es mit dem nächsten Bild weiter, ohne die Pause nachzuholen; die Grafik-Messung lässt die ersten 5 Bilder aus.
@@ -3939,6 +3987,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
     if (blattWar) { blattWar = false; sparBild = false; spar = 0; ruhigT = 0; blattNach = 5; }
     zaehler.bilder++; if (sparen(dtRoh)) return; zaehler.gerechnet++;
     if (test) { const i = a.renderer.info; i.autoReset = false; bildInfo = { aufrufe: i.render.calls, dreiecke: i.render.triangles }; i.reset(); }   // Prüfseite: Zeichenaufrufe und Dreiecke des ganzen letzten Bildes (mit Spiegeln und Schein)
+    if (qProbe.an) qProbe.t0 = performance.now();
     if (qStart.an) qStart.t0 = performance.now();   // Grafik (20.11.): Start-Messung
     if (bildMess.an) bildMess.t0 = performance.now();   // Prüfseite: Rechenzeit je Bild (bis der Grafikchip fertig ist)
     const dt = dtRoh + spar; spar = 0;
@@ -4312,6 +4361,7 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
       const nx = Math.sin(PR_TUER_W), nz = Math.cos(PR_TUER_W), seite = (p) => (p.x - prT.pos.x) * nx + (p.z - prT.pos.z) * nz;
       prT.gruppe.visible = seite(K.pos) > 0 && seite(F) > -0.2;
     }
+    statuenNah(K.pos);
     if (saeulenNah) saeulenNah(K.pos);   // Stufe 2a
   for (const g of deko) { const dx = K.pos.x - g.position.x, dz = K.pos.z - g.position.z; g.visible = dx * dx + dz * dz > 6.8; }   // Deko-Geräte nah an der Kamera ausblenden (2,6 m)
     if (prT) prT.schild.material.opacity = klemme((Math.hypot(K.pos.x - prT.pos.x, K.pos.z - prT.pos.z) - 3.6) / 2.6, 0, 1);
@@ -4351,6 +4401,9 @@ export async function raumOeffnen({ lade3d, titel, uebungen, beiStation, beiStat
   ladenT.textContent = 'Dein Gym wird vorbereitet …';
   await posterMachen(); if (!offen) return;   // erst jetzt hat die Zeichenfläche ihre echte Größe
   statuenMachen();
+  // 31.12.2026 (Gym flüssiger): Durchsichtige, beidseitige Flächen zeichnet three.js sonst zweimal und bereitet ihr Programm dabei in jedem Bild neu vor (gemessen rund ein Fünftel der Zeichenzeit).
+  // Hier sind es Lichtscheine und Scheiben, die keine Tiefe schreiben: Einmal zeichnen sieht gleich aus.
+  szene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) if (m.transparent && m.side === THREE.DoubleSide && !m.depthWrite) m.forceSinglePass = true; });
   // Reparatur 09.12.2026 (Hänger beim Gym-Start, bis 7,8 s): alle Programme in kleinen Portionen im Hintergrund übersetzen, solange der Lade-Hinweis steht (vorher am Stück mit compile)
   if (LOOKL) { if (leuchten && leuchten.vorbereiten) leuchten.vorbereiten(a.renderer); await sanftUebersetzen(a.renderer, szene, a.kamera, szene, { fortschritt: (f) => { ladenT.textContent = 'Dein Gym wird vorbereitet … ' + Math.round(f * 100) + ' %'; }, abbruch: () => !offen }); if (!offen) return;
     // einmal vorzeichnen, solange der Grafikchip nichts mehr vor sich hat: So entstehen die Schatten-Programme (die three.js selbst anlegt) ohne Warten auf schon Gezeichnetes (PR-Raum: gemessen 1,5 s)

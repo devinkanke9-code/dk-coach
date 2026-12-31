@@ -34,7 +34,10 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
 const $ = (s) => document.querySelector(s);
 function h(tag, attrs, ...kinder) {
   const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
+  let liste = Object.entries(attrs || {});
+  // 31.12.2026: Bei Bildern kommt die Adresse zuletzt. Safari lädt sofort los, sobald src da ist: ohne loading="lazy" und in der falschen Größe, danach noch einmal in der richtigen
+  if (tag === 'img') liste = liste.filter((x) => x[0] !== 'src' && x[0] !== 'srcset').concat(liste.filter((x) => x[0] === 'srcset'), liste.filter((x) => x[0] === 'src'));
+  for (const [k, v] of liste) {
     if (v == null || v === false) continue;
     if (k === 'class') el.className = v;
     else if (k === 'text') el.textContent = v;
@@ -1127,42 +1130,6 @@ const START_WEG = 'split_squat';   // Übung der Bilder im ersten Bildschirm und
 // Look 5 (27.11.2026): je Farbwelt eigene Bilder, Endung = technischer Name der Welt (champagner, gold, sport, lagune, klar); unbekannt = Start-Welt
 function lookEndung() { const l = document.documentElement.dataset.look; if (l === 'obsidian') return '-gold';   // O4: noch keine eigenen Bilder, die von Sand sind am neutralsten
   return '-' + (LOOKS.includes(l) ? l : 'champagner'); }
-function standBild(name, alt, b, h2, prio) {
-  const e = lookEndung(), url = (w) => 'start/' + name + e + '-' + w + '.jpg';
-  return h('img', { src: url(960), srcset: url(480) + ' 480w, ' + url(960) + ' 960w', sizes: '(min-width: 900px) 42vw, 92vw', alt, width: b, height: h2,
-    loading: prio ? null : 'lazy', fetchpriority: prio ? 'high' : null, decoding: 'async', onerror: (ev) => { const f = ev.target.closest('figure'); (f || ev.target).remove(); } });
-}
-// Sanftes Erscheinen an zwei Stellen. Schon vorbeigescrollt (schnelles Scrollen) = sofort sichtbar, ohne Effekt. Einmal pro Abschnitt, Zurückscrollen bewegt nichts.
-let RUNDGANG = null;
-function rundgangBeobachten() {
-  if (RUNDGANG) { RUNDGANG.disconnect(); RUNDGANG = null; }
-  const teile = [...document.querySelectorAll('.rg-erscheint:not(.rg-da)')];
-  const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (ruhig || !window.IntersectionObserver) return;   // ohne Effekt: Inhalt steht ohnehin da (die Klasse rg-bereit fehlt)
-  RUNDGANG = new IntersectionObserver((liste) => liste.forEach((e) => {
-    const el = e.target;
-    if (e.isIntersecting) { el.classList.add('rg-da'); RUNDGANG.unobserve(el); }
-    else if (e.boundingClientRect.bottom < 0) { el.classList.add('rg-sofort', 'rg-da'); RUNDGANG.unobserve(el); }   // übersprungen
-  }), { threshold: 0.12 });
-  teile.forEach((el) => { const r = el.getBoundingClientRect(); if (r.top < window.innerHeight) return; el.classList.add('rg-bereit'); RUNDGANG.observe(el); });   // nur, was noch unterhalb liegt
-  // Sicherheitsnetz: Ein Sprung über den Abschnitt hinweg (Anker #preis, sehr schnelles Wischen) meldet der Beobachter nicht. Was erreicht oder übersprungen ist, steht sofort da.
-  if (!RUNDGANG_NETZ) {
-    RUNDGANG_NETZ = true;
-    let uhr = 0;
-    window.addEventListener('scroll', () => {
-      if (uhr) return;
-      uhr = requestAnimationFrame(() => {
-        uhr = 0;
-        document.querySelectorAll('.rg-erscheint.rg-bereit:not(.rg-da)').forEach((el) => {
-          const r = el.getBoundingClientRect();
-          if (r.bottom < 0) el.classList.add('rg-sofort', 'rg-da'); else if (r.top < window.innerHeight * 0.92) el.classList.add('rg-da');
-          if (el.classList.contains('rg-da') && RUNDGANG) RUNDGANG.unobserve(el);
-        });
-      });
-    }, { passive: true });
-  }
-}
-let RUNDGANG_NETZ = false;
 function planVorschau() {
   const p = beispielPlan(), t = p.t[0];
   return h('div', { class: 'rg-plan', role: 'group', 'aria-label': 'Ausschnitt aus einem Plan mit Beispieldaten' },
@@ -1177,209 +1144,86 @@ function planVorschau() {
     })),
     h('p', { class: 'leise klein', text: '+ ' + (t.u.length - 4) + ' weitere Übungen. Alle mit 3D-Figur, Timer und Eintragen im Training.' }));
 }
-// Einstieg zum Scrollen (26.12.2026, Devin: „du bleibst im Bild … 3-mal runter scrollen, wo dann der Text mit großer Überschrift steht“):
-// Sein Foto bleibt stehen, je ein Bildschirm Scrollen zeigt den nächsten Text. Knöpfe stehen auf dem ersten Bild und ganz am Ende. Welche Szene dran ist, rechnet reiseStellen() nur aus der Scroll-Stelle.
-const REISE = [
-  ['Dein Plan. Nur für dich.', 'Du beantwortest sieben kurze Fragen. Ich baue deinen Plan selbst, passend zu deinem Ziel und deiner Woche.'],
-  ['Jede Übung in 3D.', 'Dreh die Figur und schau dir die Bewegung von allen Seiten an. Pausen-Timer und Eintragen laufen gleich mit, auch ohne Internet.'],
-  ['Du siehst, was du schaffst.', 'Statistik, Bestleistungen und Ränge zeigen deinen Fortschritt. Dein Essen trägst du auch ein. Und bei Fragen schreibst du mir direkt.']
-];
-// Zu jedem Text ein eigenes Bild (31.12.2026, Devin: „bei jedem Wischen ein anderes Bild“). Bild 1 ist das Foto, 2 bis 5 kommen aus dem eigenen 3D-Studio (studio3d.js und die Trainingsfigur).
-// Die Bilder liegen übereinander: Weiter unten blendet das neue darüber ein, zurück nach oben blendet es wieder weg. Fehlt eins, bleibt einfach das vorige stehen.
-const REISE_BILDER = ['plan', '3d', 'erfolg', 'start'], REISE_DA = new Set();
-function reiseBild(el, i) {
-  const p = el.querySelectorAll('.rg-szenenbild')[i]; if (!p || p.firstChild) return;
-  const n = 'start/szene-' + p.dataset.bild, zeig = () => { REISE_DA.add(i); p.classList.add('da'); };
-  const img = h('img', { class: 'rg-szenenfoto', alt: '', width: 1080, height: 1920, decoding: 'async' });
-  img.addEventListener('load', () => (img.decode ? img.decode().then(zeig, zeig) : zeig())); img.addEventListener('error', () => { p.textContent = ''; });   // beim nächsten Wechsel neuer Versuch
-  p.append(h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: n + '-breit.webp', width: 1920, height: 1080 }), img); img.src = n + '-hoch.webp';
-  if (REISE_DA.has(i)) p.classList.add('da');
-}
-// Mit Datensparen kommt nur das Bild, das gleich gebraucht wird, sonst nacheinander alle
-function reiseBilder(el) {
-  if (!el.isConnected) return; const s = +el.dataset.szene || 0, spar = (navigator.connection || {}).saveData;
-  if (s) reiseBild(el, s - 1); reiseBild(el, s);
-  if (!spar) REISE_BILDER.forEach((_, i) => setTimeout(() => { if (el.isConnected) reiseBild(el, i); }, 250 * i));
-}
+// Startseite neu (31.12.2026, Devin: „soll nicht nach KI aussehen“, „nur nach unten scrollen, nichts bleibt hängen“). Stil: startseite.css.
+// Das Foto bleibt stehen, die Seite schiebt sich darüber. Kein Einrasten, kein abgefangenes Mausrad: Es scrollt immer der Browser selbst.
 function ankunftTeil() {
-  const gross = (tag, text, a) => h(tag, { ...a, 'aria-label': text }, text.split(' ').map((w, i) => h('span', { class: 'rg-wort', 'aria-hidden': 'true', style: '--w:' + i }, h('span', { text: w }), ' ')));
-  const el = h('section', { class: 'rg-reise', 'aria-label': 'Vorstellung' },
-    h('div', { class: 'rg-buehne' },
-      // Zwei Fotos (25.12.2026, Devin): am PC und beim quer gehaltenen Handy das breite, sonst das hochkante. Der Browser wählt selbst und lädt nur das passende (gleiche Grenze in basic-plan.css)
-      h('picture', { class: 'rg-reise-bild' },
-        h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: 'start/titel-breit.webp', width: 1672, height: 941 }),
-        h('img', { class: 'rg-reise-foto', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onload: (ev) => { ev.target.classList.add('da'); setTimeout(() => reiseBilder(el), 600); } /* blendet erst ein, wenn es ganz da ist; danach die anderen Bilder */, onerror: (ev) => ev.target.parentNode.remove() })),
-      REISE_BILDER.map((n) => h('picture', { class: 'rg-reise-bild rg-szenenbild', 'data-bild': n, 'aria-hidden': 'true' })),
-      h('div', { class: 'rg-schleier', 'aria-hidden': 'true' }),
-      h('p', { class: 'rg-vision-schild rg-reise-vision', text: 'Vision' }),   // das Studio auf den Bildern 2 bis 5 gibt es noch nicht
-      // Erster Bildschirm (26.12.2026, Devin: „wie exakt der erste Webbildschirm aussieht“): wer, was, nächster Schritt. Ein Hauptknopf, ein ruhiger Zweitweg, ein leiser Weg für Kunden mit Code.
-      // Alles steht ohne Scrollen da, auch auf 320 × 568. Das Code-Feld selbst bleibt weiter unten, der leise Knopf fährt nur hin.
-      h('div', { class: 'rg-szene rg-szene-start ist' },
-        h('p', { class: 'rg-hallo', text: 'Hi, ich bin Devin, dein Coach.' }),
-        gross('h1', 'Dein persönlicher Trainingsplan'),
-        h('p', { class: 'rg-satz', text: 'Ich baue ihn selbst, passend zu deinem Ziel und deiner Woche.' }),
-        h('div', { class: 'rg-wege' },
-          h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
-          h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: beispiel, 'aria-label': 'App mit Beispieldaten ansehen', text: 'App ansehen' })),
-        h('button', { class: 'rg-mit-code', type: 'button', onclick: () => zumLogin(), text: 'Ich habe einen Code' })),
-      h('button', { class: 'rg-runter', type: 'button', 'aria-label': 'Was dich erwartet: weiter nach unten', onclick: () => reiseZu(1) }, h('span', { text: 'Was dich erwartet' }), h('i', { 'aria-hidden': 'true' })),
-      REISE.map(([titel, text]) => h('div', { class: 'rg-szene' }, gross('h2', titel), h('p', { text }))),
-      h('div', { class: 'rg-szene rg-szene-ende' }, gross('h2', 'Bereit? Fang kostenlos an.'),
-        h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
-        h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Testtraining machen' }),
-        h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })),
-      h('div', { class: 'rg-szenenpunkte', 'aria-hidden': 'true' }, Array.from({ length: REISE.length + 2 }, () => h('i')))));
-  reiseFest(el); reiseFinger(el); return el;
+  return h('section', { class: 'sn-held', 'aria-label': 'Vorstellung' },
+    // Zwei Fotos (25.12.2026, Devin): am PC und beim quer gehaltenen Handy das breite, sonst das hochkante (gleiche Grenze in startseite.css)
+    h('picture', null,
+      h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: 'start/titel-breit.webp', width: 1672, height: 941 }),
+      h('img', { class: 'sn-held-foto', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onerror: (ev) => ev.target.parentNode.remove() })),
+    h('div', { class: 'sn-held-text' },
+      h('p', { class: 'sn-hallo', text: 'Hi, ich bin Devin, dein Coach.' }),
+      h('h1', { text: 'Dein persönlicher Trainingsplan' }),
+      h('p', { class: 'sn-satz', text: 'Ich baue ihn selbst, passend zu deinem Ziel und deiner Woche.' }),
+      h('div', { class: 'sn-wege' },
+        h('a', { class: 'knopf haupt', href: analyseZiel(), text: analyseText() }),
+        h('button', { class: 'knopf zweit', type: 'button', onclick: beispiel, 'aria-label': 'App mit Beispieldaten ansehen', text: 'App ansehen' }),
+        h('button', { class: 'sn-code', type: 'button', onclick: () => zumLogin(), text: 'Ich habe einen Code' })),
+      // Was es kostet, steht gleich oben (Feedback 31.12.: „so versteckt wirkt das misstrauisch“)
+      anmeldeStand() === 'zu' ? null : h('p', { class: 'sn-frei' }, h('b', { text: 'Sechs Monate kostenlos.' }), ' Keine Zahlungsdaten, endet von selbst.')));
 }
-let REISE_BILD = 0, REISE_WECHSEL = -1e4;
-const reiseWeg = (el) => Math.max(1, el.offsetHeight - (REISE_FEST.l || el.firstElementChild.offsetHeight));
-// Höhen einmal je Breite festhalten (Handy): Manche App-Browser ändern beim Scrollen svh und lvh. rl/rs = Länge des Einstiegs, rf = Foto (wächst höchstens), rk = kleinste sichtbare Höhe (Knöpfe)
-const REISE_FEST = { b: 0, l: 0, s: 0, k: 0, f: 0 };
-function reiseFest(el, messen) {   // messen = nach resize; beim Neuzeichnen nur bei neuer Breite, sonst rechnet der Browser mit leerer Seite und springt nach oben
-  if (!matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px)').matches) { REISE_FEST.b = REISE_FEST.l = 0; for (const n of ['--rl', '--rs', '--rk', '--rf']) el.style.removeProperty(n); return; }
-  const F = REISE_FEST, neu = F.b !== innerWidth, a = document.activeElement;
-  if (!neu && a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;   // Tastatur offen: nichts anpassen
-  if (neu || messen) {
-  const m = document.body.appendChild(h('div', { style: 'position:fixed;top:0;left:0;width:0;height:100svh;visibility:hidden' })), s = m.offsetHeight; m.style.height = '100lvh'; const l = m.offsetHeight; m.remove();
-  if (neu) Object.assign(F, { b: innerWidth, l, s, k: s, f: l });
-  F.f = Math.max(F.f, l); if (s >= F.l * .75) F.k = Math.min(F.k, s);
+/* ---------- Bewegung beim Scrollen ----------
+   Zwei Stellen, beide hängen nur an der Scroll-Stelle (runter = vor, hoch = zurück):
+   1. .sn-uebung: 16 Bilder der 3D-Figur, eine ganze Kniebeuge. Gezeichnet wird nur, wenn ein anderes Bild dran ist.
+   2. .sn-lauf: Studio-Bilder von rechts nach links. Kann der Browser das selbst (animation-timeline), läuft es ohne JavaScript; sonst rechnet scrollStellen(). */
+const FOLGE = { datei: 'start/kniebeuge-folge.webp', bilder: 16, b: 600, h: 750 };
+const SCROLL_CSS = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: --sn') && CSS.supports('animation-range: contain 0% contain 100%'));
+const ruhigGewuenscht = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+let FOLGE_BILD = null, SCROLL_RAF = 0;
+// Anteil 0 bis 1: wie weit der festgehaltene Bildschirm durch seinen Abschnitt gelaufen ist
+function scrollAnteil(teil) {
+  const weg = teil.offsetHeight - teil.firstElementChild.offsetHeight;
+  return weg > 0 ? Math.min(1, Math.max(0, -teil.getBoundingClientRect().top / weg)) : 0;
+}
+function folgeNummer(u) {   // stehen, runter, kurz halten, hoch, stehen
+  const x = u < .06 ? 0 : u < .46 ? (u - .06) / .4 : u < .56 ? 1 : u < .96 ? 1 - (u - .56) / .4 : 0;
+  return Math.round(x * (FOLGE.bilder - 1));
+}
+function folgeMalen(flaeche, n) {
+  if (!FOLGE_BILD || flaeche.dataset.n === String(n)) return;
+  flaeche.dataset.n = n;
+  const g = flaeche.getContext('2d'); g.clearRect(0, 0, FOLGE.b, FOLGE.h);
+  g.drawImage(FOLGE_BILD, 0, n * FOLGE.h, FOLGE.b, FOLGE.h, 0, 0, FOLGE.b, FOLGE.h);
+}
+function scrollStellen() {
+  SCROLL_RAF = 0;
+  const u = document.querySelector('#ansicht .sn-uebung'); if (!u) return;
+  const ruhig = ruhigGewuenscht();
+  folgeMalen(u.querySelector('canvas'), ruhig ? FOLGE.bilder - 1 : folgeNummer(scrollAnteil(u)));
+  const l = document.querySelector('#ansicht .sn-lauf');
+  if (l && l.classList.contains('sn-js')) {
+    const band = l.querySelector('.sn-band'), a = ruhig ? 0 : scrollAnteil(l);
+    band.style.transform = ruhig ? '' : 'translate3d(' + -a * Math.max(0, band.offsetWidth - l.offsetWidth) + 'px,0,0)';
+    l.querySelector('.sn-stand i').style.transform = 'scaleX(' + a + ')';
   }
-  const setze = (n, v) => { if (el.style.getPropertyValue(n) !== v + 'px') el.style.setProperty(n, v + 'px'); };
-  setze('--rl', F.l); setze('--rs', F.s); setze('--rk', F.k); setze('--rf', F.f);
 }
-function reiseStellen() {
-  REISE_BILD = 0;
-  const el = document.querySelector('#ansicht .rg-reise'); if (!el) return;
-  // Erst alles messen, dann schreiben, und nur was sich geändert hat (30.12.2026): sonst rechnet der Browser je Scroll-Bild doppelt
-  const kopf = document.querySelector('.kopf'), hoch = kopf ? -kopf.offsetHeight + 'px' : '0px', szenen = el.querySelectorAll('.rg-szene'), r = el.getBoundingClientRect();
-  const u = Math.min(1, Math.max(0, -r.top / reiseWeg(el))) * (szenen.length - 1), jetzt = Math.round(u);
-  const vor = el.previousElementSibling, karteDa = !!(vor && vor.classList.contains('bp-wahl'));   // darüber steht „Dein Training läuft noch“: nicht darunter rutschen (31.12.2026)
-  if (karteDa) { if (el.style.marginTop !== '18px') { el.style.marginTop = '18px'; reisePlanen(); } }
-  else if (el.style.marginTop !== hoch) { el.style.marginTop = hoch; reisePlanen(); }   // das Foto beginnt hinter der Kopfzeile, sonst rutscht die erste Szene unten heraus
-  if (!GLEIT.lauf && !GLEIT.finger && Math.abs(jetzt - u) < .01) GLEIT.ruhe = r.bottom > innerHeight * .9 ? jetzt : -1;   // bei diesem Text bleibt die Seite, wenn sich das Fenster ändert
-  document.body.classList.toggle('rg-foto', r.bottom > 90);   // solange das Foto hinter der Kopfzeile liegt, braucht sie keinen dunklen Balken
-  // Der Text gleitet mit dem Finger: der alte nach oben hinaus, der neue von unten herein (31.12.2026)
-  const zug = reiseRuhig() ? '' : 'translate3d(0,' + ((jetzt - u) * 170).toFixed(1) + 'px,0)';
-  szenen.forEach((s, i) => { const z = i === jetzt && Math.abs(jetzt - u) > .002 ? zug : ''; if (s.style.transform !== z) s.style.transform = z; });
-  if (el.dataset.szene === String(jetzt)) return;
-  const nun = performance.now(); el.classList.toggle('eilig', nun - REISE_WECHSEL < 700); REISE_WECHSEL = nun;   // schnelles Hin und Her: Text sofort da, sonst stünde das Foto ohne Text
-  el.dataset.szene = jetzt;
-  if (jetzt || el.querySelector('.rg-reise-foto.da')) reiseBilder(el);
-  if (jetzt) el.classList.add('rg-war');   // der Auftritt des ersten Bildes läuft nur einmal, sonst springt sein Text beim Zurückkommen
-  szenen.forEach((s, i) => { s.classList.toggle('ist', i === jetzt); s.classList.toggle('vorbei', i < jetzt); });
-  el.querySelectorAll('.rg-szenenpunkte i').forEach((s, i) => s.classList.toggle('ist', i === jetzt));
-}
-// Gleiten (31.12.2026, Devin: „nur einmal ganz kurz runter“ und „nicht hängen bleiben“): Ein kurzer Wisch reicht, dann gleitet die Seite weich genau bis zum nächsten Text.
-// Vorher rastete der Browser selbst ein (scroll-snap „proximity“): kurze Wische sprangen zurück, mittlere blieben zwischen zwei Texten stehen.
-// Stelle: 0 bis 4 = die fünf Texte, 5 = der Inhalt unter dem Foto. Vor dem ersten Text und unter dem Foto rollt die Seite wie gewohnt.
-const GLEIT = { lauf: 0, i: 0, y: 0, ruhe: 0, uhr: 0, finger: null, unten: false };
-const reiseRuhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-function reiseMass(el) {
-  const ende = REISE.length + 1, r = el.getBoundingClientRect(), oben = window.scrollY + r.top, schritt = reiseWeg(el) / ende, kopf = document.querySelector('.kopf');
-  const raus = Math.max(1, r.height - ende * schritt - (kopf ? kopf.offsetHeight : 0)), y = -r.top;   // Weg vom letzten Text bis zum Inhalt darunter
-  return { ende, stelle: y <= ende * schritt ? y / schritt : ende + (y - ende * schritt) / raus, zu: (i) => Math.max(0, oben + Math.min(i, ende) * schritt + (i > ende ? raus : 0)) };
-}
-function gleitStopp() { cancelAnimationFrame(GLEIT.lauf); GLEIT.lauf = 0; }
-// Feder ohne Nachschwingen: nimmt das Tempo des Fingers mit (px je ms) und läuft weich aus
-function gleiten(el, i, tempo = 0) {
-  gleitStopp(); const G = GLEIT, w = .0088; G.i = i; G.ruhe = i; G.y = reiseMass(el).zu(i);
-  if (reiseRuhig()) { window.scrollTo(0, G.y); return; }
-  const weg = window.scrollY - G.y; let start = 0;
-  if (Math.abs(weg) < 1) return;
-  const v = Math.max(-w * Math.abs(weg), Math.min(w * Math.abs(weg), tempo));
-  const bild = (t) => {
-    if (!el.isConnected) { G.lauf = 0; reiseRuhe(); return; }   // neu gezeichnet: gleich an der neuen Seite ausrichten
-    if (!start) start = t - 16;
-    const d = Math.min(3000, t - start), x = (weg + (v + w * weg) * d) * Math.exp(-w * d), fertig = Math.abs(x) < .6;
-    window.scrollTo(0, G.y + (fertig ? 0 : x));
-    G.lauf = fertig ? 0 : requestAnimationFrame(bild);
+const scrollPlanen = () => { if (!SCROLL_RAF) SCROLL_RAF = requestAnimationFrame(scrollStellen); };
+window.addEventListener('scroll', scrollPlanen, { passive: true });
+window.addEventListener('resize', scrollPlanen);
+// Die Bildfolge lädt erst, wenn die Übung näher kommt
+function folgeLaden() {
+  const u = document.querySelector('#ansicht .sn-uebung'); if (!u) return;
+  const los = () => {
+    if (FOLGE_BILD) { scrollPlanen(); return; }
+    // createImageBitmap packt das Bild neben der Seite aus: Das Scrollen stockt dabei nicht. Ältere Browser nehmen das normale Bild.
+    const alsBild = () => new Promise((da, nein) => { const b = new Image(); b.onload = () => da(b); b.onerror = nein; b.src = FOLGE.datei; });
+    (window.createImageBitmap ? fetch(FOLGE.datei).then((a) => { if (!a.ok) throw new Error('fehlt'); return a.blob(); }).then((x) => createImageBitmap(x)).catch(alsBild) : alsBild()).then((b) => { FOLGE_BILD = b; scrollPlanen(); })
+      .catch(() => { const x = document.querySelector('#ansicht .sn-uebung'); if (x) x.classList.add('sn-ohne'); });   // kein Netz: Text bleibt, die leere Fläche und der lange Weg fallen weg
   };
-  G.lauf = requestAnimationFrame(bild);
+  if (!window.IntersectionObserver) { los(); return; }
+  const b = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { b.disconnect(); los(); } }, { rootMargin: '1200px 0px' });
+  b.observe(u);
 }
-function reiseZu(i) { const el = document.querySelector('#ansicht .rg-reise'); if (el) gleiten(el, i); }
-// Steht die Seite doch einmal zwischen zwei Texten (Schwung von unten, Rollbalken), gleitet sie von selbst weiter: nie hängen bleiben
-function reiseAusrichten() {
-  const el = document.querySelector('#ansicht .rg-reise'), G = GLEIT; clearTimeout(G.uhr); G.uhr = 0;
-  if (!el || G.lauf || G.finger || G.unten) return;
-  const m = reiseMass(el), s = m.stelle; if (s >= m.ende - .003) { G.ruhe = s > m.ende + .05 ? -1 : m.ende; return; }
-  if (Math.abs(s - Math.round(s)) < .003) { G.ruhe = Math.round(s); return; }
-  gleiten(el, s > G.ruhe && G.ruhe >= 0 ? Math.floor(s + .75) : Math.ceil(s - .75));
+function uebungTeil() {
+  return h('section', { class: 'sn-uebung sn-hell', 'aria-labelledby': 'sn-uebung' },
+    h('div', { class: 'sn-fest' },
+      h('div', { class: 'sn-text' }, h('h2', { id: 'sn-uebung', text: 'Jede Übung in 3D.' }),
+        h('p', { text: 'Du siehst vorher, wie sie geht. Pausen-Timer und Eintragen laufen gleich mit, auch ohne Internet.' })),
+      h('canvas', { width: FOLGE.b, height: FOLGE.h, role: 'img', 'aria-label': 'Die 3D-Figur macht eine Kniebeuge mit Langhantel' })));
 }
-function reiseRuhe() { clearTimeout(GLEIT.uhr); GLEIT.uhr = setTimeout(reiseAusrichten, 170); }
-// Neue Fenstergröße oder gedrehtes Handy: beim selben Text bleiben
-function reiseHalten(el) { const G = GLEIT; if (G.finger || !(G.ruhe > 0) || G.ruhe > REISE.length + 1) return; if (G.lauf) { G.y = reiseMass(el).zu(G.i); return; } window.scrollTo(0, reiseMass(el).zu(G.ruhe)); }
-function reiseFinger(el) {
-  const G = GLEIT, los = (e) => {
-    if (e.touches.length !== 1) { if (G.finger && G.finger.zug) ab(e, true); G.finger = null; return; }
-    const p = e.touches[0]; G.finger = { x: p.clientX, y: p.clientY, zug: false, frei: false, spur: [] };   // nur Antippen hält das Gleiten nicht an
-  };
-  const zieh = (e) => {
-    const f = G.finger; if (!f || f.frei || e.touches.length !== 1) return;
-    const p = e.touches[0], dx = p.clientX - f.x, dy = p.clientY - f.y;
-    if (!f.zug) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 3) return;
-      const m = reiseMass(el), r = dy < 0 ? 1 : -1, s = G.lauf ? G.i : m.stelle, vv = window.visualViewport;
-      if (!e.cancelable || Math.abs(dx) > Math.abs(dy) || (r < 0 ? s < .02 : s > m.ende + .98) || (vv && vv.scale > 1.01) || document.querySelector('.kg-zieht')) { f.frei = true; return; }
-      gleitStopp(); Object.assign(f, { zug: true, m, r, von: r > 0 ? Math.floor(s + .1) : Math.ceil(s - .1), y0: p.clientY, sy: window.scrollY });
-      f.min = Math.min(f.sy, m.zu(Math.max(0, f.von - 1))); f.max = Math.max(f.sy, m.zu(Math.min(m.ende + 1, f.von + 1)));   // die jetzige Stelle zählt immer dazu, sonst springt es bei sehr schnellen Wischen
-    }
-    e.preventDefault();
-    f.spur.push([e.timeStamp, p.clientY]); while (f.spur.length > 2 && e.timeStamp - f.spur[0][0] > 90) f.spur.shift();
-    window.scrollTo(0, Math.max(f.min, Math.min(f.max, f.sy + f.y0 - p.clientY)));
-  };
-  const ab = (e, abbruch) => {
-    const f = G.finger; if (!f) return; G.finger = null;
-    if (!f.zug) { if (!G.lauf) reiseRuhe(); return; }
-    const a = f.spur[0], b = f.spur[f.spur.length - 1], alt = e.timeStamp - b[0] > 90, v = abbruch || alt || b[0] <= a[0] ? 0 : (a[1] - b[1]) / (b[0] - a[0]), weg = f.y - b[1];
-    if (Math.abs(weg) > 10 && e.type === 'touchend' && e.cancelable) e.preventDefault();   // gewischt, nicht getippt: kein Knopf löst aus
-    const r = Math.abs(v) > .1 ? Math.sign(v) : Math.abs(weg) > 10 ? Math.sign(weg) : 0;
-    gleiten(el, Math.max(0, Math.min(f.m.ende + 1, r === f.r ? f.von + r : f.von)), v);
-  };
-  el.addEventListener('touchstart', los, { passive: true }); el.addEventListener('touchmove', zieh, { passive: false });
-  el.addEventListener('touchend', (e) => ab(e, false), { passive: false }); el.addEventListener('touchcancel', (e) => ab(e, true), { passive: true });
-}
-for (const n of ['touchstart', 'touchend', 'touchcancel']) window.addEventListener(n, (e) => { GLEIT.unten = e.touches.length > 0; if (!GLEIT.unten && !GLEIT.lauf) reiseRuhe(); }, { passive: true });
-window.addEventListener('scroll', () => { if (!GLEIT.lauf && !GLEIT.finger && (GLEIT.uhr || !('onscrollend' in window))) reiseRuhe(); }, { passive: true });
-window.addEventListener('scrollend', () => { if (!GLEIT.lauf) reiseRuhe(); }, { passive: true });
-// Ein Knopf darf die Seite selbst bewegen (Code-Feld, Menü): dann gibt das Gleiten nach
-document.addEventListener('click', (e) => { if (GLEIT.lauf && e.target.closest && e.target.closest('a, button, summary, input, label')) { gleitStopp(); reiseRuhe(); } }, true);
-// Tastatur: Pfeile, Bild auf/ab und Leertaste zeigen den nächsten Text
-document.addEventListener('keydown', (e) => {
-  const el = document.querySelector('#ansicht .rg-reise'), z = e.target;
-  if (!el || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !(z === document.body || el.contains(z)) || (e.key === ' ' && z !== document.body)) return;
-  const r = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) ? 1 : e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === ' ' ? -1 : 0; if (!r) return;
-  const m = reiseMass(el), s = GLEIT.lauf ? GLEIT.i : m.stelle;
-  if (r > 0 ? s > m.ende - .05 : s < .05 || s > m.ende + .98) return;
-  e.preventDefault(); if (e.repeat && GLEIT.lauf) return;
-  gleiten(el, r > 0 ? Math.floor(s + .05) + 1 : Math.ceil(s - .05) - 1);
-});
-// Mausrad und Trackpad: eine Geste = ein Text (30.12.2026). Der Nachlauf des Trackpads gehört zur Geste und wird nur schwächer; erst eine Pause oder ein kräftigerer Ausschlag zählt neu.
-// Vor dem ersten und nach dem letzten Text rollt die Seite wie gewohnt weiter.
-const REISE_RAD = { zuletzt: 0, betrag: 0, richtung: 0, summe: 0, fertig: false, frei: false, bis: 0 };
-function reiseRad(e) {
-  const el = document.querySelector('#ansicht .rg-reise'), r = REISE_RAD;
-  if (!el || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !el.contains(e.target)) return;
-  const jetzt = performance.now(), d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1), b = Math.abs(d), pause = jetzt - r.zuletzt;
-  const neu = pause > 600 || (pause > 160 && (b >= r.betrag || Math.sign(d) !== r.richtung)) || (jetzt > r.bis && b >= 80 && b >= r.betrag);
-  r.zuletzt = jetzt; r.betrag = b; if (d) r.richtung = Math.sign(d);
-  if (neu && jetzt > r.bis) { r.summe = 0; r.fertig = false; r.frei = false; }
-  if (r.frei) return;
-  const ende = REISE.length + 1, stelle = GLEIT.lauf ? GLEIT.i : reiseMass(el).stelle, vor = d > 0;
-  if (!r.fertig && (vor ? stelle > ende - 0.05 : stelle < 0.05)) { r.frei = true; return; }
-  e.preventDefault();
-  if (r.fertig) return;
-  r.summe += d; if (Math.abs(r.summe) < 4) return;
-  r.fertig = true; r.bis = jetzt + 700;
-  reiseZu(Math.max(0, Math.min(ende, vor ? Math.floor(stelle + 0.05) + 1 : Math.ceil(stelle - 0.05) - 1)));
-}
-window.addEventListener('wheel', reiseRad, { passive: false });
-const reisePlanen = () => { if (!REISE_BILD) REISE_BILD = requestAnimationFrame(reiseStellen); };
-window.addEventListener('scroll', reisePlanen, { passive: true });
-window.addEventListener('resize', () => { const el = document.querySelector('#ansicht .rg-reise'); if (el) { reiseFest(el, true); reiseHalten(el); } reisePlanen(); });
 // Der Flug ins DK Studio (26.12.2026): das Haus aus Devins acht Konzeptbildern in 3D (studio3d.js), von außen durch die Tür in die Halle, übers offene Dach, in Umkleide und Sauna
 // bis zu den Geräten am Meer. Danach die Stationen oder selbst umsehen. Geht kein 3D (altes Gerät, Daten sparen, kein Netz), fliegt man durch die Bilder selbst.
-// „Vision“ steht an jedem Bild vom Studio, auch beim Reinfliegen (30.12.2026, Devin): Das Studio gibt es noch nicht
-const visionSchild = () => h('span', { class: 'rg-vision-schild', 'aria-hidden': 'true', text: 'Vision' });
 const FLUG_ORTE = [['Von außen', 1.4], ['Eingang', 5.4], ['Halle', 9.4], ['Von oben', 17.6], ['Umkleide', 20.05], ['Sauna', 27], ['Geräte', 33.6]];
 function flugZeigen() {
   const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches, netz = navigator.connection || {};
@@ -1425,18 +1269,6 @@ function laufendKarte() {
   const offen = BasicPlan.karten().querySelector('.bp-offen');
   return offen ? h('section', { class: 'bp bp-wahl', 'aria-label': 'Laufendes Training' }, offen) : null;
 }
-// Über mich und Ablauf unter dem Einstieg (26.12.2026: „Das bekommst du“ steht jetzt groß im Einstieg)
-function kurzTeil(ue) {
-  const ueber = ue ? ue.zeile + ' ' + ue.text.split(/(?<=\.)\s+/).filter((x) => !/Abrechnung/.test(x)).join(' ') : 'Ich bin Devin.';
-  const block = (titel, inhalt, id) => h('section', { class: 'rg-kurz', id }, h('h2', { text: titel }), inhalt);
-  return h('div', { class: 'rg-kurz-liste rg-vorstellung' },
-    block('Über mich', h('p', { text: ueber }), 'rg-ueber'),
-    block('So läuft’s', h('ol', null,
-      h('li', { text: 'Du beantwortest 7 kurze Fragen' }),
-      h('li', { text: 'Ich melde mich und baue deinen Plan' }),
-      h('li', { text: 'Du öffnest ihn in der App und trainierst los' }))));
-}
-// Die Vision (24.12.2026): Devins Konzeptbilder, ruhig zum Wischen. Ersetzt den 3D-Einstieg mit Reinflug (Devin: er ruckelt und soll weg).
 /* Die Welt mit den Standorten (31.12.2026, Devin: „da sehe ich die Standorte für mein Fitnessstudio … Ägypten, El Gouna wird der erste Spot“): eine Kugel zum Drehen (welt.js).
    Lädt erst beim Antippen. Ohne 3D zeigt das Fenster das Bild start/welt.webp mit derselben Karte. Neuer Standort: hier eine Zeile dazu. */
 const WELT_ORTE = [{ name: 'El Gouna', land: 'Ägypten', laenge: 33.68, breite: 27.39, stand: 'Geplant', text: 'Hier am Roten Meer will ich mein erstes Fitnessstudio aufbauen.',
@@ -1507,78 +1339,79 @@ function weltZeigen() {
     rand(); d.classList.remove('laedt'); d.classList.add('dreht'); waehle(0, 3);   // einmal um den Atlantik bis zum ersten Standort
   }).catch(ohne3D);
 }
-// Karte in „Die Vision“
-const weltKarte = () => h('button', { class: 'rg-welt', type: 'button', onclick: weltZeigen }, visionSchild(), h('img', { src: 'start/welt.webp', alt: '', loading: 'lazy', decoding: 'async', width: 900, height: 900 }),
-  h('span', { class: 'rg-welt-text' }, h('b', { text: 'Meine Standorte' }), h('span', { text: 'Dreh die Welt und sieh, wo mein erstes Studio stehen soll.' }), h('i', { text: 'Welt öffnen' })));
+// Die Vision: Devins Studio. Man scrollt nach unten, die Bilder ziehen von rechts nach links vorbei (31.12.2026, Devin). Ohne Tippen, ohne seitliches Wischen.
+const VISION = [['vision-1', 'Das Studio am Strand'], ['vision-2', 'Der Eingang'], ['vision-4', 'Empfang mit Blick aufs Meer'], ['vision-8', 'Geräte am Fenster'], ['vision-6', 'Die Umkleide'], ['vision-7', 'Die Sauna']];
 function visionTeil() {
-  const bilder = [[1, 'Das DK Studio am Strand bei Nacht'], [2, 'Eingang mit goldenem Bogen und DK'], [3, 'Offene Glastür, dahinter Empfang und Treppe'], [4, 'Empfang aus dunklem Marmor mit DK'],
-    [5, 'Das Studio bei Abendsonne'], [6, 'Umkleide mit Spinden und Bank'], [7, 'Sauna aus Holz mit warmem Licht'], [8, 'Geräte mit Blick aufs Meer']];
-  return h('section', { class: 'rg-vision', 'aria-labelledby': 'rg-vision-titel' },
-    h('h2', { id: 'rg-vision-titel', text: 'Die Vision: mein zukünftiges Fitnessstudio' }),
-    h('p', { text: 'So stelle ich mir das DK Studio am Meer vor. Noch gibt es das nicht, die Bilder sind Entwürfe.' }),
-    weltKarte(),
-    h('button', { class: 'knopf zweit rg-flug-knopf', type: 'button', onclick: flugZeigen, text: 'Reinfliegen' }),
-    h('div', { class: 'rg-vision-bilder', tabindex: '0', role: 'group', 'aria-label': 'Bilder zum Wischen' }, bilder.map(([n, text]) =>
-      h('figure', null, visionSchild(), h('img', { src: 'start/konzept-' + n + '.jpg', alt: 'Vision: ' + text, loading: 'lazy', decoding: 'async', width: 830, height: 465 }), h('figcaption', { text })))));
+  const teil = h('section', { class: 'sn-lauf' + (SCROLL_CSS ? '' : ' sn-js'), style: '--n:' + VISION.length, 'aria-labelledby': 'rg-vision-titel' },
+    h('div', { class: 'sn-fest' },
+      h('div', { class: 'sn-text' }, h('h2', { id: 'rg-vision-titel', text: 'Mein eigenes Studio. Irgendwann.' }),
+        h('p', { text: 'So stelle ich mir das DK Studio am Meer vor. Noch gibt es das nicht, die Bilder sind Entwürfe.' })),
+      h('div', { class: 'sn-band' }, VISION.map(([bild, text]) => h('figure', null,
+        h('img', { src: 'start/' + bild + '-900.webp', srcset: 'start/' + bild + '-900.webp 900w, start/' + bild + '-1300.webp 1300w, start/' + bild + '-1800.webp 1800w', sizes: '(min-width: 900px) 70vw, 110vw',   // Handy: Das Bild ist 178vw breit, 110vw nimmt die mittlere Größe (spart je Bild rund 60 KB, sieht gleich scharf aus)
+          alt: 'Entwurf: ' + text, loading: 'lazy', fetchpriority: 'low', decoding: 'async', width: 1600, height: 900 }), h('figcaption', { text })))),
+      h('div', { class: 'sn-lauf-fuss' }, h('span', { class: 'sn-stand', 'aria-hidden': 'true' }, h('i')),
+        h('button', { class: 'knopf zweit', type: 'button', onclick: flugZeigen, text: 'Reinfliegen' }))));
+  // Kommt die Galerie in die Nähe (anderthalb Bildschirme vorher), laden gleich alle Bilder. Sonst holt der Browser jedes erst, wenn es ins Bild fährt, und es blitzt kurz leer auf
+  if (typeof IntersectionObserver !== 'undefined') { const b = new IntersectionObserver((l) => { if (!l.some((x) => x.isIntersecting)) return; b.disconnect(); teil.querySelectorAll('.sn-band img').forEach((i) => { i.loading = 'eager'; }); }, { rootMargin: '150% 0px' }); b.observe(teil); }
+  return teil;
+}
+// Wo das Studio stehen soll: direkt nach der Galerie, die Kugel öffnet weltZeigen(). Frei auf dem Grund, kommt beim Runterscrollen von rechts (startseite.css)
+function weltTeil() {
+  return h('section', { class: 'sn-teil sn-welt', 'aria-labelledby': 'sn-welt' },
+    h('div', { class: 'sn-text' }, h('h2', { id: 'sn-welt', text: 'Das erste soll in El Gouna stehen.' }),
+      h('p', { text: 'Ägypten, direkt am Roten Meer. Dreh die Welt und schau dir die Umgebung an.' }),
+      h('button', { class: 'knopf zweit', type: 'button', onclick: weltZeigen, text: 'Welt öffnen' })),
+    h('img', { class: 'sn-kugel', src: 'start/welt.webp', alt: 'Weltkugel, El Gouna in Ägypten ist markiert', loading: 'lazy', decoding: 'async', width: 900, height: 900, onclick: weltZeigen, onerror: (e) => e.target.remove() }));
 }
 function startseite() {
   const basic = BasicPlan.seite(); if (basic) { startWeg(); return basic; }   // B2 Auswahl, Übersicht, Aufwärmen
   startWeg(true);   // Neuzeichnen derselben Seite: die laufende 3D-Übung bleibt, wo sie ist
   if (installiert()) { const w = willkommen(); return [w[0], BasicPlan.karten(), ...w.slice(1)]; }   // B2 Code-Feld bleibt oben: In der installierten App sind vor allem Kunden
-  setTimeout(rundgangBeobachten, 0); setTimeout(reiseStellen, 0);
+  setTimeout(folgeLaden, 0); setTimeout(scrollStellen, 0);
   const a = KONTAKT.abo, ue = KONTAKT.ueber_mich;
   // Devins Text aus kontakt.json: die Sätze zur Prüfung beim Vorstellen, der Satz zur Abrechnung bei Preis und Bedingungen
   const saetze = ue ? ue.text.split(/(?<=\.)\s+/) : [], abrechnung = saetze.filter((x) => /Abrechnung/.test(x)), vorstellung = saetze.filter((x) => !/Abrechnung/.test(x));
   return [
     laufendKarte(),
-    ankunftTeil(),
-    kurzTeil(ue),
-    loginLeiste(),   // „Schon im Team?“ unter der Vorstellung (26.12.2026, Devin: nicht direkt am Anfang)
-    visionTeil(),
-    mehrErfahren([
-    // Erster Bildschirm (Klarer, 02.12.2026): eine Überschrift, die Frage der Anfänger, drei kurze Punkte, die Übung zum Abspielen, der Hauptknopf
-    h('section', { class: 'rg-held rg-held-klar', 'aria-labelledby': 'rg-titel' },
-      h('div', { class: 'rg-held-text' },
-        h('h2', { id: 'rg-titel', text: 'Persönliches Fitness-Coaching mit Devin' }),
-        h('p', { class: 'rg-unter', text: '„Was trainiere ich heute – und wie geht die Übung?“' }),
-        h('ul', { class: 'rg-punkte' }, START_PUNKTE.map(([frage, antwort]) => h('li', null, h('b', { text: frage }), ' ' + antwort)))),
-      demoBlock(),
-      h('div', { class: 'rg-held-aktion' },
-        h('div', { class: 'rg-aktionen' }, analyseKnopf('rg-gross')),
-        h('p', { class: 'rg-preis', text: 'Kostenlos und unverbindlich: keine Buchung, keine Zahlungsdaten.' }),
-        h('p', { class: 'rg-neben' }, beispielKnopf('text klein'),
-          h('a', { class: 'knopf text klein', href: 'analyse/?vorlage', text: 'Plan aus Vorlage wählen' })))),   // Plan aus Vorlage (02.12.2026)
-    angebotTeil(a, ue, vorstellung, abrechnung),
-      h('section', { class: 'rg-teil rg-erscheint', 'aria-labelledby': 'rg-vorschau' },
-        h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Das bekommst du' }), h('h2', { id: 'rg-vorschau', text: 'Ein Plan, der auf eine Handfläche passt.' }),
-          h('p', { class: 'leise', text: 'Sätze, Wiederholungen, Reserve und Pause auf einen Blick. Hier ein Ausschnitt mit Beispieldaten.' }),
-          h('div', { class: 'rg-aktionen' }, beispielKnopf('text klein') /* B18 klein, kein zweiter großer Knopf */),
-          h('p', { class: 'leise klein', text: 'Nur zum Ansehen: Alle Daten darin sind erfunden. Nichts davon geht an mich.' })),
-        planVorschau()),
-      // Zwei Kursschwerpunkte. Ohne Preis (Startseite klarer, 13.12.2026, Devin: den Preis bespricht er persönlich)
-      a ? h('section', { class: 'rg-teil rg-kurse', id: 'kurse', 'aria-labelledby': 'rg-kurse' },
-        h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Erste Runde' }), h('h2', { id: 'rg-kurse', text: 'Wähl deinen Schwerpunkt.' }),
-          h('p', { class: 'leise', text: 'In der kurzen Analyse kannst du den Schwerpunkt noch ändern oder beides auswählen.' })),
-        h('div', { class: 'rg-kurs-liste' }, SCHWERPUNKTE.map((k) => h('article', { class: 'rg-kurs', 'aria-labelledby': 'kurs-' + k.id },
-          h('h3', { id: 'kurs-' + k.id, text: k.name }), h('p', { class: 'rg-kurs-ziel', text: k.ziel }),
-          h('ul', { class: 'rg-leistung' }, k.punkte.map((x) => h('li', { text: x }))),
-          h('a', { class: 'knopf haupt', href: 'analyse/?schwerpunkt=' + k.id, 'aria-label': 'Schwerpunkt ' + k.name + ' wählen und kurze Analyse starten', text: 'Diesen Schwerpunkt wählen' }))))) : null,
-      h('section', { class: 'rg-teil rg-gym', 'aria-labelledby': 'rg-gym' },
-        h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Optional' }), h('h2', { id: 'rg-gym', text: 'Dein Gym mit Meerblick. In 3D.' }),
-          h('p', { class: 'leise', text: 'Geh von Gerät zu Gerät. Jede geschaffte Station bringt Punkte, die Punkte ergeben deinen Rang. Dein Plan funktioniert genauso ohne das Gym. Das 3D lädt erst, wenn du es öffnest.' }),
-          h('div', { class: 'rg-aktionen' }, h('button', { class: 'knopf zweit', type: 'button', onclick: gymZeigen, text: 'Ins Gym' }))),
-        h('figure', { class: 'rg-gym-bild' }, startBild('gym', 'Das DK-Gym in 3D: der Weg mit den Stationen, deine Figur und das Ziel am Ende', 1000, 845)))
-    ]),
-    h('p', { class: 'rg-interesse' }, interesseKnopf('text klein')),
-    h('footer', { class: 'st-fuss' }, h('span', { text: KONTAKT.marke }), rechtlichesLinks())
+    h('div', { class: 'sn' },
+      ankunftTeil(),
+      h('div', { class: 'sn-blatt' },
+        ue ? h('section', { class: 'sn-wort' }, h('blockquote', { text: 'Kein Plan geht raus, ohne dass ich ihn angesehen habe.' }), h('p', { text: ue.zeile })) : null,
+        h('section', { class: 'sn-teil', id: 'mehr', 'aria-labelledby': 'sn-plan' },
+          h('div', { class: 'sn-text' }, h('h2', { id: 'sn-plan', text: 'Dein Plan. Nur für dich.' }),
+            h('p', { text: 'Du beantwortest sieben kurze Fragen. Ich baue daraus deinen Plan: Sätze, Wiederholungen und Pausen, passend zu deiner Woche.' }),
+            beispielKnopf('text', 'App mit Beispieldaten ansehen')),
+          planVorschau()),
+        uebungTeil(),
+        h('section', { class: 'sn-teil sn-hell sn-probe', 'aria-labelledby': 'sn-probe' },
+          h('div', { class: 'sn-text' }, h('h2', { id: 'sn-probe', text: 'Dreh ihn selbst.' }),
+            h('p', { text: 'Tipp auf die Figur und schau dir die Bewegung von allen Seiten an. Ohne Anmeldung.' })),
+          demoBlock()),
+        h('section', { class: 'sn-teil sn-gym', 'aria-labelledby': 'rg-gym' },
+          h('div', { class: 'sn-text' }, h('h2', { id: 'rg-gym', text: 'Du siehst, was du schaffst.' }),
+            h('p', { text: 'Statistik, Bestleistungen und Ränge zeigen deinen Fortschritt. Wenn du magst, trainierst du im 3D-Gym mit Meerblick: Jede geschaffte Station bringt Punkte.' }),
+            h('button', { class: 'knopf zweit', type: 'button', onclick: gymZeigen, text: 'Ins Gym' })),
+          h('figure', null, startBild('gym', 'Das DK-Gym in 3D: der Weg mit den Stationen, deine Figur und das Ziel am Ende', 1000, 845))),
+        h('section', { class: 'sn-teil sn-ich', id: 'rg-ueber', 'aria-labelledby': 'sn-ich' },
+          h('div', { class: 'sn-text' }, h('h2', { id: 'sn-ich', text: 'Tagsüber Dach. Abends Training.' }),
+            h('p', { text: 'Ich mache eine Ausbildung zum Dachdecker und baue die App nach Feierabend.' }),
+            vorstellung.length ? h('p', { text: vorstellung.filter((x) => !/^Kein Plan/.test(x)).join(' ') }) : null,
+            h('p', { text: 'Bei Fragen schreibst du mir direkt.' }), interesseKnopf('text')),
+          h('figure', null, h('img', { src: 'start/devin.jpg', alt: 'Devin im Gym, Selfie im Spiegel', loading: 'lazy', decoding: 'async', width: 740, height: 950 }))),
+        angebotTeil(a, abrechnung),
+        a ? h('section', { class: 'sn-teil sn-kurse', id: 'kurse', 'aria-labelledby': 'rg-kurse' },
+          h('div', { class: 'sn-text' }, h('h2', { id: 'rg-kurse', text: 'Womit fängst du an?' }), h('p', { text: 'Du kannst dich später umentscheiden oder beides nehmen.' })),
+          h('div', { class: 'sn-wahl' }, SCHWERPUNKTE.map((k) => h('a', { href: 'analyse/?schwerpunkt=' + k.id, 'aria-label': 'Schwerpunkt ' + k.name + ' wählen und kurze Analyse starten' },
+            h('b', { text: k.name }), h('span', { text: k.punkte[0] + '. ' + k.punkte[1] + '.' }))))) : null,
+        visionTeil(),
+        weltTeil(),
+        h('section', { class: 'sn-schluss' }, h('h2', { text: anmeldeStand() === 'zu' ? 'Bereit? Schreib mir dein Ziel.' : 'Bereit? Fang kostenlos an.' }), analyseKnopf(),
+          h('button', { class: 'knopf zweit', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Testtraining machen' }),
+          h('p', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' }), h('a', { class: 'knopf text', href: 'analyse/?vorlage', text: 'Plan aus Vorlage wählen' })),
+        loginLeiste(),
+        h('footer', { class: 'st-fuss' }, h('span', { text: KONTAKT.marke }), rechtlichesLinks())))
   ];
 }
-// Drei Punkte unter der Überschrift (Devins Wortlaut im Auftrag vom 02.12.2026): Frage fett, Antwort in einem Satz
-const START_PUNKTE = [
-  ['Wenig Zeit?', 'Ich plane dein Training rund um deine Woche.'],
-  ['Unsicher am Gerät?', 'Schau dir die Bewegung von allen Seiten in 3D an.'],
-  ['Fragen zum Plan?', 'Schreib mir direkt.']
-];
 // „Schon Kunde? Einloggen“ (Klarer, 02.12.2026): ganz oben, klappt die Code-Eingabe an Ort und Stelle auf. Kam jemand über einen kurzen Link (oder ging der nicht), ist sie schon offen.
 // Darin auch „Nachricht von Devin einfügen“ (vorher unten bei „Du hast schon einen Plan?“) und „Als App aufs Handy“.
 /* Hinweis beim allerersten Besuch (Startseite klarer, 13.12.2026, Devin: Ein Tester fand das Probetraining in zwei Minuten nicht). Oben auf der Startseite, in den Worten
@@ -1640,9 +1473,10 @@ function demoBlock() {
   const w = demoUebung();
   if (!w) return null;
   if (DEMO && DEMO.id === w.id && DEMO.el) return DEMO.el;   // schon da (auch laufend): dieselbe Bühne wieder einhängen
+  const SPIELTEXT = '3D-Übung ausprobieren', knopfText = (t) => { const e = poster.querySelector('.demo-play-text'); if (e) e.textContent = t || SPIELTEXT; };   // 31.12.2026: Beim Laden bleibt das Bild stehen, der Knopf darauf zeigt den Stand (vorher eine leere Fläche)
   const rund = h('span', { class: 'demo-play-rund', 'aria-hidden': 'true' }, h('i'));   // Dreieck aus CSS (kein innerHTML)
   const poster = h('button', { class: 'demo-poster', type: 'button', 'aria-label': '3D-Übung ausprobieren: ' + w.d.n, onclick: () => starten() },
-    demoBild(w), h('span', { class: 'demo-play' }, rund, h('span', { class: 'demo-play-text', text: '3D-Übung ausprobieren' })));
+    demoBild(w), h('span', { class: 'demo-play' }, rund, h('span', { class: 'demo-play-text', text: SPIELTEXT })));
   const pauseKnopf = h('button', { class: 'knopf klein demo-pause', type: 'button', hidden: true, 'aria-pressed': 'false', onclick: () => pauseUm(), text: 'Pause' });
   const hinweis = h('p', { class: 'demo-hinweis', hidden: true, text: 'Wische, um die Figur zu drehen' });
   const status = h('p', { class: 'demo-status klein', role: 'status' });
@@ -1651,13 +1485,14 @@ function demoBlock() {
     flaeche, h('figcaption', { class: 'demo-leiste' }, h('span', { class: 'demo-name' }, h('small', { text: 'Übung in 3D' }), h('b', { text: w.d.n })), pauseKnopf), hinweis, status);
   const eigen = { id: w.id, el, b: null };
   DEMO = eigen;
+  seiteSteht().then(() => { if (DEMO === eigen && vorladen3dGeht()) hole3d(true); });
   // Fester Ersatz (Handy-Test 13.12.2026): Lädt die Figur nicht (Datei hängt, kein WebGL im Browser, Netz zu langsam), steht nach DEMO_GRENZE oder sofort beim Fehler das Bild wieder da,
   // mit den Schritten der Übung als Text und „Nochmal versuchen“. Der Download wird nicht abgebrochen (modul3d bleibt im Speicher): Ein späterer Versuch ist dann sofort da.
   const nochmal = h('button', { class: 'knopf klein demo-nochmal', type: 'button', text: 'Nochmal versuchen', onclick: () => starten() });
   function ausfall(grund, b) {
     eigen.b = null;
     if (b) { try { b.weg(); } catch (e) { /* nichts */ } b.el.remove(); }
-    flaeche.classList.remove('laeuft', 'sk-laedt'); poster.hidden = false;
+    flaeche.classList.remove('laeuft', 'sk-laedt'); poster.hidden = false; poster.removeAttribute('aria-disabled'); knopfText();
     const schritte = (Array.isArray(w.d.t) ? w.d.t.slice(0, 3) : []).map((x, i) => (i + 1) + '. ' + String(x).replace(/[.\s]+$/, '') + '.').join(' ') || w.d.c || '';
     status.textContent = (grund === 'zeit' ? 'Die 3D-Figur lädt gerade langsam.' : 'Die 3D-Figur lädt gerade nicht, zum Beispiel ohne Internet oder in einem Browser ohne 3D.')
       + (schritte ? ' So geht ' + w.d.n + ': ' + schritte : '') + ' Die kostenlose Analyse geht trotzdem.';
@@ -1671,16 +1506,18 @@ function demoBlock() {
     try {
       b = buehne({ lade3d, fotoGross });
       eigen.b = b; status.textContent = 'Die 3D-Figur lädt …';
-      poster.hidden = true; flaeche.append(b.el); flaeche.classList.add('laeuft', 'sk-laedt');   // sk-laedt: Skelett-Schimmer, bis die Figur da ist (13.12.2026)
+      stand3d.sagen = (f) => { if (eigen.b === b && flaeche.classList.contains('sk-laedt')) knopfText(f < 1 ? 'Lädt … ' + Math.round(f * 100) + ' %' : 'Gleich da …'); };
+      if (geholt3d) stand3d.sagen(Math.min(1, stand3d.da)); else knopfText('Lädt …');
+      poster.setAttribute('aria-disabled', 'true'); flaeche.append(b.el); flaeche.classList.add('laeuft', 'sk-laedt');   // sk-laedt: Skelett-Schimmer, bis die Figur da ist (13.12.2026)
       const grenze = new Promise((ok) => { uhr = setTimeout(() => { grund = grund || 'zeit'; ok(); }, DEMO_GRENZE); });
       // direkt: ohne Hinlaufen, die Wiederholung beginnt sofort. Wirft zeige() (z. B. „Error creating WebGL context“) oder hängt es, endet das Warten trotzdem
       await Promise.race([b.zeige(w.d, { direkt: true }).catch(() => { grund = grund || 'fehler'; }), grenze]);
     } catch (e) { grund = 'fehler'; }
-    clearTimeout(uhr); flaeche.classList.remove('sk-laedt');
+    clearTimeout(uhr); stand3d.sagen = null; flaeche.classList.remove('sk-laedt');
     if (b && eigen.b !== b) return;   // inzwischen weg (andere Seite)
     if (!grund && b && b.el.classList.contains('fehlt')) grund = 'fehler';   // Ladefehler: Bild wieder da, Satz dazu, nochmal tippen geht
     if (grund || !b) { ausfall(grund || 'fehler', b); return; }
-    status.textContent = ''; pauseKnopf.hidden = false; hinweis.hidden = false;
+    poster.hidden = true; poster.removeAttribute('aria-disabled'); knopfText(); status.textContent = ''; pauseKnopf.hidden = false; hinweis.hidden = false;
     ansagen(w.d.n + ' läuft in 3D. Wische, um die Figur zu drehen.');
   }
   function pauseUm() {   // nutzt den Pause-Knopf der Bühne (gleiche Ansicht wie überall), damit Bühne und Knopf hier nie auseinanderlaufen
@@ -1693,27 +1530,21 @@ function demoBlock() {
   return el;
 }
 // Angebot (Klarer, 02.12.2026): persönliche Betreuung, Ablauf, Preis und Laufzeit an einer Stelle. Zahlen aus kontakt.json („abo“), Rechtliches wörtlich wie bisher.
-function angebotTeil(a, ue, vorstellung, abrechnung) {
+function angebotTeil(a, abrechnung) {
   if (!a) return null;
-  return h('section', { class: 'rg-teil rg-angebot', id: 'angebot', 'aria-labelledby': 'rg-angebot' },
-    h('div', { class: 'rg-teil-text' }, h('p', { class: 'rg-klein-titel', text: 'Dein Coaching' }),
-      h('h2', { id: 'rg-angebot', text: 'Teste die App mit eigenem Plan.' }),   // ohne Laufzeit und Gratiszeit (13.12.2026)
-      h('div', { class: 'rg-angebot-teil' }, h('h3', { text: 'Das bekommst du' }),
-        ue ? h('p', { class: 'rg-zitat' }, h('b', { text: ue.zeile + ' ' }), vorstellung.join(' ')) : null,
-        h('p', { class: 'leise', text: 'Ich baue die App neben meiner Dachdecker-Ausbildung nach Feierabend. In der Testphase nutzt du sie kostenlos und hilfst mir, sie besser zu machen.' }),
-        h('ul', { class: 'rg-leistung' }, h('li', { text: 'Unterstützung in der Gruppe' }), a.punkte.map((x) => h('li', { text: x })))),
-      h('div', { class: 'rg-angebot-teil' }, h('h3', { text: 'So läuft es ab' }),
-        h('ol', { class: 'rg-schritte' },
-          h('li', null, h('b', { text: 'Du schickst mir die kurze Analyse.' }), h('span', { class: 'leise', text: 'Dein Ziel, was dich gerade bremst, und wenn du willst deine Beschwerden. Kostenlos und unverbindlich.' })),
-          h('li', null, h('b', { text: 'Ich melde mich bei dir.' }), h('span', { class: 'leise', text: 'Wir besprechen, welche Unterstützung zu deinem Ziel und deinem Alltag passt.' })),
-          h('li', null, h('b', { text: 'Dann geht es richtig los.' }), h('span', { class: 'leise', text: 'Du füllst die ausführliche Analyse mit Gesundheits-Check aus, ich baue deinen Plan. Mit Link und Code öffnest du ihn auf deinem Handy.' }))))),
-    h('div', { class: 'rg-preis-karte', id: 'preis' },
-      h('h3', { text: 'Testphase' }),
+  return h('section', { class: 'sn-teil sn-hell sn-angebot', id: 'angebot', 'aria-labelledby': 'rg-angebot' },
+    h('div', { class: 'sn-text' }, h('h2', { id: 'rg-angebot', text: 'So läuft’s.' }),
+      h('ol', { class: 'sn-schritte' },
+        h('li', null, h('b', { text: 'Du schickst mir die kurze Analyse.' }), h('span', { text: 'Dein Ziel, was dich gerade bremst, und wenn du willst deine Beschwerden.' })),
+        h('li', null, h('b', { text: 'Ich melde mich bei dir.' }), h('span', { text: 'Wir besprechen, was zu deinem Ziel und deinem Alltag passt.' })),
+        h('li', null, h('b', { text: 'Dann geht es richtig los.' }), h('span', { text: 'Du füllst die ausführliche Analyse mit Gesundheits-Check aus, ich baue deinen Plan. Mit Link und Code öffnest du ihn auf deinem Handy.' })))),
+    h('div', { class: 'sn-preis', id: 'preis' },
+      h('h3', { text: anmeldeStand() === 'zu' ? 'Testphase' : 'Was kostet das?' }),
+      anmeldeStand() === 'zu' ? null : [h('p', { class: 'sn-betrag', text: '0 €' }), h('p', { text: TESTPHASE_SATZ })],
       anmeldeZeile(),
-      anmeldeStand() === 'zu' ? null : h('p', { class: 'leise', text: TESTPHASE_SATZ }),
-      h('p', { class: 'leise klein', text: 'Die kurze Analyse und deine Anfrage sind unverbindlich. Sie lösen keine Buchung und keine Zahlung aus.' }),
-      h('p', { class: 'leise klein', text: 'Unter 18 nur zusammen mit deinen Eltern.' + (abrechnung.length ? ' ' + abrechnung.join(' ') : '') }),
-      analyseKnopf('rg-gross')));
+      h('ul', null, h('li', { text: 'Unterstützung in der Gruppe' }), a.punkte.map((x) => h('li', { text: x }))),
+      analyseKnopf(),
+      h('p', { class: 'sn-klein', text: 'Die kurze Analyse und deine Anfrage sind unverbindlich. Sie lösen keine Buchung und keine Zahlung aus. Unter 18 nur zusammen mit deinen Eltern.' + (abrechnung.length ? ' ' + abrechnung.join(' ') : '') })));
 }
 
 /* ---------- Code, Sperre, Warten ---------- */
@@ -2304,15 +2135,6 @@ function checkinKarte(p) {
     h('p', { class: 'klein', text: 'War im Training etwas unklar? Schreib es Devin in einem Satz. Er schreibt dir zurück, ob und warum ihr den Plan anpasst.' }),
     p.id === 'beispiel' ? h('p', { class: 'leise klein', text: 'Bei Beispieldaten wird nichts gesendet.' })
       : h('div', { class: 'aktionen' }, h('button', { class: 'knopf', type: 'button', 'aria-haspopup': 'dialog', onclick: () => frageBlatt('Check-in nach dem Training. Unklar war: '), text: 'Check-in schreiben' })));
-}
-// Startseite vereinfacht (30.11.2026, Kundenfeedback: „zu viele Sachen … gar nicht gecheckt, wo ich drauf drücken soll“): Im ersten Bildschirm stehen nur Devins Text
-// und zwei Knöpfe. Alles Weitere (Trainingsdemo, Planvorschau, Schwerpunkte, Ablauf, Preis, 3D-Gym) steht zugeklappt hinter „Mehr erfahren“. Texte und Reihenfolge darin sind unverändert.
-// Aufgeklappt bleibt es beim Neuzeichnen (Farbwelt, Code); ein Sprung auf #kurse, #preis oder #mehr öffnet es.
-function mehrErfahren(teile) {
-  const d = h('details', { class: 'rg-mehr', id: 'mehr' }, h('summary', null, h('span', { text: 'Mehr erfahren' }), h('small', { text: 'App ansehen, Schwerpunkte und das 3D-Gym' })), teile);   // Klarer 02.12.: Ablauf und Preis stehen jetzt offen im Angebot darüber
-  if (S.mehrOffen || /^#(kurse|preis|mehr|angebot)$/.test(location.hash)) d.open = true;
-  d.addEventListener('toggle', () => { S.mehrOffen = d.open; if (d.open) setTimeout(rundgangBeobachten, 0); });
-  return d;
 }
 
 /* ---------- Kopf jeder Ansicht ---------- */
@@ -3088,9 +2910,33 @@ function planLoeschen(e) {
 /* ---------- 3D ---------- */
 let modul3d = null;
 // Den echten Körper gleich mitladen (Texturen inklusive); klappt das nicht, zeigt die Bühne die gebaute Figur
+/* Schneller da (31.12.2026, Rückmeldung „die 3D-Übung auf der Startseite lädt 10 bis 15 Sekunden“): Alle Dateien der Figur gleichzeitig holen. Vorher kam eine nach der anderen
+   (figur.js, dann three.js, dann der Körper, dann die Haut). Hier wird nur geholt, nichts ausgeführt. Liefert ein Versprechen, wenn alle da sind (auch bei Fehlern: Dann lädt der normale Weg wie bisher).
+   fortschritt(0 … 1) nach Größe. sacht: mit niedrigem Vorrang (Vorladen auf der Startseite), damit Bilder und Seite zuerst kommen */
+const DATEIEN_3D = [['figur.js', 67], ['bewegungen.js', 230], ['figur-modell.js', 67], ['einleitung.js', 51], ['vendor/three.module.min.js', 163], ['vendor/OrbitControls.js', 6],
+  ['koerper.bin', 172], ['koerper-haut.jpg', 136], ['koerper-haut-n.jpg', 182], ['koerper-haar.jpg', 25], ['koerper-augen.jpg', 4]];
+let geholt3d = null; const stand3d = { da: 0, sagen: null };
+function hole3d(sacht) {
+  if (geholt3d) return geholt3d;
+  const ges = DATEIEN_3D.reduce((n, d) => n + d[1], 0);
+  return (geholt3d = Promise.all(DATEIEN_3D.map(([datei, kb]) => new Promise((ok) => {
+    const l = document.createElement('link'), js = datei.endsWith('.js'), fertig = () => { stand3d.da += kb / ges; if (stand3d.sagen) stand3d.sagen(Math.min(1, stand3d.da)); ok(); };
+    if (datei === 'koerper.bin') { stand3d.koerper = fetch(datei, sacht ? { priority: 'low' } : {}).then((a) => { if (!a.ok) throw new Error(datei); return a.arrayBuffer(); }); stand3d.koerper.then(fertig, fertig); return; }   // geht direkt an ladeKoerper: Safari lud sie sonst zweimal
+    if (js && l.relList && l.relList.supports && !l.relList.supports('modulepreload')) { fetch(datei).then((a) => a.arrayBuffer()).then(fertig, fertig); return; }   // Safari vor 17
+    l.rel = js ? 'modulepreload' : 'preload'; if (!js) { l.as = 'image'; l.crossOrigin = 'anonymous'; }
+    if (sacht) l.fetchPriority = 'low';
+    l.onload = l.onerror = fertig; l.href = datei; document.head.append(l);
+  }))));
+}
+// Startseite, erster Besuch: sobald die Seite selbst steht, die Figur leise vorladen. Der Offline-Speicher (sw.js) holt dieselben Dateien sowieso, er wartet nur so lange (siehe ganz unten).
+// Nicht mit Datensparen oder sehr langsamem Netz (dann wie bisher erst beim Antippen) und nicht, wenn der Offline-Speicher schon alles hat
+const netz = () => navigator.connection || {};
+const vorladen3dGeht = () => !(navigator.serviceWorker && navigator.serviceWorker.controller) && !netz().saveData && !/2g/.test(netz().effectiveType || '') && !figurJetzt().c;
+// „Die Seite steht“: alles geladen, oder 2 s nach dem Aufbau. Auf langsamen Leitungen käme die Figur sonst erst nach allen Bildern weiter unten
+const seiteSteht = () => new Promise((ok) => { if (document.readyState === 'complete') ok(); else { window.addEventListener('load', () => ok(), { once: true }); setTimeout(ok, 2000); } });
 function lade3dNormal() {
-  KOPIEN.add('normal');
-  if (!modul3d) modul3d = Promise.all([import('./figur.js'), import('./bewegungen.js'), import('./figur-modell.js').then((m) => m.ladeKoerper()).catch(() => null)])
+  KOPIEN.add('normal'); if (!modul3d) hole3d(false);
+  if (!modul3d) modul3d = Promise.all([import('./figur.js'), import('./bewegungen.js'), import('./figur-modell.js').then((m) => m.ladeKoerper(undefined, stand3d.koerper)).catch(() => null)])
     .then(([f, b]) => ({ ...f, ...b }), (e) => { modul3d = null; throw e; });
   return modul3d;
 }
@@ -5676,7 +5522,10 @@ if ('serviceWorker' in navigator) {
     document.body.append(hinweis);
   };
   try { if (window.caches) caches.open('dk-flags').then((c) => c.put('update-knopf', new Response('1'))).catch(() => {}); } catch (e) {}   // sagt der neuen sw.js: diese App kann „Jetzt aktualisieren“
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
+  // Erster Besuch auf der Startseite (31.12.2026): Der Offline-Speicher lädt rund 3 MB und nahm der Seite und der 3D-Figur bei langsamem Netz die Leitung weg. Er wartet jetzt, bis beide da sind,
+  // höchstens 25 s. Mit Plan, in der App und bei jedem weiteren Besuch gilt: sofort wie bisher
+  const vorher = !hatteFassung && zustand() === 'willkommen' ? Promise.race([seiteSteht().then(() => (vorladen3dGeht() ? hole3d(true) : null)), new Promise((ok) => setTimeout(ok, 25000))]) : Promise.resolve();
+  vorher.then(() => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })).then((r) => {
     reg = r;
     r.addEventListener('updatefound', () => { const n = r.installing; if (n) n.addEventListener('statechange', wartet); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { zurueck = Date.now(); beruehrt = window.scrollY > 4; pruefen(); wartet(); return; } jetztNeu();
@@ -5721,6 +5570,8 @@ function stelleZurueck() {
   if (LAUF && nurAnsehen({ id: LAUF.plan, basic: LAUF.basic })) laufVerwerfen();   // B17 ein offenes Training im Beispiel (Gym neu geladen, alte Fassung): weg
   probeBesuchPruefen();   // Startseite klarer (13.12.2026): Probetraining eines früheren Besuchs still beenden
   S.wartet = speicher.lies('dk_wartet', null);
+  // Besucher: Das Titelfoto lädt schon, während die Stile kommen (gleiche Grenze wie in ankunftTeil)
+  if (zustand() === 'willkommen' && !/[#&][a-z]+=/.test(location.hash)) new Image().src = matchMedia('(min-width: 900px), (min-width: 600px) and (orientation: landscape)').matches ? 'start/titel-breit.webp' : 'start/titel-hoch.webp';
   if (window.DKStile) await window.DKStile();   // P4 Tempo (15.12.2026): Die Stile für START und die schwebenden Karten lädt schweben.js nach dem ersten Bild, hier schaltet es sie ein, bevor die erste Seite gezeichnet wird
   await linkEinlesen();
   figurAusLink();

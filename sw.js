@@ -1,5 +1,5 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = 'aec1fe3ee4-raum6';
+const VERSION = 'aec1fe3ee4-raum6-neu10';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
@@ -7,7 +7,7 @@ const KERN = ['./', 'index.html', 'app.js', 'daten.js', 'kompakt.js', 'coach.js'
   'spiel.js', 'bestleistung.js', 'statistik.js', 'statistik-grafik.js', 'rang.js', 'medaille.js', 'pr-raum.js', 'stil.css', 'sport.css', 'sport.js',
   'schriften/schriften.css', 'schriften/figtree.woff2', 'schriften/archivo.woff2', 'schriften/plex-sans.woff2', 'schriften/plex-mono-500.woff2', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 KERN.push('obsidian.css', 'start-knopf.js', 'start-knopf.css', 'schweben.css', 'schweben.js', 'hintergrund.css', 'hintergrund.js', 'hg-logo-obsidian.webp');   // Redesign (15.12.2026)
-KERN.push('basic-plan.js', 'basic-plan.css');   // B15 Basic-Plan (15.12.2026): app.js lädt das Modul fest
+KERN.push('basic-plan.js', 'basic-plan.css', 'startseite.css');   // B15 Basic-Plan (15.12.2026): app.js lädt das Modul fest
 const OPTIONAL = ['skin-standard.jpg', 'skin-athlet.jpg', 'skin-kraftpaket.jpg', 'skin-laeufer.jpg', 'skin-gold.jpg', 'hintergrund-hoch.jpg', 'hintergrund-breit.jpg', 'hintergrund-hoch-hell.jpg', 'hintergrund-breit-hell.jpg',
   'start3d.js', 'start3d.css', 'raum.js', 'relief-athlet.png', 'figur.js', 'figur-modell.js', 'einleitung.js', 'bewegungen.js', 'vendor/three.module.min.js', 'vendor/OrbitControls.js',
   'koerper.bin', 'koerper-haut.jpg', 'koerper-haut-n.jpg', 'koerper-haar.jpg', 'koerper-augen.jpg'];
@@ -29,7 +29,8 @@ self.addEventListener('install', (e) => {
   // 16.11.2026: Eine neue Fassung wartet, bis die App „Jetzt aktualisieren“ sagt (oder gerade geöffnet wurde). So bricht nie ein laufendes Training ab.
   // Erste Installation oder eine ältere App-Fassung ohne diesen Knopf (kein Merker dk-flags): sofort übernehmen wie bisher, sonst bliebe sie hängen.
   // 24.11.2026: Kern alles oder nichts, optionale Dateien einzeln (ein Fehler dort hält die neue Fassung nicht auf)
-  const holen = (u) => new Request(u, { cache: 'reload' });
+  // 31.12.2026: 'no-cache' statt 'reload'. Der Server wird weiter bei jeder Datei gefragt (nie eine alte Fassung), was die Seite gerade erst geladen hat, kommt aber nicht noch einmal über die Leitung
+  const holen = (u) => new Request(u, { cache: 'no-cache' });
   e.waitUntil(caches.open(NAME).then((c) => c.addAll(KERN.map(holen)).then(() => Promise.all(OPTIONAL.map((u) => c.add(holen(u)).catch(() => {})))))
     .then(() => (self.registration.active ? caches.has('dk-flags') : false)).then((kannWarten) => { if (!kannWarten) return self.skipWaiting(); }));
 });
