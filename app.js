@@ -1205,10 +1205,8 @@ function ankunftTeil() {
         h('a', { class: 'knopf haupt rg-los', href: analyseZiel(), text: analyseText() }),
         h('button', { class: 'knopf zweit rg-los', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Testtraining machen' }),
         h('small', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' })),
-      h('div', { class: 'rg-szenenpunkte', 'aria-hidden': 'true' }, Array.from({ length: REISE.length + 2 }, () => h('i')))),
-    // Haltepunkte (30.12.2026, Devin: „Dein Plan“ wird übersprungen, wenn man zu schnell runtergeht): je Text einer, dort hält jeder Wisch an (basic-plan.css, .rg-halt)
-    Array.from({ length: REISE.length + 2 }, (_, i) => h('i', { class: 'rg-halt', 'aria-hidden': 'true', style: '--h:' + i / (REISE.length + 1) })));
-  reiseFest(el); return el;
+      h('div', { class: 'rg-szenenpunkte', 'aria-hidden': 'true' }, Array.from({ length: REISE.length + 2 }, () => h('i')))));
+  reiseFest(el); reiseFinger(el); return el;
 }
 let REISE_BILD = 0, REISE_WECHSEL = -1e4;
 const reiseWeg = (el) => Math.max(1, el.offsetHeight - (REISE_FEST.l || el.firstElementChild.offsetHeight));
@@ -1231,9 +1229,13 @@ function reiseStellen() {
   const el = document.querySelector('#ansicht .rg-reise'); if (!el) return;
   // Erst alles messen, dann schreiben, und nur was sich geändert hat (30.12.2026): sonst rechnet der Browser je Scroll-Bild doppelt
   const kopf = document.querySelector('.kopf'), hoch = kopf ? -kopf.offsetHeight + 'px' : '0px', szenen = el.querySelectorAll('.rg-szene'), r = el.getBoundingClientRect();
-  const u = Math.min(1, Math.max(0, -r.top / reiseWeg(el))), jetzt = Math.round(u * (szenen.length - 1));
+  const u = Math.min(1, Math.max(0, -r.top / reiseWeg(el))) * (szenen.length - 1), jetzt = Math.round(u);
   if (el.style.marginTop !== hoch) { el.style.marginTop = hoch; reisePlanen(); }   // das Foto beginnt hinter der Kopfzeile, sonst rutscht die erste Szene unten heraus
+  if (!GLEIT.lauf && !GLEIT.finger && Math.abs(jetzt - u) < .01) GLEIT.ruhe = r.bottom > innerHeight * .9 ? jetzt : -1;   // bei diesem Text bleibt die Seite, wenn sich das Fenster ändert
   document.body.classList.toggle('rg-foto', r.bottom > 90);   // solange das Foto hinter der Kopfzeile liegt, braucht sie keinen dunklen Balken
+  // Der Text gleitet mit dem Finger: der alte nach oben hinaus, der neue von unten herein (31.12.2026)
+  const zug = reiseRuhig() ? '' : 'translate3d(0,' + ((jetzt - u) * 170).toFixed(1) + 'px,0)';
+  szenen.forEach((s, i) => { const z = i === jetzt && Math.abs(jetzt - u) > .002 ? zug : ''; if (s.style.transform !== z) s.style.transform = z; });
   if (el.dataset.szene === String(jetzt)) return;
   const nun = performance.now(); el.classList.toggle('eilig', nun - REISE_WECHSEL < 700); REISE_WECHSEL = nun;   // schnelles Hin und Her: Text sofort da, sonst stünde das Foto ohne Text
   el.dataset.szene = jetzt;
@@ -1241,11 +1243,90 @@ function reiseStellen() {
   szenen.forEach((s, i) => { s.classList.toggle('ist', i === jetzt); s.classList.toggle('vorbei', i < jetzt); });
   el.querySelectorAll('.rg-szenenpunkte i').forEach((s, i) => s.classList.toggle('ist', i === jetzt));
 }
-function reiseZu(i) {
-  const el = document.querySelector('#ansicht .rg-reise'); if (!el) return;
-  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top + reiseWeg(el) * i / (REISE.length + 1), behavior: ruhig ? 'auto' : 'smooth' });
+// Gleiten (31.12.2026, Devin: „nur einmal ganz kurz runter“ und „nicht hängen bleiben“): Ein kurzer Wisch reicht, dann gleitet die Seite weich genau bis zum nächsten Text.
+// Vorher rastete der Browser selbst ein (scroll-snap „proximity“): kurze Wische sprangen zurück, mittlere blieben zwischen zwei Texten stehen.
+// Stelle: 0 bis 4 = die fünf Texte, 5 = der Inhalt unter dem Foto. Vor dem ersten Text und unter dem Foto rollt die Seite wie gewohnt.
+const GLEIT = { lauf: 0, i: 0, y: 0, ruhe: 0, uhr: 0, finger: null, unten: false };
+const reiseRuhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function reiseMass(el) {
+  const ende = REISE.length + 1, r = el.getBoundingClientRect(), oben = window.scrollY + r.top, schritt = reiseWeg(el) / ende, kopf = document.querySelector('.kopf');
+  const raus = Math.max(1, r.height - ende * schritt - (kopf ? kopf.offsetHeight : 0)), y = -r.top;   // Weg vom letzten Text bis zum Inhalt darunter
+  return { ende, stelle: y <= ende * schritt ? y / schritt : ende + (y - ende * schritt) / raus, zu: (i) => Math.max(0, oben + Math.min(i, ende) * schritt + (i > ende ? raus : 0)) };
 }
+function gleitStopp() { cancelAnimationFrame(GLEIT.lauf); GLEIT.lauf = 0; }
+// Feder ohne Nachschwingen: nimmt das Tempo des Fingers mit (px je ms) und läuft weich aus
+function gleiten(el, i, tempo = 0) {
+  gleitStopp(); const G = GLEIT, w = .0088; G.i = i; G.ruhe = i; G.y = reiseMass(el).zu(i);
+  if (reiseRuhig()) { window.scrollTo(0, G.y); return; }
+  const weg = window.scrollY - G.y; let start = 0;
+  if (Math.abs(weg) < 1) return;
+  const v = Math.max(-w * Math.abs(weg), Math.min(w * Math.abs(weg), tempo));
+  const bild = (t) => {
+    if (!el.isConnected) { G.lauf = 0; reiseRuhe(); return; }   // neu gezeichnet: gleich an der neuen Seite ausrichten
+    if (!start) start = t - 16;
+    const d = Math.min(3000, t - start), x = (weg + (v + w * weg) * d) * Math.exp(-w * d), fertig = Math.abs(x) < .6;
+    window.scrollTo(0, G.y + (fertig ? 0 : x));
+    G.lauf = fertig ? 0 : requestAnimationFrame(bild);
+  };
+  G.lauf = requestAnimationFrame(bild);
+}
+function reiseZu(i) { const el = document.querySelector('#ansicht .rg-reise'); if (el) gleiten(el, i); }
+// Steht die Seite doch einmal zwischen zwei Texten (Schwung von unten, Rollbalken), gleitet sie von selbst weiter: nie hängen bleiben
+function reiseAusrichten() {
+  const el = document.querySelector('#ansicht .rg-reise'), G = GLEIT; clearTimeout(G.uhr); G.uhr = 0;
+  if (!el || G.lauf || G.finger || G.unten) return;
+  const m = reiseMass(el), s = m.stelle; if (s >= m.ende - .003) { G.ruhe = s > m.ende + .05 ? -1 : m.ende; return; }
+  if (Math.abs(s - Math.round(s)) < .003) { G.ruhe = Math.round(s); return; }
+  gleiten(el, s > G.ruhe && G.ruhe >= 0 ? Math.floor(s + .75) : Math.ceil(s - .75));
+}
+function reiseRuhe() { clearTimeout(GLEIT.uhr); GLEIT.uhr = setTimeout(reiseAusrichten, 170); }
+// Neue Fenstergröße oder gedrehtes Handy: beim selben Text bleiben
+function reiseHalten(el) { const G = GLEIT; if (G.finger || !(G.ruhe > 0) || G.ruhe > REISE.length + 1) return; if (G.lauf) { G.y = reiseMass(el).zu(G.i); return; } window.scrollTo(0, reiseMass(el).zu(G.ruhe)); }
+function reiseFinger(el) {
+  const G = GLEIT, los = (e) => {
+    if (e.touches.length !== 1) { if (G.finger && G.finger.zug) ab(e, true); G.finger = null; return; }
+    const p = e.touches[0]; G.finger = { x: p.clientX, y: p.clientY, zug: false, frei: false, spur: [] };   // nur Antippen hält das Gleiten nicht an
+  };
+  const zieh = (e) => {
+    const f = G.finger; if (!f || f.frei || e.touches.length !== 1) return;
+    const p = e.touches[0], dx = p.clientX - f.x, dy = p.clientY - f.y;
+    if (!f.zug) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 3) return;
+      const m = reiseMass(el), r = dy < 0 ? 1 : -1, s = G.lauf ? G.i : m.stelle, vv = window.visualViewport;
+      if (!e.cancelable || Math.abs(dx) > Math.abs(dy) || (r < 0 ? s < .02 : s > m.ende + .98) || (vv && vv.scale > 1.01) || document.querySelector('.kg-zieht')) { f.frei = true; return; }
+      gleitStopp(); Object.assign(f, { zug: true, m, r, von: r > 0 ? Math.floor(s + .1) : Math.ceil(s - .1), y0: p.clientY, sy: window.scrollY });
+      f.min = Math.min(f.sy, m.zu(Math.max(0, f.von - 1))); f.max = Math.max(f.sy, m.zu(Math.min(m.ende + 1, f.von + 1)));   // die jetzige Stelle zählt immer dazu, sonst springt es bei sehr schnellen Wischen
+    }
+    e.preventDefault();
+    f.spur.push([e.timeStamp, p.clientY]); while (f.spur.length > 2 && e.timeStamp - f.spur[0][0] > 90) f.spur.shift();
+    window.scrollTo(0, Math.max(f.min, Math.min(f.max, f.sy + f.y0 - p.clientY)));
+  };
+  const ab = (e, abbruch) => {
+    const f = G.finger; if (!f) return; G.finger = null;
+    if (!f.zug) { if (!G.lauf) reiseRuhe(); return; }
+    const a = f.spur[0], b = f.spur[f.spur.length - 1], alt = e.timeStamp - b[0] > 90, v = abbruch || alt || b[0] <= a[0] ? 0 : (a[1] - b[1]) / (b[0] - a[0]), weg = f.y - b[1];
+    if (Math.abs(weg) > 10 && e.type === 'touchend' && e.cancelable) e.preventDefault();   // gewischt, nicht getippt: kein Knopf löst aus
+    const r = Math.abs(v) > .1 ? Math.sign(v) : Math.abs(weg) > 10 ? Math.sign(weg) : 0;
+    gleiten(el, Math.max(0, Math.min(f.m.ende + 1, r === f.r ? f.von + r : f.von)), v);
+  };
+  el.addEventListener('touchstart', los, { passive: true }); el.addEventListener('touchmove', zieh, { passive: false });
+  el.addEventListener('touchend', (e) => ab(e, false), { passive: false }); el.addEventListener('touchcancel', (e) => ab(e, true), { passive: true });
+}
+for (const n of ['touchstart', 'touchend', 'touchcancel']) window.addEventListener(n, (e) => { GLEIT.unten = e.touches.length > 0; if (!GLEIT.unten && !GLEIT.lauf) reiseRuhe(); }, { passive: true });
+window.addEventListener('scroll', () => { if (!GLEIT.lauf && !GLEIT.finger && (GLEIT.uhr || !('onscrollend' in window))) reiseRuhe(); }, { passive: true });
+window.addEventListener('scrollend', () => { if (!GLEIT.lauf) reiseRuhe(); }, { passive: true });
+// Ein Knopf darf die Seite selbst bewegen (Code-Feld, Menü): dann gibt das Gleiten nach
+document.addEventListener('click', (e) => { if (GLEIT.lauf && e.target.closest && e.target.closest('a, button, summary, input, label')) { gleitStopp(); reiseRuhe(); } }, true);
+// Tastatur: Pfeile, Bild auf/ab und Leertaste zeigen den nächsten Text
+document.addEventListener('keydown', (e) => {
+  const el = document.querySelector('#ansicht .rg-reise'), z = e.target;
+  if (!el || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !(z === document.body || el.contains(z)) || (e.key === ' ' && z !== document.body)) return;
+  const r = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) ? 1 : e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === ' ' ? -1 : 0; if (!r) return;
+  const m = reiseMass(el), s = GLEIT.lauf ? GLEIT.i : m.stelle;
+  if (r > 0 ? s > m.ende - .05 : s < .05 || s > m.ende + .98) return;
+  e.preventDefault(); if (e.repeat && GLEIT.lauf) return;
+  gleiten(el, r > 0 ? Math.floor(s + .05) + 1 : Math.ceil(s - .05) - 1);
+});
 // Mausrad und Trackpad: eine Geste = ein Text (30.12.2026). Der Nachlauf des Trackpads gehört zur Geste und wird nur schwächer; erst eine Pause oder ein kräftigerer Ausschlag zählt neu.
 // Vor dem ersten und nach dem letzten Text rollt die Seite wie gewohnt weiter.
 const REISE_RAD = { zuletzt: 0, betrag: 0, richtung: 0, summe: 0, fertig: false, frei: false, bis: 0 };
@@ -1257,7 +1338,7 @@ function reiseRad(e) {
   r.zuletzt = jetzt; r.betrag = b; if (d) r.richtung = Math.sign(d);
   if (neu && jetzt > r.bis) { r.summe = 0; r.fertig = false; r.frei = false; }
   if (r.frei) return;
-  const ende = REISE.length + 1, stelle = -el.getBoundingClientRect().top / reiseWeg(el) * ende, vor = d > 0;
+  const ende = REISE.length + 1, stelle = GLEIT.lauf ? GLEIT.i : reiseMass(el).stelle, vor = d > 0;
   if (!r.fertig && (vor ? stelle > ende - 0.05 : stelle < 0.05)) { r.frei = true; return; }
   e.preventDefault();
   if (r.fertig) return;
@@ -1268,7 +1349,7 @@ function reiseRad(e) {
 window.addEventListener('wheel', reiseRad, { passive: false });
 const reisePlanen = () => { if (!REISE_BILD) REISE_BILD = requestAnimationFrame(reiseStellen); };
 window.addEventListener('scroll', reisePlanen, { passive: true });
-window.addEventListener('resize', () => { const el = document.querySelector('#ansicht .rg-reise'); if (el) reiseFest(el, true); reisePlanen(); });
+window.addEventListener('resize', () => { const el = document.querySelector('#ansicht .rg-reise'); if (el) { reiseFest(el, true); reiseHalten(el); } reisePlanen(); });
 // Der Flug ins DK Studio (26.12.2026): das Haus aus Devins acht Konzeptbildern in 3D (studio3d.js), von außen durch die Tür in die Halle, übers offene Dach, in Umkleide und Sauna
 // bis zu den Geräten am Meer. Danach die Stationen oder selbst umsehen. Geht kein 3D (altes Gerät, Daten sparen, kein Netz), fliegt man durch die Bilder selbst.
 // „Vision“ steht an jedem Bild vom Studio, auch beim Reinfliegen (30.12.2026, Devin): Das Studio gibt es noch nicht
