@@ -980,10 +980,10 @@ nav.leiste button.dk-druck { transform: scale(1.04); }
 .knopf.kg-schwebt, .knopf.kg-zieht, .chip.kg-zieht, .wt.kg-zieht { box-shadow: 0 16px 34px -12px rgba(0, 0, 0, .55); }
 .knopf.haupt.kg-schwebt, .knopf.haupt.kg-zieht { box-shadow: 0 18px 38px -12px color-mix(in srgb, var(--akzent) 75%, transparent); }
 .knopf.haupt.kg-drueckt { box-shadow: 0 6px 22px -6px color-mix(in srgb, var(--akzent) 85%, transparent); }
-/* Glanz (Devin 07.11.: „Mehr Glanz“): kräftiger Lichtpunkt unter Finger oder Maus, bei jedem Drücken läuft ein Lichtstreifen quer über den Knopf */
+/* Glanz (Devin 07.11.: „Mehr Glanz“): kräftiger Lichtpunkt unter dem Finger (nicht unter der Maus, 31.12.2026), bei jedem Drücken läuft ein Lichtstreifen quer über den Knopf */
 .kg-licht { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .2s var(--sanft);
   background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .46), rgba(255, 255, 255, 0) 60%); }
-.kg-drueckt > .kg-licht, .kg-schwebt > .kg-licht, .kg-zieht > .kg-licht, .kg-glanz > .kg-licht { opacity: 1; }
+.kg-drueckt > .kg-licht, .kg-zieht > .kg-licht, .kg-glanz > .kg-licht { opacity: 1; }
 :root[data-look="klar"] .kg-licht { background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 60%); }
 .kg-licht::after { content: ""; position: absolute; top: -60%; bottom: -60%; left: 0; width: 42%; opacity: 0; transform: translateX(-140%) skewX(-20deg);
   background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .62), rgba(255, 255, 255, 0)); }

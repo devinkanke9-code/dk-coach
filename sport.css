@@ -561,23 +561,18 @@
 :root:root .look-schild { background: var(--blatt) !important; color: var(--text) !important; border: 1px solid var(--hauch2) !important; }
 
 /* ---------- Maus-Effekte (sport.js setzt Klassen und Werte). Nur mit präzisem Zeiger und Hover, nie bei „weniger Bewegung“. ---------- */
-/* Lichtschein im Hintergrund: eine feste weiche Fläche, sport.js schiebt sie nur per transform (kein Blur-Filter) */
-.sp-schein { position: fixed; z-index: 0; left: 0; top: 0; width: 720px; height: 720px; margin: -360px 0 0 -360px; pointer-events: none; border-radius: 50%;
-  background: radial-gradient(closest-side, var(--akzent-schein), transparent 55%, transparent);
-  opacity: 0; transition: opacity .6s var(--sp-ruhig); will-change: transform; contain: strict; }
-.sp-schein.an { opacity: 1; }
-:root:root .app { position: relative; z-index: 1; }   /* Inhalt liegt über dem Schein */
+/* Der Lichtschein hinter der Maus ist weg (31.12.2026, Devin) */
+:root:root .app { position: relative; z-index: 1; }
 
 /* Aktive Karte: neigt sich leicht zur Maus und rückt höchstens 3 px. Andere Karten bleiben stehen. */
 .sp-karte { transition: transform .45s var(--sp-ruhig), border-color .3s var(--sp-ruhig), box-shadow .45s var(--sp-ruhig); }
 .sp-karte.sp-aktiv { transform: perspective(1000px) rotateX(var(--sp-rx, 0deg)) rotateY(var(--sp-ry, 0deg)) translate3d(var(--sp-tx, 0px), var(--sp-ty, 0px), 0);
   transition: transform .18s linear, border-color .3s var(--sp-ruhig), box-shadow .45s var(--sp-ruhig); border-color: var(--hauch2); }
-/* Highlight: Licht auf der Fläche und am Rand, folgt der Maus (zwei Ebenen, nur opacity wird überblendet) */
+/* Licht auf der Fläche und am Rand: nur beim Tippen mit dem Finger (zwei Ebenen, nur opacity wird überblendet) */
 .sp-licht, .sp-rand { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s var(--sp-ruhig); z-index: 0; }
 .sp-licht { background: radial-gradient(420px circle at var(--sp-mx, 50%) var(--sp-my, 50%), var(--akzent-schein), transparent 60%); }
 .sp-rand { inset: 0; padding: 1px; background: radial-gradient(240px circle at var(--sp-mx, 50%) var(--sp-my, 50%), var(--akzent-schimmer), transparent 70%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.sp-aktiv > .sp-licht, .sp-aktiv > .sp-rand { opacity: 1; }
 .sp-rel { position: relative; }
 
 /* ---------- Touch: kurze, leise Tap-Reaktion, kein Fingertracking ---------- */
@@ -589,7 +584,7 @@
 
 /* Weniger Bewegung: keine dekorative Bewegung, alles bleibt bedienbar */
 @media (prefers-reduced-motion: reduce) {
-  .sp-schein, .sp-licht, .sp-rand { display: none; }
+  .sp-licht, .sp-rand { display: none; }
   .sp-karte, .sp-karte.sp-aktiv { transform: none !important; transition: none; }
   :root:root .knopf { transition: color .15s linear; }
   :root:root .kg-drueckt, :root:root .kg-zieht, :root:root .kg-schwebt, :root:root .look-wahl:active { transform: none !important; }

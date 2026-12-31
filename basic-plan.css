@@ -12,12 +12,27 @@ body:not(.start) .bp { padding-left: 0; padding-right: 0; }   /* installierte Ap
 #ansicht .bp-warm .bp-sagt { font-size: var(--dw-text); line-height: 1.4; color: var(--auf-grund2, var(--text2)); }
 
 /* Die schwebende Karte: überall dieselbe Fläche, derselbe Schatten, keine Ecken */
-.bp-karte, .bp-teil:not(:has(.bp-liste)), .bp-hinweis, .bp-offen, .bp-fakten li, .bp-uebung, #ansicht .bp-marke, #ansicht .bp > .bp-klein, .bp .knopf.bp-zurueck {
+.bp-karte, .bp-teil:not(:has(.bp-liste)), .bp-hinweis, .bp-offen, .bp-fakten li, .bp-uebung, #ansicht .bp-marke, #ansicht .bp > .bp-klein, .bp .knopf.bp-zurueck, .tm .knopf.bp-zurueck {
   background: var(--karte); border: 1px solid var(--hauch); border-radius: 26px; corner-shape: round; box-shadow: var(--schatten); color: var(--text); }
 #ansicht .bp-marke { justify-self: start; padding: 9px 18px; border-radius: 22px; font-size: var(--dw-klein); font-weight: 600; line-height: 1.35; text-wrap: pretty; }
 #ansicht .bp > .bp-klein { border-radius: 22px; color: var(--text2); }
-.bp .knopf.bp-zurueck { justify-self: start; display: inline-flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 18px 0 8px; border-radius: 99px; font-size: 16px; font-weight: 600; text-decoration: none; }
-.bp .knopf.bp-zurueck .bp-zeichen { width: 22px; height: 22px; }
+/* Leiste mit „Zurück“ und „Startseite“: bleibt unter der Kopfzeile stehen (31.12.2026). Nur die Knöpfe fangen Tipps ab */
+.bp-leiste { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--bp-kopf, 54px)); z-index: 4; display: flex; flex-wrap: wrap; gap: 8px; align-self: flex-start; pointer-events: none; }
+.bp-leiste > * { pointer-events: auto; }
+/* Ruhiger Grund hinter Kopfzeile und Leiste: Text blendet darunter aus, statt zwischen den Knöpfen durchzuschauen (wie unten bei START) */
+.bp > .bp-leiste { align-self: stretch; }
+.bp > .bp-leiste::before { content: ""; position: absolute; z-index: -1; left: -16px; right: -16px; bottom: -18px; height: calc(env(safe-area-inset-top, 0px) + var(--bp-kopf, 54px) + 48px + 18px);
+  background: linear-gradient(0deg, transparent, color-mix(in srgb, var(--seite) 92%, transparent) 26px); -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  opacity: 0; animation: bp-grund-an linear both; animation-timeline: scroll(root); animation-range: 0 60px; }
+@supports not (animation-timeline: scroll()) { .bp > .bp-leiste::before { opacity: .9; animation: none; } }
+@keyframes bp-grund-an { from { opacity: 0; } to { opacity: 1; } }
+.tm .bp-leiste { top: 0; justify-self: start; }
+.bp-wo { display: flex; flex-direction: column; }
+#ansicht .bp-wo > .bp-klein { align-self: flex-start; }
+/* deckend: beim Scrollen läuft Text darunter durch */
+:root:root .bp-leiste .knopf.bp-zurueck { background: linear-gradient(var(--karte), var(--karte)), var(--seite); }
+.bp-leiste .knopf.bp-zurueck { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 18px 0 8px; border-radius: 99px; font-size: 16px; font-weight: 600; text-decoration: none; }
+.bp-leiste .knopf.bp-zurueck .bp-zeichen { width: 22px; height: 22px; }
 
 /* Große Karten: Startseite und „Wo trainierst du?“ */
 .bp-karte { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; min-height: 108px; padding: 18px; border-radius: 30px; text-align: left; text-decoration: none; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .24s cubic-bezier(.2, .9, .25, 1); }
@@ -64,7 +79,7 @@ body:not(.start) .bp { padding-left: 0; padding-right: 0; }   /* installierte Ap
 
 /* Übersicht und Aufwärmen füllen den Bildschirm, damit START immer unten im Daumenbereich liegt */
 .bp-uebersicht, .bp-warm { display: flex; flex-direction: column; min-height: calc(var(--svh-fest, 100svh) - 54px - env(safe-area-inset-top, 0px)); }
-.bp-uebersicht > :is(.bp-marke, .bp-zurueck), .bp-warm > :is(.bp-zurueck, .bp-marke) { align-self: flex-start; }
+.bp-uebersicht > .bp-marke, .bp-warm > .bp-marke { align-self: flex-start; }
 /* START klebt unten und schwebt rund über den Karten. Was darunter durchläuft, blendet weich aus. Der runde Menü-Knopf macht hier Platz: eine Hauptaktion pro Bildschirm, zurück geht es oben */
 .bp-start-leiste { position: sticky; bottom: 0; z-index: 5; display: grid; justify-items: center; margin: auto -16px 0; padding: 26px 16px calc(14px + env(safe-area-inset-bottom, 0px)); pointer-events: none;
   background: linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--seite) 30%, transparent) 14px, color-mix(in srgb, var(--seite) 78%, transparent) 38px, color-mix(in srgb, var(--seite) 94%, transparent) 64px); }
@@ -217,6 +232,29 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 .rg-szene.vorbei > :not(h1, h2) { transform: translateY(-20px); }
 .rg-szene.ist .rg-wort > span { transform: none; opacity: 1; transition: transform .75s cubic-bezier(.16, 1, .3, 1) calc(.06s + var(--w) * 55ms); }
 .rg-szene.ist > :not(h1, h2) { opacity: 1; transform: none; visibility: visible; transition: opacity .5s ease .24s, transform .75s cubic-bezier(.16, 1, .3, 1) .24s; }
+/* Zu jedem Text ein Bild (31.12.2026): übereinander gestapelt, das neue blendet weich über das alte. Unsichtbare Bilder kosten nichts (visibility) */
+.rg-szenenbild { position: absolute; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .55s ease, visibility 0s .55s; }
+.rg-szenenfoto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1.05); transform-origin: 50% 30%; transition: transform 1.3s cubic-bezier(.16, 1, .3, 1); }
+.rg-reise:is([data-szene="1"], [data-szene="2"], [data-szene="3"], [data-szene="4"]) .rg-szenenbild.da[data-bild="plan"],
+.rg-reise:is([data-szene="2"], [data-szene="3"], [data-szene="4"]) .rg-szenenbild.da[data-bild="3d"],
+.rg-reise:is([data-szene="3"], [data-szene="4"]) .rg-szenenbild.da[data-bild="erfolg"],
+.rg-reise[data-szene="4"] .rg-szenenbild.da[data-bild="start"] { opacity: 1; visibility: visible; transition: opacity .55s ease, visibility 0s; }
+.rg-reise:is([data-szene="1"], [data-szene="2"], [data-szene="3"], [data-szene="4"]) .rg-szenenbild.da[data-bild="plan"] img,
+.rg-reise:is([data-szene="2"], [data-szene="3"], [data-szene="4"]) .rg-szenenbild.da[data-bild="3d"] img,
+.rg-reise:is([data-szene="3"], [data-szene="4"]) .rg-szenenbild.da[data-bild="erfolg"] img,
+.rg-reise[data-szene="4"] .rg-szenenbild.da[data-bild="start"] img { transform: none; }
+.rg-reise .rg-reise-vision { top: calc(74px + env(safe-area-inset-top, 0px)); left: 18px; font-size: 13px; opacity: 0; transition: opacity .4s ease; }
+.rg-reise[data-szene]:not([data-szene="0"]) .rg-reise-vision { opacity: 1; }
+/* Kleine Handys: die letzte Überschrift steht höher, darum wächst auch hier ein Schleier mit dem Text mit */
+@media (max-width: 899px) and (orientation: portrait) { .rg-szene-ende { z-index: 0; } .rg-szene-ende::before { content: ""; position: absolute; z-index: -1; inset: -70px 0 0; background: linear-gradient(rgba(8,10,12,0), rgba(8,10,12,.6) 74px, rgba(8,10,12,.75)); opacity: 0; transition: opacity .5s ease; } .rg-szene-ende.ist::before { opacity: 1; } }
+.rg-szenenpunkte i { box-shadow: 0 0 3px rgba(0,0,0,.45); }
+.rg-reise[data-szene]:not([data-szene="0"]) .rg-schleier::after { background: linear-gradient(transparent 38%, rgba(8,10,12,.72) 60%, rgba(8,10,12,.9)); }
+@media (min-width: 900px), (min-width: 600px) and (orientation: landscape) {
+  .rg-szenenfoto { object-position: 60% 40%; }
+  .rg-reise .rg-reise-vision { left: max(24px, 6vw); }
+  .rg-reise[data-szene]:not([data-szene="0"]) .rg-schleier::after { background: linear-gradient(90deg, rgba(12,12,15,.82), rgba(12,12,15,.7) 40%, rgba(12,12,15,.4) 54%, transparent 72%); }
+}
+@media (prefers-reduced-motion: reduce) { .rg-szenenbild, .rg-szenenfoto, .rg-reise-vision { transition: none !important; } .rg-szenenfoto { transform: none; } }
 /* Was das Foto verdeckt, bewegt sich nicht (Akku) */
 :root:root:root:root body.start.rg-foto .dk-grund .dg-licht { animation-play-state: paused; }
 .rg-reise[data-szene]:not([data-szene="0"]) .rg-runter i { animation-play-state: paused; }
@@ -322,3 +360,95 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 
 /* Ein Doppeltipp zoomt nicht in die Seite (30.12.2026), Zoomen mit zwei Fingern geht weiter. :where = jede eigene Regel (Figur, Bühne, Griffe) gewinnt */
 :where(html, body, main, #ansicht, button, a, label, summary) { touch-action: manipulation; }
+/* Läuft ein Training, steht seine Karte über dem Titelbild: Dann rutscht das Bild nicht mehr darunter, „Training beenden“ bleibt frei (31.12.2026) */
+:root:root:root .bp-wahl + .rg-reise { margin-top: 18px; }
+/* Schluss-Seite vom Training über der Startseite: hintergrund.css blendet .app aus, die Texte im Titelbild waren trotzdem zu sehen (31.12.2026) */
+:root:root[data-grund]:has(body > .tm:not(.tm-geteilt)):not([data-welle]) .rg-reise :is(.rg-szene, .rg-szene *, .rg-runter, .rg-runter *) { visibility: hidden; }
+
+/* ---------- Die Welt mit den Standorten (31.12.2026, welt.js, app.js weltZeigen) ---------- */
+.wl { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; color: #fff; background: radial-gradient(90% 60% at 50% 42%, #13201f 0%, #090e10 58%, #050708 100%); }
+/* Zwei Finger holen die Kugel heran, nicht die ganze Seite (Safari) */
+.wl, .wl * { touch-action: none; }
+.wl .wl-g-bahn, .wl .wl-g-bahn * { touch-action: pan-x; }
+.wl-g:not(.da) { pointer-events: none; }
+.wl::backdrop { background: #050708; }
+.wl-buehne { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; cursor: grab; outline: none; }
+.wl-buehne:active { cursor: grabbing; }
+.wl.dreht .wl-buehne { opacity: 1; }
+.wl-3d { display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.wl-buehne:focus-visible::after { content: ""; position: absolute; inset: 6px; border: 2px solid #f4d98e; border-radius: 22px; pointer-events: none; }
+.wl-bild { position: absolute; left: 50%; top: 44%; width: min(92vw, 58svh, 900px); aspect-ratio: 1; transform: translate(-50%, -50%); opacity: 0; transition: opacity .5s; }
+.wl.fest .wl-bild { opacity: 1; }
+.wl.laedt .wl-bild { opacity: .35; }
+.wl-kopf { position: absolute; z-index: 2; inset: 0 0 auto; display: grid; justify-items: center; gap: 4px; padding: calc(16px + env(safe-area-inset-top)) 64px 34px; text-align: center; pointer-events: none; background: linear-gradient(180deg, rgba(6, 10, 11, .94) 55%, rgba(6, 10, 11, 0)); }
+.wl-kopf > * { margin: 0; }
+.wl-kopf h2 { color: #fff; font-size: clamp(26px, 6.4vw, 40px); line-height: 1.1; outline: none; }
+.wl .wl-kopf h2:focus, .wl .wl-kopf h2:focus-visible { outline: none !important; box-shadow: none; }   /* Safari zeigte sonst einen Rahmen um die Überschrift */
+.wl-vision { padding: 4px 12px; border-radius: 999px; background: rgba(8, 12, 22, .74); color: #f4d98e; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.wl-hilfe { font-size: 16px; line-height: 1.35; color: rgba(255, 255, 255, .82); transition: opacity .5s; }
+.wl-zu { z-index: 3; }
+.wl-marke { position: absolute; z-index: 1; left: 0; top: 0; margin: 12px 0 0 -60px; width: 120px; min-height: 44px; padding: 0; border: 0; background: none; color: #ffe9b8; font: inherit; font-size: 16px; font-weight: 700; text-align: center; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; pointer-events: none; will-change: transform; }
+.wl-marke span { display: inline-block; padding: 5px 12px; border-radius: 99px; background: rgba(6, 10, 11, .86); }
+.wl.dreht .wl-marke.vorn { opacity: 1; visibility: visible; }
+.wl-karte { position: absolute; z-index: 2; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: min(100% - 28px, 460px); display: grid; gap: 14px; padding: 18px; border-radius: 28px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(18, 26, 28, .94); box-shadow: 0 20px 50px -18px #000; }
+.wl-text { display: grid; gap: 4px; }
+.wl-text > * { margin: 0; }
+.wl-text small { color: #f4d98e; font-size: 14px; font-weight: 700; }
+.wl-text h3 { color: #fff; font-size: 24px; line-height: 1.15; }
+.wl-text p { color: rgba(255, 255, 255, .84); font-size: 16px; line-height: 1.4; }
+.wl-knoepfe { display: flex; gap: 10px; }
+.wl-knoepfe .knopf { flex: 1 1 0; min-height: 50px; padding-inline: 10px; }
+.wl-knoepfe .wl-hin:disabled { opacity: 1; color: rgba(255, 255, 255, .6); }
+.wl button:focus-visible { outline: 3px solid #f4d98e; outline-offset: 2px; }
+/* quer gehaltenes Handy: Text links, Kugel in der Mitte, Karte rechts */
+@media (orientation: landscape) and (max-height: 560px) {
+  .wl-kopf { inset: 0 auto 0 0; width: 38vw; box-sizing: border-box; align-content: start; justify-items: start; text-align: left; padding: calc(14px + env(safe-area-inset-top)) 0 0 calc(18px + env(safe-area-inset-left)); background: linear-gradient(90deg, rgba(6, 10, 11, .94) 45%, rgba(6, 10, 11, 0)); }
+  .wl-kopf h2 { font-size: 24px; } .wl-hilfe { max-width: 19ch; }
+  .wl-karte { left: auto; right: calc(14px + env(safe-area-inset-right)); transform: none; width: min(31vw, 300px); padding: 14px; gap: 10px; border-radius: 22px; }
+  .wl-knoepfe { flex-direction: column; } .wl-knoepfe .knopf { flex: none; min-height: 44px; } .wl-text h3 { font-size: 20px; } .wl-text p, .wl-hilfe { font-size: 14px; }
+  .wl-bild { top: 50%; width: 92svh; }
+}
+@media (max-height: 600px) and (orientation: portrait) { .wl-karte { padding: 14px; gap: 10px; } .wl-text h3 { font-size: 21px; } .wl-text p, .wl-hilfe { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .wl-buehne, .wl-bild, .wl-marke { transition: none; } }
+/* Umgebung: Bilder zum Wischen */
+.wl-marke { pointer-events: auto; cursor: pointer; }
+.wl-knoepfe .wl-studio { background: rgba(255, 255, 255, .12); color: #fff; border: 1px solid rgba(255, 255, 255, .2); }
+.wl-g { position: absolute; z-index: 5; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: #070b0c; color: #fff; opacity: 0; transform: scale(1.04); transition: opacity .3s ease, transform .4s cubic-bezier(.2, .8, .2, 1); }
+.wl-g.da { opacity: 1; transform: none; }
+.wl-g-kopf { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 14px 10px; }
+.wl-g-kopf h2 { margin: 0; color: #fff; font-size: 22px; outline: none !important; }
+.wl-g-zurueck { justify-self: start; width: auto; min-height: 44px; padding: 0 16px; background: rgba(255, 255, 255, .12); color: #fff; border: 1px solid rgba(255, 255, 255, .2); font-size: 16px; white-space: nowrap; }
+.wl-g-bahn { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; outline: none; }
+.wl-g-bahn::-webkit-scrollbar { display: none; }
+.wl-g-bild { flex: 0 0 100%; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 14px; scroll-snap-align: center; scroll-snap-stop: always; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 14px; }
+.wl-g-foto { width: 100%; max-width: 1100px; min-height: 0; border-radius: 28px; overflow: hidden; background: #131c1d; display: grid; place-items: center; }
+.wl-g-foto img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.wl-g-fehlt { margin: 0; padding: 24px; text-align: center; font-size: 16px; color: rgba(255, 255, 255, .84); }
+.wl-g-bild figcaption { width: 100%; max-width: 620px; min-height: 126px; text-align: center; }
+.wl-g-bild figcaption > * { margin: 0; }
+.wl-g-bild h3 { color: #fff; font-size: 24px; line-height: 1.15; }
+.wl-g-bild p { margin-top: 6px; font-size: 17px; line-height: 1.4; color: rgba(255, 255, 255, .88); text-wrap: balance; }
+.wl-g-bild small { display: block; margin-top: 10px; font-size: 13px; line-height: 1.5; color: rgba(255, 255, 255, .7); }
+.wl-g-bild small a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.wl-g-fuss { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 14px calc(16px + env(safe-area-inset-bottom)); }
+.wl-g-pfeil { width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .12); color: #fff; font: 700 26px/1 system-ui; cursor: pointer; }
+.wl-g-pfeil:disabled { opacity: .3; }
+.wl-g-punkte { display: flex; align-items: center; gap: 7px; }
+.wl-g-punkte i { width: 7px; height: 7px; border-radius: 9px; background: rgba(255, 255, 255, .34); transition: width .25s, background .25s; }
+.wl-g-punkte i.an { width: 22px; background: #f4d98e; }
+.wl-g-zahl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .wl-g-bild { grid-template: minmax(0, 1fr) / 1.4fr 1fr; align-items: center; padding: 0 calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left)); }
+  .wl-g-foto { height: 100%; } .wl-g-bild figcaption { text-align: left; min-height: 0; } .wl-g-kopf { padding-block: 8px 6px; } .wl-g-fuss { padding-block: 4px 8px; } .wl-g-pfeil { width: 44px; height: 44px; }
+}
+@media (max-height: 600px) and (orientation: portrait) { .wl-g-bild h3 { font-size: 20px; } .wl-g-bild p { font-size: 15px; } .wl-g-bild { gap: 10px; } }
+@media (prefers-reduced-motion: reduce) { .wl-g, .wl-g-punkte i { transition: none; transform: none; } }
+/* Karte in „Die Vision“ */
+.rg-welt { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin: 0 0 16px; padding: 0; border: 1px solid rgba(255, 255, 255, .14); border-radius: 30px; overflow: hidden; background: radial-gradient(80% 70% at 50% 40%, #13201f, #070b0c); color: #fff; font: inherit; text-align: center; cursor: pointer; }
+.rg-vision .rg-welt img { width: min(100%, 420px); margin: 0 auto -6px; border-radius: 0; }
+.rg-welt-text { display: grid; justify-items: center; gap: 6px; padding: 0 20px 22px; }
+.rg-welt-text b { font-size: 24px; line-height: 1.15; }
+.rg-welt-text span { font-size: 16px; line-height: 1.4; color: rgba(255, 255, 255, .84); text-wrap: balance; }
+.rg-welt-text i { margin-top: 8px; padding: 13px 26px; border-radius: 99px; background: #e4ebe8; color: #0a0b0c; font-style: normal; font-weight: 700; font-size: 17px; }
+.rg-welt:focus-visible { outline: 3px solid #f4d98e; outline-offset: 3px; }
+@media (min-width: 700px) { .rg-welt { grid-template-columns: 1fr 1fr; align-items: center; text-align: left; } .rg-vision .rg-welt img { margin: 0; } .rg-welt-text { justify-items: start; padding: 24px 28px 24px 8px; } }

@@ -451,6 +451,7 @@ const MEHR_GRUPPEN = [
    Darum höchstens 7 Kreise (innen Training, Heute, Plan; außen Übungen, Essen, Statistik, Mehr). „Mehr“ öffnet einen zweiten Fächer mit Gewicht, Lauf, Rang, Status, Gesundheit, Infos.
    Vor dem Login die Ziele der Startseite, höchstens 5 Kreise, der Rest unter „Mehr“. Bei Code-Eingabe, Analyse, Warten und Sperre kein Menü (wie vorher keine Leiste). Im Gym und im Training versteckt (menue.css). */
 const MENUE_REIHE = ['heute', 'plan', 'uebungen', 'essen', 'statistik', 'rang', 'status', 'gesund', 'info', 'mehr'];   // Reihenfolge im Fächer (dann „Mehr“) = Richtung beim Seitenwechsel
+const WELT_ZIEL = () => ({ id: 'welt', wort: 'Standorte', name: 'Meine Standorte auf der Welt', symbol: 'welt', tun: () => weltZeigen() });   // 31.12.2026
 function menue(z) {
   const M = window.DKMenue; if (!M) return;
   if (z === 'plan' && S.plan) {
@@ -459,7 +460,7 @@ function menue(z) {
     const bereich = (id, wort) => ({ id, name: name(id), wort: wort || name(id), symbol: id, aktuell: aktiv === id, tun: () => geh(id) });
     const schnell = schnellAktionen(S.plan), aktion = (id) => schnell.find((a) => a.id === id);
     // Unter „Mehr“: Gewicht eintragen und Lauf einschicken (früher Plus), dazu die seltener gebrauchten Bereiche. Kein Ziel geht verloren.
-    const eintragen = [aktion('gewicht'), aktion('lauf')].filter(Boolean), weitere = [bereich('rang'), bereich('status'), bereich('gesund', 'Gesundheit'), bereich('info')];
+    const eintragen = [aktion('gewicht'), aktion('lauf')].filter(Boolean), weitere = [bereich('rang'), bereich('status'), bereich('gesund', 'Gesundheit'), bereich('info'), WELT_ZIEL()];
     const mehr = { id: 'mehr', wort: 'Mehr', name: 'Mehr: ' + eintragen.concat(weitere).map((x) => x.wort).join(', '), symbol: 'mehr',
       aktuell: weitere.some((x) => x.aktuell) ? 'true' : false,   // liegt die aktuelle Seite unter „Mehr“, ist „Mehr“ markiert
       unter: { gruppen: [{ name: 'Eintragen', art: 'schnell', eintraege: eintragen }, { name: 'Weitere Bereiche', eintraege: weitere }] } };
@@ -488,7 +489,7 @@ function startMenue() {
   const haupt = los.splice(2), mehr = [{ id: 'vorlage', wort: 'Vorlage', name: 'Plan aus Vorlage wählen', symbol: 'vorlage', href: 'analyse/?vorlage' }];   // haupt: 3D-Übung (falls da)
   haupt.push({ id: 'beispiel', wort: 'App ansehen', name: 'App mit Beispieldaten ansehen' /* B18 */, symbol: 'beispiel', tun: beispiel });   // Startseite klarer (13.12.2026, Devin: „Mir gefällt mehr Probetraining.“)
   if (document.getElementById('angebot')) mehr.push({ id: 'angebot', wort: 'Angebot', name: 'Angebot ansehen', symbol: 'preis', tun: () => nachOben(document.getElementById('rg-angebot') || document.getElementById('angebot')) });
-  mehr.push({ id: 'gym', wort: 'Gym', name: 'Ins Gym', symbol: 'gym', tun: gymZeigen });
+  mehr.push({ id: 'gym', wort: 'Gym', name: 'Ins Gym', symbol: 'gym', tun: gymZeigen }, WELT_ZIEL());
   if (!installiert()) mehr.push({ id: 'app', wort: 'Als App', name: 'Als App aufs Handy', symbol: 'app', tun: () => Installieren.anleitung() });   // 26.12.2026: dauerhaft leicht zu finden
   const entdecken = los.length + haupt.length + mehr.length <= 5 ? haupt.concat(mehr)
     : haupt.concat({ id: 'mehr', wort: 'Mehr', name: 'Mehr: ' + mehr.map((x) => x.wort).join(', '), symbol: 'mehr', unter: { gruppen: [{ name: 'Mehr entdecken', eintraege: mehr }] } });
@@ -1180,6 +1181,23 @@ const REISE = [
   ['Jede Übung in 3D.', 'Dreh die Figur und schau dir die Bewegung von allen Seiten an. Pausen-Timer und Eintragen laufen gleich mit, auch ohne Internet.'],
   ['Du siehst, was du schaffst.', 'Statistik, Bestleistungen und Ränge zeigen deinen Fortschritt. Dein Essen trägst du auch ein. Und bei Fragen schreibst du mir direkt.']
 ];
+// Zu jedem Text ein eigenes Bild (31.12.2026, Devin: „bei jedem Wischen ein anderes Bild“). Bild 1 ist das Foto, 2 bis 5 kommen aus dem eigenen 3D-Studio (studio3d.js und die Trainingsfigur).
+// Die Bilder liegen übereinander: Weiter unten blendet das neue darüber ein, zurück nach oben blendet es wieder weg. Fehlt eins, bleibt einfach das vorige stehen.
+const REISE_BILDER = ['plan', '3d', 'erfolg', 'start'], REISE_DA = new Set();
+function reiseBild(el, i) {
+  const p = el.querySelectorAll('.rg-szenenbild')[i]; if (!p || p.firstChild) return;
+  const n = 'start/szene-' + p.dataset.bild, zeig = () => { REISE_DA.add(i); p.classList.add('da'); };
+  const img = h('img', { class: 'rg-szenenfoto', alt: '', width: 1080, height: 1920, decoding: 'async' });
+  img.addEventListener('load', () => (img.decode ? img.decode().then(zeig, zeig) : zeig())); img.addEventListener('error', () => { p.textContent = ''; });   // beim nächsten Wechsel neuer Versuch
+  p.append(h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: n + '-breit.webp', width: 1920, height: 1080 }), img); img.src = n + '-hoch.webp';
+  if (REISE_DA.has(i)) p.classList.add('da');
+}
+// Mit Datensparen kommt nur das Bild, das gleich gebraucht wird, sonst nacheinander alle
+function reiseBilder(el) {
+  if (!el.isConnected) return; const s = +el.dataset.szene || 0, spar = (navigator.connection || {}).saveData;
+  if (s) reiseBild(el, s - 1); reiseBild(el, s);
+  if (!spar) REISE_BILDER.forEach((_, i) => setTimeout(() => { if (el.isConnected) reiseBild(el, i); }, 250 * i));
+}
 function ankunftTeil() {
   const gross = (tag, text, a) => h(tag, { ...a, 'aria-label': text }, text.split(' ').map((w, i) => h('span', { class: 'rg-wort', 'aria-hidden': 'true', style: '--w:' + i }, h('span', { text: w }), ' ')));
   const el = h('section', { class: 'rg-reise', 'aria-label': 'Vorstellung' },
@@ -1187,8 +1205,10 @@ function ankunftTeil() {
       // Zwei Fotos (25.12.2026, Devin): am PC und beim quer gehaltenen Handy das breite, sonst das hochkante. Der Browser wählt selbst und lädt nur das passende (gleiche Grenze in basic-plan.css)
       h('picture', { class: 'rg-reise-bild' },
         h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: 'start/titel-breit.webp', width: 1672, height: 941 }),
-        h('img', { class: 'rg-reise-foto', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onload: (ev) => ev.target.classList.add('da') /* blendet erst ein, wenn es ganz da ist */, onerror: (ev) => ev.target.parentNode.remove() })),
+        h('img', { class: 'rg-reise-foto', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onload: (ev) => { ev.target.classList.add('da'); setTimeout(() => reiseBilder(el), 600); } /* blendet erst ein, wenn es ganz da ist; danach die anderen Bilder */, onerror: (ev) => ev.target.parentNode.remove() })),
+      REISE_BILDER.map((n) => h('picture', { class: 'rg-reise-bild rg-szenenbild', 'data-bild': n, 'aria-hidden': 'true' })),
       h('div', { class: 'rg-schleier', 'aria-hidden': 'true' }),
+      h('p', { class: 'rg-vision-schild rg-reise-vision', text: 'Vision' }),   // das Studio auf den Bildern 2 bis 5 gibt es noch nicht
       // Erster Bildschirm (26.12.2026, Devin: „wie exakt der erste Webbildschirm aussieht“): wer, was, nächster Schritt. Ein Hauptknopf, ein ruhiger Zweitweg, ein leiser Weg für Kunden mit Code.
       // Alles steht ohne Scrollen da, auch auf 320 × 568. Das Code-Feld selbst bleibt weiter unten, der leise Knopf fährt nur hin.
       h('div', { class: 'rg-szene rg-szene-start ist' },
@@ -1230,7 +1250,9 @@ function reiseStellen() {
   // Erst alles messen, dann schreiben, und nur was sich geändert hat (30.12.2026): sonst rechnet der Browser je Scroll-Bild doppelt
   const kopf = document.querySelector('.kopf'), hoch = kopf ? -kopf.offsetHeight + 'px' : '0px', szenen = el.querySelectorAll('.rg-szene'), r = el.getBoundingClientRect();
   const u = Math.min(1, Math.max(0, -r.top / reiseWeg(el))) * (szenen.length - 1), jetzt = Math.round(u);
-  if (el.style.marginTop !== hoch) { el.style.marginTop = hoch; reisePlanen(); }   // das Foto beginnt hinter der Kopfzeile, sonst rutscht die erste Szene unten heraus
+  const vor = el.previousElementSibling, karteDa = !!(vor && vor.classList.contains('bp-wahl'));   // darüber steht „Dein Training läuft noch“: nicht darunter rutschen (31.12.2026)
+  if (karteDa) { if (el.style.marginTop !== '18px') { el.style.marginTop = '18px'; reisePlanen(); } }
+  else if (el.style.marginTop !== hoch) { el.style.marginTop = hoch; reisePlanen(); }   // das Foto beginnt hinter der Kopfzeile, sonst rutscht die erste Szene unten heraus
   if (!GLEIT.lauf && !GLEIT.finger && Math.abs(jetzt - u) < .01) GLEIT.ruhe = r.bottom > innerHeight * .9 ? jetzt : -1;   // bei diesem Text bleibt die Seite, wenn sich das Fenster ändert
   document.body.classList.toggle('rg-foto', r.bottom > 90);   // solange das Foto hinter der Kopfzeile liegt, braucht sie keinen dunklen Balken
   // Der Text gleitet mit dem Finger: der alte nach oben hinaus, der neue von unten herein (31.12.2026)
@@ -1239,6 +1261,7 @@ function reiseStellen() {
   if (el.dataset.szene === String(jetzt)) return;
   const nun = performance.now(); el.classList.toggle('eilig', nun - REISE_WECHSEL < 700); REISE_WECHSEL = nun;   // schnelles Hin und Her: Text sofort da, sonst stünde das Foto ohne Text
   el.dataset.szene = jetzt;
+  if (jetzt || el.querySelector('.rg-reise-foto.da')) reiseBilder(el);
   if (jetzt) el.classList.add('rg-war');   // der Auftritt des ersten Bildes läuft nur einmal, sonst springt sein Text beim Zurückkommen
   szenen.forEach((s, i) => { s.classList.toggle('ist', i === jetzt); s.classList.toggle('vorbei', i < jetzt); });
   el.querySelectorAll('.rg-szenenpunkte i').forEach((s, i) => s.classList.toggle('ist', i === jetzt));
@@ -1411,12 +1434,86 @@ function kurzTeil(ue) {
       h('li', { text: 'Du öffnest ihn in der App und trainierst los' }))));
 }
 // Die Vision (24.12.2026): Devins Konzeptbilder, ruhig zum Wischen. Ersetzt den 3D-Einstieg mit Reinflug (Devin: er ruckelt und soll weg).
+/* Die Welt mit den Standorten (31.12.2026, Devin: „da sehe ich die Standorte für mein Fitnessstudio … Ägypten, El Gouna wird der erste Spot“): eine Kugel zum Drehen (welt.js).
+   Lädt erst beim Antippen. Ohne 3D zeigt das Fenster das Bild start/welt.webp mit derselben Karte. Neuer Standort: hier eine Zeile dazu. */
+const WELT_ORTE = [{ name: 'El Gouna', land: 'Ägypten', laenge: 33.68, breite: 27.39, stand: 'Geplant', text: 'Hier am Roten Meer will ich mein erstes Fitnessstudio aufbauen.',
+  // Umgebung (31.12.2026, Devin: „dann klickt man drauf, dann sieht man so die Umgebung“): freie Fotos von Wikimedia Commons, verkleinert. Name und Lizenz müssen dabeistehen, nicht entfernen
+  umgebung: [
+    { bild: 'orte/gouna-1.webp', titel: 'Abu Tig Marina', text: 'Hier liegen die Yachten. Direkt am Wasser gibt es Restaurants und Läden.', foto: 'Krille von Stralau', lizenz: 'CC BY 4.0', seite: 'https://commons.wikimedia.org/wiki/File:Abu_Tig_Marina_2024-02-07_164284597d86.jpg' },
+    { bild: 'orte/gouna-2.webp', titel: 'Das Nordbecken', text: 'Der neuere Teil vom Hafen, mit Platz für große Schiffe.', foto: 'Krille von Stralau', lizenz: 'CC BY 4.0', seite: 'https://commons.wikimedia.org/wiki/File:Abu_Tig_Marina_North_Basin_%E2%80%93_New_Marina_%E2%80%93_El_Gouna_2024-02-09_a7e48c2b9c29.jpg' },
+    { bild: 'orte/gouna-3.webp', titel: 'Tuban', text: 'Das neue Zentrum von El Gouna. Hier wird gerade gebaut. Auf dem Bild: eine Brücke bei Tuban.', foto: 'Krille von Stralau', lizenz: 'CC BY 4.0', seite: 'https://commons.wikimedia.org/wiki/File:Bridge_New_Sabina_-_Tuban.jpg' },
+    { bild: 'orte/gouna-4.webp', titel: 'Insel Zeytouna', text: 'Eine kleine Insel mit Strand und langem Steg.', foto: 'Marc Ryckaert', lizenz: 'CC BY-SA 4.0', seite: 'https://commons.wikimedia.org/wiki/File:El_Gouna_Zeytouna_R07.jpg' },
+    { bild: 'orte/gouna-5.webp', titel: 'Lagunen und Palmen', text: 'Das Wasser fließt mitten durch den Ort.', foto: 'Krille von Stralau', lizenz: 'CC BY 4.0', seite: 'https://commons.wikimedia.org/wiki/File:Viewpoint_%E2%80%93_El_Gouna_2024-03-25_aa552c33a631.jpg' },
+    { bild: 'orte/gouna-6.webp', titel: 'Abends', text: 'Die Sonne geht hinter den Bergen unter.', foto: 'Krille von Stralau', lizenz: 'CC BY 4.0', seite: 'https://commons.wikimedia.org/wiki/File:Viewpoint_%E2%80%93_El_Gouna_2023-04-13_df71b7c4b3e9.jpg' }] }];
+const WELT_LIZENZ = { 'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/deed.de' };
+function weltZeigen() {
+  if (document.querySelector('dialog.wl')) return;
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let offen = true, kugel = null, danach = null, geht = false, nr = 0, da = false;
+  const weg = () => { if (galerie) { galerieWeg(); return; } window.removeEventListener('popstate', weg); offen = false; if (kugel) kugel.ende(); kugel = null; d.close(); d.remove(); if (danach) setTimeout(danach, 30); };
+  const zu = (dann) => { if (geht) return; geht = true; danach = typeof dann === 'function' ? dann : null; if (history.state && history.state.welt) history.back(); else weg(); };   // nur einmal: ein Doppeltipp auf ✕ ginge sonst zwei Schritte zurück
+  const buehne = h('div', { class: 'wl-buehne', role: 'group', tabindex: '0', 'aria-label': 'Weltkugel. Mit dem Finger oder den Pfeiltasten drehen, mit zwei Fingern oder Plus und Minus näher heran' });
+  const kopf = h('div', { class: 'wl-kopf' }, h('p', { class: 'wl-vision', text: 'Vision' }), h('h2', { tabindex: '-1', text: 'Meine Standorte' }), h('p', { class: 'wl-hilfe', text: matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Dreh die Welt. Klick auf den goldenen Punkt.' : 'Dreh die Welt. Tipp auf den goldenen Punkt.' }));
+  // Umgebung: eine eigene Ebene über der Kugel. Zurück (✕, Taste, Wisch) führt erst zur Kugel, dann aus der Welt
+  let galerie = null, oeffnet = false;
+  const galerieWeg = () => { const g = galerie; galerie = null; g.classList.remove('da'); setTimeout(() => g.remove(), ruhig ? 0 : 320); d.classList.remove('umgebung'); [kopf, karte, buehne, weltZu].forEach((e) => { e.inert = false; }); if (kugel) { kugel.pause(false); waehle(nr, .9); } hin.focus({ preventScroll: true }); };
+  const galerieZeigen = () => {
+    if (galerie || !offen || geht) return;
+    const o = WELT_ORTE[nr], n = o.umgebung.length, punkte = o.umgebung.map(() => h('i')), zahl = h('span', { class: 'wl-g-zahl', 'aria-live': 'polite' });
+    const bahn = h('div', { class: 'wl-g-bahn', tabindex: '0', role: 'group', 'aria-label': 'Bilder von ' + o.name + ', zum Wischen' }, o.umgebung.map((b, i) => h('figure', { class: 'wl-g-bild' },
+      h('div', { class: 'wl-g-foto' }, h('img', { src: b.bild, alt: b.titel, decoding: 'async', loading: i < 2 ? 'eager' : 'lazy', width: 1280, height: 960, onerror: (e) => { e.target.replaceWith(h('p', { class: 'wl-g-fehlt', text: 'Das Bild lädt gerade nicht. Prüf kurz dein Internet.' })); } })),
+      h('figcaption', {}, h('h3', { text: b.titel }), h('p', { text: b.text }),
+        h('small', {}, 'Foto: ' + b.foto + ', ', h('a', { href: b.seite, target: '_blank', rel: 'noopener noreferrer', text: 'Wikimedia Commons' }), ', ', h('a', { href: WELT_LIZENZ[b.lizenz], target: '_blank', rel: 'noopener noreferrer', text: b.lizenz }), ', verkleinert')))));
+    const wo = () => Math.max(0, Math.min(n - 1, Math.round(bahn.scrollLeft / Math.max(1, bahn.clientWidth))));
+    const gehe = (i) => bahn.scrollTo({ left: Math.max(0, Math.min(n - 1, i)) * bahn.clientWidth, behavior: ruhig ? 'auto' : 'smooth' });
+    const vor = h('button', { class: 'wl-g-pfeil', type: 'button', 'aria-label': 'Nächstes Bild', text: '›', onclick: () => gehe(wo() + 1) }), rueck = h('button', { class: 'wl-g-pfeil', type: 'button', 'aria-label': 'Vorheriges Bild', text: '‹', onclick: () => gehe(wo() - 1) });
+    let alt = -1; const stand = () => { const i = wo(); if (i === alt) return; alt = i; punkte.forEach((p, k) => p.classList.toggle('an', k === i)); zahl.textContent = (i + 1) + ' von ' + n; rueck.disabled = i === 0; vor.disabled = i === n - 1; };
+    bahn.addEventListener('scroll', stand, { passive: true }); bahn.addEventListener('keydown', (e) => { const t = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (t) { e.preventDefault(); gehe(wo() + t); } });
+    const titelG = h('h2', { tabindex: '-1', text: o.name });
+    galerie = h('section', { class: 'wl-g', 'aria-label': 'Umgebung von ' + o.name }, h('div', { class: 'wl-g-kopf' }, h('button', { class: 'knopf wl-g-zurueck', type: 'button', text: '‹ Zur Welt', onclick: () => { if (galerie && history.state && history.state.umgebung && !geht) { geht = true; history.back(); setTimeout(() => { geht = false; }, 400); } } }), titelG),
+      bahn, h('div', { class: 'wl-g-fuss' }, rueck, h('div', { class: 'wl-g-punkte' }, punkte, zahl), vor));
+    d.append(galerie); d.classList.add('umgebung'); [kopf, karte, buehne, weltZu].forEach((e) => { e.inert = true; }); stand(); history.pushState({ ...(history.state || {}), umgebung: 1 }, ''); titelG.focus({ preventScroll: true });
+    void galerie.offsetWidth; galerie.classList.add('da'); setTimeout(() => { if (galerie && kugel) kugel.pause(true); }, 500);
+  };
+  // Erst nah heran, dann die Bilder
+  const umgebung = () => { if (galerie || oeffnet || geht) return; if (!kugel) { galerieZeigen(); return; } oeffnet = true; beiOrt('fliegt'); kugel.zu(nr, 3, ruhig ? 0 : .9, () => { oeffnet = false; beiOrt(true); galerieZeigen(); }); };
+  const hin = h('button', { class: 'knopf haupt wl-hin', type: 'button', text: 'Umgebung', 'aria-label': 'Umgebung ansehen', onclick: umgebung });
+  const titel = h('h3'), text = h('p'), klein = h('small');
+  const karte = h('section', { class: 'wl-karte', 'aria-label': 'Standort' }, h('div', { class: 'wl-text' }, klein, titel, text),
+    h('div', { class: 'wl-knoepfe' }, hin, h('button', { class: 'knopf wl-studio', type: 'button', text: 'Studio in 3D', onclick: () => zu(flugZeigen) })));
+  const marken = WELT_ORTE.map((o, i) => h('button', { class: 'wl-marke', type: 'button', tabindex: '-1', 'aria-hidden': 'true', onclick: () => { zeige(i); umgebung(); } }, h('span', { text: o.name })));
+  const weltZu = h('button', { class: 'fl-zu wl-zu', type: 'button', 'aria-label': 'Schließen', text: '✕', onclick: () => zu() });
+  const d = h('dialog', { class: 'wl laedt', 'aria-label': 'Meine Standorte auf der Welt', oncancel: (e) => { e.preventDefault(); if (galerie) history.back(); else zu(); } },
+    h('img', { class: 'wl-bild', src: 'start/welt.webp', alt: '', onerror: (e) => e.target.remove() }), buehne, ...marken, kopf, karte, weltZu);
+  const zeige = (i) => { nr = i; const o = WELT_ORTE[i]; klein.textContent = (i + 1) + '. Standort · ' + o.stand; titel.textContent = o.name + ', ' + o.land; text.textContent = o.text; };
+  const beiOrt = (wie) => { if (da === wie) return; da = wie; d.classList.toggle('fliegt', wie === 'fliegt'); };   // die Knöpfe bleiben immer antippbar
+  const waehle = (i, dauer) => { zeige(i); if (kugel) { beiOrt('fliegt'); kugel.zu(i, 1.6, dauer, () => beiOrt(true)); } };
+  const rand = () => { if (kugel) { const breit = matchMedia('(orientation: landscape) and (max-height: 560px)').matches; kugel.rand(breit ? 12 : kopf.offsetHeight - 22, breit ? 12 : karte.offsetHeight + 24); } };
+  // Die Namen kleben an ihrem Punkt und verschwinden, wenn er auf der Rückseite liegt
+  const setzeMarken = (l) => l.forEach(([x, y, vorn], i) => { const m = marken[i]; m.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)'; m.classList.toggle('vorn', vorn > .16); });
+  buehne.addEventListener('keydown', (e) => { if (!kugel) return; const t = { ArrowLeft: [-14, 0], ArrowRight: [14, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key];
+    if (t) { kugel.dreh(...t); beiOrt(false); } else if (e.key === '+' || e.key === '=') kugel.zoom(1.2); else if (e.key === '-') kugel.zoom(1 / 1.2); else return; e.preventDefault(); });
+  const ohne3D = () => { if (!offen) return; if (kugel) { kugel.ende(); kugel = null; } d.classList.remove('laedt', 'dreht'); d.classList.add('fest'); oeffnet = false; kopf.querySelector('.wl-hilfe').textContent = 'Der goldene Punkt zeigt den Ort.'; };
+  for (const n of ['gesturestart', 'gesturechange']) d.addEventListener(n, (e) => e.preventDefault(), { passive: false });   // Safari: sonst vergrößern zwei Finger die ganze Seite
+  zeige(0); document.body.append(d); d.showModal(); kopf.querySelector('h2').focus({ preventScroll: true });
+  history.pushState({ ...(history.state || {}), welt: 1 }, ''); window.addEventListener('popstate', weg); d.addEventListener('close', () => window.removeEventListener('resize', rand)); window.addEventListener('resize', rand);
+  if (!window.WebGL2RenderingContext) { ohne3D(); return; }
+  Promise.all([import('three'), import('./welt.js')]).then(([THREE, m]) => {
+    if (!offen) return;
+    kugel = m.welt(THREE, buehne, WELT_ORTE, { ruhig, beiTipp: (i) => { zeige(i); umgebung(); }, beiGriff: () => { oeffnet = false; beiOrt(false); d.classList.add('gedreht'); }, beiFehler: ohne3D, beiBild: setzeMarken });
+    rand(); d.classList.remove('laedt'); d.classList.add('dreht'); waehle(0, 3);   // einmal um den Atlantik bis zum ersten Standort
+  }).catch(ohne3D);
+}
+// Karte in „Die Vision“
+const weltKarte = () => h('button', { class: 'rg-welt', type: 'button', onclick: weltZeigen }, visionSchild(), h('img', { src: 'start/welt.webp', alt: '', loading: 'lazy', decoding: 'async', width: 900, height: 900 }),
+  h('span', { class: 'rg-welt-text' }, h('b', { text: 'Meine Standorte' }), h('span', { text: 'Dreh die Welt und sieh, wo mein erstes Studio stehen soll.' }), h('i', { text: 'Welt öffnen' })));
 function visionTeil() {
   const bilder = [[1, 'Das DK Studio am Strand bei Nacht'], [2, 'Eingang mit goldenem Bogen und DK'], [3, 'Offene Glastür, dahinter Empfang und Treppe'], [4, 'Empfang aus dunklem Marmor mit DK'],
     [5, 'Das Studio bei Abendsonne'], [6, 'Umkleide mit Spinden und Bank'], [7, 'Sauna aus Holz mit warmem Licht'], [8, 'Geräte mit Blick aufs Meer']];
   return h('section', { class: 'rg-vision', 'aria-labelledby': 'rg-vision-titel' },
     h('h2', { id: 'rg-vision-titel', text: 'Die Vision: mein zukünftiges Fitnessstudio' }),
     h('p', { text: 'So stelle ich mir das DK Studio am Meer vor. Noch gibt es das nicht, die Bilder sind Entwürfe.' }),
+    weltKarte(),
     h('button', { class: 'knopf zweit rg-flug-knopf', type: 'button', onclick: flugZeigen, text: 'Reinfliegen' }),
     h('div', { class: 'rg-vision-bilder', tabindex: '0', role: 'group', 'aria-label': 'Bilder zum Wischen' }, bilder.map(([n, text]) =>
       h('figure', null, visionSchild(), h('img', { src: 'start/konzept-' + n + '.jpg', alt: 'Vision: ' + text, loading: 'lazy', decoding: 'async', width: 830, height: 465 }), h('figcaption', { text })))));
@@ -3087,6 +3184,7 @@ document.addEventListener('keydown', (e) => {
 let ZURUECK_LEISE = false;
 window.addEventListener('popstate', (ev) => {
   if (ZURUECK_LEISE) { ZURUECK_LEISE = false; return; }
+  if (document.querySelector('dialog.wl, dialog.fl')) return;   // Welt und Studio-Flug schließen sich selbst, die Seite darunter bleibt, wie sie ist
   if (document.querySelector('.sz-schicht')) { Schutz.schichtZu(); if (TM.el && LAUF && LAUF.phase !== 'fertig') history.pushState({ training: 1 }, ''); return; }
   if (BLATT) { BLATT.eintrag = false; schliesseBlatt(false, true); return; }
   if (GRUPPE) { GRUPPE.zurueck(); if (GRUPPE) history.pushState({ gruppe: 1 }, ''); return; }   // Rundlauf: eine Frage zurück oder einmal nachfragen, nie einfach weg
@@ -4245,6 +4343,9 @@ function laufBeenden(status) {
   if (status === 'fertig') versuch(() => { gefuehl('geschafft'); konfetti('gross'); if (LAUF.neuePR && LAUF.neuePR.length) gefuehl('bestleistung'); });
 }
 // Training ausblenden (24.11.2026): Die Einheit läuft weiter und ist gespeichert, „Heute“ zeigt sie zuerst mit „Training fortsetzen“
+// Basic-Plan (31.12.2026): „Minimieren“ endete auf der Aufwärm-Seite. Jetzt geht es wirklich auf die Startseite, das Training läuft weiter
+const HEIM_SAGT = 'Zur Startseite. Das Training läuft weiter, du kannst dort weitermachen.';
+function trainingHeim() { BasicPlan.heim(); trainingAusblenden(); }
 function trainingAusblenden() {
   TM.klein = true;
   if (LAUF) { LAUF.klein = true; laufSichern(); }
@@ -4954,7 +5055,8 @@ function timerZeigen() {
     const nr = zeigtUe() + 1;
     el.append(h('div', { class: 'tm-figur' }, h('div', { class: 'tm-figur-kopf' }, h('small', { text: (fig.naechste ? 'Als Nächstes' + (nav ? ' · ' + (fig.u.saetze - fig.u.log.length) + ' × ' + fig.u.dosis : '') : LAUF.phase === 'rueck' || LAUF.phase === 'letzter' ? 'Geschafft' : 'Jetzt') + (nav ? '' : ' · ' + nr + '/' + LAUF.uebungen.length) }), h('b', { text: fig.u.name }), coachKnopf()),
       h('div', { class: 'tm-figur-rechts' },
-        h('button', { class: 'tm-figur-zu tm-rund', type: 'button', 'aria-label': 'Training minimieren. Es läuft weiter, Fortsetzen steht auf der Startseite.', onclick: trainingAusblenden }, h('i', { class: 'tm-rund-kreis' }, ikon('runter')), h('span', { text: 'Minimieren' })),
+        BasicPlan.laeuft(LAUF) ? h('button', { class: 'tm-figur-zu tm-rund', type: 'button', 'aria-label': HEIM_SAGT, onclick: trainingHeim }, h('i', { class: 'tm-rund-kreis' }, ikon('zurueck')), h('span', { text: 'Startseite' }))
+        : h('button', { class: 'tm-figur-zu tm-rund', type: 'button', 'aria-label': 'Training minimieren. Es läuft weiter, Fortsetzen steht auf der Startseite.', onclick: trainingAusblenden }, h('i', { class: 'tm-rund-kreis' }, ikon('runter')), h('span', { text: 'Minimieren' })),
         h('button', { class: 'tm-figur-stopp tm-rund', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen }, h('i', { class: 'tm-rund-kreis' }, ikon('stopp')), h('span', { text: 'Beenden' }))), trainingsBuehne(fig.u)), unten);
     if (frage) { el.append(h('div', { class: 'tm-frage-schicht' }, frage)); const w = frage.querySelector('button'); if (w) setTimeout(() => { try { w.focus({ preventScroll: true }); } catch (e) { /* egal */ } }, 0); }
     scroller = mehrEl;
@@ -5147,7 +5249,8 @@ function timerLaeuft() {
   const fort = []; for (let i = 0; i < gesamt; i++) fort.push(h('i', { class: i < erledigt ? 'an' : (i === erledigt && !pause && !letzter ? 'jetzt' : null) }));
   const teile = [
     h('div', { class: 'tm-kopf' }, h('div', { class: 'marke', text: 'Training ' + LAUF.tagNr + ' · ' + LAUF.tagName }), h('div', { class: 'tm-gesamt' }, h('span', { id: 'tm-gesamt', text: mmss(laufMs() / 1000) })),
-      TM.gym ? null : h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': 'Training minimieren. Es läuft weiter, Fortsetzen steht auf der Startseite.', onclick: trainingAusblenden, text: 'Minimieren' }),
+      TM.gym ? null : BasicPlan.laeuft(LAUF) ? h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': HEIM_SAGT, onclick: trainingHeim, text: 'Startseite' })
+      : h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': 'Training minimieren. Es läuft weiter, Fortsetzen steht auf der Startseite.', onclick: trainingAusblenden, text: 'Minimieren' }),
       TM.gym ? null : h('button', { class: 'knopf stopp klein tm-stopp', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen, text: 'Beenden' }),
       !TM.gym && !figurImTraining() ? coachKnopf() : null),   // Coach DK fragen: ohne 3D-Figur hier oben (mit Figur unter dem Namen auf der Figur, im Gym neben „Übung ansehen“)
     h('div', { class: 'tm-fort', 'aria-label': erledigt + ' von ' + gesamt + ' Sätzen' }, fort)

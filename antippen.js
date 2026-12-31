@@ -244,11 +244,11 @@
     schwebt.classList.remove('kg-schwebt'); ruhe(schwebt); lichtWeg(schwebt); schwebt = null;
   }
 
-  // Maus: schweben, Licht folgt, leichter Zug zum Zeiger
+  // Maus: schweben, leichter Zug zum Zeiger. Ohne Licht (31.12.2026, Devin: „entferne das Licht, wenn deine Maus sich bewegt … komplett“)
   document.addEventListener('pointermove', function (e) {
     if (e.pointerType !== 'mouse' || e.buttons || kg) return;
     var el = knopfVon(e.target);
-    if (el !== schwebt) { schwebenAus(); if (el) { schwebt = el; licht(el); el.classList.add('kg-schwebt'); } }
+    if (el !== schwebt) { schwebenAus(); if (el) { schwebt = el; el.classList.add('kg-schwebt'); } }
     if (!el) return;
     var r = el.getBoundingClientRect(), px = (e.clientX - r.left) / (r.width || 1) - .5, py = (e.clientY - r.top) / (r.height || 1) - .5;
     setzeBald(el, e.clientX, e.clientY, px * 6, py * 4);
@@ -281,13 +281,15 @@
     ende(false);
     if (schwebt === el) { el.classList.remove('kg-schwebt'); schwebt = null; }
     kg = { el: el, id: e.pointerId, x0: e.clientX, y0: e.clientY, halten: false, weit: false, kx: 0, ky: 0 };
-    licht(el); setze(el, e.clientX, e.clientY, 0, 0);
+    var maus = e.pointerType === 'mouse';
+    if (!maus) licht(el);   // Licht nur unter dem Finger
+    setze(el, e.clientX, e.clientY, 0, 0);
     el.classList.remove('kg-glanz'); void el.offsetWidth; el.classList.add('kg-glanz');   // Lichtstreifen läuft bei jedem Drücken einmal durch
     setTimeout(function () { el.classList.remove('kg-glanz'); lichtWeg(el); }, 850);
     el.classList.add('kg-drueckt');
     kg.uhr = setTimeout(function () {
       if (!kg || kg.el !== el) return;
-      kg.halten = true; licht(el);
+      kg.halten = true; if (!maus) licht(el);
       el.classList.remove('kg-drueckt'); el.classList.add('kg-zieht');
       setze(el, kg.x0, kg.y0, 0, 0, 1, 1);
       try { el.setPointerCapture(kg.id); } catch (x) {}

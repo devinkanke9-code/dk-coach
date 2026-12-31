@@ -119,6 +119,7 @@ function liegenGebliebenes() {
 // Nicht mehr auf der öffentlichen Startseite (eingeloggt, Probetraining): Der Basic-Plan mischt sich nicht ein
 export function weg() { SEITE = ''; if (W && laeuft(W.lauf())) W.verwerfen(); }
 function geh(seite) {
+  HEIM = false;
   const st = history.state, tiefe = ausVerlauf(st) ? (st.tiefe || 1) + 1 : 1;
   SEITE = seite; history.pushState({ basic: seite, tiefe }, '');
   W.zeichne(); window.scrollTo(0, 0);
@@ -128,6 +129,23 @@ function geh(seite) {
 // Minimiertes Basic-Training da? Und: Seite verlassen, ohne ein Training anzufassen (Menü › Einloggen, 25.12.2026)
 export const offen = () => { const l = W && W.lauf(); return !!(l && laeuft(l) && l.phase !== 'fertig'); };
 export function verlassen() { if (!SEITE) return; SEITE = ''; if (ausVerlauf(history.state)) history.replaceState(null, ''); }
+// Überall zurück (31.12.2026, Devin: „dass wir überall einen Zurück haben … richtig schwer, auf die Startseite wieder zu kommen“):
+// in einem Schritt auf die Startseite, egal wie tief. Ein laufendes Training bleibt und steht dort als Karte „Dein Training läuft noch“.
+// Ein Doppeltipp geht nur einen Schritt: history.back() kommt verzögert, der zweite Tipp verließe sonst die Webseite
+let UNTERWEGS = 0;
+function einmal(tu) {
+  if (Date.now() - UNTERWEGS < 600) return;
+  UNTERWEGS = Date.now(); tu();
+}
+export function heim() {
+  const st = history.state;
+  if (ausVerlauf(st)) {
+    einmal(() => history.go(-(st.tiefe || 1)));   // zeichnen und nach oben: popstate oben
+    setTimeout(() => { if (!SEITE || !ausVerlauf(history.state)) return; SEITE = ''; history.replaceState(null, ''); W.zeichne(); window.scrollTo(0, 0); }, 700);   // Netz, falls der Verlauf nicht reicht
+    return;
+  }
+  SEITE = ''; HEIM = !!(st && st.training);   // aus dem Training: app.js geht einen Schritt zurück, dann räumt popstate den Rest ab
+}
 // Von außen zum Basic-Plan (aus dem Beispiel): auf „Wo trainierst du?“, nur wenn die öffentliche Startseite da ist
 export function oeffnen() { if (W.oeffentlich()) geh('wo'); }
 // Im Beispiel an der Stelle von „Training starten“. eigener: auf diesem Handy gibt es einen eigenen Plan
@@ -162,19 +180,22 @@ export function seite() {
   const warm = SEITE.startsWith('warm-');
   return [warm ? aufwaermSeite(SEITE.slice(5)) : uebersicht(SEITE)];
 }
-const zurueckKnopf = () => h('button', { class: 'knopf text bp-zurueck', type: 'button', onclick: () => history.back() }, zeichen('zurueck'), h('span', { text: 'Zurück' }));
+// Leiste oben, bleibt beim Scrollen stehen: links einen Schritt zurück, daneben direkt zur Startseite. Auf der ersten Seite ist beides dasselbe, also nur ein Knopf
+const leisteKnopf = (bild, text, tu, sagt) => h('button', { class: 'knopf text bp-zurueck', type: 'button', 'aria-label': sagt || null, onclick: tu }, zeichen(bild), h('span', { text }));
+const zurueckLeiste = (erste) => h('nav', { class: 'bp-leiste', 'aria-label': 'Zurück' }, erste ? leisteKnopf('zurueck', 'Zurück zur Startseite', heim)
+  : [leisteKnopf('zurueck', 'Zurück', () => einmal(() => history.back())), leisteKnopf('haus', 'Startseite', heim, 'Zur Startseite')]);
 const titel = (text) => h('h1', { tabindex: '-1', text });
 
 function wo() {
   const karte = (art, bild) => h('button', { class: 'bp-karte', type: 'button', onclick: () => geh(art) },
     h('span', { class: 'bp-rund' }, zeichen(bild)), h('span', { class: 'bp-karte-text' }, h('b', { text: PLAENE[art].name }), h('span', { text: PLAENE[art].kurz })), zeichen('vor', 'bp-pfeil'));
-  return h('section', { class: 'bp' }, zurueckKnopf(), titel('Wo trainierst du?'), karte('zuhause', 'haus'), karte('gym', 'hantel'), h('p', { class: 'bp-klein', text: TEXTE.kennzeichen }));
+  return h('section', { class: 'bp bp-wo' }, zurueckLeiste(true), titel('Wo trainierst du?'), karte('zuhause', 'haus'), karte('gym', 'hantel'), h('p', { class: 'bp-klein', text: TEXTE.kennzeichen }));
 }
 
 function uebersicht(art) {
   const b = PLAENE[art], fakt = (z, gross, klein) => h('li', null, zeichen(z), h('b', { text: gross }), h('span', { text: klein }));
   const offen = offenesTraining();
-  return h('section', { class: 'bp bp-uebersicht' }, zurueckKnopf(),
+  return h('section', { class: 'bp bp-uebersicht' }, zurueckLeiste(),
     titel(b.name), offen, h('p', { class: 'bp-marke', text: TEXTE.kennzeichen }),
     h('ul', { class: 'bp-fakten' }, fakt('liste', String(b.uebungen.length), 'Übungen'), fakt('uhr', 'etwa 30', 'Minuten'), fakt('leicht', b.stufe, 'für den Anfang')),
     h('div', { class: 'bp-hinweis', role: 'note' }, zeichen('herz'), h('div', null, TEXTE.hinweis.map((t) => h('p', { text: t })))),
@@ -201,8 +222,8 @@ const startLeiste = (text, sagt, tu, bild) => (bild ? h('div', { class: 'bp-star
 function aufwaermSeite(art) {
   if (!PLAENE[art]) return uebersicht('zuhause');
   const b = PLAENE[art], offen = offenesTraining();
-  if (offen) return h('section', { class: 'bp bp-warm' }, zurueckKnopf(), titel(b.name), offen);   // nach „Minimieren“: nur diese eine Frage
-  return h('section', { class: 'bp bp-warm' }, zurueckKnopf(), titel('Zuerst aufwärmen'),
+  if (offen) return h('section', { class: 'bp bp-warm' }, zurueckLeiste(), titel(b.name), offen);   // nach „Minimieren“: nur diese eine Frage
+  return h('section', { class: 'bp bp-warm' }, zurueckLeiste(), titel('Zuerst aufwärmen'),
     h('p', { class: 'bp-sagt', text: 'Etwa ' + AUFWAERMEN.min + ' Minuten. Mach alles der Reihe nach.' }),
     h('p', { class: 'bp-marke', text: 'Danach: ' + b.leicht }),   // hier kommt jeder vorbei: gegen zu schweres Gewicht
     h('ol', { class: 'bp-liste' }, AUFWAERMEN.u.map((u) => zeile(u.i, u.name, u.menge, u.so))),
@@ -228,7 +249,8 @@ export function schluss(r) {   // r: Ergebnis des Trainings (app.js ergebnis())
   const saetze = r.u.reduce((s, u) => s + u.z.length, 0), ganz = r.st !== 'abgebrochen';
   const zahl = (klein, gross) => h('div', null, h('small', { text: klein }), h('b', { text: gross }));
   const haken = h('div', { class: 'tm-haken gross' }, zeichen('haken'));
-  return [h('div', { class: 'tm-feier tm-schluss' }, ganz ? haken : null, h('h1', { class: 'tm-name', text: ganz ? 'Geschafft!' : 'Für heute Schluss' }), h('p', { class: 'tm-spruch', text: ganz ? 'Stark. Du hast den Basic-Plan gemacht.' : 'Alles gut. Jeder Anfang zählt.' })),
+  return [h('nav', { class: 'bp-leiste', 'aria-label': 'Zurück' }, leisteKnopf('zurueck', 'Zurück zur Startseite', fertig)),
+    h('div', { class: 'tm-feier tm-schluss' }, ganz ? haken : null, h('h1', { class: 'tm-name', text: ganz ? 'Geschafft!' : 'Für heute Schluss' }), h('p', { class: 'tm-spruch', text: ganz ? 'Stark. Du hast den Basic-Plan gemacht.' : 'Alles gut. Jeder Anfang zählt.' })),
     h('div', { class: 'tm-sum' }, zahl('Dauer', uhr(Math.max(0, r.e - r.s) / 1000)), zahl('Sätze', String(saetze)), zahl('Übungen', String(r.u.length))),
     h('p', { class: 'bp-klein', text: (saetze ? TEXTE.pause + ' ' : '') + TEXTE.ende }),
     h('button', { class: 'knopf haupt tm-gross bp-fertig', type: 'button', onclick: fertig, text: 'Fertig' }),
