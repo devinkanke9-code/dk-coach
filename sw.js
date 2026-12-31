@@ -1,5 +1,5 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = 'aec1fe3ee4';
+const VERSION = 'aec1fe3ee4-raum6';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
@@ -14,6 +14,8 @@ const OPTIONAL = ['skin-standard.jpg', 'skin-athlet.jpg', 'skin-kraftpaket.jpg',
 KERN.push('steigerung.js', 'steigerung-daten.js');   // Steigerungs-Vorschlag (11.12.2026): app.js lädt beide fest, darum im Offline-Kern (eigene Zeile wie in build.js)
 OPTIONAL.push('partner.js', 'partner.css', 'partner-verbindung.js', 'partner-anzeige.js', 'qr-zeichnen.js', 'gast-regeln.js', 'gruppe.js', 'gruppe.css', 'gruppe-takt.js', 'gruppe-plan.js');   // Zusammen trainieren (15.12.2026): nicht im Kern, das Training allein geht auch ohne
 KERN.push('installieren.js', 'installieren.css', 'essen-foto-daten.js', 'konfetti.js');   // 26.12.2026: Installieren, Essen per Foto, Konfetti: app.js und essen.js laden sie fest
+KERN.push('coach-raum.js', 'coach-raum.css', 'coach-flamme.js', 'lotse-figur.js');   // Coach DK im Raum (31.12.2026): app.js lädt sie fest
+OPTIONAL.push('lotse.js', 'lotse.css', 'start/lotse-ruhe.webp', 'start/lotse-gehen.webp', 'start/lotse-tun.webp', 'start/lotse-raum.webp');
 OPTIONAL.push('welt.js', 'start/welt.webp');   // Weltkugel mit den Standorten (31.12.2026). Die Fotos in orte/ laden erst beim Ansehen und bleiben dann gespeichert
 const DATEIEN = KERN.concat(OPTIONAL);   // alle zusammen: so viele Dateien wie vorher
 const NAME = 'dk-coach-' + VERSION;
@@ -32,6 +34,11 @@ self.addEventListener('install', (e) => {
     .then(() => (self.registration.active ? caches.has('dk-flags') : false)).then((kannWarten) => { if (!kannWarten) return self.skipWaiting(); }));
 });
 self.addEventListener('message', (e) => { if (e.data === 'jetzt') self.skipWaiting(); });
+// Erinnerung an die Flamme (31.12.2026): Tippen holt die App nach vorn oder öffnet sie
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((f) => { const da = f.find((c) => { const w = new URL(self.registration.scope).pathname; return [w, w + 'index.html'].includes(new URL(c.url).pathname); }); return da ? da.focus() : self.clients.openWindow('./'); }));
+});
 self.addEventListener('activate', (e) => {
   // Alles außer der aktuellen Fassung löschen, auch fremd benannte Speicher: So überlebt nichts Untergeschobenes ein Update.
   // Ausnahme (13.11.2026): Die DK Akademie (akademie/, gleiche Adresse) hat ihren eigenen Speicher dk-akademie-…, den räumt nur sie selbst auf.

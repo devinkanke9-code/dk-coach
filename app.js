@@ -17,6 +17,7 @@ import * as StartKnopf from './start-knopf.js';   // START-Knopf (15.12.2026, De
 import * as BasicPlan from './basic-plan.js';   // B1 Basic-Plan (15.12.2026, Devins Redesign §13): fester leichter Plan für Besucher ohne Anmeldung
 import * as Installieren from './installieren.js';   // Als App aufs Handy (26.12.2026): je Gerät der eine Weg, der dort geht
 import * as PrRaum from './pr-raum.js';
+import * as CoachRaum from './coach-raum.js';   // Coach DK im Raum (31.12.2026): füttern, Tages-Flamme, Erinnerung
 import * as Spiel from './spiel.js';   // Punkte, Level und Serie fürs Gym (09.11.2026): nur Zahlen, nur auf diesem Handy
 import * as CoachFrage from './coach-frage.js';   // Coach DK fragen (Pilot 07.12.2026): Schnellfragen und Tippen, Antwort mit Stimme und an der Figur, Gesundheit immer an Devin
 import * as LaufAnsicht from './lauf-ansicht.js';   // Lauf einschicken (04.12.2026): Screenshot der Lauf-App, 20 Punkte je km im Tagesdeckel, nur auf diesem Handy
@@ -518,6 +519,7 @@ const TOUR_KEY = 'dk_tour';
 let TOUR_GEPLANT = false, TOUR_AUS = null;
 const menueKnopf = () => (window.DKMenue && window.DKMenue.knopf()) || null;   // runder Knopf unten rechts (menue.js)
 const TOUR = [
+  { ziel: () => document.querySelector('#ansicht .cr-karte'), titel: 'Das ist Coach DK', text: 'Tipp ihn an. Was du heute für dich tust, hält eure Flamme am Brennen.' },   // Begleiter (31.12.2026)
   { ziel: () => document.querySelector('#ansicht .sk-platz') || document.querySelector('#ansicht .start-wahl, #ansicht .rg-offen .aktionen, #ansicht .ruhetag'), titel: 'Hier startest du', text: 'Dein Training von heute. „START“: Übung für Übung mit Timer. „Im 3D-Gym trainieren“: Du läufst selbst zu deinen Geräten.' },   // Klarer (02.12.2026): Knöpfe heißen nach dem, was passiert
   { ziel: () => document.querySelector('#ansicht .ueb-liste .ueb-karte'), titel: 'Deine Übungen', text: 'Tipp auf den Namen oder das Bild: Coach DK zeigt und erklärt die Übung in 3D. Mit dem Kreis hakst du sie ab.' },
   { ziel: () => document.querySelector('#ansicht .woche-karte'), titel: 'Deine Woche', text: 'Punkt heißt Trainingstag, Haken heißt geschafft. Tipp auf einen Tag, dann siehst du sein Training.' },
@@ -641,6 +643,7 @@ function zeichne() {
   if (z !== 'willkommen') { startWeg(); if (z !== 'laedt') BasicPlan.weg(); }   // B3
   S.plan = z === 'plan' ? aktiverPlan() : null;
   $('#wer').textContent = S.plan ? (navigator.onLine === false ? 'Offline · alles da' : S.plan.id === 'beispiel' ? 'Beispieldaten' /* B18 */ : vorname(S.plan.n || (S.konto && S.konto.id === S.plan.id ? S.konto.n : ''))) : '';   // Plan aus dem Briefkasten: ohne Namen
+  CoachRaum.leiste(S.plan ? raumOpt(S.plan) : null);   // Flamme oben in der Leiste, auf jeder Seite der App
   if (skVorher === 'bleibt') { menue(z); return; }
   const ziel = $('#ansicht'); ziel.textContent = '';
   // Ruhig und schön (19.11.2026): nur der echte Seitenwechsel blendet ein; Neuzeichnen derselben Seite (Haken, Farbwelt) bleibt ruhig
@@ -2371,6 +2374,13 @@ function laufEinschicken() {
   if (!S.plan || S.plan.id === 'beispiel') return;
   LaufAnsicht.blatt({ h, oeffneBlatt, schliesseBlatt, toast, jung: Essen.istJung(S.plan.e), frage: (t) => frageBlatt(t), aufstieg: (a) => Rang.aufstiegZeigen(h, a, lade3d), neu: zeichne });
 }
+// Coach DK im Raum (31.12.2026): Karte auf „Heute“, Menü und Flamme oben in der Leiste
+function raumOpt(p) {
+  return { h, plan: p, name: vorname(p.n || (S.konto && S.konto.id === p.id ? S.konto.n : '')), lies: speicher.lies, schreib: speicher.schreib, blatt: oeffneBlatt, blattZu: () => schliesseBlatt(),
+    trainingstag: (wt) => tagFuer(p, wt) >= 0, erledigt: (d) => tagAbgehakt(p, d),
+    neu: () => { if (S.ansicht === 'essen') zeichne(); },   // im Menü getrunken: die Seite „Essen“ zeigt es sofort und schreibt nichts Altes zurück
+    zumTraining: () => { const andererTag = S.tagWahl != null; S.tagWahl = null; if (S.ansicht !== 'heute') geh('heute'); else if (andererTag) zeichne(); const z = document.querySelector('.sk-buehne, #ansicht .block.heute'); if (z) z.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } };
+}
 function ansichtHeute() {
   let p = S.plan;
   const heute = heuteIndex();
@@ -2378,13 +2388,15 @@ function ansichtHeute() {
   const istBeispiel = p.id === 'beispiel';
   const datum = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   const oben = startBereich(p, heute, datum);   // S3: START, WEITER oder „geschafft“. Beispiel, Ruhetag, anderer Tag und fehlende Trainingstage: null, dann bleibt alles wie bisher
-  const teile = [oben || kopf(datum, istBeispiel ? 'App mit Beispieldaten' : null), oben ? (oben.classList.contains('sk-fertig') ? rundlaufZeile(p) : partnerLeiste(p)) : null, oben ? rumlaufen(p, tagFuer(p, heute)) : null, oben ? Schutz.heuteKarte(schutzOpt(p)) : null, oben ? Schutz.bremsKarte(schutzOpt(p)) : null, figurHinweis()];   // figurHinweis: neue Figur von Devin (23.11.2026), meist null
+  const teile = [oben || kopf(datum, istBeispiel ? 'App mit Beispieldaten' : null), oben ? (oben.classList.contains('sk-fertig') ? rundlaufZeile(p) : partnerLeiste(p)) : null, oben ? rumlaufen(p, tagFuer(p, heute)) : null, oben ? Schutz.heuteKarte(schutzOpt(p)) : null, oben ? Schutz.bremsKarte(schutzOpt(p)) : null, figurHinweis()];
+  if (!istBeispiel) teile.unshift(CoachRaum.karte(raumOpt(p)));   // Coach DK zuerst (31.12.2026)
+  // figurHinweis: neue Figur von Devin (23.11.2026), meist null
   // Beispiel offen zeigen (Redesign 24.11.2026): was es ist, was nicht gespeichert wird, und der Weg zum eigenen Plan
   if (istBeispiel) teile.push(h('section', { class: 'rg-beispiel', 'aria-label': 'App mit Beispieldaten' },
     h('p', null, h('b', { text: 'Nur zum Ansehen, mit erfundenen Daten. ' }), 'Schau dir Plan, Übungen und Statistik in Ruhe an. Nichts davon geht an Devin.'),
     h('div', { class: 'rg-aktionen' }, eigenerPlanKnopf('knopf haupt klein'),
       echterPlanId() ? null : h('a', { class: 'knopf klein', href: 'analyse/?vorlage', text: 'Plan aus Vorlage' }),   // Plan aus Vorlage (02.12.2026)
-      h('button', { class: 'knopf text klein', type: 'button', onclick: beispielEnde, text: 'Beispiel beenden' }))));
+      h('button', { class: 'knopf text klein', type: 'button', onclick: beispielEnde, text: 'Beispiel beenden' }))), CoachRaum.karte(raumOpt(p)));
   // Kunden-Test 23.11.2026: Die Code-Karte mitten im Beispiel verwirrte Neue („ich hab doch gar keinen Code“). Wer später Devins Code bekommt, findet sie unter Infos und auf der Startseite.
   const ko = aktivesKonto();
   if (ko && ko.id === p.id && ko.bis && tageBis(ko) <= 7) {
@@ -2529,9 +2541,12 @@ function wocheErledigt(p, heute) {
   const stand = speicher.lies(Spiel.SCHLUESSEL, null), liste = stand && Array.isArray(stand.einheitenListe) ? stand.einheitenListe : [];
   return wochenDaten(heute).map((d) => {
     const vorn = p.id + '|' + d + '|';
-    if (liste.some((x) => typeof x === 'string' && x.indexOf(vorn) === 0)) return true;
-    return p.t.some((t, ti) => { const l = speicher.lies('dk_erledigt_' + p.id + '_' + d + '_' + ti, null); if (!Array.isArray(l) || !t.u.length) return false; const dran = t.u.map((roh, i) => i).filter((i) => !Schutz.pausiert(uebung(t.u[i]).id, p)); return dran.length ? dran.every((i) => l.indexOf(i) >= 0) : l.length >= t.u.length; });
+    return liste.some((x) => typeof x === 'string' && x.indexOf(vorn) === 0) || tagAbgehakt(p, d);
   });
+}
+// Alle Übungen eines Trainings an diesem Tag abgehakt? d wie in wochenDaten (2026-12-31, ohne führende Nullen). Auch für die Flamme (31.12.2026)
+function tagAbgehakt(p, d) {
+  return p.t.some((t, ti) => { const l = speicher.lies('dk_erledigt_' + p.id + '_' + d + '_' + ti, null); if (!Array.isArray(l) || !t.u.length) return false; const dran = t.u.map((roh, i) => i).filter((i) => !Schutz.pausiert(uebung(t.u[i]).id, p)); return dran.length ? dran.every((i) => l.indexOf(i) >= 0) : l.length >= t.u.length; });
 }
 function naechstesTraining(p, wt) {
   for (let i = 1; i <= 7; i++) { const ti = tagFuer(p, (wt + i) % 7); if (ti >= 0) return { wt: (wt + i) % 7, ti, vor: i }; }   // vor: so viele Tage nach wt (kann in die nächste Woche gehen)
@@ -2991,7 +3006,7 @@ function ansichtInfo() {
     infoUeber()];
 }
 // Abmelden: Zugang, Plan und Analyse-Entwurf gehen vom Handy (Devin kann jederzeit einen neuen Link schicken)
-const TAGEBUCH = ['dk_gewichte_', 'dk_gesund_', 'dk_essen_', 'dk_lieblinge_'];   // Gewichtsverlauf, Wochen-Check, Essen, Lieblinge: je Plan-ID (25.12.2026)
+const TAGEBUCH = ['dk_gewichte_', 'dk_gesund_', 'dk_essen_', 'dk_lieblinge_', 'dk_flamme_'];   // Gewichtsverlauf, Wochen-Check, Essen, Lieblinge, Flamme: je Plan-ID (25.12.2026)
 function abmelden(e) {
   const b = e.currentTarget;
   if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich abmelden? Nochmal tippen'; return; }
@@ -3007,6 +3022,7 @@ function abmelden(e) {
   // 25.11.2026 (App-Store-Prüfung Punkt 8): Bestwerte und Gym-Punkte gehen mit wie Verlauf und Statistik, ebenso alles, was an diesem Konto hängt
   // (Gewicht unter Status, eigene Figur, Figur-Wahl, getauschte Übungen, Haken von heute). Vorher blieben sie und der Nächste auf dem Handy sah sie.
   if (!nochEins) { speicher.schreib(Bestleistung.SCHLUESSEL, null); speicher.schreib(Spiel.SCHLUESSEL, null); speicher.schreib('dk_defi_ort', null); }
+  CoachRaum.weg();
   // dk_verletzung, dk_tagescheck und dk_es_schutz bleiben: Sie gelten nur für diesen Plan und sollen durch Ab- und Anmelden nicht verschwinden (Schutz)
   ['dk_gewicht_', 'dk_figur_', 'dk_meine_figur_', 'dk_tausch_', ...TAGEBUCH].forEach((v) => speicher.schreib(v + ko.id, null));
   schluesselWeg(localStorage, (k) => k.indexOf('dk_erledigt_' + ko.id + '_') === 0);
@@ -3041,7 +3057,7 @@ function loeschMail(ko) {
 function datenBlock() {
   const ko = aktivesKonto();
   return h('section', { class: 'block' }, h('h2', { text: 'Deine Daten' }),
-    h('p', { class: 'leise klein', text: 'Auf diesem Handy: Plan, Code, Trainings, Statistik, Bestwerte, Punkte, Figur, Gewicht, Analyse-Entwurf und Einstellungen. Abmelden nimmt deinen Zugang mit allem, was dazu gehört. „Alle Daten löschen“ nimmt wirklich alles weg.' }),
+    h('p', { class: 'leise klein', text: 'Auf diesem Handy: Plan, Code, Trainings, Statistik, Bestwerte, Punkte, Flamme mit Tagesaufgaben, Figur, Gewicht, Analyse-Entwurf und Einstellungen. Abmelden nimmt deinen Zugang mit allem, was dazu gehört. „Alle Daten löschen“ nimmt wirklich alles weg.' }),
     h('p', { class: 'leise klein', text: 'Bei Devin liegt nur, was du ihm selbst geschickt hast, und dein Plan. Das löscht er, wenn du ihn darum bittest.' }),
     h('div', { class: 'reihe' },
       h('button', { class: 'knopf klein', type: 'button', onclick: allesLoeschen, text: 'Alle Daten auf diesem Handy löschen' }),
@@ -3055,6 +3071,7 @@ function allesLoeschen(e) {
   const b = e.currentTarget;
   if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich alles löschen? Nochmal tippen'; return; }
   partnerLoesen('beenden'); if (LAUF) { LAUF = null; wach(false); }
+  CoachRaum.leiste(null);   // sonst legt die Erinnerung beim Neuladen gleich wieder etwas an
   schluesselWeg(localStorage, (k) => k.indexOf('dk_') === 0);
   schluesselWeg(sessionStorage, (k) => k.indexOf('dk_') === 0);
   try { sessionStorage.setItem('dk_geloescht', '1'); } catch (x) { /* dann ohne Hinweis */ }
@@ -5513,7 +5530,7 @@ const ALTE_ADRESSE = /\.github\.io$/.test(location.hostname) && location.origin 
 // Look 5 (27.11.2026): fünf Farbwelten, technische Namen wie bisher (champagner = Ozean, gold = Abendrot, sport = Dämmerung, lagune = Lagune, klar = Morgenrot). Farben in sport.css.
 const LOOKS = ['obsidian', 'champagner', 'klar', 'gold', 'wild'];   // Devins Verläufe (15.12.2026): Wald (champagner), Meer (klar), Sand (gold), Beere (wild)
 const LOOK_LEISTE = { obsidian: '#0C0E10', champagner: '#091711', klar: '#0C1420', gold: '#141311', wild: '#180F1C' };   // Farbe der Handy-Leiste je Welt, wie im frühen Skript in index.html
-const UMZUG_JE = /^dk_(?:(?:tage|analyse)_[A-Za-z][A-Za-z0-9_-]{0,40}|laeufe|spiel_stand|bestleistung)$/;   // seit 09.11.2026 auch der Spielstand (genau dieser eine Schlüssel, spiel.js), seit 04.12.2026 die Läufe (lauf-daten.js), sonst nichts
+const UMZUG_JE = /^dk_(?:(?:tage|analyse|flamme)_[A-Za-z][A-Za-z0-9_-]{0,40}|laeufe|spiel_stand|bestleistung)$/;   // seit 09.11.2026 auch der Spielstand (genau dieser eine Schlüssel, spiel.js), seit 04.12.2026 die Läufe (lauf-daten.js), sonst nichts
 async function umzugPruefen() {
   if (!ALTE_ADRESSE || S.umzug || navigator.onLine === false) return;
   try {

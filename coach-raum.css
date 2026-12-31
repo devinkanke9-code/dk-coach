@@ -1,0 +1,61 @@
+/* DK Coach — Coach DK im Raum (31.12.2026). Ruhiges Graphit, Türkis für alles zum Tippen und Zählen, Rot nur für die Flamme und ihre Warnung (Devin, 31.12.: „Türkis, Flamme rot“). Gilt nur für Raum, Menü und Flamme oben. */
+:root { --cr-ton: #5CC9C2; --cr-ton-text: #06201f; --flamme: #E5484D; --flamme-hell: #FFB9AE; --flamme-tief: #C22F38; --cr-nacht: #14191b; --cr-hell: #F2F4F3; --cr-zweit: #AAB8B5; }
+.cr-karte { margin: 0 0 16px; border-radius: var(--dw-rund-karte, 24px); overflow: hidden; background: var(--cr-nacht); color: var(--cr-hell); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), 0 10px 30px rgba(0,0,0,.28); }
+/* Raum: alle Maße hängen an der Höhe (--h), wie im Render-Werkzeug */
+.cr-raum { --h: 216px; --x: 0; position: relative; display: block; width: 100%; height: var(--h); margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #171d1f url(start/lotse-raum.webp) center / auto 100% no-repeat; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+div.cr-raum { cursor: default; }
+@media (min-width: 640px) { .cr-karte .cr-raum { --h: 296px; } }
+.cr-raum:focus-visible { outline: 3px solid var(--cr-ton); outline-offset: -3px; }
+.cr-figur { position: absolute; left: 50%; top: calc(var(--h) * .1324); height: calc(var(--h) * .7353); width: calc(var(--h) * .5515); margin-left: calc(var(--h) * -.27575); transform: translateX(calc(var(--h) * .3352 * var(--x))); opacity: 0; transition: opacity .35s; will-change: transform; pointer-events: none; }
+.cr-schatten { position: absolute; left: 50%; top: calc(var(--h) * .806); width: calc(var(--h) * .27); height: calc(var(--h) * .05); margin-left: calc(var(--h) * -.135); border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.55), rgba(0,0,0,0)); transform: translateX(calc(var(--h) * .3352 * var(--x))); opacity: 0; transition: opacity .35s; }
+.cr-raum.da :is(.cr-figur, .cr-schatten) { opacity: 1; }
+/* Flamme in der Schale: 0,3185 = (0,6224 − 0,5) × Bildbreite je Höhe (1800 / 692) */
+.cr-feuer, .cr-schein { position: absolute; left: calc(50% + var(--h) * .3185); pointer-events: none; }
+.cr-feuer { top: calc(var(--h) * .635); width: calc(var(--h) * .115); height: calc(var(--h) * .144); margin-left: calc(var(--h) * -.0575); transform: translateY(-100%) scale(var(--gross, 1)); transform-origin: 50% 100%; transition: transform .8s cubic-bezier(.22,.61,.36,1), opacity .5s; filter: drop-shadow(0 0 10px rgba(229,72,77,.5)); }
+.cr-feuer svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cr-schein { top: calc(var(--h) * .57); width: calc(var(--h) * 1.1); height: calc(var(--h) * 1.1); margin: calc(var(--h) * -.55) 0 0 calc(var(--h) * -.55); border-radius: 50%; background: radial-gradient(closest-side, rgba(240,84,88,.30), rgba(229,72,77,.10) 45%, rgba(229,72,77,0)); transition: opacity .8s; }
+.cr-raum[data-lage="knapp"] { --gross: .74; } .cr-raum[data-lage="dringend"] { --gross: .5; } .cr-raum[data-lage="aus"] .cr-feuer { opacity: 0; transform: translateY(-100%) scale(.2); }
+.cr-raum[data-lage="knapp"] .cr-schein { opacity: .65; } .cr-raum[data-lage="dringend"] .cr-schein { opacity: .38; } .cr-raum[data-lage="aus"] .cr-schein { opacity: 0; }
+.cr-f1 { fill: var(--flamme); } .cr-f2 { fill: var(--flamme-hell); }
+.cr-feuer svg path { transform-box: fill-box; transform-origin: 50% 100%; animation: cr-flackern 2.6s ease-in-out infinite alternate; } .cr-feuer svg .cr-f2 { animation-duration: 1.9s; animation-delay: -.7s; }
+@keyframes cr-flackern { 0% { transform: scale(1, 1) skewX(0); } 35% { transform: scale(.96, 1.05) skewX(-1.5deg); } 70% { transform: scale(1.03, .97) skewX(1.5deg); } 100% { transform: scale(.98, 1.04) skewX(-.5deg); } }
+/* Fuß der Karte */
+.cr-fuss { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 18px; }
+.cr-worte { flex: 1; min-width: 0; } .cr-spruch { display: block; font-size: var(--dw-wichtig, 17px); font-weight: 700; line-height: 1.3; color: var(--cr-hell); text-wrap: balance; }
+.cr-zeile { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--cr-zweit); } .cr-zeile small { font-size: 14px; }
+.cr-punkte { display: inline-flex; gap: 4px; } .cr-punkte i { width: 18px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.16); transition: background .3s; } .cr-punkte i.voll { background: var(--cr-ton); }
+.cr-karte .knopf.cr-knopf.cr-knopf.cr-knopf, .cr-plus { flex: none; min-height: 48px; padding: 0 18px; border: 0; border-radius: 16px; background: var(--cr-ton); color: var(--cr-ton-text); font: inherit; font-size: 16px; font-weight: 700; box-shadow: none; cursor: pointer; }
+.cr-leise { flex: none; min-height: 48px; padding: 0 16px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--text2) 16%, transparent); color: var(--text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.cr-plus { min-width: 92px; } .cr-plus:active { transform: scale(.97); }
+/* Flamme oben in der Leiste */
+.cr-chip { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; min-width: 44px; margin: 0; padding: 0 12px 0 9px; border: 1px solid var(--hauch, rgba(128,128,128,.25)); border-radius: 99px; background: var(--karte, rgba(21,26,28,.8)); color: var(--text, #F2F4F3); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; pointer-events: auto; font-variant-numeric: tabular-nums; }
+.kopf-innen .cr-chip { margin-left: auto; } .kopf-innen .cr-chip + .rechts.rechts { margin-left: 0; }
+@media (max-width: 440px) { .cr-chip:is([data-lage="knapp"], [data-lage="dringend"]) + .rechts.rechts { display: none !important; } } @media (max-width: 385px) { .cr-chip + .rechts.rechts { display: none !important; } }
+.cr-chip small { font-size: 13px; font-weight: 600; white-space: nowrap; } .cr-chip:is([data-lage="knapp"], [data-lage="dringend"]) { border-color: var(--flamme); }
+.cr-chip[data-lage="dringend"] { background: var(--flamme-tief); color: #fff; } .cr-chip[data-lage="dringend"] .cr-f1 { fill: #fff; } .cr-chip[data-lage="dringend"] .cr-f2 { fill: #F2868A; }
+.cr-flamme { display: inline-flex; width: 17px; height: 21px; flex: none; } .cr-flamme svg { width: 100%; height: 100%; } .cr-flamme.aus .cr-f1 { fill: #7d8a88; } .cr-flamme.aus .cr-f2 { fill: #a9b4b2; } .cr-flamme.gross { width: 38px; height: 47px; }
+:is(.cr-chip, .cr-plus, .cr-leise, .cr-rund, .cr-speise, .cr-schalter, .cr-haken):focus-visible { outline: 3px solid var(--cr-ton); outline-offset: 2px; }
+/* Menü */
+.cr-menue { display: grid; gap: 12px; padding-bottom: 8px; }
+.cr-buehne { position: relative; border-radius: 20px; overflow: hidden; background: var(--cr-nacht); } .cr-buehne .cr-raum { --h: 226px; }
+.cr-sag { position: absolute; left: 12px; right: 12px; top: 9px; width: fit-content; max-width: min(300px, calc(100% - 24px)); margin: 0; padding: 6px 12px; border-radius: 13px; background: rgba(12,14,16,.78); color: var(--cr-hell); font-size: 15px; font-weight: 600; line-height: 1.35; box-shadow: inset 0 0 0 1px rgba(255,255,255,.09); }
+.cr-teile { display: grid; gap: 10px; }
+.cr-stand, .cr-aufgabe, .cr-wie { padding: 14px 16px; border-radius: 20px; background: var(--flaeche2, rgba(128,140,138,.12)); box-shadow: inset 0 0 0 1px var(--hauch, rgba(128,128,128,.16)); color: var(--text); }
+.cr-reihe, .cr-kopfzeile { display: flex; align-items: center; gap: 12px; } .cr-wert, .cr-name { flex: 1; min-width: 0; }
+.cr-wert b { display: block; font-size: 24px; font-weight: 800; line-height: 1.15; } .cr-name b { display: block; font-size: 17px; font-weight: 700; line-height: 1.25; } :is(.cr-wert, .cr-name) small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--text2); }
+.cr-icon { display: inline-flex; width: 26px; height: 26px; flex: none; } .cr-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.cr-joker { display: inline-flex; gap: 3px; } .cr-joker i { display: inline-flex; opacity: .25; } .cr-joker i.da { opacity: 1; } .cr-joker .cr-icon { width: 22px; height: 22px; }
+.cr-woche { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 14px 0 0; padding: 0; list-style: none; } .cr-woche li { display: grid; justify-items: center; gap: 5px; margin: 0; padding: 0; font-size: 12px; color: var(--text2); } .cr-woche li::before, .cr-woche li::marker { content: none; }
+.cr-woche i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text2) 40%, transparent); } .cr-woche .ok i { background: var(--cr-ton); box-shadow: none; } .cr-woche .frei i { background: color-mix(in srgb, var(--text2) 45%, transparent); box-shadow: none; } .cr-woche .heute i { box-shadow: inset 0 0 0 2px var(--cr-ton); } .cr-woche .jetzt { font-weight: 700; color: var(--text); }
+.cr-balken { display: flex; gap: 5px; margin-top: 12px; } .cr-balken i { flex: 1; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--text2) 24%, transparent); transition: background .3s; } .cr-balken i.voll { background: var(--cr-ton); }
+.cr-frage { margin: 14px 0 8px; font-size: 15px; font-weight: 600; } .cr-wahl { display: flex; flex-wrap: wrap; gap: 8px; }
+.cr-speise { flex: 1 1 auto; min-height: 48px; padding: 0 13px; border: 0; border-radius: 15px; background: color-mix(in srgb, var(--cr-ton) 17%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cr-ton) 50%, transparent); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .cr-speise:active { transform: scale(.97); }
+.cr-klein { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--text2); }
+.cr-rund { flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--text2) 16%, transparent); color: var(--text); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; } .cr-rund:disabled { opacity: .35; cursor: default; }
+.cr-haken { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--cr-ton) 22%, transparent); color: var(--text); font: inherit; font-size: 20px; font-weight: 800; } button.cr-haken { cursor: pointer; }
+.cr-wie summary { min-height: 28px; font-size: 16px; font-weight: 700; cursor: pointer; } .cr-wie ul { margin: 10px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.5; color: var(--text2); } .cr-wie li + li { margin-top: 5px; }
+.cr-schalter { position: relative; flex: none; width: 54px; height: 48px; padding: 0; border: 0; background: none; cursor: pointer; } .cr-schalter::before { content: ""; position: absolute; inset: 8px 0; border-radius: 99px; background: color-mix(in srgb, var(--text2) 34%, transparent); transition: background .2s; } .cr-schalter i { position: absolute; left: 3px; top: 11px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .2s; } .cr-schalter[aria-checked="true"]::before { background: var(--cr-ton); } .cr-schalter[aria-checked="true"] i { transform: translateX(22px); } .cr-schalter:disabled { opacity: .4; }
+@media (max-width: 374px) { .cr-fuss { padding: 12px; } .cr-karte .knopf.cr-knopf.cr-knopf.cr-knopf { padding: 0 14px; } .cr-raum { --h: 196px; } .cr-plus { min-width: 78px; padding: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .cr-feuer svg path { animation: none; } .cr-feuer, .cr-schein, .cr-figur, .cr-schatten { transition: none; } }
+/* Steht der Raum oben, braucht der START-Bereich darunter keine volle Bildschirmhöhe mehr (sonst entsteht ein Loch) */
+.cr-karte ~ .sk-buehne, .cr-karte ~ * .sk-buehne { min-height: 0; }
