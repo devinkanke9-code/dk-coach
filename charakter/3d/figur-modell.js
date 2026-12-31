@@ -15,9 +15,10 @@ let laden = null, geladen = null;
 export const koerper = () => geladen;
 // url = koerper.bin, oder koerper.txt (derselbe Inhalt als Base64: claude.ai liefert keine .bin-Dateien aus, darum nimmt die Trainer-Seite die .txt)
 const _V0 = new THREE.Vector3();   // Nacken (18.11.2026): kein Kopfversatz
-export function ladeKoerper(url = 'koerper.bin') {
+export function ladeKoerper(url = 'koerper.bin', vorab = null) {   // vorab (31.12.2026): die Datei wird schon geholt (app.js hole3d), als Versprechen auf einen ArrayBuffer. Klappt das nicht, wird sie hier normal geladen
   const ausBase64 = (t) => { const s = atob(t.trim()), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; };
-  if (!laden) laden = fetch(url).then((r) => { if (!r.ok) throw new Error(url + ': ' + r.status); return /\.txt$/.test(url) ? r.text().then(ausBase64) : r.arrayBuffer(); })
+  const holen = () => fetch(url).then((r) => { if (!r.ok) throw new Error(url + ': ' + r.status); return /\.txt$/.test(url) ? r.text().then(ausBase64) : r.arrayBuffer(); });
+  if (!laden) laden = (vorab ? vorab.catch(holen) : holen())
     .then(async (b) => { const k = liesKoerper(b); await ladeTexturen(k, new URL(url, location.href)); return (geladen = k); });
   return laden;
 }
