@@ -128,8 +128,22 @@ class Lotse {
     return window.scrollY >= this.weite() - 60 && window.scrollY > 200 ? TEILE[TEILE.length - 1] : da; }
   ankommen() {
     if (!this.f.folge || this.modus !== 'bahn' || this.laeuft || this.kommt || this.zieht || !this.el.offsetWidth) return;
-    const t = this.abschnitt(); if (!t || this.gesagt.has(t)) return; this.gesagt.add(t);
-    this.sage(t[2]); if (t[1] !== 'ruhe') this.geste(t[1], t[1] === 'winken' ? 3 : t[1] === 'knie' ? 2 : 1);
+    if (this.el.classList.contains('sagt') && !this.fest && !this.frei()) this.zu();   // weitergescrollt, jetzt liegt Text darunter
+    const t = this.abschnitt(), hier = window.scrollY + '/' + window.innerWidth; if (!t || this.gesagt.has(t) || this.besetzt === hier) return;
+    if (this.el.classList.contains('sagt')) { this.zu(); return; }   // erst der alte Satz weg, der neue kommt beim nächsten Takt
+    this.text.textContent = t[2]; this.el.classList.remove('fest'); this.platz(); if (!this.frei()) { this.besetzt = hier; return; }   // Text im Weg: Der Satz kommt, sobald Platz ist
+    this.gesagt.add(t); this.sage(t[2]); if (t[1] !== 'ruhe') this.geste(t[1], t[1] === 'winken' ? 3 : t[1] === 'knie' ? 2 : 1);
+  }
+  // Liegt sichtbarer Text, ein Knopf oder ein Feld der Seite unter der Sprechblase? (01.01.2027)
+  frei() {
+    const b = this.blase.getBoundingClientRect(), g = document.createRange(), gesehen = new Set();
+    for (let i = 0; i <= 10; i++) for (let k = 0; k <= 4; k++) {
+      const e = document.elementsFromPoint(b.left + 1 + (b.width - 2) * i / 10, b.top + 1 + (b.height - 2) * k / 4).find((n) => !this.el.contains(n));   // nur das Oberste zählt: Das Titelfoto bleibt beim Scrollen hinter den Abschnitten stehen
+      if (!e || gesehen.has(e)) continue; gesehen.add(e);
+      if (e.closest(KLICKBAR)) return false;
+      for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) { g.selectNodeContents(n); for (const q of g.getClientRects()) if (q.left < b.right + 3 && q.right > b.left - 3 && q.top < b.bottom + 3 && q.bottom > b.top - 3) return false; }
+    }
+    return true;
   }
   sage(text, fest) { clearTimeout(this.zuUhr); this.text.textContent = text; this.sagtY = window.scrollY; this.fest = !!fest; this.el.classList.toggle('fest', !!fest); this.platz(); this.el.classList.add('sagt'); if (!fest) this.zuUhr = setTimeout(() => this.zu(), 4200); }
   // Sprechblase links neben ihm, immer ganz im Bild
