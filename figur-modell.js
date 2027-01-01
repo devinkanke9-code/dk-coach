@@ -22,6 +22,8 @@ export function ladeKoerper(url = 'koerper.bin', vorab = null) {   // vorab (31.
     .then(async (b) => { const k = liesKoerper(b); await ladeTexturen(k, new URL(url, location.href)); return (geladen = k); });
   return laden;
 }
+// Körper und Bilder wieder hergeben (Coach DK im Status, wenn die Übungen eine andere Figur zeigen): beim nächsten Mal lädt er neu
+export function koerperFrei() { const k = geladen; laden = geladen = null; if (k && k.tex) for (const t of Object.values(k.tex)) if (t && t.dispose) t.dispose(); }
 export function liesKoerper(buf) {
   const dv = new DataView(buf);
   if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== 'DKK2') throw new Error('koerper.bin: falsches Format');
@@ -555,6 +557,58 @@ if (uLogoAn > 0.5 && vInnen < 0.5 && dot(normalize(vLokal.xz + 1e-6), dkLP) > 0.
   };
   const hut = new THREE.Mesh(geo, mat);
   hut.castShadow = true; hut.receiveShadow = true; hut.matrixAutoUpdate = false; hut.userData.schwung = schwung; hut.userData.glocke = glocke;
+  return hut;
+}
+/* Fester Saunahut (31.12.2026, Devin: „der Hut bei den Übungen gefällt mir nicht … natürlicher … eine stabile Form, die auf dem Kopf sitzt“): fester Wollfilz, runde Krone, umgeschlagener Rand, sitzt gerade und eng.
+   Keine Fäden, keine Dellen, kein Wackeln. Er bleibt innerhalb der alten Hülle (HUT_AUSSEN), darum gelten hutFrei, HUT_TABELLE und ihre Prüfsummen weiter. Der weiche Hut (saunahut) gehört nur noch Coach DK im Raum: new FigurModell(k, { hut: 'weich' }) */
+const FEST_H = 0.147, FEST_RAND = 0.031, FEST_LOGO = { winkel: 0, hoehe: 0.069, groesse: 0.050 };
+const FEST_LAGE = () => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-10 * RAD, 0, 0)).setPosition(0, HUT_BASIS + 0.003, -0.0135);
+function festerHut() {
+  const DICK = 0.005, krone = (h) => 0.0905 * Math.pow(Math.max(0, 1 - ((h - 0.012) / (FEST_H - 0.012)) ** 2.8), 0.46);
+  const innen = [[0, FEST_H - DICK]]; for (let i = 1; i <= 30; i++) { const h = 0.012 + (FEST_H - DICK - 0.012) * Math.cos(i / 30 * Math.PI / 2); innen.push([Math.max(0.0005, krone(h + DICK * (h - 0.012) / FEST_H) - DICK), h]); }
+  innen.push([0.0858, 0.006], [0.0862, 0.002]);
+  const rand = [[0.0868, -0.0004], [0.0882, -0.0020], [0.0903, -0.0027], [0.0925, -0.0022], [0.0941, -0.0006], [0.0950, 0.0020], [0.0957, 0.0070], [0.0961, 0.0130], [0.0962, 0.0190], [0.0960, 0.0245],   // Umschlag: unten rund umgelegt, außen leicht bauchig
+    [0.0956, 0.0282], [0.0949, 0.0302], [0.0937, 0.0311], [0.0924, 0.0308], [0.0914, 0.0298], [0.0908, 0.0292]];   // obere Kante des Umschlags: rund, dahinter eine schmale Fuge zur Krone
+  const aussen = []; for (let i = 0; i <= 40; i++) { const h = FEST_RAND - 0.001 + (FEST_H - FEST_RAND + 0.001) * Math.sin(i / 40 * Math.PI / 2); aussen.push([i === 40 ? 0 : krone(h), h]); }
+  const profil = [...innen, ...rand, ...aussen].map(([r, h]) => new THREE.Vector2(r, h)), nP = profil.length, nS = SCHWACH ? 72 : 112, geo = new THREE.LatheGeometry(profil, nS);
+  const pos = geo.attributes.position, innenA = new Float32Array(pos.count), aufRand = innen.length + rand.length;
+  for (let i = 0; i < pos.count; i++) {
+    const j = i % nP, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), r = Math.hypot(x, z), w = Math.atan2(x, z), nx = r > 1e-6 ? x / r : 0, nz = r > 1e-6 ? z / r : 0;
+    innenA[i] = j < innen.length ? 1 : 0;
+    const oben = Math.min(1, Math.max(0, y / FEST_H)), naht = j >= aufRand ? 0.0009 * Math.exp(-((x / 0.0026) ** 2)) * Math.min(1, r / 0.02) : 0;
+    const d = naht + (innenA[i] ? 0 : 0.0007 * Math.sin(3 * w + 0.8 + 5 * oben) * Math.min(1, r / 0.03));   // von Hand gewalkt: unter 1 mm ungleichmäßig, sonst wirkt er wie Plastik
+    pos.setXYZ(i, x + nx * d, y, z * HUT_OVAL + nz * d);
+  }
+  geo.setAttribute('innen', new THREE.BufferAttribute(innenA, 1)); geo.setAttribute('lokal', pos.clone()); geo.computeVertexNormals();
+  const nor = geo.attributes.normal, n = new THREE.Vector3(), m = new THREE.Vector3();
+  for (let j = 0; j < nP; j++) {
+    n.fromBufferAttribute(nor, j).add(m.fromBufferAttribute(nor, nS * nP + j)).normalize(); nor.setXYZ(j, n.x, n.y, n.z); nor.setXYZ(nS * nP + j, n.x, n.y, n.z);
+    if (profil[j].x < 1e-6) for (let i = 0; i <= nS; i++) nor.setXYZ(i * nP + j, 0, innenA[j] ? -1 : 1, 0);
+  }
+  geo.applyMatrix4(FEST_LAGE());
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0xe9e3d6, roughness: 0.95, metalness: 0, sheen: 0.7, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xfff8ec), side: THREE.DoubleSide }), logo = logoTextur();
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uLogo = { value: logo }; s.uniforms.uLogoAn = { value: logo ? 1 : 0 };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float innen;\nattribute vec3 lokal;\nvarying float vInnen;\nvarying vec3 vLokal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInnen = innen;\nvLokal = lokal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vInnen;\nvarying vec3 vLokal;\nuniform sampler2D uLogo;\nuniform float uLogoAn;\n' + FILZ_GLSL)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float dkF = dkFilz(vLokal * 300.0) * 0.5 + dkFilz(vLokal * 90.0) * 0.3 + dkFilz(vLokal * 22.0) * 0.2;
+float dkAussen = 1.0 - vInnen, dkKrone = smoothstep(${(FEST_RAND - 0.0005).toFixed(4)}, ${(FEST_RAND + 0.001).toFixed(4)}, vLokal.y) * dkAussen;
+float dkNahtA = abs(vLokal.x), dkNahtR = (1.0 - smoothstep(0.0010, 0.0028, dkNahtA)) * dkKrone;
+float dkNah = 1.0 - smoothstep(0.001, 0.004, fwidth(vLokal.y));
+float dkWinkel = atan(vLokal.x, vLokal.z / ${HUT_OVAL.toFixed(2)});
+float dkGarn = (1.0 - smoothstep(0.0005, 0.0013, abs(vLokal.y - 0.0252))) * smoothstep(-0.7, -0.3, cos(96.0 * dkWinkel)) * (1.0 - dkKrone) * dkAussen;   // Steppnaht am Umschlag
+diffuseColor.rgb *= (0.88 + 0.17 * dkF) * (1.0 - 0.11 * dkNahtR) * (1.0 - 0.32 * vInnen);
+diffuseColor.rgb *= 1.0 - dkNah * dkGarn * vec3(0.2, 0.27, 0.35);
+diffuseColor.rgb *= 1.0 - 0.3 * dkKrone * (1.0 - smoothstep(0.0, 0.007, vLokal.y - ${FEST_RAND.toFixed(4)}));   // Schatten in der Fuge über dem Umschlag
+diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.975, 0.93), smoothstep(0.42, 0.68, dkFilz(vLokal * 9.0)) * 0.6);
+vec2 dkLU = vec2(vLokal.x / ${FEST_LOGO.groesse.toFixed(3)} + 0.5, (vLokal.y - ${FEST_LOGO.hoehe.toFixed(3)}) / ${FEST_LOGO.groesse.toFixed(3)} + 0.5);
+vec4 dkL = texture2D(uLogo, clamp(dkLU, vec2(0.004), vec2(0.996)));   // immer lesen: mit einer Bedingung davor entsteht am Rand des Felds eine feine Linie
+diffuseColor.rgb = mix(diffuseColor.rgb, dkL.rgb * (0.9 + 0.1 * dkF), dkL.a * 0.94 * uLogoAn * dkAussen * step(0.0, vLokal.z) * step(abs(dkLU.x - 0.5), 0.49) * step(abs(dkLU.y - 0.5), 0.49));`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + 0.16 * vec3(dkFilz(vLokal * 340.0 + 7.0) - 0.5, dkFilz(vLokal * 340.0 + 19.0) - 0.5, dkFilz(vLokal * 340.0 + 31.0) - 0.5) + 0.1 * vec3(dkFilz(vLokal * 70.0 + 3.0) - 0.5, dkFilz(vLokal * 70.0 + 11.0) - 0.5, dkFilz(vLokal * 70.0 + 23.0) - 0.5));');
+  };
+  const hut = new THREE.Mesh(geo, mat); hut.castShadow = true; hut.receiveShadow = true; hut.matrixAutoUpdate = false;
+  Object.assign(hut.userData, { schwung: { value: new THREE.Vector2() }, glocke: { value: new THREE.Vector2() }, fest: true, lage: FEST_LAGE, logo: FEST_LOGO.winkel });
   return hut;
 }
 // DK-Logo (wie icon.svg: D und K im Verlauf der Farbwelt) als Textur für den Aufdruck; ohne Browser (Prüfung in Node) keins
@@ -1667,7 +1721,7 @@ float dkGrW = max(vLeucht.y, 0.0), dkRoW = max(-vLeucht.y, 0.0);
 float dkStreif = dkRoW > 0.0 ? smoothstep(0.42, 0.5, abs(fract((vRuhe.x * 0.6 + vRuhe.y + vRuhe.z * 0.4) * 20.0 - uRotZeit * 0.5) - 0.5) * 2.0) : 0.0;
 `;
 export class FigurModell {
-  constructor(k = geladen) {
+  constructor(k = geladen, o = {}) {   // o.hut: 'weich' = der alte, lockere Filzhut (nur Coach DK im Raum), sonst der feste
     if (!k) throw new Error('Körper noch nicht geladen (ladeKoerper())');
     this.k = k;
     drehKnochen(k);   // Drehknochen für Oberarm und Unterarm: Knochenliste und Hautgewichte, einmal je geladenem Körper (vor allem, was die Haut ausliest)
@@ -1733,7 +1787,7 @@ export class FigurModell {
       return mesh;
     });
     this.koerperMesh = this.meshes.find((m) => m.userData.koerper);
-    this.hut = saunahut(); this.gruppe.add(this.hut);
+    this.hut = o.hut === 'weich' ? saunahut() : festerHut(); this.gruppe.add(this.hut);
     // Hut zählt für die Kamera nur, wenn er sichtbar ist (Ansicht.zeige nimmt hutBox dazu); Prüfpunkte = Außenseite, ausgedünnt
     this.hutBox = this.hut.geometry.boundingBox || (this.hut.geometry.computeBoundingBox(), this.hut.geometry.boundingBox);
     this.hut.geometry.boundingBox = new THREE.Box3();
@@ -1951,7 +2005,7 @@ export class FigurModell {
   }
   // Hut mit der Kante flach auf die Unterlage (Höhe y) bei (x, z) stellen, das Logo zur Kamera (28° = Richtung des Logos, HUT_LOGO.winkel) → { M: hutFest in Gruppen-Koordinaten, W: Welt }
   hutAblegeMatrix(x, y, z, kamera) {
-    const W = new THREE.Matrix4().makeRotationY(Math.atan2(kamera.x, kamera.z) - 28 * RAD).setPosition(x, y - this.hutTiefe(), z).multiply(HUT_LAGE().invert());
+    const W = new THREE.Matrix4().makeRotationY(Math.atan2(kamera.x, kamera.z) - (this.hut.userData.fest ? this.hut.userData.logo : 28 * RAD)).setPosition(x, y - this.hutTiefe(), z).multiply((this.hut.userData.lage || HUT_LAGE)().invert());
     return { M: this.gruppe.matrixWorld.clone().invert().multiply(W), W };
   }
   hutKorrBauen(hoch, nick, roll) { return hutKorrMatrix({ hoch, nick, roll }); }

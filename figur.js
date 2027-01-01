@@ -2268,7 +2268,7 @@ export class Ansicht {
     const huell = (name, v, an = 9, ab = 1.6) => { F.e[name] += (v - F.e[name]) * Math.min(1, dt * (v > F.e[name] ? an : ab)); return F.e[name]; };   // reagiert schnell, klingt langsam aus
     // Hut (Devin, 2.11.: „ein bisschen wackeln … wie ein bisschen locker“; 3.11.: „wackelt viel zu sehr“, „vielleicht sogar teilweise Standbild“; 4.11.: „nicht mehr bewegt, wenn er sich bewegt“): Er sitzt fest auf dem Kopf, bei jeder Bewegung des Körpers, auch in der Übung.
     // Nur wer still steht, dessen Hut wogt noch ganz leise. Das blendet weich ein und aus, damit nichts ruckt, und bleibt über die Pause einer Wiederholung aus; es fängt aus an, sonst ruckt er beim Losgehen
-    if (f.hut && f.hutFest) { f.hut.userData.schwung.value.set(0, 0); f.hut.userData.glocke.value.set(0, 0); f.hutLage = null; }   // abgelegt: liegt ruhig am Boden, nichts wackelt
+    if (f.hut && (f.hutFest || f.hut.userData.fest)) { f.hut.userData.schwung.value.set(0, 0); f.hut.userData.glocke.value.set(0, 0); f.hutLage = null; }   // abgelegt oder fester Hut (31.12.2026): nichts wackelt
     else if (f.hut && f.hut.visible) {
       const bewegt =Math.max(tempo('hut', g.kopf), 0.6 * Math.max(tempo('hl', g.hand.l), tempo('hr', g.hand.r), tempo('kl', g.knie.l), tempo('kr', g.knie.r), tempo('fl', g.knoechel.l), tempo('fr', g.knoechel.r)));
       const still = 1 - huell('hut', Math.min(1, bewegt * 5), 5, 0.7);

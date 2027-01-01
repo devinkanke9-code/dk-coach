@@ -1,5 +1,5 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = 'aec1fe3ee4-raum6-neu10';
+const VERSION = 'aec1fe3ee4-neu10-raum9';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
@@ -15,7 +15,8 @@ KERN.push('steigerung.js', 'steigerung-daten.js');   // Steigerungs-Vorschlag (1
 OPTIONAL.push('partner.js', 'partner.css', 'partner-verbindung.js', 'partner-anzeige.js', 'qr-zeichnen.js', 'gast-regeln.js', 'gruppe.js', 'gruppe.css', 'gruppe-takt.js', 'gruppe-plan.js');   // Zusammen trainieren (15.12.2026): nicht im Kern, das Training allein geht auch ohne
 KERN.push('installieren.js', 'installieren.css', 'essen-foto-daten.js', 'konfetti.js');   // 26.12.2026: Installieren, Essen per Foto, Konfetti: app.js und essen.js laden sie fest
 KERN.push('coach-raum.js', 'coach-raum.css', 'coach-flamme.js', 'lotse-figur.js');   // Coach DK im Raum (31.12.2026): app.js lädt sie fest
-OPTIONAL.push('lotse.js', 'lotse.css', 'start/lotse-ruhe.webp', 'start/lotse-gehen.webp', 'start/lotse-tun.webp', 'start/lotse-raum.webp');
+OPTIONAL.push('lotse.js', 'lotse.css', 'lotse-chat.js', 'start/lotse-raum.webp', ...['runter', 'hoch', 'joggen', 'jogghoch', 'ruhe', 'halten', 'winken', 'stark', 'knie'].map((n) => 'start/lotse-b-' + n + '.webp'));
+OPTIONAL.push('coach-3d.js', 'lotse-posen.js', 'start/lotse-essen.webp', ...['ruhe', 'dreh-rechts', 'dreh-links', 'rechts', 'links', 'umsehen', 'strecken', 'winken', 'stark', 'jubel', 'muede', 'knie'].map((n) => 'start/lotse-g-' + n + '.webp'));   // Coach DK schärfer und als 3D-Figur im Status (31.12.2026). Die Trink-Bilder laden nur bei Bedarf
 OPTIONAL.push('welt.js', 'start/welt.webp');   // Weltkugel mit den Standorten (31.12.2026). Die Fotos in orte/ laden erst beim Ansehen und bleiben dann gespeichert
 const DATEIEN = KERN.concat(OPTIONAL);   // alle zusammen: so viele Dateien wie vorher
 const NAME = 'dk-coach-' + VERSION;

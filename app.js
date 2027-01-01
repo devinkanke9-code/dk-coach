@@ -2200,6 +2200,7 @@ function laufEinschicken() {
 function raumOpt(p) {
   return { h, plan: p, name: vorname(p.n || (S.konto && S.konto.id === p.id ? S.konto.n : '')), lies: speicher.lies, schreib: speicher.schreib, blatt: oeffneBlatt, blattZu: () => schliesseBlatt(),
     trainingstag: (wt) => tagFuer(p, wt) >= 0, erledigt: (d) => tagAbgehakt(p, d),
+    coach3d,
     neu: () => { if (S.ansicht === 'essen') zeichne(); },   // im Menü getrunken: die Seite „Essen“ zeigt es sofort und schreibt nichts Altes zurück
     zumTraining: () => { const andererTag = S.tagWahl != null; S.tagWahl = null; if (S.ansicht !== 'heute') geh('heute'); else if (andererTag) zeichne(); const z = document.querySelector('.sk-buehne, #ansicht .block.heute'); if (z) z.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } };
 }
@@ -2959,6 +2960,13 @@ function lade3d() {
     return lade3dNormal();
   });
 }
+// Coach DK im Status (coach-3d.js, 31.12.2026): immer Coach DK selbst, auch wenn die Übungen eine eigene Figur zeigen. Dann lädt sein Körper nur, solange der Status offen ist (frei gibt ihn danach wieder her)
+async function coach3d() {
+  const eigen = !!figurJetzt().c && !KOPIEN.has('normal'); if (!eigen) await lade3dNormal();
+  const [F, K, C3] = await Promise.all([import('./figur.js'), import('./figur-modell.js'), import('./coach-3d.js')]);
+  if (eigen) await K.ladeKoerper(); if (!K.koerper()) throw new Error('Körper fehlt');
+  return { F, K, Coach3D: C3.Coach3D, frei: () => { if (eigen && !KOPIEN.has('normal')) K.koerperFrei(); } };
+}
 // Nach einer neuen Wahl (Status, Hinweis „Neue Figur von Devin“): Braucht die Figur die andere 3D-Kopie und ist schon eine geladen, lädt die Seite einmal neu und zeigt danach dieselbe Seite
 function figurGewechselt(text) {
   const kopie = figurJetzt().c ? 'figur' : 'normal';
@@ -3244,11 +3252,13 @@ function coachFragen(mitStimme) {   // mitStimme === true: aus der Erklär-Blase
    Geht es nicht, sagt die App das ehrlich: nochmal versuchen oder Devins Adresse. */
 const nichtGesendet = () => 'Das hat gerade nicht geklappt. Prüf dein Internet und tipp nochmal auf „An Devin senden“. Klappt es gar nicht, schreib an ' + KONTAKT.mail + '.';
 let NACHRICHT_ZULETZT = 0;
-function nachrichtBlatt(o) {   // o: { wort, titel, text }
+// Coach DK auf der Startseite (lotse-chat.js, 31.12.2026): weiß er etwas nicht, öffnet sich dieses Blatt mit der Frage darin. Gesendet wird erst mit dem Knopf.
+if (KONTAKT.eingang) window.addEventListener('dk-frage-an-devin', (e) => { e.preventDefault(); nachrichtBlatt({ wort: 'Frage von der Startseite', titel: 'Frage an Devin', text: 'Devin antwortet dir per E-Mail.', dazu: String(e.detail || '') }); });
+function nachrichtBlatt(o) {   // o: { wort, titel, text, dazu }
   const adresse = h('input', { class: 'eingabe', type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'off', spellcheck: 'false', maxlength: '120',
     'aria-label': 'Deine E-Mail-Adresse für die Antwort', placeholder: 'deine E-Mail-Adresse', value: String(speicher.lies(FRAGE_MAIL_KEY, '') || '') });
   const name = h('input', { class: 'eingabe', type: 'text', autocomplete: 'given-name', maxlength: '60', 'aria-label': 'Dein Vorname (freiwillig)', placeholder: 'Vorname', value: ohneSteuerzeichen(feedbackWer()).slice(0, 60) });
-  const feld = h('textarea', { class: 'eingabe', rows: '3', maxlength: '600', 'aria-label': 'Noch etwas dazu? (freiwillig)' });
+  const feld = h('textarea', { class: 'eingabe', rows: '3', maxlength: '600', 'aria-label': 'Noch etwas dazu? (freiwillig)' }); if (o.dazu) feld.value = ohneSteuerzeichen(o.dazu).slice(0, 600);
   const meldung = h('p', { class: 'meldung klein fr-meldung', role: 'alert', style: 'display:none' });
   const zeige = (t, el) => { meldung.textContent = t; meldung.style.display = t ? '' : 'none'; if (t && el) el.focus(); };
   const senden = h('button', { class: 'knopf haupt', type: 'button', text: 'An Devin senden' });
