@@ -1,0 +1,47 @@
+/* DK Coach — Rundgang: Grundform der Seite. Farben und Gespräch stehen in rundgang.css */
+:root { --tinte: #16181a; --hell: #fff; --tuerkis: #0b5a60; --tuerkis-hell: #8fd9d6; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #a9d3d6; }
+body { font: 400 17px/1.45 Figtree, -apple-system, sans-serif; color: var(--tinte); -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+.f-seite { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.f-seite.zieht { cursor: grabbing; }
+.f-bild { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .5s; }
+.da .f-bild { opacity: 1; }
+.f-seite.dunkel { color: var(--hell); }
+.f-heim { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); min-height: 48px; padding: 0 12px; display: flex; align-items: center; color: inherit; font-size: 15px; font-weight: 650; text-decoration: none; }
+.f-texte { position: absolute; left: max(24px, env(safe-area-inset-left)); right: 24px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px); pointer-events: none; }
+.f-texte h1, .f-texte h2 { margin: 0 0 6px; font-size: 28px; line-height: 1.12; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+.f-texte p { margin: 0; max-width: 32ch; text-wrap: balance; }
+.f-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; pointer-events: auto; }
+.f-knoepfe > * { min-height: 48px; padding: 0 18px; border-radius: 12px; border: 0; font: 650 17px/1 Figtree, sans-serif; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
+.f-voll { background: var(--tuerkis-hell); color: var(--tinte); }
+.f-leer { background: #fff; color: var(--tinte); }
+@media (max-width: 799px) and (min-height: 501px) { .f-texte:has(.f-ziel:not([hidden])) { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 64px); } }
+/* Strecke: eine Linie mit Halten, der kleine Balken ist der Zug */
+.f-strecke { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); height: 48px; display: flex; --p: 0; }
+.f-strecke::before { content: ""; position: absolute; left: calc(100% / 12); right: calc(100% / 12); top: 15px; height: 2px; background: currentColor; opacity: .45; }
+.f-strecke::after { content: ""; position: absolute; left: calc(100% / 12); top: 11px; width: 26px; height: 10px; margin-left: -13px; border-radius: 3px 6px 3px 3px; background: currentColor; transform: translateX(var(--x, 0px)); }
+.f-strecke button { flex: 1; min-width: 44px; padding: 26px 0 0; border: 0; background: none; color: inherit; font: 400 13px/1 Figtree, sans-serif; position: relative; cursor: pointer; }
+.f-strecke button::before { content: ""; position: absolute; left: 50%; top: 12px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: currentColor; }
+.f-strecke button[aria-current] { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--tuerkis); outline-offset: 2px; border-radius: 12px; } .dunkel :focus-visible { outline-color: #fff; }
+.f-laden { position: absolute; left: 24px; top: 45%; margin: 0; } .da .f-laden { display: none; }
+/* Ersatz ohne 3D: Bilder statt Fahrt */
+.f-ersatz { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Flug ins Studio */
+.f-flug { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0d1216; color: #fff; overflow: hidden; }
+.f-flug > div { position: absolute; inset: 0; transition: opacity .25s; } .f-flug > div.dunkel { opacity: 0; } .f-flug canvas { width: 100%; height: 100%; display: block; }
+.f-flug p { position: absolute; left: 24px; bottom: max(24px, env(safe-area-inset-bottom)); margin: 0; }
+.f-flug button { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); min-height: 48px; padding: 0 18px; border: 0; border-radius: 12px; background: #fff; color: var(--tinte); font: 650 17px/1 Figtree, sans-serif; }
+@media (min-width: 800px) and (min-height: 501px) {
+  .f-texte { left: 64px; right: auto; width: 27vw; min-width: 290px; bottom: auto; top: 17vh; }
+  .f-texte h1, .f-texte h2 { font-size: clamp(36px, 3.6vw, 56px); line-height: 1.05; margin-bottom: 14px; } .f-texte p { font-size: 20px; }
+  .f-heim { left: 52px; top: 20px; } .f-strecke { left: 24px; right: 24px; bottom: 16px; } .f-strecke button { font-size: 15px; }
+}
+@media (max-height: 500px) {
+  .f-texte { top: 58px; bottom: auto; right: auto; width: 30vw; } .f-texte h1, .f-texte h2 { font-size: 22px; } .f-texte p { font-size: 15px; }
+  .f-knoepfe { margin-top: 10px; gap: 8px; } .f-knoepfe > * { font-size: 15px; padding: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .f-bild, .f-flug > div { transition: none; } }
+@media (max-width: 799px) and (min-height: 501px) and (max-height: 719px) { .f-texte:has(.f-ziel:not([hidden])) { top: calc(max(8px, env(safe-area-inset-top)) + 46px); } .f-knoepfe { gap: 8px; margin-top: 10px; } .f-texte { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 50px); } .f-texte h1, .f-texte h2 { font-size: 22px; margin-bottom: 2px; } .f-texte p { font-size: 15px; } .f-strecke button { font-size: 12px; } }

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-STJk6KBTS7X1TpAUbIcXSC6F3R5MzwqByE9IOchPTzs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0c0e">
+<title>Mit Coach DK durchs Studio</title>
+<link rel="icon" href="../icon-192.png">
+<link rel="stylesheet" href="../schriften/schriften.css">
+<link rel="stylesheet" href="grund.css">
+<link rel="stylesheet" href="rundgang.css">
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<main class="f-seite" id="seite">
+  <div class="f-bild" id="bild"></div>
+  <a class="f-heim" id="heim" href="../">Zur Startseite</a>
+  <p class="r-vision">Vision</p>
+  <div class="f-texte" id="texte" aria-live="polite">
+    <section data-ort="Außen"><h1>Steig ein, ich zeig dir mein Studio</h1><p>Wisch nach oben, dann gibt Coach DK Gas.</p></section>
+    <section data-ort="Empfang" hidden><h2>Hier kommst du an</h2><p>So stelle ich mir den Empfang vor. <span class="r-tipp">Wisch zur Seite und schau dich um.</span></p>
+      <div class="f-knoepfe"><button class="f-voll r-frag" type="button">Coach DK fragen</button></div></section>
+    <section data-ort="Geräte" hidden><h2>Hier trainierst du</h2><p>Die Geräte stehen mit Blick aufs Meer. <span class="r-tipp">Wisch zur Seite und schau dich um.</span></p>
+      <div class="f-knoepfe"><button class="f-voll r-frag" type="button">Coach DK fragen</button></div></section>
+    <section data-ort="Umkleide" hidden><h2>Hier ziehst du dich um</h2><p>So stelle ich mir die Umkleide vor. <span class="r-tipp">Wisch zur Seite und schau dich um.</span></p>
+      <div class="f-knoepfe"><button class="f-voll r-frag" type="button">Coach DK fragen</button></div></section>
+    <section data-ort="Sauna" hidden><h2>Hier erholst du dich</h2><p>Die Sauna liegt direkt neben der Umkleide. <span class="r-tipp">Wisch zur Seite und schau dich um.</span></p>
+      <div class="f-knoepfe"><button class="f-voll r-frag" type="button">Coach DK fragen</button></div></section>
+    <section class="r-ziel" data-ort="Abend" hidden><h2>Das ist mein Studio</h2><p>Das Studio gibt es noch nicht. So soll es aussehen.</p>
+      <div class="f-knoepfe"><a class="f-voll" id="weiter" href="../analyse/">Kostenlose Analyse starten</a></div></section>
+  </div>
+  <button class="r-coach" id="coach" type="button" hidden><span>Frag mich</span></button>
+  <nav class="f-strecke" id="strecke" aria-label="Räume"></nav>
+  <p class="f-laden" id="laden" role="status">Das Studio wird aufgebaut …</p>
+</main>
+<section class="r-chat" id="chat" role="dialog" aria-label="Coach DK fragen" hidden>
+  <header><h2>Coach DK</h2><button type="button" id="chat-zu">Schließen</button></header>
+  <div class="r-verlauf" id="verlauf" aria-live="polite"></div>
+  <div class="r-fragen" id="fragen"></div>
+  <form id="frage-form"><input id="frage" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="Deine Frage" placeholder="Deine Frage"><button type="submit">Fragen</button></form>
+  <p class="r-klein">Fertige Antworten, keine KI. Bleibt auf deinem Gerät.</p>
+</section>
+<script type="module" src="rundgang.js"></script>
+</body>
+</html>
