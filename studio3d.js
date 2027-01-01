@@ -107,14 +107,14 @@ export async function studio3d(THREE, kasten, o = {}) {
   /* ---- gemeinsame Werte ---- */
   const leer = merk(new THREE.WebGLCubeRenderTarget(4, { type: hdr })).texture;
   const W = { abend: { value: 0 }, hell: { value: 8 }, him: { value: 0.2 }, himDreh: { value: 0 }, roh: { value: 0 }, zeit: { value: 0 }, dach: { value: 0 }, himN: { value: himmelBild[0] }, himA: { value: himmelBild[1] }, umDrin: { value: leer }, umDraus: { value: leer }, spiegel: { value: null }, spiegelDa: { value: 0 }, bildG: { value: new THREE.Vector2(1, 1) }, unten: { value: -100 }, sonne: { value: sonneN.clone() },
-    lN: { value: lN }, lA: { value: lA }, eN: { value: eN }, eA: { value: eA }, lG: { value: new THREE.Vector2(platz.B, platz.ab) }, dunkel: { value: 0 } };
+    lN: { value: lN }, lA: { value: lA }, eN: { value: eN }, eA: { value: eA }, lG: { value: new THREE.Vector2(platz.B, platz.ab) }, dunkel: { value: 0 }, neutral: { value: o.neutral || 0 }, bogen: { value: new THREE.Vector3(...(o.bogen || [0.33, 0.245, 0.165])) } };   // neutral 0…1: warmes Licht zu weißem Licht, bogen: Farbe des großen Bogens
   const szene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(45, 1, 0.06, 2600);
 
 
   /* ---- Haus und Gegenstände ---- */
   const UMGEBUNG = `uniform samplerCube umDrin; uniform samplerCube umDraus; uniform float abend;
     vec3 umgebung(vec3 r, float rau, float draus){ return mix(textureLod(umDrin, vec3(-r.x, r.y, r.z), rau).rgb, textureLod(umDraus, vec3(-r.x, r.y, r.z), rau).rgb, draus); }`;
-  const HAUS_FRAG = `precision highp float; varying vec3 o; varying vec3 n; varying vec2 u; varying vec3 f; varying vec4 g; varying vec3 e; uniform float unten; uniform float dach; uniform float zeit; ${TON}${UMGEBUNG}${DITHER}
+  const HAUS_FRAG = `precision highp float; varying vec3 o; varying vec3 n; varying vec2 u; varying vec3 f; varying vec4 g; varying vec3 e; uniform float unten; uniform float dach; uniform float zeit; uniform float neutral; uniform vec3 bogen; ${TON}${UMGEBUNG}${DITHER}
     #ifdef FLAECHE
     varying vec2 l; varying vec3 tu; uniform sampler2D lN; uniform sampler2D lA; uniform sampler2D bild;
     #else
@@ -142,8 +142,9 @@ export async function studio3d(THREE, kasten, o = {}) {
       #else
       vec3 L = li;
       #endif
+      L = mix(L, vec3(dot(L, vec3(.3, .55, .15))), neutral);
       L += dach * (.55 + .45 * N.y) * vec3(.085, .062, .050) * step(-36., o.z) * step(o.z, 0.); float hL = dot(L, vec3(.3, .55, .15)); float c0 = clamp(dot(-S, N), 0., 1.), fr = pow(1. - c0, 5.); vec3 r = reflect(S, N); float draus = smoothstep(-.15, .5, o.z); vec3 c;
-      if (g.y > .5) { vec3 U = umgebung(r, g.z, draus); float gz = .5 + .5 * sin(atan(r.z, r.x) * 3. + r.y * 2.); if (g.z > 3.) { float st = pow(.5 + .5 * sin(r.x * 5.2 + r.y * 3.1 + r.z * 2.3 + (o.x + o.z * .6) * .55), 4.); vec3 Lb = L / (1. + hL * 9.); c = vec3(.33, .245, .165) * (a.g / max(f.g, .001)) * (U * mix(.5, 1.6, clamp(hL * 2.5, 0., 1.)) + Lb * (.55 + 3.4 * st)); }
+      if (g.y > .5) { vec3 U = umgebung(r, g.z, draus); float gz = .5 + .5 * sin(atan(r.z, r.x) * 3. + r.y * 2.); if (g.z > 3.) { float st = pow(.5 + .5 * sin(r.x * 5.2 + r.y * 3.1 + r.z * 2.3 + (o.x + o.z * .6) * .55), 4.); vec3 Lb = L / (1. + hL * 9.); c = bogen * (a.g / max(f.g, .001)) * (U * mix(.5, 1.6, clamp(hL * 2.5, 0., 1.)) + Lb * (.55 + 3.4 * st)); }
         else c = a * (U * mix(.2, 1.1, clamp(hL * 2.5, 0., 1.)) + L * (.3 + 1.5 * gz * gz * gz)); }
       else { c = a * L;
         #ifdef BODEN
@@ -272,6 +273,6 @@ export async function studio3d(THREE, kasten, o = {}) {
   const sicht = () => (document.hidden ? halt() : los()), gr = () => { passen(); stelle(t); male(); }; document.addEventListener('visibilitychange', sicht); addEventListener('resize', gr); const verloren = (e) => { e.preventDefault(); if (!zu) { halt(); if (o.beiFehler) o.beiFehler(); } }; leinwand.addEventListener('webglcontextlost', verloren);
   if (o.gilt && !o.gilt()) { weg.forEach((x) => x.dispose && x.dispose()); malerei.dispose(); document.removeEventListener('visibilitychange', sicht); removeEventListener('resize', gr); return null; }
   passen(); stelle(0); male(); kasten.prepend(leinwand);
-  return { leinwand, los, halt, male, stelle, DAUER, info: malerei.info, W, kamera, get guete() { return [guete, spiegelAn]; }, springe: (x, bleib) => { t = klemme(x, 0, DAUER); fertig = !!bleib || t >= DAUER; drehZiel = [0, 0]; dreh = [0, 0]; }, blick: () => drehZiel.slice(), dreh: (x, y) => { drehZiel = [klemme(x, -1.2, 1.2), klemme(y, -0.5, 0.5)]; },
+  return { leinwand, malerei, los, halt, male, stelle, DAUER, info: malerei.info, W, kamera, get guete() { return [guete, spiegelAn]; }, springe: (x, bleib) => { t = klemme(x, 0, DAUER); fertig = !!bleib || t >= DAUER; drehZiel = [0, 0]; dreh = [0, 0]; }, blick: () => drehZiel.slice(), dreh: (x, y) => { drehZiel = [klemme(x, -1.2, 1.2), klemme(y, -0.5, 0.5)]; },
     ende: () => { zu = true; halt(); document.removeEventListener('visibilitychange', sicht); removeEventListener('resize', gr); weg.forEach((x) => x.dispose && x.dispose()); malerei.dispose(); const v = gl.getExtension('WEBGL_lose_context'); if (v) v.loseContext(); leinwand.remove(); } };
 }

@@ -1,5 +1,5 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = 'aec1fe3ee4-neu12-raum9';
+const VERSION = 'aec1fe3ee4-neu12-raum9-fahrt1';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
@@ -65,7 +65,7 @@ self.addEventListener('fetch', (e) => {
   if (/\.mp4$/.test(url.pathname)) return;   // Wellen-Video: immer direkt vom Server, Safari holt es stückweise
   if (url.pathname.indexOf('/stimme/') >= 0) return;   // Stimme von Coach DK (01.12.2026): immer direkt vom Server (Safari holt Ton stückweise), ohne Netz bleibt die Erklärung still
   // Eigene Seiten ohne Netz (25.12.2026): kleine Seite mit Weg zurück statt der Fehlerseite des Browsers (in der App vom Home-Bildschirm gibt es dort keinen Zurück-Knopf)
-  if (req.mode === 'navigate' && /\/(analyse|partner|impressum|datenschutz|widerruf|kuendigen|charakter)\//.test(url.pathname)) { e.respondWith(fetch(req).catch(() => offlineSeite())); return; }
+  if (req.mode === 'navigate' && /\/(analyse|partner|impressum|datenschutz|widerruf|kuendigen|charakter|rundgang)\//.test(url.pathname)) { e.respondWith(fetch(req).catch(() => offlineSeite())); return; }
   if (/\/(analyse|partner|impressum|datenschutz|widerruf|kuendigen|akademie)\//.test(url.pathname)) return;   // eigene Seiten (Seite des Trainingspartners seit 15.12.2026, Analyse seit 31.10.2026, Impressum und Datenschutz seit 06.11.2026, Widerruf und Kündigen seit 20.11.2026): nie die App ausliefern
   if (url.searchParams.has('umzug')) return;
   if (url.pathname.indexOf('/ki/') >= 0) {   // Foto vom Essen und Lauf einschicken (ki/lauf/, 04.12.2026): eigener Speicher (siehe KI oben)

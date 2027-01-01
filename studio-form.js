@@ -24,6 +24,7 @@ export const STOFFE = {
   rahmen: { f: [0.022, 0.022, 0.024], glanz: 0.2 },
   bronze: { f: [0.50, 0.325, 0.165], glanz: 1, bild: 'gebuerstet', je: [2, 2], rau: 3.4 },
   gold: { f: [0.72, 0.47, 0.19], glanz: 1, rau: 1.4 },
+  logo: { f: [0.72, 0.47, 0.19], glanz: 1 }, creme: { f: [0.52, 0.45, 0.36], glanz: 0.02 }, taupe: { f: [0.23, 0.185, 0.155], glanz: 0.06 }, scheibe: { f: [0.046, 0.045, 0.047], glanz: 0.22 },   // DK-Zeichen und Zahlen; eigener Stoff, damit eine Seite sie anders färben kann (rundgang/farben.js)
   lamelle: { f: [0.085, 0.076, 0.072], glanz: 0.05, bild: 'lamellen', je: [0.96, 2.4] },
   braun: { f: [0.115, 0.074, 0.050], glanz: 0.05, bild: 'lamellen', je: [0.96, 2.4] },
   holz: { f: [0.38, 0.255, 0.145], glanz: 0.03, bild: 'lamellen', je: [0.8, 2.4] },
@@ -73,7 +74,7 @@ export function studioForm(THREE) {
   const richt = (n) => V.eins([n[0] * lage.c + n[2] * lage.s, n[1], n[2] * lage.c - n[0] * lage.s]);
   const ecke = (p, n, f, g) => { const i = gegen.ort.length / 3; gegen.ort.push(...ort(p)); gegen.normal.push(...richt(n)); gegen.farbe.push(...f); gegen.glanz.push(g); return i; };
   const viereck = (a, b, c, d, f, g) => { const n = V.eins(V.kreuz(V.minus(b, a), V.minus(d, a))), i = [a, b, c, d].map((p) => ecke(p, n, f, g)); gegen.index.push(i[0], i[1], i[2], i[0], i[2], i[3]); };
-  const SCHWARZ = [0.046, 0.045, 0.047], POLSTER = [0.050, 0.047, 0.046], GRAU = [0.10, 0.10, 0.105], GOLD = STOFFE.gold.f, CREME = [0.52, 0.45, 0.36], TAUPE = [0.23, 0.185, 0.155];
+  const SCHWARZ = [0.046, 0.045, 0.047], POLSTER = [0.050, 0.047, 0.046], GRAU = [0.10, 0.10, 0.105], GOLD = STOFFE.gold.f, LOGO = STOFFE.logo.f, LOGO_G = STOFFE.logo.glanz, CREME = STOFFE.creme.f, TAUPE = STOFFE.taupe.f;
   // Balken von p nach q mit Querschnitt b × h (auch schräg)
   const balken = (p, r, b, h, f = SCHWARZ, g = 0.3) => {
     const z = V.eins(V.minus(r, p)), hilf = Math.abs(z[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0], x = V.eins(V.kreuz(hilf, z)), y = V.kreuz(z, x);
@@ -128,15 +129,15 @@ export function studioForm(THREE) {
     const r = V.eins(rechts), u = V.eins(hoch), n = V.kreuz(r, u), P = (x, y, t) => V.plus(V.plus(V.plus(o, r, (x - 0.92) * groesse), u, (y - 0.36) * groesse), n, t);
     for (const f of dkFormen) {
       const { shape, holes } = f.extractPoints(1), netz = THREE.ShapeUtils.triangulateShape(shape, holes), alle = [shape, ...holes].flat();
-      const i0 = alle.map((a) => ecke(P(a.x, a.y, tiefe + 0.004), n, GOLD, 1)); const recht = THREE.ShapeUtils.isClockWise(shape);
+      const i0 = alle.map((a) => ecke(P(a.x, a.y, tiefe + 0.004), n, LOGO, LOGO_G)); const recht = THREE.ShapeUtils.isClockWise(shape);
       netz.forEach(([a, b, c]) => gegen.index.push(i0[a], i0[b], i0[c]));
-      if (tiefe) [shape, ...holes].forEach((ring) => ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-6) return; const l = [P(a.x, a.y, 0), P(b.x, b.y, 0), P(b.x, b.y, tiefe), P(a.x, a.y, tiefe)]; if (recht) l.reverse(); viereck(l[0], l[1], l[2], l[3], GOLD, 1); }));
+      if (tiefe) [shape, ...holes].forEach((ring) => ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-6) return; const l = [P(a.x, a.y, 0), P(b.x, b.y, 0), P(b.x, b.y, tiefe), P(a.x, a.y, tiefe)]; if (recht) l.reverse(); viereck(l[0], l[1], l[2], l[3], LOGO, LOGO_G); }));
     }
   };
 
   // Zahlen und Buchstaben als dünne Striche (20 KG auf den Scheiben)
   const ZEICHEN = { 0: [[0.1, 0, 0.5, 0, 0.6, 0.15, 0.6, 0.85, 0.5, 1, 0.1, 1, 0, 0.85, 0, 0.15, 0.1, 0]], 1: [[0.1, 0.8, 0.35, 1, 0.35, 0]], 2: [[0, 0.85, 0.1, 1, 0.5, 1, 0.6, 0.85, 0.6, 0.62, 0, 0, 0.6, 0]], K: [[0, 0, 0, 1], [0.6, 1, 0, 0.42], [0.18, 0.58, 0.6, 0]], G: [[0.6, 0.85, 0.5, 1, 0.1, 1, 0, 0.85, 0, 0.15, 0.1, 0, 0.5, 0, 0.6, 0.15, 0.6, 0.48, 0.34, 0.48]] };
-  const schrift = (o, rechts, hoch, groesse, text) => { const n = V.kreuz(rechts, hoch); [...text].forEach((c, i) => (ZEICHEN[c] || []).forEach((l) => { for (let k = 0; k + 3 < l.length; k += 2) { const P = (x, y) => V.plus(V.plus(V.plus(o, rechts, (x + (i - text.length / 2) * 0.86) * groesse), hoch, y * groesse), n, 0.003), a = P(l[k], l[k + 1]), b = P(l[k + 2], l[k + 3]), d = V.eins(V.minus(b, a)), q = V.kreuz(n, d), w = groesse * 0.075; viereck(V.plus(a, q, -w), V.plus(b, q, -w), V.plus(b, q, w), V.plus(a, q, w), GOLD, 1); } })); };
+  const schrift = (o, rechts, hoch, groesse, text) => { const n = V.kreuz(rechts, hoch); [...text].forEach((c, i) => (ZEICHEN[c] || []).forEach((l) => { for (let k = 0; k + 3 < l.length; k += 2) { const P = (x, y) => V.plus(V.plus(V.plus(o, rechts, (x + (i - text.length / 2) * 0.86) * groesse), hoch, y * groesse), n, 0.003), a = P(l[k], l[k + 1]), b = P(l[k + 2], l[k + 3]), d = V.eins(V.minus(b, a)), q = V.kreuz(n, d), w = groesse * 0.075; viereck(V.plus(a, q, -w), V.plus(b, q, -w), V.plus(b, q, w), V.plus(a, q, w), LOGO, LOGO_G); } })); };
 
   /* ---------- Pflanzen ---------- */
   const blatt = (p, d, l, b, f, knick = 0.25) => {   // schmales Blatt aus zwei Dreiecken, nach oben gewölbt
@@ -160,7 +161,7 @@ export function studioForm(THREE) {
     for (let k = 3; k < 13; k++) for (const s of [-1, 1]) { const t = k / 12, p = [e[0] * t, e[1] * t, e[2] * t]; blatt(p, V.eins([Math.cos(w + s) * 0.8, 0.7, Math.sin(w + s) * 0.8]), zuf(0.09, 0.15), 0.016, ton([0.26, 0.28, 0.10], 0.3)); } } };
 
   /* ---------- Geräte: schwarzer Stahl, goldene Bolzen, DK auf Polstern und Scheiben ---------- */
-  const scheibeG = (x, y, z, r, dicke, logo, kg) => { rolle([x - dicke / 2, y, z], [x + dicke / 2, y, z], r, r, SCHWARZ, 0.22, 22); const s = x > 0 ? 1 : -1; rolle([x + s * dicke / 2, y, z], [x + s * (dicke / 2 + 0.012), y, z], r * 0.93, r * 0.9, [0.045, 0.045, 0.048], 0.3, 22);
+  const scheibeG = (x, y, z, r, dicke, logo, kg) => { rolle([x - dicke / 2, y, z], [x + dicke / 2, y, z], r, r, STOFFE.scheibe.f, STOFFE.scheibe.glanz, 22); const s = x > 0 ? 1 : -1; rolle([x + s * dicke / 2, y, z], [x + s * (dicke / 2 + 0.012), y, z], r * 0.93, r * 0.9, [0.045, 0.045, 0.048], 0.3, 22);
     rolle([x + s * dicke / 2, y, z], [x + s * (dicke / 2 + 0.05), y, z], 0.035, 0.03, GOLD, 1, 10); if (logo) dk([x + s * (dicke / 2 + 0.013), y + r * 0.56, z], [0, 0, -s], [0, 1, 0], r * 0.24); if (kg) schrift([x + s * (dicke / 2 + 0.013), y - r * 0.66, z], [0, 0, -s], [0, 1, 0], r * 0.15, kg); };
   const bolzen = (x, y, z) => rolle([x, y, z], [x, y, z + 0.018], 0.014, 0.012, GOLD, 1, 6);
   const hantelbank = (x, z, w) => { stell(x, 0, z, w); balken([0, 0.1, 0.75], [0, 0.32, -0.45], 0.08, 0.1); block(0, 0.045, 0.78, 0.6, 0.07, 0.09, SCHWARZ, 0.3); block(0, 0.045, -0.62, 0.66, 0.07, 0.09, SCHWARZ, 0.3); balken([0, 0.06, -0.6], [0, 0.42, -0.1], 0.07, 0.09); balken([0, 0.08, 0.75], [0, 0.42, 0.42], 0.07, 0.08);

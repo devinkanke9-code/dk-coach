@@ -1350,7 +1350,7 @@ function visionTeil() {
         h('img', { src: 'start/' + bild + '-900.webp', srcset: 'start/' + bild + '-900.webp 900w, start/' + bild + '-1300.webp 1300w, start/' + bild + '-1800.webp 1800w', sizes: '(min-width: 900px) 70vw, 110vw',   // Handy: Das Bild ist 178vw breit, 110vw nimmt die mittlere Größe (spart je Bild rund 60 KB, sieht gleich scharf aus)
           alt: 'Entwurf: ' + text, loading: 'lazy', fetchpriority: 'low', decoding: 'async', width: 1600, height: 900 }), h('figcaption', { text })))),
       h('div', { class: 'sn-lauf-fuss' }, h('span', { class: 'sn-stand', 'aria-hidden': 'true' }, h('i')),
-        h('button', { class: 'knopf zweit', type: 'button', onclick: flugZeigen, text: 'Reinfliegen' }))));
+        h('a', { class: 'knopf zweit', href: 'rundgang/', 'aria-label': 'Losfahren: mit Coach DK im Sportwagen durchs Studio', text: 'Losfahren' }))));   // 1.1.2027, Devin: „Gefällt mir“. Der Flug bleibt in der Weltkugel unter „Studio in 3D“
   // Kommt die Galerie in die Nähe (anderthalb Bildschirme vorher), laden gleich alle Bilder. Sonst holt der Browser jedes erst, wenn es ins Bild fährt, und es blitzt kurz leer auf
   if (typeof IntersectionObserver !== 'undefined') { const b = new IntersectionObserver((l) => { if (!l.some((x) => x.isIntersecting)) return; b.disconnect(); teil.querySelectorAll('.sn-band img').forEach((i) => { i.loading = 'eager'; }); }, { rootMargin: '150% 0px' }); b.observe(teil); }
   return teil;
