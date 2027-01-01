@@ -124,7 +124,7 @@ class Lotse {
   geste(name, mal = 1) { if (ruhig()) return; this.zeigt = true; this.will = name; const nr = this.gesteNr = (this.gesteNr || 0) + 1, aus2 = () => { if (nr === this.gesteNr && this.will === name) { if (this.modus === 'offen') this.halte(); else this.stehen(); } }; this.f.setze(name, { mal, fertig: aus2 }).catch(aus2); this.weiter(); }
 
   // ---------- Kurzer Satz zum Abschnitt ----------
-  abschnitt() { const y = window.innerHeight * 0.55; let da = null; for (const t of TEILE) for (const e of document.querySelectorAll(t[0])) { const r = e.getBoundingClientRect(); if (r.height > 20 && r.top <= y && r.bottom >= y) da = t; }
+  abschnitt() { const y = window.innerHeight * 0.55; let da = null; for (const t of TEILE) for (const e of document.querySelectorAll(t[0])) { if (window.scrollY > window.innerHeight && e.matches('.sn-held')) continue; /* das Titelfoto bleibt hinter allem stehen: begrüßt wird nur oben */ const r = e.getBoundingClientRect(); if (r.height > 20 && r.top <= y && r.bottom >= y) da = t; }
     return window.scrollY >= this.weite() - 60 && window.scrollY > 200 ? TEILE[TEILE.length - 1] : da; }
   ankommen() {
     if (!this.f.folge || this.modus !== 'bahn' || this.laeuft || this.kommt || this.zieht || !this.el.offsetWidth) return;
