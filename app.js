@@ -1154,9 +1154,9 @@ function lookEndung() { const l = document.documentElement.dataset.look; if (l =
   return '-' + (LOOKS.includes(l) ? l : 'champagner'); }
 // Startseite als Reihe von Welten (02.01.2027, Devin: „direkt auf die andere Seite mit einem schönen Übergang“, „eine Sekunde“, „als ob du eine andere Welt im Videospiel erreichst“).
 // Jede szene() ist ein ganzer Bildschirm mit einer Aussage. Übergänge, Halt und Eingaben: welten.js. Aussehen: startseite.css und welten.css.
-// o.tor: wie man die Welt betritt (klinge, kreis, tuer), o.ort: Stelle der Öffnung in Prozent, o.farbe: dunkel, hell oder rot
+// o.farbe: dunkel, hell oder rot
 function szene(klasse, o, ...inhalt) {
-  return h('section', { class: 'wt-szene ' + klasse, id: o.id, 'aria-labelledby': o.titel, 'aria-label': o.name, 'data-tor': o.tor || 'klinge', 'data-ort': o.ort, 'data-farbe': o.farbe || 'dunkel' }, h('div', { class: 'wt-innen' }, inhalt));
+  return h('section', { class: 'wt-szene ' + klasse, id: o.id, 'aria-labelledby': o.titel, 'aria-label': o.name, 'data-farbe': o.farbe || 'dunkel' }, h('div', { class: 'wt-innen' }, inhalt));
 }
 // Bild über den ganzen Bildschirm: hochkant fürs Handy, breit für PC und quer gehaltene Handys (gleiche Grenze wie beim Titelfoto)
 function vollBild(hoch, breit, alt, masse) {
@@ -1342,7 +1342,7 @@ function visionTeil() {
     vollBild('start/welt-eingang-hoch.webp', 'start/vision-2-1800.webp', 'Entwurf: Der Eingang vom DK Studio', [720, 1152]),
     h('div', { class: 'sn-text' }, h('h2', { id: 'rg-vision-titel', text: 'Mein eigenes Studio. Irgendwann.' }),
       h('p', { text: 'So stelle ich mir das DK Studio am Meer vor. Noch gibt es das nicht, die Bilder sind Entwürfe.' }))),
-  szene('wt-voll sn-drin', { titel: 'sn-drin', tor: 'tuer', ort: '51 56' },
+  szene('wt-voll sn-drin', { titel: 'sn-drin' },
     vollBild('start/welt-empfang-hoch.webp', 'start/vision-4-1800.webp', 'Entwurf: Empfang mit Blick aufs Meer', [720, 1152]),
     h('div', { class: 'sn-text' }, h('h2', { id: 'sn-drin', text: 'Komm rein.' }),
       h('p', { text: 'Fahr mit Coach DK im Sportwagen durch Halle, Umkleide und Sauna.' }),
@@ -1350,7 +1350,7 @@ function visionTeil() {
 }
 // Wo das Studio stehen soll: die Kugel öffnet weltZeigen()
 function weltTeil() {
-  return szene('sn-welt', { titel: 'sn-welt', tor: 'kreis', ort: '50 46' },
+  return szene('sn-welt', { titel: 'sn-welt' },
     h('div', { class: 'sn-text' }, h('h2', { id: 'sn-welt', text: 'Das erste soll in El\u00a0Gouna stehen.' }),
       h('p', { text: 'Ägypten, direkt am Roten Meer. Dreh die Welt und schau dir die Umgebung an.' }),
       h('button', { class: 'knopf zweit', type: 'button', onclick: weltZeigen, text: 'Welt öffnen' })),
@@ -1385,7 +1385,7 @@ function startseite() {
         h('div', { class: 'sn-text' }, h('h2', { id: 'sn-stand', text: 'Du siehst, was du schaffst.' }),
           h('p', { text: 'Statistik, Bestleistungen und Ränge zeigen deinen Fortschritt. Im Bild: erfundene Beispieldaten.' })),
         h('div', { class: 'wt-handys' }, handyBild('app-statistik', 'Die Statistik in der App, mit Beispieldaten'))),
-      szene('wt-voll sn-gym', { titel: 'rg-gym', tor: 'kreis', ort: '50 44' },
+      szene('wt-voll sn-gym', { titel: 'rg-gym' },
         vollBild('start/welt-gym-hoch.webp', 'start/welt-gym-breit.webp', 'Das DK-Gym in 3D: deine Figur, die Stationen und das Ziel am Ende', [780, 1688]),
         h('div', { class: 'sn-text' }, h('h2', { id: 'rg-gym', text: 'Trainier im 3D-Gym.' }),
           h('p', { text: 'Lauf von Gerät zu Gerät. Jede geschaffte Station bringt Punkte.' }),
@@ -1407,7 +1407,6 @@ function startseite() {
             h('b', { text: k.name }), h('span', { text: k.punkte[0] + '.' }))))) : null),
       szene('sn-login', { name: 'Einloggen und Rechtliches' }, loginLeiste(),
         h('footer', { class: 'st-fuss' }, h('span', { text: KONTAKT.marke }), rechtlichesLinks())),
-      h('i', { class: 'wt-streif eins', 'aria-hidden': 'true' }), h('i', { class: 'wt-streif zwei', 'aria-hidden': 'true' }), h('i', { class: 'wt-ring', 'aria-hidden': 'true' }),
       // Wie bei einem Produkt: Der Weg zum Start ist immer da, nur nicht auf den Welten, die ihn selbst groß zeigen
       h('a', { class: 'knopf haupt wt-los', href: analyseZiel(), 'aria-label': analyseText() }, 'Analyse', h('span', { text: '\u00a0starten' }))))
   ];
