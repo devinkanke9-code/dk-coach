@@ -1,5 +1,5 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = 'aec1fe3ee4-neu12-raum9-fahrt1-direkt1';
+const VERSION = 'aec1fe3ee4-neu12-raum9-fahrt1-direkt1-welten5';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
@@ -7,7 +7,7 @@ const KERN = ['./', 'index.html', 'app.js', 'daten.js', 'kompakt.js', 'coach.js'
   'spiel.js', 'bestleistung.js', 'statistik.js', 'statistik-grafik.js', 'rang.js', 'medaille.js', 'pr-raum.js', 'stil.css', 'sport.css', 'sport.js',
   'schriften/schriften.css', 'schriften/figtree.woff2', 'schriften/archivo.woff2', 'schriften/plex-sans.woff2', 'schriften/plex-mono-500.woff2', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 KERN.push('obsidian.css', 'start-knopf.js', 'start-knopf.css', 'schweben.css', 'schweben.js', 'hintergrund.css', 'hintergrund.js', 'hg-logo-obsidian.webp');   // Redesign (15.12.2026)
-KERN.push('basic-plan.js', 'basic-plan.css', 'startseite.css');   // B15 Basic-Plan (15.12.2026): app.js lädt das Modul fest
+KERN.push('basic-plan.js', 'basic-plan.css', 'startseite.css', 'welten.css', 'welten.js');   // B15 Basic-Plan (15.12.2026): app.js lädt das Modul fest
 const OPTIONAL = ['skin-standard.jpg', 'skin-athlet.jpg', 'skin-kraftpaket.jpg', 'skin-laeufer.jpg', 'skin-gold.jpg', 'hintergrund-hoch.jpg', 'hintergrund-breit.jpg', 'hintergrund-hoch-hell.jpg', 'hintergrund-breit-hell.jpg',
   'start3d.js', 'start3d.css', 'raum.js', 'relief-athlet.png', 'figur.js', 'figur-modell.js', 'einleitung.js', 'bewegungen.js', 'vendor/three.module.min.js', 'vendor/OrbitControls.js',
   'koerper.bin', 'koerper-haut.jpg', 'koerper-haut-n.jpg', 'koerper-haar.jpg', 'koerper-augen.jpg'];
@@ -18,6 +18,7 @@ KERN.push('coach-raum.js', 'coach-raum.css', 'coach-flamme.js', 'lotse-figur.js'
 OPTIONAL.push('lotse.js', 'lotse.css', 'lotse-chat.js', 'start/lotse-raum.webp', ...['runter', 'hoch', 'joggen', 'jogghoch', 'ruhe', 'halten', 'winken', 'stark', 'knie'].map((n) => 'start/lotse-b-' + n + '.webp'));
 OPTIONAL.push('coach-3d.js', 'lotse-posen.js', 'start/lotse-essen.webp', ...['ruhe', 'dreh-rechts', 'dreh-links', 'rechts', 'links', 'umsehen', 'strecken', 'winken', 'stark', 'jubel', 'muede', 'knie'].map((n) => 'start/lotse-g-' + n + '.webp'));   // Coach DK schärfer und als 3D-Figur im Status (31.12.2026). Die Trink-Bilder laden nur bei Bedarf
 OPTIONAL.push('welt.js', 'start/welt.webp');   // Weltkugel mit den Standorten (31.12.2026). Die Fotos in orte/ laden erst beim Ansehen und bleiben dann gespeichert
+OPTIONAL.push(...['app-plan', 'app-uebungen', 'app-statistik', 'welt-gym-hoch', 'welt-gym-breit', 'welt-eingang-hoch', 'welt-empfang-hoch'].map((n) => 'start/' + n + '.webp'));   // Bilder der Welten auf der Startseite (02.01.2027)
 const DATEIEN = KERN.concat(OPTIONAL);   // alle zusammen: so viele Dateien wie vorher
 const NAME = 'dk-coach-' + VERSION;
 // Foto vom Essen (26.11.2026): Bild-Modell und Laufzeit (ki/, ca. 35 MB) in einem eigenen Speicher. Der überlebt App-Updates, sonst müsste jeder Kunde nach jedem Update

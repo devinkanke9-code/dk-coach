@@ -11,6 +11,7 @@ const TEILE = [
   ['.sn-probe, .rg-held', 'stark', 'So zeig ich dir jede Übung.'],
   ['.rg-vorstellung, .sn-ich', 'ruhe', 'Das ist Devin, dein Coach.'],
   ['.rg-login, .sn-login', 'ruhe', 'Code bekommen? Hier geht es rein.'],
+  ['.sn-preis', 'ruhe', 'Kostet dich nichts.'],
   ['.rg-vision, .sn-lauf', 'stark', 'Die Vision. Hier will ich mal stehen.'],
   ['.rg-angebot, .sn-angebot', 'ruhe', 'So läuft es ab.'],
   ['.rg-kurse, .sn-kurse', 'ruhe', 'Womit fängst du an?'],
@@ -124,7 +125,8 @@ class Lotse {
   geste(name, mal = 1) { if (ruhig()) return; this.zeigt = true; this.will = name; const nr = this.gesteNr = (this.gesteNr || 0) + 1, aus2 = () => { if (nr === this.gesteNr && this.will === name) { if (this.modus === 'offen') this.halte(); else this.stehen(); } }; this.f.setze(name, { mal, fertig: aus2 }).catch(aus2); this.weiter(); }
 
   // ---------- Kurzer Satz zum Abschnitt ----------
-  abschnitt() { const y = window.innerHeight * 0.55; let da = null; for (const t of TEILE) for (const e of document.querySelectorAll(t[0])) { if (window.scrollY > window.innerHeight && e.matches('.sn-held')) continue; /* das Titelfoto bleibt hinter allem stehen: begrüßt wird nur oben */ const r = e.getBoundingClientRect(); if (r.height > 20 && r.top <= y && r.bottom >= y) da = t; }
+  abschnitt() { const welt = window.DKWelten && DKWelten.szene(); if (welt) return TEILE.find((t) => welt.matches(t[0])) || null; /* 02.01.2027: ein Bildschirm, eine Welt (welten.js) */
+    const y = window.innerHeight * 0.55; let da = null; for (const t of TEILE) for (const e of document.querySelectorAll(t[0])) { if (window.scrollY > window.innerHeight && e.matches('.sn-held')) continue; /* das Titelfoto bleibt hinter allem stehen: begrüßt wird nur oben */ const r = e.getBoundingClientRect(); if (r.height > 20 && r.top <= y && r.bottom >= y) da = t; }
     return window.scrollY >= this.weite() - 60 && window.scrollY > 200 ? TEILE[TEILE.length - 1] : da; }
   ankommen() {
     if (!this.f.folge || this.modus !== 'bahn' || this.laeuft || this.kommt || this.zieht || !this.el.offsetWidth) return;

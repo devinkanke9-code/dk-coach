@@ -535,7 +535,7 @@ function tourPlanen() {
   setTimeout(() => { if (S.ansicht === 'heute' && S.plan) tourStarten(); else TOUR_GEPLANT = false; }, 900);
 }
 function tourStarten() {
-  if (TOUR_AUS || document.querySelector('.tm, .raum, .gp-fenster, .blatt.offen') || (window.DKMenue && window.DKMenue.offen())) { TOUR_GEPLANT = false; return; }
+  if (TOUR_AUS || GYM || document.querySelector('.tm, .raum, .gp-fenster, .blatt.offen') || (window.DKMenue && window.DKMenue.offen())) { TOUR_GEPLANT = false; return; }
   const sichtbar = (el) => !!el && el.getClientRects().length > 0;
   const schritte = TOUR.filter((s) => sichtbar(s.ziel()));
   if (!schritte.length) { TOUR_GEPLANT = false; return; }
@@ -644,6 +644,7 @@ function zeichne() {
   S.konto = aktivesKonto();
   document.body.classList.toggle('start', z === 'willkommen' && !installiert());
   if (z !== 'willkommen') { startWeg(); if (z !== 'laedt') BasicPlan.weg(); }   // B3
+  if (window.DKWelten) DKWelten.los(null);   // die Startseite schaltet sie wieder ein, sobald sie steht
   S.plan = z === 'plan' ? aktiverPlan() : null;
   $('#wer').textContent = S.plan ? (navigator.onLine === false ? 'Offline · alles da' : S.plan.id === 'beispiel' ? 'Beispieldaten' /* B18 */ : vorname(S.plan.n || (S.konto && S.konto.id === S.plan.id ? S.konto.n : ''))) : '';   // Plan aus dem Briefkasten: ohne Namen
   CoachRaum.leiste(S.plan ? raumOpt(S.plan) : null);   // Flamme oben in der Leiste, auf jeder Seite der App
@@ -1036,7 +1037,6 @@ function startWeg(demoBehalten) {   // demoBehalten: dieselbe Startseite wird nu
   if (STARTBUEHNE) { STARTBUEHNE.disconnect(); STARTBUEHNE = null; }
   if (!demoBehalten) demoWeg();
 }
-const startBild = (name, alt, b, h2) => h('img', { src: 'start/' + name + lookEndung() + '.jpg', alt, width: b, height: h2, loading: 'lazy', onerror: (e) => e.target.remove() });
 // Blöcke erscheinen beim Hinscrollen, die Figur rechnet nur, solange sie zu sehen ist
 function startBeobachten() {
   const bloecke = [...document.querySelectorAll('.st-block:not(.da)')];
@@ -1136,45 +1136,42 @@ const beispielKnopf = (klasse, text) => h('button', { class: 'knopf ' + (klasse 
 const TESTPHASE_SATZ = 'Sechs Monate kostenlos. Danach endet dein Zugang automatisch. Du gibst keine Zahlungsdaten an, es verlängert sich nichts und es kostet dich nichts.';
 const heldBild = () => { const hell = /^(klar|lagune)$/.test(document.documentElement.dataset.look || ''); return 'hintergrund-breit' + (hell ? '-hell' : '') + '.jpg'; };
 // Anmeldung zur Testphase (30.12.2026, Devin: „vom 31. bis zum 1. verfügbar, kostenlos“). Der Text wechselt von selbst, gerechnet nach deutscher Zeit.
-const ANMELDUNG = { ab: '2026-12-31', bis: '2027-01-01' };
+// Seit 01.01.2027 ohne Ende (Devin: „Weiter kostenlos“). Soll die Anmeldung wieder enden: bei bis den letzten Tag eintragen, z. B. '2027-03-31'.
+const ANMELDUNG = { ab: '2026-12-31', bis: null };
 function anmeldeStand(jetzt = new Date()) {
   const tag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(jetzt);   // JJJJ-MM-TT
-  return tag < ANMELDUNG.ab ? 'vor' : tag > ANMELDUNG.bis ? 'zu' : 'offen';
+  return tag < ANMELDUNG.ab ? 'vor' : ANMELDUNG.bis && tag > ANMELDUNG.bis ? 'zu' : 'offen';
 }
 function anmeldeZeile() {
   const stand = anmeldeStand();
   return h('div', { class: 'rg-anmeldung', 'data-stand': stand },
-    stand === 'zu' ? h('b', { text: 'Die Anmeldung zur Testphase ist beendet.' }) : [h('b', { text: '31. Dezember bis 1. Januar' }), h('span', { text: stand === 'offen' ? 'Jetzt offen: kostenlos anmelden' : 'Kostenlos anmelden' })]);
+    stand === 'zu' ? h('b', { text: 'Die Anmeldung zur Testphase ist beendet.' }) : h('b', { text: 'Die Anmeldung ist offen.' }));
 }
 // 3D-Standbilder (27.11.2026): je Farbwelt eine Fassung (wie startBild), je zwei Breiten, feste Maße gegen Springen beim Laden
 const START_WEG = 'split_squat';   // Übung der Bilder im ersten Bildschirm und bei „So sieht dein Training aus“ (Antippen öffnet sie)
 // Look 5 (27.11.2026): je Farbwelt eigene Bilder, Endung = technischer Name der Welt (champagner, gold, sport, lagune, klar); unbekannt = Start-Welt
 function lookEndung() { const l = document.documentElement.dataset.look; if (l === 'obsidian') return '-gold';   // O4: noch keine eigenen Bilder, die von Sand sind am neutralsten
   return '-' + (LOOKS.includes(l) ? l : 'champagner'); }
-function planVorschau() {
-  const p = beispielPlan(), t = p.t[0];
-  return h('div', { class: 'rg-plan', role: 'group', 'aria-label': 'Ausschnitt aus einem Plan mit Beispieldaten' },
-    h('div', { class: 'rg-plan-kopf' }, h('span', { class: 'nr', text: 'Training 1' }), h('h3', { text: t.n }), h('span', { class: 'leise klein zahl', text: '~' + t.m + ' min' })),
-    h('ol', { class: 'rg-zeilen' }, t.u.slice(0, 4).map((roh) => {
-      const u = uebung(roh);
-      return h('li', { class: 'rg-zeile' }, h('b', { class: 'rg-name', text: anzeigeName(u) }),
-        h('span', { class: 'rg-werte' }, h('span', null, h('small', { text: 'Sätze' }), h('b', { class: 'zahl', text: String(u.saetze) })),
-          h('span', null, h('small', { text: 'Wdh' }), h('b', { class: 'zahl', text: bereich(u.wdh) })),
-          h('span', null, h('small', { text: 'Reserve' }), h('b', { class: 'zahl', text: bereich(u.rir) + ' Wdh' })),
-          h('span', null, h('small', { text: 'Pause' }), h('b', { class: 'zahl', text: pauseText(u) }))));
-    })),
-    h('p', { class: 'leise klein', text: '+ ' + (t.u.length - 4) + ' weitere Übungen. Alle mit 3D-Figur, Timer und Eintragen im Training.' }));
+// Startseite als Reihe von Welten (02.01.2027, Devin: „direkt auf die andere Seite mit einem schönen Übergang“, „eine Sekunde“, „als ob du eine andere Welt im Videospiel erreichst“).
+// Jede szene() ist ein ganzer Bildschirm mit einer Aussage. Übergänge, Halt und Eingaben: welten.js. Aussehen: startseite.css und welten.css.
+// o.tor: wie man die Welt betritt (klinge, kreis, tuer), o.ort: Stelle der Öffnung in Prozent, o.farbe: dunkel, hell oder rot
+function szene(klasse, o, ...inhalt) {
+  return h('section', { class: 'wt-szene ' + klasse, id: o.id, 'aria-labelledby': o.titel, 'aria-label': o.name, 'data-tor': o.tor || 'klinge', 'data-ort': o.ort, 'data-farbe': o.farbe || 'dunkel' }, h('div', { class: 'wt-innen' }, inhalt));
 }
-// Startseite neu (31.12.2026, Devin: „soll nicht nach KI aussehen“, „nur nach unten scrollen, nichts bleibt hängen“). Stil: startseite.css.
-// Das Foto bleibt stehen, die Seite schiebt sich darüber. Kein Einrasten, kein abgefangenes Mausrad: Es scrollt immer der Browser selbst.
+// Bild über den ganzen Bildschirm: hochkant fürs Handy, breit für PC und quer gehaltene Handys (gleiche Grenze wie beim Titelfoto)
+function vollBild(hoch, breit, alt, masse) {
+  return h('picture', null, h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: breit }),
+    h('img', { class: 'wt-bild', src: hoch, alt, loading: 'lazy', decoding: 'async', width: masse[0], height: masse[1], onerror: (e) => e.target.parentNode.remove() }));
+}
+const handyBild = (name, alt, klasse) => h('div', { class: 'wt-handy wt-rechts ' + (klasse || '') }, h('img', { src: 'start/' + name + '.webp', alt, loading: 'lazy', decoding: 'async', width: 640, height: 1385, onerror: (e) => e.target.parentNode.remove() }));
 function ankunftTeil() {
-  return h('section', { class: 'sn-held', 'aria-label': 'Vorstellung' },
+  return szene('sn-held', { name: 'Vorstellung' },
     // Zwei Fotos (25.12.2026, Devin): am PC und beim quer gehaltenen Handy das breite, sonst das hochkante (gleiche Grenze in startseite.css)
     h('picture', null,
       h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: 'start/titel-breit.webp', width: 1672, height: 941 }),
-      h('img', { class: 'sn-held-foto', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onerror: (ev) => ev.target.parentNode.remove() })),
+      h('img', { class: 'sn-held-foto wt-bild', src: 'start/titel-hoch.webp', alt: 'Devin Kanke', width: 941, height: 1672, fetchpriority: 'high', onerror: (ev) => ev.target.parentNode.remove() })),
     h('div', { class: 'sn-held-text' },
-      h('p', { class: 'sn-hallo', text: 'Hi, ich bin Devin, dein Coach.' }),
+      h('p', { class: 'sn-hallo', text: 'Hi, ich bin Devin. Tagsüber lerne ich Dachdecker, abends bin ich dein Coach.' }),
       h('h1', { text: 'Dein persönlicher Trainingsplan' }),
       h('p', { class: 'sn-satz', text: 'Ich baue ihn selbst, passend zu deinem Ziel und deiner Woche.' }),
       h('div', { class: 'sn-wege' },
@@ -1184,21 +1181,14 @@ function ankunftTeil() {
       // Was es kostet, steht gleich oben (Feedback 31.12.: „so versteckt wirkt das misstrauisch“)
       anmeldeStand() === 'zu' ? null : h('p', { class: 'sn-frei' }, h('b', { text: 'Sechs Monate kostenlos.' }), ' Keine Zahlungsdaten, endet von selbst.')));
 }
-/* ---------- Bewegung beim Scrollen ----------
-   Zwei Stellen, beide hängen nur an der Scroll-Stelle (runter = vor, hoch = zurück):
-   1. .sn-uebung: 16 Bilder der 3D-Figur, eine ganze Kniebeuge. Gezeichnet wird nur, wenn ein anderes Bild dran ist.
-   2. .sn-lauf: Studio-Bilder von rechts nach links. Kann der Browser das selbst (animation-timeline), läuft es ohne JavaScript; sonst rechnet scrollStellen(). */
-const FOLGE = { datei: 'start/kniebeuge-folge.webp', bilder: 16, b: 600, h: 750 };
-const SCROLL_CSS = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: --sn') && CSS.supports('animation-range: contain 0% contain 100%'));
+/* ---------- Die Kniebeuge ----------
+   16 Bilder der 3D-Figur, eine ganze Wiederholung. Sie läuft von allein, solange ihre Welt zu sehen ist (welt-da, welt-weg aus welten.js).
+   Stehen die Welten untereinander (Handy quer), läuft sie, wenn sie im Bild ist. Bei „Bewegung reduzieren“ steht das unterste Bild. */
+const FOLGE = { datei: 'start/kniebeuge-folge.webp', bilder: 16, b: 600, h: 750, dauer: 3400 };
 const ruhigGewuenscht = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-let FOLGE_BILD = null, SCROLL_RAF = 0;
-// Anteil 0 bis 1: wie weit der festgehaltene Bildschirm durch seinen Abschnitt gelaufen ist
-function scrollAnteil(teil) {
-  const weg = teil.offsetHeight - teil.firstElementChild.offsetHeight;
-  return weg > 0 ? Math.min(1, Math.max(0, -teil.getBoundingClientRect().top / weg)) : 0;
-}
+let FOLGE_BILD = null, FOLGE_LAEDT = null;
 function folgeNummer(u) {   // stehen, runter, kurz halten, hoch, stehen
-  const x = u < .06 ? 0 : u < .46 ? (u - .06) / .4 : u < .56 ? 1 : u < .96 ? 1 - (u - .56) / .4 : 0;
+  const weich = (x) => x * x * (3 - 2 * x), x = u < .08 ? 0 : u < .46 ? weich((u - .08) / .38) : u < .56 ? 1 : u < .9 ? 1 - weich((u - .56) / .34) : 0;
   return Math.round(x * (FOLGE.bilder - 1));
 }
 function folgeMalen(flaeche, n) {
@@ -1207,41 +1197,27 @@ function folgeMalen(flaeche, n) {
   const g = flaeche.getContext('2d'); g.clearRect(0, 0, FOLGE.b, FOLGE.h);
   g.drawImage(FOLGE_BILD, 0, n * FOLGE.h, FOLGE.b, FOLGE.h, 0, 0, FOLGE.b, FOLGE.h);
 }
-function scrollStellen() {
-  SCROLL_RAF = 0;
-  const u = document.querySelector('#ansicht .sn-uebung'); if (!u) return;
-  const ruhig = ruhigGewuenscht();
-  folgeMalen(u.querySelector('canvas'), ruhig ? FOLGE.bilder - 1 : folgeNummer(scrollAnteil(u)));
-  const l = document.querySelector('#ansicht .sn-lauf');
-  if (l && l.classList.contains('sn-js')) {
-    const band = l.querySelector('.sn-band'), a = ruhig ? 0 : scrollAnteil(l);
-    band.style.transform = ruhig ? '' : 'translate3d(' + -a * Math.max(0, band.offsetWidth - l.offsetWidth) + 'px,0,0)';
-    l.querySelector('.sn-stand i').style.transform = 'scaleX(' + a + ')';
-  }
-}
-const scrollPlanen = () => { if (!SCROLL_RAF) SCROLL_RAF = requestAnimationFrame(scrollStellen); };
-window.addEventListener('scroll', scrollPlanen, { passive: true });
-window.addEventListener('resize', scrollPlanen);
-// Die Bildfolge lädt erst, wenn die Übung näher kommt
-function folgeLaden() {
-  const u = document.querySelector('#ansicht .sn-uebung'); if (!u) return;
-  const los = () => {
-    if (FOLGE_BILD) { scrollPlanen(); return; }
-    // createImageBitmap packt das Bild neben der Seite aus: Das Scrollen stockt dabei nicht. Ältere Browser nehmen das normale Bild.
-    const alsBild = () => new Promise((da, nein) => { const b = new Image(); b.onload = () => da(b); b.onerror = nein; b.src = FOLGE.datei; });
-    (window.createImageBitmap ? fetch(FOLGE.datei).then((a) => { if (!a.ok) throw new Error('fehlt'); return a.blob(); }).then((x) => createImageBitmap(x)).catch(alsBild) : alsBild()).then((b) => { FOLGE_BILD = b; scrollPlanen(); })
-      .catch(() => { const x = document.querySelector('#ansicht .sn-uebung'); if (x) x.classList.add('sn-ohne'); });   // kein Netz: Text bleibt, die leere Fläche und der lange Weg fallen weg
-  };
-  if (!window.IntersectionObserver) { los(); return; }
-  const b = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { b.disconnect(); los(); } }, { rootMargin: '1200px 0px' });
-  b.observe(u);
+function folgeHolen() {
+  if (FOLGE_LAEDT) return FOLGE_LAEDT;
+  // createImageBitmap packt das Bild neben der Seite aus: Der Übergang stockt dabei nicht. Ältere Browser nehmen das normale Bild.
+  const alsBild = () => new Promise((da, nein) => { const b = new Image(); b.onload = () => da(b); b.onerror = nein; b.src = FOLGE.datei; });
+  FOLGE_LAEDT = (window.createImageBitmap ? fetch(FOLGE.datei).then((a) => { if (!a.ok) throw new Error('fehlt'); return a.blob(); }).then((x) => createImageBitmap(x)).catch(alsBild) : alsBild()).then((b) => { FOLGE_BILD = b; });
+  FOLGE_LAEDT.catch(() => { FOLGE_LAEDT = null; });   // kein Netz: beim nächsten Betreten noch ein Versuch
+  return FOLGE_LAEDT;
 }
 function uebungTeil() {
-  return h('section', { class: 'sn-uebung sn-hell', 'aria-labelledby': 'sn-uebung' },
-    h('div', { class: 'sn-fest' },
-      h('div', { class: 'sn-text' }, h('h2', { id: 'sn-uebung', text: 'Jede Übung in 3D.' }),
-        h('p', { text: 'Du siehst vorher, wie sie geht. Pausen-Timer und Eintragen laufen gleich mit, auch ohne Internet.' })),
-      h('canvas', { width: FOLGE.b, height: FOLGE.h, role: 'img', 'aria-label': 'Die 3D-Figur macht eine Kniebeuge mit Langhantel' })));
+  const flaeche = h('canvas', { class: 'wt-rechts', width: FOLGE.b, height: FOLGE.h, role: 'img', 'aria-label': 'Die 3D-Figur macht eine Kniebeuge mit Langhantel' });
+  const teil = szene('sn-uebung sn-hell', { titel: 'sn-uebung', farbe: 'hell' },
+    h('div', { class: 'sn-text' }, h('h2', { id: 'sn-uebung', text: 'Jede Übung in 3D.' }),
+      h('p', { text: 'Du siehst vorher, wie sie geht. Pausen-Timer und Eintragen laufen gleich mit, auch ohne Internet.' })), h('div', { class: 'wt-figur' }, flaeche));
+  let laeuft = false, ab = 0;
+  const takt = (t) => { if (!laeuft || !flaeche.isConnected) { laeuft = false; return; } if (!ab) ab = t; folgeMalen(flaeche, folgeNummer(((t - ab) % FOLGE.dauer) / FOLGE.dauer)); requestAnimationFrame(takt); };
+  const an = () => folgeHolen().then(() => { teil.classList.remove('sn-ohne'); if (ruhigGewuenscht()) { folgeMalen(flaeche, FOLGE.bilder - 1); return; } folgeMalen(flaeche, 0); if (!laeuft) { laeuft = true; ab = 0; requestAnimationFrame(takt); } }).catch(() => teil.classList.add('sn-ohne'));
+  const aus = () => { laeuft = false; };
+  teil.addEventListener('welt-da', an); teil.addEventListener('welt-weg', aus);
+  teil.addEventListener('welt-nah', () => folgeHolen().then(() => folgeMalen(flaeche, 0)).catch(() => {}));   // eine Welt vorher: Bild schon da, wenn sie aufgeht
+  if (window.IntersectionObserver) new IntersectionObserver((l) => { if (window.DKWelten && DKWelten.an()) return; if (l[l.length - 1].isIntersecting) an(); else aus(); }).observe(teil); else an();
+  return teil;
 }
 // Der Flug ins DK Studio (26.12.2026): das Haus aus Devins acht Konzeptbildern in 3D (studio3d.js), von außen durch die Tür in die Halle, übers offene Dach, in Umkleide und Sauna
 // bis zu den Geräten am Meer. Danach die Stationen oder selbst umsehen. Geht kein 3D (altes Gerät, Daten sparen, kein Netz), fliegt man durch die Bilder selbst.
@@ -1360,77 +1336,80 @@ function weltZeigen() {
     rand(); d.classList.remove('laedt'); d.classList.add('dreht'); waehle(0, 3);   // einmal um den Atlantik bis zum ersten Standort
   }).catch(ohne3D);
 }
-// Die Vision: Devins Studio. Man scrollt nach unten, die Bilder ziehen von rechts nach links vorbei (31.12.2026, Devin). Ohne Tippen, ohne seitliches Wischen.
-const VISION = [['vision-1', 'Das Studio am Strand'], ['vision-2', 'Der Eingang'], ['vision-4', 'Empfang mit Blick aufs Meer'], ['vision-8', 'Geräte am Fenster'], ['vision-6', 'Die Umkleide'], ['vision-7', 'Die Sauna']];
+// Die Vision: Devins Studio. Erst steht man vor dem Eingang, dann geht die Tür auf und man ist drin (02.01.2027)
 function visionTeil() {
-  const teil = h('section', { class: 'sn-lauf' + (SCROLL_CSS ? '' : ' sn-js'), style: '--n:' + VISION.length, 'aria-labelledby': 'rg-vision-titel' },
-    h('div', { class: 'sn-fest' },
-      h('div', { class: 'sn-text' }, h('h2', { id: 'rg-vision-titel', text: 'Mein eigenes Studio. Irgendwann.' }),
-        h('p', { text: 'So stelle ich mir das DK Studio am Meer vor. Noch gibt es das nicht, die Bilder sind Entwürfe.' })),
-      h('div', { class: 'sn-band' }, VISION.map(([bild, text]) => h('figure', null,
-        h('img', { src: 'start/' + bild + '-900.webp', srcset: 'start/' + bild + '-900.webp 900w, start/' + bild + '-1300.webp 1300w, start/' + bild + '-1800.webp 1800w', sizes: '(min-width: 900px) 70vw, 110vw',   // Handy: Das Bild ist 178vw breit, 110vw nimmt die mittlere Größe (spart je Bild rund 60 KB, sieht gleich scharf aus)
-          alt: 'Entwurf: ' + text, loading: 'lazy', fetchpriority: 'low', decoding: 'async', width: 1600, height: 900 }), h('figcaption', { text })))),
-      h('div', { class: 'sn-lauf-fuss' }, h('span', { class: 'sn-stand', 'aria-hidden': 'true' }, h('i')),
-        h('a', { class: 'knopf zweit', href: 'rundgang/', 'aria-label': 'Losfahren: mit Coach DK im Sportwagen durchs Studio', text: 'Losfahren' }))));   // 1.1.2027, Devin: „Gefällt mir“. Der Flug bleibt in der Weltkugel unter „Studio in 3D“
-  // Kommt die Galerie in die Nähe (anderthalb Bildschirme vorher), laden gleich alle Bilder. Sonst holt der Browser jedes erst, wenn es ins Bild fährt, und es blitzt kurz leer auf
-  if (typeof IntersectionObserver !== 'undefined') { const b = new IntersectionObserver((l) => { if (!l.some((x) => x.isIntersecting)) return; b.disconnect(); teil.querySelectorAll('.sn-band img').forEach((i) => { i.loading = 'eager'; }); }, { rootMargin: '150% 0px' }); b.observe(teil); }
-  return teil;
+  return [szene('wt-voll sn-lauf', { titel: 'rg-vision-titel' },
+    vollBild('start/welt-eingang-hoch.webp', 'start/vision-2-1800.webp', 'Entwurf: Der Eingang vom DK Studio', [720, 1152]),
+    h('div', { class: 'sn-text' }, h('h2', { id: 'rg-vision-titel', text: 'Mein eigenes Studio. Irgendwann.' }),
+      h('p', { text: 'So stelle ich mir das DK Studio am Meer vor. Noch gibt es das nicht, die Bilder sind Entwürfe.' }))),
+  szene('wt-voll sn-drin', { titel: 'sn-drin', tor: 'tuer', ort: '51 56' },
+    vollBild('start/welt-empfang-hoch.webp', 'start/vision-4-1800.webp', 'Entwurf: Empfang mit Blick aufs Meer', [720, 1152]),
+    h('div', { class: 'sn-text' }, h('h2', { id: 'sn-drin', text: 'Komm rein.' }),
+      h('p', { text: 'Fahr mit Coach DK im Sportwagen durch Halle, Umkleide und Sauna.' }),
+      h('a', { class: 'knopf zweit', href: 'rundgang/', 'aria-label': 'Losfahren: mit Coach DK im Sportwagen durchs Studio', text: 'Losfahren' })))];   // 1.1.2027, Devin: „Gefällt mir“. Der Flug bleibt in der Weltkugel unter „Studio in 3D“
 }
-// Wo das Studio stehen soll: direkt nach der Galerie, die Kugel öffnet weltZeigen(). Frei auf dem Grund, kommt beim Runterscrollen von rechts (startseite.css)
+// Wo das Studio stehen soll: die Kugel öffnet weltZeigen()
 function weltTeil() {
-  return h('section', { class: 'sn-teil sn-welt', 'aria-labelledby': 'sn-welt' },
-    h('div', { class: 'sn-text' }, h('h2', { id: 'sn-welt', text: 'Das erste soll in El Gouna stehen.' }),
+  return szene('sn-welt', { titel: 'sn-welt', tor: 'kreis', ort: '50 46' },
+    h('div', { class: 'sn-text' }, h('h2', { id: 'sn-welt', text: 'Das erste soll in El\u00a0Gouna stehen.' }),
       h('p', { text: 'Ägypten, direkt am Roten Meer. Dreh die Welt und schau dir die Umgebung an.' }),
       h('button', { class: 'knopf zweit', type: 'button', onclick: weltZeigen, text: 'Welt öffnen' })),
-    h('img', { class: 'sn-kugel', src: 'start/welt.webp', alt: 'Weltkugel, El Gouna in Ägypten ist markiert', loading: 'lazy', decoding: 'async', width: 900, height: 900, onclick: weltZeigen, onerror: (e) => e.target.remove() }));
+    h('div', { class: 'wt-figur' }, h('img', { class: 'sn-kugel wt-rechts', src: 'start/welt.webp', alt: 'Weltkugel, El Gouna in Ägypten ist markiert', loading: 'lazy', decoding: 'async', width: 900, height: 900, onclick: weltZeigen, onerror: (e) => e.target.remove() })));
 }
 function startseite() {
   const basic = BasicPlan.seite(); if (basic) { startWeg(); return basic; }   // B2 Auswahl, Übersicht, Aufwärmen
   startWeg(true);   // Neuzeichnen derselben Seite: die laufende 3D-Übung bleibt, wo sie ist
   if (installiert()) { const w = willkommen(); return [w[0], BasicPlan.karten(), ...w.slice(1)]; }   // B2 Code-Feld bleibt oben: In der installierten App sind vor allem Kunden
-  setTimeout(folgeLaden, 0); setTimeout(scrollStellen, 0);
+  queueMicrotask(() => { if (window.DKWelten) DKWelten.los(document.querySelector('#ansicht .wt')); });   // nach dem Einhängen, noch vor dem ersten Bild
   const a = KONTAKT.abo, ue = KONTAKT.ueber_mich;
   // Devins Text aus kontakt.json: die Sätze zur Prüfung beim Vorstellen, der Satz zur Abrechnung bei Preis und Bedingungen
   const saetze = ue ? ue.text.split(/(?<=\.)\s+/) : [], abrechnung = saetze.filter((x) => /Abrechnung/.test(x)), vorstellung = saetze.filter((x) => !/Abrechnung/.test(x));
+  const probe = szene('sn-probe', { titel: 'sn-probe' },
+    h('div', { class: 'sn-text' }, h('h2', { id: 'sn-probe', text: 'Dreh ihn selbst.' }),
+      h('p', { text: 'Tipp auf die Figur und schau dir die Bewegung von allen Seiten an. Ohne Anmeldung.' })),
+    demoBlock());
+  // Die 3D-Figur rechnet nur, solange ihre Welt offen ist: So bleiben alle anderen Übergänge flüssig
+  probe.addEventListener('welt-weg', () => { if (DEMO && DEMO.b) DEMO.b.ruhe(true); }); probe.addEventListener('welt-da', () => { if (DEMO && DEMO.b) DEMO.b.ruhe(false); }); probe.addEventListener('welt-frei', () => { if (DEMO && DEMO.b) DEMO.b.ruhe(false); });
   return [
     laufendKarte(),
-    h('div', { class: 'sn' },
+    h('div', { class: 'sn wt' }, h('div', { class: 'wt-buehne' },
       ankunftTeil(),
-      h('div', { class: 'sn-blatt' },
-        ue ? h('section', { class: 'sn-wort' }, h('blockquote', { text: 'Kein Plan geht raus, ohne dass ich ihn angesehen habe.' }), h('p', { text: ue.zeile })) : null,
-        h('section', { class: 'sn-teil', id: 'mehr', 'aria-labelledby': 'sn-plan' },
-          h('div', { class: 'sn-text' }, h('h2', { id: 'sn-plan', text: 'Dein Plan. Nur für dich.' }),
-            h('p', { text: 'Du beantwortest sieben kurze Fragen. Ich baue daraus deinen Plan: Sätze, Wiederholungen und Pausen, passend zu deiner Woche.' }),
-            beispielKnopf('text', 'App mit Beispieldaten ansehen')),
-          planVorschau()),
-        uebungTeil(),
-        h('section', { class: 'sn-teil sn-hell sn-probe', 'aria-labelledby': 'sn-probe' },
-          h('div', { class: 'sn-text' }, h('h2', { id: 'sn-probe', text: 'Dreh ihn selbst.' }),
-            h('p', { text: 'Tipp auf die Figur und schau dir die Bewegung von allen Seiten an. Ohne Anmeldung.' })),
-          demoBlock()),
-        h('section', { class: 'sn-teil sn-gym', 'aria-labelledby': 'rg-gym' },
-          h('div', { class: 'sn-text' }, h('h2', { id: 'rg-gym', text: 'Du siehst, was du schaffst.' }),
-            h('p', { text: 'Statistik, Bestleistungen und Ränge zeigen deinen Fortschritt. Wenn du magst, trainierst du im 3D-Gym mit Meerblick: Jede geschaffte Station bringt Punkte.' }),
-            h('button', { class: 'knopf zweit', type: 'button', onclick: gymZeigen, text: 'Ins Gym' })),
-          h('figure', null, startBild('gym', 'Das DK-Gym in 3D: der Weg mit den Stationen, deine Figur und das Ziel am Ende', 1000, 845))),
-        h('section', { class: 'sn-teil sn-ich', id: 'rg-ueber', 'aria-labelledby': 'sn-ich' },
-          h('div', { class: 'sn-text' }, h('h2', { id: 'sn-ich', text: 'Tagsüber Dach. Abends Training.' }),
-            h('p', { text: 'Ich mache eine Ausbildung zum Dachdecker und baue die App nach Feierabend.' }),
-            vorstellung.length ? h('p', { text: vorstellung.filter((x) => !/^Kein Plan/.test(x)).join(' ') }) : null,
-            h('p', { text: 'Bei Fragen schreibst du mir direkt.' }), interesseKnopf('text')),
-          h('figure', null, h('img', { src: 'start/devin.jpg', alt: 'Devin im Gym, Selfie im Spiegel', loading: 'lazy', decoding: 'async', width: 740, height: 950 }))),
-        angebotTeil(a, abrechnung),
-        a ? h('section', { class: 'sn-teil sn-kurse', id: 'kurse', 'aria-labelledby': 'rg-kurse' },
-          h('div', { class: 'sn-text' }, h('h2', { id: 'rg-kurse', text: 'Womit fängst du an?' }), h('p', { text: 'Du kannst dich später umentscheiden oder beides nehmen.' })),
-          h('div', { class: 'sn-wahl' }, SCHWERPUNKTE.map((k) => h('a', { href: 'analyse/?schwerpunkt=' + k.id, 'aria-label': 'Schwerpunkt ' + k.name + ' wählen und kurze Analyse starten' },
-            h('b', { text: k.name }), h('span', { text: k.punkte[0] + '. ' + k.punkte[1] + '.' }))))) : null,
-        visionTeil(),
-        weltTeil(),
-        h('section', { class: 'sn-schluss' }, h('h2', { text: anmeldeStand() === 'zu' ? 'Bereit? Schreib mir dein Ziel.' : 'Bereit? Fang kostenlos an.' }), analyseKnopf(),
+      szene('sn-plan', { id: 'mehr', titel: 'sn-plan' },
+        h('div', { class: 'sn-text' }, h('h2', { id: 'sn-plan', text: 'Dein Plan. Nur für dich.' }),
+          h('p', { text: 'Du beantwortest sieben kurze Fragen. Ich baue daraus deinen Plan. Keiner geht raus, ohne dass ich ihn angesehen habe.' }),
+          beispielKnopf('text', 'App mit Beispieldaten ansehen')),
+        h('div', { class: 'wt-handys' }, handyBild('app-plan', 'Der Trainingsplan in der App, mit Beispieldaten'), handyBild('app-uebungen', 'Die Übungen eines Trainings in der App, mit Beispieldaten', 'zwei'))),
+      uebungTeil(),
+      probe,
+      szene('sn-stand sn-hell', { titel: 'sn-stand', farbe: 'hell' },
+        h('div', { class: 'sn-text' }, h('h2', { id: 'sn-stand', text: 'Du siehst, was du schaffst.' }),
+          h('p', { text: 'Statistik, Bestleistungen und Ränge zeigen deinen Fortschritt. Im Bild: erfundene Beispieldaten.' })),
+        h('div', { class: 'wt-handys' }, handyBild('app-statistik', 'Die Statistik in der App, mit Beispieldaten'))),
+      szene('wt-voll sn-gym', { titel: 'rg-gym', tor: 'kreis', ort: '50 44' },
+        vollBild('start/welt-gym-hoch.webp', 'start/welt-gym-breit.webp', 'Das DK-Gym in 3D: deine Figur, die Stationen und das Ziel am Ende', [780, 1688]),
+        h('div', { class: 'sn-text' }, h('h2', { id: 'rg-gym', text: 'Trainier im 3D-Gym.' }),
+          h('p', { text: 'Lauf von Gerät zu Gerät. Jede geschaffte Station bringt Punkte.' }),
+          h('button', { class: 'knopf zweit', type: 'button', onclick: gymZeigen, text: 'Ins Gym' }))),
+      szene('sn-ich sn-hell', { id: 'rg-ueber', titel: 'sn-ich', farbe: 'hell' },
+        h('figure', null, h('img', { class: 'wt-bild', src: 'start/devin.jpg', alt: 'Devin im Gym, Selfie im Spiegel', loading: 'lazy', decoding: 'async', width: 740, height: 950 })),
+        h('div', { class: 'sn-text' }, h('h2', { id: 'sn-ich', text: 'Tagsüber Dach. Abends Training.' }),
+          h('p', { text: 'Ich mache eine Ausbildung zum Dachdecker und baue die App nach Feierabend. ' + vorstellung.filter((x) => !/^Kein Plan/.test(x)).join(' ') }),
+          h('p', { text: 'Bei Fragen schreibst du mir direkt.' }), interesseKnopf('text'))),
+      angebotTeil(a, abrechnung),
+      visionTeil(),
+      weltTeil(),
+      szene('sn-schluss sn-hell', { titel: 'sn-schluss', farbe: 'hell' },
+        h('div', { class: 'sn-text' }, h('h2', { id: 'sn-schluss', text: anmeldeStand() === 'zu' ? 'Bereit? Schreib mir dein Ziel.' : 'Bereit? Fang kostenlos an.' }), analyseKnopf(),
           h('button', { class: 'knopf zweit', type: 'button', onclick: () => BasicPlan.oeffnen(), text: 'Testtraining machen' }),
           h('p', { text: 'Unverbindlich: keine Buchung, keine Zahlungsdaten.' }), h('a', { class: 'knopf text', href: 'analyse/?vorlage', text: 'Plan aus Vorlage wählen' })),
-        loginLeiste(),
-        h('footer', { class: 'st-fuss' }, h('span', { text: KONTAKT.marke }), rechtlichesLinks())))
+        a ? h('div', { class: 'sn-kurse', id: 'kurse', role: 'group', 'aria-labelledby': 'rg-kurse' }, h('h3', { id: 'rg-kurse', text: 'Womit fängst du an?' }),
+          h('div', { class: 'sn-wahl' }, SCHWERPUNKTE.map((k) => h('a', { href: 'analyse/?schwerpunkt=' + k.id, 'aria-label': 'Schwerpunkt ' + k.name + ' wählen und kurze Analyse starten' },
+            h('b', { text: k.name }), h('span', { text: k.punkte[0] + '.' }))))) : null),
+      szene('sn-login', { name: 'Einloggen und Rechtliches' }, loginLeiste(),
+        h('footer', { class: 'st-fuss' }, h('span', { text: KONTAKT.marke }), rechtlichesLinks())),
+      h('i', { class: 'wt-streif eins', 'aria-hidden': 'true' }), h('i', { class: 'wt-streif zwei', 'aria-hidden': 'true' }), h('i', { class: 'wt-ring', 'aria-hidden': 'true' }),
+      // Wie bei einem Produkt: Der Weg zum Start ist immer da, nur nicht auf den Welten, die ihn selbst groß zeigen
+      h('a', { class: 'knopf haupt wt-los', href: analyseZiel(), 'aria-label': analyseText() }, 'Analyse', h('span', { text: '\u00a0starten' }))))
   ];
 }
 // „Schon Kunde? Einloggen“ (Klarer, 02.12.2026): ganz oben, klappt die Code-Eingabe an Ort und Stelle auf. Kam jemand über einen kurzen Link (oder ging der nicht), ist sie schon offen.
@@ -1553,19 +1532,19 @@ function demoBlock() {
 // Angebot (Klarer, 02.12.2026): persönliche Betreuung, Ablauf, Preis und Laufzeit an einer Stelle. Zahlen aus kontakt.json („abo“), Rechtliches wörtlich wie bisher.
 function angebotTeil(a, abrechnung) {
   if (!a) return null;
-  return h('section', { class: 'sn-teil sn-hell sn-angebot', id: 'angebot', 'aria-labelledby': 'rg-angebot' },
-    h('div', { class: 'sn-text' }, h('h2', { id: 'rg-angebot', text: 'So läuft’s.' }),
-      h('ol', { class: 'sn-schritte' },
-        h('li', null, h('b', { text: 'Du schickst mir die kurze Analyse.' }), h('span', { text: 'Dein Ziel, was dich gerade bremst, und wenn du willst deine Beschwerden.' })),
-        h('li', null, h('b', { text: 'Ich melde mich bei dir.' }), h('span', { text: 'Wir besprechen, was zu deinem Ziel und deinem Alltag passt.' })),
-        h('li', null, h('b', { text: 'Dann geht es richtig los.' }), h('span', { text: 'Du füllst die ausführliche Analyse mit Gesundheits-Check aus, ich baue deinen Plan. Mit Link und Code öffnest du ihn auf deinem Handy.' })))),
-    h('div', { class: 'sn-preis', id: 'preis' },
-      h('h3', { text: anmeldeStand() === 'zu' ? 'Testphase' : 'Was kostet das?' }),
-      anmeldeStand() === 'zu' ? null : [h('p', { class: 'sn-betrag', text: '0 €' }), h('p', { text: TESTPHASE_SATZ })],
-      anmeldeZeile(),
+  return [szene('sn-angebot', { id: 'angebot', titel: 'rg-angebot' },
+    h('div', { class: 'sn-text' }, h('h2', { id: 'rg-angebot', text: 'So läuft’s.' })),
+    h('ol', { class: 'sn-schritte' },
+      h('li', null, h('b', { text: 'Du schickst mir die kurze Analyse.' }), h('span', { text: 'Dein Ziel, was dich gerade bremst, und wenn du willst deine Beschwerden.' })),
+      h('li', null, h('b', { text: 'Ich melde mich bei dir.' }), h('span', { text: 'Wir besprechen, was zu deinem Ziel und deinem Alltag passt.' })),
+      h('li', null, h('b', { text: 'Dann geht es richtig los.' }), h('span', { text: 'Du füllst die ausführliche Analyse mit Gesundheits-Check aus, ich baue deinen Plan. Mit Link und Code öffnest du ihn auf deinem Handy.' })))),
+  szene('sn-preis', { id: 'preis', titel: 'sn-preis', farbe: 'rot' },
+    h('div', { class: 'sn-text' }, h('h2', { id: 'sn-preis', text: anmeldeStand() === 'zu' ? 'Testphase' : 'Was kostet das?' }),
+      anmeldeStand() === 'zu' ? null : [h('p', { class: 'sn-betrag', text: '0 €' }), h('p', { text: TESTPHASE_SATZ })]),
+    h('div', { class: 'sn-drin-ist' }, anmeldeZeile(),
       h('ul', null, h('li', { text: 'Unterstützung in der Gruppe' }), a.punkte.map((x) => h('li', { text: x }))),
       analyseKnopf(),
-      h('p', { class: 'sn-klein', text: 'Die kurze Analyse und deine Anfrage sind unverbindlich. Sie lösen keine Buchung und keine Zahlung aus. Unter 18 nur zusammen mit deinen Eltern.' + (abrechnung.length ? ' ' + abrechnung.join(' ') : '') })));
+      h('p', { class: 'sn-klein', text: 'Die kurze Analyse und deine Anfrage sind unverbindlich. Sie lösen keine Buchung und keine Zahlung aus. Unter 18 nur zusammen mit deinen Eltern.' + (abrechnung.length ? ' ' + abrechnung.join(' ') : '') })))];
 }
 
 /* ---------- Code, Sperre, Warten ---------- */

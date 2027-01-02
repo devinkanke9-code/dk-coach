@@ -353,10 +353,9 @@ html body:has(.bp-uebersicht, .bp-warm) .mn { display: none; }
 .fl.fliegt:not(.fotos) .fl-vision { display: none; }   /* im Flug steht „Vision“ groß über dem Namen des Orts */
 .fl-name small { display: block; width: fit-content; margin: 0 0 6px -2px; padding: 3px 11px; border-radius: 999px; background: rgba(8,12,22,.74); font-size: 15px; line-height: 1.3; color: #f4d98e; text-shadow: none; }
 
-/* Zeitraum der Anmeldung in der Preis-Karte (30.12.2026) */
+/* Stand der Anmeldung in der Preis-Karte (30.12.2026) */
 .rg-anmeldung { display: grid; gap: 2px; }
-.rg-anmeldung b { font-size: 22px; line-height: 1.2; }
-.rg-anmeldung[data-stand="zu"] b { font-size: 17px; }
+.rg-anmeldung b { font-size: 17px; line-height: 1.3; }
 
 /* Ein Doppeltipp zoomt nicht in die Seite (30.12.2026), Zoomen mit zwei Fingern geht weiter. :where = jede eigene Regel (Figur, Bühne, Griffe) gewinnt */
 :where(html, body, main, #ansicht, button, a, label, summary) { touch-action: manipulation; }

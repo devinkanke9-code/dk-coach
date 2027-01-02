@@ -1,0 +1,179 @@
+/* DK Coach: die Startseite als Reihe von Welten (02.01.2027). Mechanik: welten.js, Aufbau: app.js (szene()), Schrift und Farben: startseite.css.
+   Ohne die Klasse .an (Handy quer, „Bewegung reduzieren“) stehen die Welten normal untereinander und die Seite scrollt wie immer.
+   Mit .an ist die Bühne so groß wie der Bildschirm, alle Welten liegen übereinander, zu sehen ist nur .da. */
+
+:root:root:root:root .sn-rot, :root:root:root:root .sn-preis { --grund: #b93c27; --text: #fff; --text2: #fff; --linie: rgba(255, 255, 255, .34); --rot: #171618; background: var(--grund); color: var(--text); }
+.wt { --kopf: 76px; --unten: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.wt-szene { position: relative; overflow: hidden; overflow: clip; background: var(--grund); color: var(--text); }
+.wt-innen { position: relative; box-sizing: border-box; min-height: 100vh; min-height: 100svh; display: grid; gap: 20px; padding: var(--kopf) calc(var(--rand) + 18px) var(--unten) var(--rand); }
+.wt-szene .wt-bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wt-innen > picture { position: absolute; inset: 0; overflow: hidden; overflow: clip; }   /* das Bild setzt sich beim Ankommen: Was dabei übersteht, darf die Welt nicht höher machen */
+/* Figur, Kugel: füllen den Platz, der neben dem Text bleibt, und machen ihn nie größer (Safari rechnet sonst mit der vollen Bildgröße) */
+.wt-figur { position: relative; align-self: stretch; justify-self: stretch; min-height: 0; }
+.wt.an .wt-figur > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.wt-streif, .wt-ring { display: none; }
+.wt .sn-text { gap: 14px; }
+.wt h2 { font-size: clamp(32px, 9.4vw, 72px); line-height: 1; }
+.wt .sn-text > p { font-size: 17px; }
+.wt .sn-text > .sn-betrag { font-size: clamp(104px, 34vw, 170px); color: inherit; }
+
+/* ---------- Mit Übergängen ---------- */
+html.welten:root:root { overscroll-behavior-y: none; scroll-behavior: auto; scroll-padding: 0; }   /* ohne scroll-padding: sonst rückt der Browser die Seite bei jedem Tab ein Stück */
+.wt.an { height: calc(var(--h) * var(--n, 14)); }
+.wt.an .wt-buehne { position: sticky; top: 0; height: var(--h); overflow: hidden; overflow: clip; background: #171618; touch-action: none; -webkit-user-select: none; user-select: none; }
+.wt.an .wt-szene { position: absolute; top: 0; left: 0; width: 100%; height: 100%; visibility: hidden; z-index: 1; }
+.wt.an .wt-szene.da { visibility: visible; z-index: 2; }
+.wt.an .wt-innen { position: absolute; top: 0; bottom: 0; left: 0; right: 0; min-height: 0; }
+.wt.an .wt-innen.hoch { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; }
+/* Die Klinge: Der Rahmen ist um die schrägen Ecken breiter als der Bildschirm, der Inhalt darin genau so breit */
+.wt.an .wt-szene.klinge { left: calc(-1 * var(--k)); width: calc(100% + 2 * var(--k)); will-change: transform; }
+.wt.an .wt-szene.klinge > .wt-innen { left: var(--k); right: var(--k); will-change: transform; }
+.wt.an .wt-streif { display: block; position: absolute; z-index: 4; top: 0; left: 0; height: 100%; width: 11vw; visibility: hidden; background: #c2412b; will-change: transform; pointer-events: none; }
+.wt.an .wt-streif.zwei { width: 4vw; background: #e6e1d6; }
+.wt.an .wt-ring { display: block; position: absolute; z-index: 2; inset: 0; visibility: hidden; background: #c2412b; pointer-events: none; }
+/* Hinweise über der Startseite (laufendes Training, Code ging nicht) liegen auf der ersten Welt */
+html.welten #ansicht > :not(.sn) { position: fixed; z-index: 6; top: 64px; left: 16px; right: 16px; max-width: 520px; max-height: 50vh; margin: 0 !important; overflow: auto; }
+html.welten #ansicht:has(> .wt:not([data-nr="0"])) > :not(.sn) { display: none; }
+
+/* Kopf: bleibt stehen, die Farbe passt sich der Welt an */
+:root:root:root:root html.welten body.start .kopf, html.welten:root:root:root:root body.start .kopf { position: fixed; top: 0; pointer-events: none; }
+html.welten:root:root:root:root body.start[data-welt="hell"] .kopf .marke { color: #1b191a; }
+:root:root:root:root body.start .kopf .marke { transition: color .25s .3s; }
+.wt-los { display: none !important; }
+:root:root:root:root .wt.an .wt-los.knopf { display: inline-flex !important; white-space: nowrap; position: absolute; z-index: 5; top: calc(10px + env(safe-area-inset-top, 0px)); right: 74px; min-height: 44px; padding: 0 16px; font-size: 15px; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+.wt-los span { display: none; }
+@media (max-width: 374px) { :root:root:root:root html.welten body.start .kopf .marke, html.welten:root:root:root:root body.start .kopf .marke { font-size: 12px; } }
+:root:root:root:root .wt.an.mit-los .wt-los.knopf { opacity: 1; visibility: visible; }
+
+/* ---------- Die Welten ---------- */
+/* Bild über den ganzen Bildschirm, Text unten links */
+.wt-voll .wt-innen { align-content: end; padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+.wt-voll .wt-innen::before { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(rgba(23, 22, 24, .5), transparent 18% 42%, rgba(23, 22, 24, .8) 74%, rgba(23, 22, 24, .94)); pointer-events: none; }
+.wt-voll .sn-text { position: relative; z-index: 2; }
+:root:root:root:root .wt-voll .sn-text > p { color: #e6e1d6; }
+.wt-voll .sn-text > :last-child { max-width: calc(100% - 60px); }
+.sn-held .wt-innen { padding: 0; }
+
+/* Die App im Handy */
+.wt-handys { position: relative; min-height: 0; display: grid; justify-items: center; align-items: start; height: 560px; }
+.wt.an .wt-handys { height: auto; margin-bottom: calc(-1 * var(--unten)); }
+.wt.an :is(.sn-plan, .sn-stand) .wt-innen { grid-template-rows: auto minmax(0, 1fr); }
+.wt-handy { box-sizing: border-box; width: min(72vw, 300px); border: 7px solid #2c2a2d; border-bottom: 0; border-radius: 40px 40px 0 0; overflow: hidden; background: #101214; height: 100%; }
+.wt-handy img { display: block; width: 100%; height: auto; }
+.wt-handy.zwei { display: none; }
+
+/* Kniebeuge */
+.sn-uebung .wt-innen { grid-template-rows: auto minmax(0, 1fr); justify-items: center; padding-bottom: 12px; }
+.sn-uebung .sn-text { justify-self: start; }
+.sn-uebung canvas { display: block; }
+.wt:not(.an) .sn-uebung canvas { height: auto; width: min(100%, 440px); }
+.sn-uebung.sn-ohne canvas { visibility: hidden; }
+
+/* Zum Drehen */
+.wt.an .sn-probe .wt-innen { grid-template-rows: auto minmax(0, 1fr); }
+.wt.an .sn-probe .rg-demo { min-height: 0; grid-template-rows: minmax(0, 1fr) auto; align-content: start; padding-bottom: 8px; }
+:root:root:root:root .wt.an .sn-probe .demo-flaeche { min-height: 0; height: 100%; aspect-ratio: auto; max-height: 560px; }
+:root:root:root:root .wt.an .sn-probe .demo-leiste { padding-right: 46px; box-sizing: border-box; }
+.wt.an .sn-probe .demo-poster, .wt.an .sn-probe .demo-poster img { height: 100%; aspect-ratio: auto; object-fit: cover; }
+
+/* Devin */
+.sn-ich .wt-innen { align-content: end; grid-template-rows: minmax(0, 1fr) auto; padding-top: 64px; }
+.sn-ich figure { position: relative; margin: 0 calc(-1 * var(--rand) - 18px) 0 calc(-1 * var(--rand)); min-height: 260px; overflow: hidden; overflow: clip; }
+.wt.an .sn-ich figure { min-height: 0; }
+.sn-ich .wt-bild { object-position: 50% 6%; }
+
+/* Ablauf */
+.sn-angebot .wt-innen { align-content: center; gap: 24px; }
+.sn-angebot .sn-schritte { margin: 0; max-width: 620px; }
+
+/* Preis */
+.sn-preis .wt-innen { align-content: center; gap: 18px; }
+.sn-drin-ist { display: grid; gap: 14px; justify-items: start; align-content: start; }
+.sn-drin-ist ul { margin: 0; padding: 0; list-style: none; width: 100%; }
+.sn-drin-ist li { padding: 7px 0; border-top: 1px solid var(--linie); }
+:root:root:root:root .sn-preis .knopf.haupt { background: #fff; color: #171618; }
+.wt .sn-klein { font-size: 13px; line-height: 1.42; padding-right: 60px; }
+
+/* Kugel */
+.wt.an .sn-welt .wt-innen { grid-template-rows: auto minmax(0, 1fr); }
+.sn-kugel { display: block; width: 100%; cursor: pointer; }
+.wt:not(.an) .sn-kugel { height: auto; max-width: 440px; }
+
+/* Schluss */
+.sn-schluss .wt-innen { align-content: center; gap: 28px; }
+.sn-schluss h2 { max-width: 11ch; }
+.sn-kurse h3 { font-size: 20px; margin-bottom: 10px; }
+.sn-schluss .sn-wahl a { padding-block: 13px; gap: 2px; }
+.sn-schluss .sn-wahl b { font-size: 18px; }
+.sn-schluss .sn-wahl a::after { top: 50%; margin-top: -6px; }
+.sn-schluss .sn-kurse { max-width: calc(100% - 44px); }
+
+/* Einloggen und Rechtliches */
+.sn-login .wt-innen { align-content: space-between; }
+:root:root:root:root .sn-login .rg-login { padding: 0; }
+:root:root:root .sn-login .rg-login-karte { padding: 0; border: 0; }
+:root:root:root .sn-login .st-fuss { padding: 18px 64px 0 0; }
+
+/* Kurze Handys: kleinere Schrift, damit jede Welt ganz auf den Bildschirm passt */
+@media (max-width: 899px) and (max-height: 720px) and (orientation: portrait) {
+  .wt { --kopf: 66px; } .wt h2 { font-size: clamp(28px, 8.2vw, 48px); } .wt .sn-text { gap: 10px; } .wt .sn-text > p { font-size: 16px; line-height: 1.42; }
+  .sn-schritte li { padding: 12px 0; } .sn-schritte b { font-size: 17px; } .sn-schritte span { font-size: 15px; }
+  .wt .sn-text > .sn-betrag { font-size: 80px; } .sn-preis .wt-innen { gap: 12px; } .sn-drin-ist { gap: 9px; } .sn-drin-ist li { padding: 4px 0; font-size: 15px; } .wt .sn-klein { font-size: 12px; }
+  .sn-schluss .wt-innen { gap: 18px; }
+  .sn-drin-ist ul { line-height: 1.5; } .sn-drin-ist li { display: inline; border: 0; } .sn-drin-ist li + li::before { content: " · "; }
+  .sn-schluss .sn-wahl a { padding-block: 9px; } .sn-schluss .sn-wahl b { font-size: 16px; } .sn-schluss .sn-wahl span { font-size: 15px; line-height: 1.35; }
+  .sn-login .wt-innen { gap: 8px; padding-bottom: 10px; } :root:root:root:root .sn-login .rg-login, :root:root:root:root .sn-login .rg-login * { --luft: 8px; } .sn-login .rg-login-karte { gap: 12px; } .sn-login .rg-login-wort p { font-size: 15px; line-height: 1.4; }
+  :root:root:root .sn-login .st-fuss { padding-top: 6px; line-height: 1.3; }
+}
+
+/* Preis und Ablauf brauchen am meisten Platz: dort schon etwas früher kompakt */
+@media (max-width: 599px) and (max-height: 800px) and (orientation: portrait) {
+  .wt .sn-text > .sn-betrag { font-size: 84px; } .sn-preis .wt-innen { gap: 14px; } .sn-drin-ist { gap: 10px; }
+  .sn-drin-ist ul { line-height: 1.5; } .sn-drin-ist li { display: inline; border: 0; } .sn-drin-ist li + li::before { content: " · "; } .wt .sn-klein { font-size: 12px; }
+}
+/* Ganz kleine Handys (iPhone SE der ersten Generation, Safari mit Leisten auf dem Mini) */
+@media (max-width: 599px) and (max-height: 600px) and (orientation: portrait) {
+  .wt { --kopf: 58px; --unten: 10px; } .wt h2 { font-size: 26px; } .wt .sn-text { gap: 7px; } .wt .sn-text > p { font-size: 15px; line-height: 1.36; }
+  .wt .sn-text > .sn-betrag { font-size: 58px; } .sn-preis .wt-innen { gap: 8px; } .sn-drin-ist { gap: 7px; } .wt .sn-klein { font-size: 11px; line-height: 1.34; }
+  .sn-angebot .wt-innen { gap: 10px; } .sn-schritte li { padding: 8px 0; grid-template-columns: 34px minmax(0, 1fr); } .sn-schritte b { font-size: 16px; } .sn-schritte span { font-size: 14px; line-height: 1.34; }
+  .sn-schluss .wt-innen { gap: 8px; } :root:root:root:root .sn-schluss .knopf:not(.text) { min-height: 46px; } .sn-schluss .sn-wahl span { display: none; } .sn-kurse h3 { font-size: 17px; margin-bottom: 4px; }
+  :root:root:root:root .sn-preis .knopf.haupt { min-height: 46px; }
+}
+@media (max-width: 359px) { html.welten:root:root:root:root body.start:has(.wt.mit-los) .kopf .marke { visibility: hidden; } }
+
+@media (min-width: 900px) {
+  .wt { --kopf: 96px; --unten: 48px; }
+  .wt-innen { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; padding-right: max(96px, var(--rand)); }
+  .wt .sn-text { gap: 20px; }
+  .wt .sn-text > p { font-size: 20px; max-width: 30em; }
+  .wt h2 { font-size: clamp(38px, min(4vw, 8vh), 80px); }
+  .wt-los span { display: inline; }
+  :root:root:root:root .wt.an .wt-los.knopf { right: 96px; top: 18px; }
+  .wt-voll .wt-innen { grid-template-columns: minmax(0, 900px); align-items: end; padding-bottom: 64px; }
+  .wt-voll .sn-text { max-width: 900px; }
+  .wt.an :is(.sn-plan, .sn-stand, .sn-uebung, .sn-probe, .sn-welt) .wt-innen { grid-template-rows: minmax(0, 1fr); }
+  /* Am PC stehen die Handys ganz im Bild */
+  .wt-handys, .wt.an .wt-handys { grid-auto-flow: column; justify-content: center; align-items: center; gap: 28px; height: auto; margin: 0; }
+  .wt-handy { width: min(300px, 21vw, 35vh); height: auto; border-bottom: 7px solid #2c2a2d; border-radius: 40px; }
+  .wt-handy.zwei { display: block; margin-top: 9vh; }
+  .wt-figur { align-self: center; height: min(100%, 780px); }
+  .wt.an .sn-probe .rg-demo { height: min(100%, 700px); align-content: stretch; justify-items: center; }
+  :root:root:root:root .wt.an .sn-probe :is(.demo-flaeche, .demo-leiste, .demo-hinweis, .demo-status) { width: min(100%, 520px); max-height: none; }
+  .sn-angebot .sn-schritte b { font-size: 22px; } .sn-angebot .sn-schritte span { font-size: 18px; } .sn-angebot .sn-schritte li { padding: 24px 0; grid-template-columns: 56px minmax(0, 1fr); }
+  .wt.an .sn-ich .wt-innen { grid-template-rows: minmax(0, 1fr); align-content: stretch; padding-block: 0; }
+  .sn-ich figure { order: 2; align-self: stretch; margin: 0 calc(-1 * max(96px, var(--rand))) 0 0; }
+  .sn-ich .wt-bild { object-position: 50% 20%; }
+  .wt .sn-klein { font-size: 14px; padding-right: 0; }
+  .sn-drin-ist li { padding: 12px 0; font-size: 18px; }
+  .wt .sn-text > .sn-betrag { font-size: clamp(120px, min(15vw, 30vh), 240px); }
+  .sn-login .wt-innen { grid-template-columns: minmax(0, 1fr); }
+  .sn-login .rg-login { margin-top: 12vh !important; }
+  .sn-schluss .sn-kurse { max-width: none; }
+  .sn-schluss .sn-wahl a { padding-block: 20px; } .sn-schluss .sn-wahl b { font-size: 22px; } .sn-kurse h3 { font-size: 24px; margin-bottom: 16px; }
+}
+@media (min-width: 900px) and (max-height: 720px) { .wt { --kopf: 76px; --unten: 24px; } .wt .sn-text > p { font-size: 18px; } .sn-drin-ist { gap: 10px; } .sn-drin-ist li { padding: 7px 0; } .sn-angebot .sn-schritte li { padding: 16px 0; } }
+/* Tablet hochkant: mehr Luft und größere Bilder als am Handy */
+@media (min-width: 600px) and (max-width: 899px) { .wt { --rand: 40px; --kopf: 96px; } .wt h2 { font-size: 56px; } .wt .sn-text > p { font-size: 20px; } .wt-handy { width: 380px; } .wt-voll .wt-innen { padding-bottom: 56px; } }
+/* Handy quer: normal untereinander, Bilder nicht höher als der Bildschirm */
+@media (max-height: 479px) { .wt-innen { --kopf: 48px; } .wt:not(.an) .wt-handys { height: 420px; } }
+@media (prefers-reduced-motion: reduce) { :root:root:root:root .wt-los.knopf { transition: none; } }
