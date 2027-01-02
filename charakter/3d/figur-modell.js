@@ -559,23 +559,26 @@ if (uLogoAn > 0.5 && vInnen < 0.5 && dot(normalize(vLokal.xz + 1e-6), dkLP) > 0.
 }
 /* Fester Saunahut (31.12.2026, Devin: „der Hut bei den Übungen gefällt mir nicht … natürlicher … eine stabile Form, die auf dem Kopf sitzt“): fester Wollfilz, runde Krone, umgeschlagener Rand, sitzt gerade und eng.
    Keine Fäden, keine Dellen, kein Wackeln. Er bleibt innerhalb der alten Hülle (HUT_AUSSEN), darum gelten hutFrei, HUT_TABELLE und ihre Prüfsummen weiter. Der weiche Hut (saunahut) gehört nur noch Coach DK im Raum: new FigurModell(k, { hut: 'weich' }) */
-const FEST_H = 0.147, FEST_RAND = 0.031, FEST_LOGO = { winkel: 0, hoehe: 0.069, groesse: 0.050 };
+// Form seit 02.01.2027 (Wunsch: „nicht wie eine Mütze, wie ein Saunahut, der schön eng sitzt“): Glocke mit weicher Spitze und kurzer, ausgestellter Krempe statt Umschlag.
+const FEST_H = 0.1665, FEST_RAND = 0.026, FEST_LOGO = { winkel: 0, hoehe: 0.066, groesse: 0.058 };
 const FEST_LAGE = () => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-10 * RAD, 0, 0)).setPosition(0, HUT_BASIS + 0.003, -0.0135);
 function festerHut() {
-  const DICK = 0.005, krone = (h) => 0.0905 * Math.pow(Math.max(0, 1 - ((h - 0.012) / (FEST_H - 0.012)) ** 2.8), 0.46);
+  const DICK = 0.005, krone = (h) => 0.0905 * Math.pow(Math.max(0, 1 - (Math.max(0, h - 0.012) / (FEST_H - 0.012)) ** 1.9), 0.68);
   const innen = [[0, FEST_H - DICK]]; for (let i = 1; i <= 30; i++) { const h = 0.012 + (FEST_H - DICK - 0.012) * Math.cos(i / 30 * Math.PI / 2); innen.push([Math.max(0.0005, krone(h + DICK * (h - 0.012) / FEST_H) - DICK), h]); }
-  innen.push([0.0858, 0.006], [0.0862, 0.002]);
-  const rand = [[0.0868, -0.0004], [0.0882, -0.0020], [0.0903, -0.0027], [0.0925, -0.0022], [0.0941, -0.0006], [0.0950, 0.0020], [0.0957, 0.0070], [0.0961, 0.0130], [0.0962, 0.0190], [0.0960, 0.0245],   // Umschlag: unten rund umgelegt, außen leicht bauchig
-    [0.0956, 0.0282], [0.0949, 0.0302], [0.0937, 0.0311], [0.0924, 0.0308], [0.0914, 0.0298], [0.0908, 0.0292]];   // obere Kante des Umschlags: rund, dahinter eine schmale Fuge zur Krone
+  innen.push([0.0864, 0.0185], [0.0882, 0.0135], [0.0920, 0.0088], [0.0968, 0.0052], [0.1020, 0.0024], [0.1062, 0.0008]);   // innen an der Krempe entlang nach außen
+  const rand = [[0.1084, 0.0002], [0.1098, 0.0007], [0.1105, 0.0019], [0.1102, 0.0034], [0.1088, 0.0048], [0.1062, 0.0061],   // Filzkante: gut 4 mm dick, rund
+    [0.1022, 0.0086], [0.0986, 0.0120], [0.0958, 0.0158], [0.0936, 0.0198], [0.0918, 0.0238]];   // außen in einem Bogen hoch zur Krone
   const aussen = []; for (let i = 0; i <= 40; i++) { const h = FEST_RAND - 0.001 + (FEST_H - FEST_RAND + 0.001) * Math.sin(i / 40 * Math.PI / 2); aussen.push([i === 40 ? 0 : krone(h), h]); }
   const profil = [...innen, ...rand, ...aussen].map(([r, h]) => new THREE.Vector2(r, h)), nP = profil.length, nS = SCHWACH ? 72 : 112, geo = new THREE.LatheGeometry(profil, nS);
   const pos = geo.attributes.position, innenA = new Float32Array(pos.count), aufRand = innen.length + rand.length;
   for (let i = 0; i < pos.count; i++) {
     const j = i % nP, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), r = Math.hypot(x, z), w = Math.atan2(x, z), nx = r > 1e-6 ? x / r : 0, nz = r > 1e-6 ? z / r : 0;
     innenA[i] = j < innen.length ? 1 : 0;
-    const oben = Math.min(1, Math.max(0, y / FEST_H)), naht = j >= aufRand ? 0.0009 * Math.exp(-((x / 0.0026) ** 2)) * Math.min(1, r / 0.02) : 0;
+    const oben = Math.min(1, Math.max(0, y / FEST_H)), naht = j >= aufRand ? 0.0015 * (Math.exp(-((x / 0.0028) ** 2)) + Math.exp(-((z / 0.0028) ** 2))) * Math.min(1, r / 0.02) : 0;
     const d = naht + (innenA[i] ? 0 : 0.0007 * Math.sin(3 * w + 0.8 + 5 * oben) * Math.min(1, r / 0.03));   // von Hand gewalkt: unter 1 mm ungleichmäßig, sonst wirkt er wie Plastik
-    pos.setXYZ(i, x + nx * d, y, z * HUT_OVAL + nz * d);
+    const aus = Math.min(1, Math.max(0, (r - 0.092) / 0.018)) * (y < FEST_RAND ? 1 : 0), welle = aus * (0.0022 * Math.sin(2 * w + 0.9) + 0.0012 * Math.sin(5 * w + 2.1));   // die Krempe fällt weich, nicht wie gedreht
+    const spitz = Math.max(0, (y - 0.10) / (FEST_H - 0.10)) ** 2;   // die Spitze lehnt sich ganz leicht, wie bei gewalktem Filz
+    pos.setXYZ(i, x + nx * d + 0.004 * spitz, y + welle, z * HUT_OVAL + nz * d - 0.005 * spitz);
   }
   geo.setAttribute('innen', new THREE.BufferAttribute(innenA, 1)); geo.setAttribute('lokal', pos.clone()); geo.computeVertexNormals();
   const nor = geo.attributes.normal, n = new THREE.Vector3(), m = new THREE.Vector3();
@@ -584,33 +587,43 @@ function festerHut() {
     if (profil[j].x < 1e-6) for (let i = 0; i <= nS; i++) nor.setXYZ(i * nP + j, 0, innenA[j] ? -1 : 1, 0);
   }
   geo.applyMatrix4(FEST_LAGE());
-  const mat = new THREE.MeshPhysicalMaterial({ color: 0xe9e3d6, roughness: 0.95, metalness: 0, sheen: 0.7, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xfff8ec), side: THREE.DoubleSide }), logo = logoTextur();
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0xe6dfd0, roughness: 1, metalness: 0, sheen: 0.7, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xfff8ec), side: THREE.DoubleSide }), logo = logoTextur(), logoU = { value: logo };
   mat.onBeforeCompile = (s) => {
-    s.uniforms.uLogo = { value: logo }; s.uniforms.uLogoAn = { value: logo ? 1 : 0 };
+    s.uniforms.uLogo = logoU; s.uniforms.uLogoAn = { value: logo ? 1 : 0 };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float innen;\nattribute vec3 lokal;\nvarying float vInnen;\nvarying vec3 vLokal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInnen = innen;\nvLokal = lokal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vInnen;\nvarying vec3 vLokal;\nuniform sampler2D uLogo;\nuniform float uLogoAn;\n' + FILZ_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float dkF = dkFilz(vLokal * 300.0) * 0.5 + dkFilz(vLokal * 90.0) * 0.3 + dkFilz(vLokal * 22.0) * 0.2;
 float dkAussen = 1.0 - vInnen, dkKrone = smoothstep(${(FEST_RAND - 0.0005).toFixed(4)}, ${(FEST_RAND + 0.001).toFixed(4)}, vLokal.y) * dkAussen;
-float dkNahtA = abs(vLokal.x), dkNahtR = (1.0 - smoothstep(0.0010, 0.0028, dkNahtA)) * dkKrone;
+float dkNahtA = min(abs(vLokal.x), abs(vLokal.z)), dkNahtR = (1.0 - smoothstep(0.0008, 0.0030, dkNahtA)) * dkKrone;
 float dkNah = 1.0 - smoothstep(0.001, 0.004, fwidth(vLokal.y));
 float dkWinkel = atan(vLokal.x, vLokal.z / ${HUT_OVAL.toFixed(2)});
-float dkGarn = (1.0 - smoothstep(0.0005, 0.0013, abs(vLokal.y - 0.0252))) * smoothstep(-0.7, -0.3, cos(96.0 * dkWinkel)) * (1.0 - dkKrone) * dkAussen;   // Steppnaht am Umschlag
-diffuseColor.rgb *= (0.88 + 0.17 * dkF) * (1.0 - 0.11 * dkNahtR) * (1.0 - 0.32 * vInnen);
-diffuseColor.rgb *= 1.0 - dkNah * dkGarn * vec3(0.2, 0.27, 0.35);
-diffuseColor.rgb *= 1.0 - 0.3 * dkKrone * (1.0 - smoothstep(0.0, 0.007, vLokal.y - ${FEST_RAND.toFixed(4)}));   // Schatten in der Fuge über dem Umschlag
+float dkR = length(vec2(vLokal.x, vLokal.z / ${HUT_OVAL.toFixed(2)})), dkRand = (1.0 - dkKrone) * dkAussen;
+float dkGarn = (1.0 - smoothstep(0.0010, 0.0016, abs(dkR - 0.1045))) * smoothstep(-0.35, -0.05, cos(72.0 * dkWinkel)) * dkRand;   // Zierstich rund um die Krempe, im Rot des Logos
+diffuseColor.rgb *= (0.74 + 0.34 * dkF) * (1.0 - 0.3 * dkNahtR) * (1.0 - 0.32 * vInnen);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.09, 0.07), 0.85 * dkGarn);
+diffuseColor.rgb *= 1.0 - 0.1 * dkAussen * exp(-pow((vLokal.y - ${FEST_RAND.toFixed(4)}) / 0.006, 2.0));   // leichter Schatten im Knick zwischen Krone und Krempe
 diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.975, 0.93), smoothstep(0.42, 0.68, dkFilz(vLokal * 9.0)) * 0.6);
 vec2 dkLU = vec2(vLokal.x / ${FEST_LOGO.groesse.toFixed(3)} + 0.5, (vLokal.y - ${FEST_LOGO.hoehe.toFixed(3)}) / ${FEST_LOGO.groesse.toFixed(3)} + 0.5);
 vec4 dkL = texture2D(uLogo, clamp(dkLU, vec2(0.004), vec2(0.996)));   // immer lesen: mit einer Bedingung davor entsteht am Rand des Felds eine feine Linie
 diffuseColor.rgb = mix(diffuseColor.rgb, dkL.rgb * (0.9 + 0.1 * dkF), dkL.a * 0.94 * uLogoAn * dkAussen * step(0.0, vLokal.z) * step(abs(dkLU.x - 0.5), 0.49) * step(abs(dkLU.y - 0.5), 0.49));`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + 0.16 * vec3(dkFilz(vLokal * 340.0 + 7.0) - 0.5, dkFilz(vLokal * 340.0 + 19.0) - 0.5, dkFilz(vLokal * 340.0 + 31.0) - 0.5) + 0.1 * vec3(dkFilz(vLokal * 70.0 + 3.0) - 0.5, dkFilz(vLokal * 70.0 + 11.0) - 0.5, dkFilz(vLokal * 70.0 + 23.0) - 0.5));');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + 0.34 * vec3(dkFilz(vLokal * 340.0 + 7.0) - 0.5, dkFilz(vLokal * 340.0 + 19.0) - 0.5, dkFilz(vLokal * 340.0 + 31.0) - 0.5) + 0.1 * vec3(dkFilz(vLokal * 70.0 + 3.0) - 0.5, dkFilz(vLokal * 70.0 + 11.0) - 0.5, dkFilz(vLokal * 70.0 + 23.0) - 0.5));');
   };
   const hut = new THREE.Mesh(geo, mat); hut.castShadow = true; hut.receiveShadow = true; hut.matrixAutoUpdate = false;
-  Object.assign(hut.userData, { schwung: { value: new THREE.Vector2() }, glocke: { value: new THREE.Vector2() }, fest: true, lage: FEST_LAGE, logo: FEST_LOGO.winkel });
+  Object.assign(hut.userData, { schwung: { value: new THREE.Vector2() }, glocke: { value: new THREE.Vector2() }, fest: true, lage: FEST_LAGE, logo: FEST_LOGO.winkel, logoU });
   return hut;
 }
 // DK-Logo (wie icon.svg: D und K im Verlauf der Farbwelt) als Textur für den Aufdruck; ohne Browser (Prüfung in Node) keins
-let _logo;
+let _logo, _logoSeiten;
+// Andere Seite (02.01.2027): Die Ansicht wird gespiegelt, das DK bleibt lesbar. Dafür dasselbe Logo einmal spiegelverkehrt
+export function logoGespiegelt() {
+  if (_logoSeiten !== undefined) return _logoSeiten;
+  const l = logoTextur(); if (!l) return (_logoSeiten = null);
+  const c = document.createElement('canvas'); c.width = l.image.width; c.height = l.image.height;
+  const g = c.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(l.image, 0, 0);
+  _logoSeiten = new THREE.CanvasTexture(c); _logoSeiten.colorSpace = THREE.SRGBColorSpace; _logoSeiten.anisotropy = 4;
+  return _logoSeiten;
+}
 function logoTextur() {
   if (_logo !== undefined) return _logo;
   if (typeof document === 'undefined' || typeof Path2D === 'undefined') return (_logo = null);
@@ -1225,6 +1238,7 @@ const MIMIK_GLSL = `
 {
   vec3 dkAugeD = position - vec3(position.x < 0.0 ? -0.034 : 0.034, 1.699, 0.066);
   dkPecV += vec3(uBlick.x * dkAugeD.z, uBlick.y * dkAugeD.z, -uBlick.x * dkAugeD.x - uBlick.y * dkAugeD.y);
+  dkPecV += (dkAugeD + dkPecV) * uMini * 0.2;
 }
 #elif !defined(DK_STOFF)
 if (position.y > 1.56 && position.z > 0.0 && abs(position.x) < 0.1) {
@@ -1232,9 +1246,30 @@ if (position.y > 1.56 && position.z > 0.0 && abs(position.x) < 0.1) {
   float dkAn = uMimik.x, dkMu = uMimik.z;
   float dkBr = dkG(dkX, 0.034, 0.034) * dkG(dkY, 1.716, 0.016), dkBi = dkG(dkX, 0.014, 0.016) * dkG(dkY, 1.712, 0.02);
   dkPecV.y -= dkAn * (0.004 * dkBr + 0.0035 * dkBi);
+  // Mini-Coach (02.01.2027, Devin: erst „Augen creepy“, dann „noch immer wie mein Gesicht, nicht zu weich“): sein echtes Gesicht, nur etwas größere, offenere Augen, lockere Brauen, etwas runder. uMini ist sonst immer 0, die Übungsfigur bleibt, wie sie ist
+  if (uMini > 0.0) {
+    vec3 dkMv = vec3(0.0), dkMd = position - vec3(dkS * 0.034, 1.699, 0.066);
+    #ifdef DK_HAAR
+    if (position.z > 0.055 && dkY > 1.699 && dkY < 1.7212 && dkX > 0.006 && dkX < 0.064) {
+      float dkBx = (dkX - 0.035) / 0.028;
+      dkMv = vec3(0.0, 0.0052 - (dkY - 1.7105) * 0.16 - 0.0024 * dkBx - 0.0012 * dkBx * dkBx, 0.0016);
+    }
+    #else
+    float dkVo = smoothstep(0.0, 0.05, position.z), dkMg = 1.0 - smoothstep(0.018, 0.046, length(dkMd));
+    dkMv += vec3(dkMd.x * smoothstep(0.002, 0.018, dkX), dkMd.y, dkMd.z) * dkMg * 0.2;
+    dkMv.y += 0.0021 * smoothstep(1.698, 1.702, dkY) * dkG(dkX, 0.034, 0.017) * dkG(dkY, 1.704, 0.011) - 0.0016 * (1.0 - smoothstep(1.692, 1.696, dkY)) * dkG(dkX, 0.034, 0.017) * dkG(dkY, 1.69, 0.009);
+    vec3 dkMn = position - vec3(0.0, 1.65, 0.086);
+    dkMv -= dkMn * vec3(0.14, 0.1, 0.12) * (1.0 - smoothstep(0.012, 0.036, length(dkMn)));
+    dkMv.y += 0.16 * max(0.0, 1.625 - dkY) * dkVo * smoothstep(1.555, 1.585, dkY);
+    dkMv.x += dkS * 0.0035 * dkG(dkY, 1.652, 0.026) * smoothstep(0.015, 0.05, dkX) * dkVo;
+    float dkMq = dkX / 0.027;
+    dkMv.y += max(uMimik.w, 0.0) * (0.0042 * min(dkMq * dkMq, 1.5) - 0.0014) * dkG(dkY, 1.6235, 0.014) * (1.0 - smoothstep(0.032, 0.046, dkX));
+    #endif
+    dkPecV += dkMv * uMini;
+  }
   dkPecV.x -= dkS * dkAn * 0.0035 * dkBi;
   #ifndef DK_HAAR
-  float dkLid = clamp(uMimik.y + 0.3 * dkAn, 0.0, 1.0);
+  float dkLid = clamp(uMimik.y + 0.3 * max(dkAn, 0.0), 0.0, 1.0) * (1.0 + 0.62 * uMini);
   float dkOb = smoothstep(1.696, 1.7, dkY) * dkG(dkX, 0.034, 0.026) * dkG(dkY, 1.704, 0.012);
   float dkUn = (1.0 - smoothstep(1.694, 1.697, dkY)) * dkG(dkX, 0.034, 0.026) * dkG(dkY, 1.69, 0.009);
   dkPecV.y += dkLid * (0.002 * dkUn - 0.0098 * dkOb);
@@ -1243,11 +1278,36 @@ if (position.y > 1.56 && position.z > 0.0 && abs(position.x) < 0.1) {
   dkPecV.y += dkAn * 0.004 * dkWa; dkPecV.z += dkAn * 0.002 * dkWa;
   float dkMw = dkG(dkX, 0.027, 0.016) * dkG(dkY, 1.6235, 0.012);
   dkPecV.x += dkS * dkAn * 0.005 * dkMw; dkPecV.y += dkAn * 0.0003 * dkMw; dkPecV.z -= dkAn * 0.0015 * dkMw;
-  dkPecV += uMimik.w * (vec3(dkS * 0.0032, 0.0042, -0.0012) * dkMw + vec3(0.0, 0.0022, 0.0012) * dkWa + vec3(0.0, 0.0009, 0.0) * dkUn);
+  dkPecV += uMimik.w * (1.0 - 0.75 * uMini) * (vec3(dkS * 0.0032, 0.0042, -0.0012) * dkMw + vec3(0.0, 0.0022, 0.0012) * dkWa + vec3(0.0, 0.0009, 0.0) * dkUn);
   float dkLo = dkG(dkX, 0.0, 0.026) * dkG(dkY, 1.629, 0.006), dkLu = dkG(dkX, 0.0, 0.026) * dkG(dkY, 1.617, 0.008);
   dkPecV.y += (dkMu * 0.0018 - dkAn * 0.0008) * dkLo + (dkAn * 0.0008 - dkMu * 0.005) * dkLu;
   dkPecV.y -= dkMu * 0.003 * dkG(dkX, 0.0, 0.04) * dkG(dkY, 1.59, 0.018);
   #endif
+}
+#endif
+`;
+// Mini: etwas weichere Schatten im Gesicht (Normalen ein Stück Richtung Kugel), Nase, Wangen und Kinn bleiben erkennbar
+const MINI_NORMALE = `
+#if !defined(DK_STOFF) && !defined(DK_AUGE) && !defined(DK_HAAR) && !defined(DK_SCHUH)
+if (uMini > 0.0 && position.y > 1.55 && position.z > 0.0) {
+  float dkNw = uMini * smoothstep(1.56, 1.6, position.y) * smoothstep(0.0, 0.05, position.z) * (1.0 - smoothstep(0.066, 0.078, abs(position.x)));
+  float dkNa = dkNw * (0.26 + 0.34 * exp(-pow((abs(position.x) - 0.034) / 0.026, 2.0) - pow((position.y - 1.703) / 0.02, 2.0)));
+  objectNormal = normalize(mix(objectNormal, normalize((position - vec3(0.0, 1.668, -0.005)) * vec3(1.0, 0.75, 1.0)), dkNa));
+}
+#endif
+`;
+// Mini: dunkle Augenhöhlen heller, ein Hauch Farbe auf den Wangen; die Iris etwas wärmer und heller
+const MINI_FARBE = `
+#ifdef DK_AUGE
+diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb * vec3(1.35, 1.22, 1.12), vec3(0.92)), uMini * 0.8);
+#elif !defined(DK_STOFF) && !defined(DK_HAAR) && !defined(DK_SCHUH) && defined(USE_MAP)
+if (uMini > 0.0 && vRuhe.y > 1.57 && vRuhe.z > 0.02) {
+  float dkMx = abs(vRuhe.x), dkMy = vRuhe.y;
+  vec3 dkHt = diffuse * texture2D(map, vec2(0.2417, 0.2353), 4.0).rgb * vec3(1.06, 1.1, 1.1);
+  float dkMa = exp(-pow((dkMx - 0.034) / 0.03, 4.0) - pow((dkMy - 1.7) / 0.021, 4.0)), dkLi = exp(-pow((dkMx - 0.034) / 0.0165, 4.0) - pow((dkMy - 1.698) / 0.0062, 4.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, max(diffuseColor.rgb, dkHt), uMini * 0.62 * dkMa * (1.0 - 0.75 * dkLi));
+  float dkRo1 = exp(-pow((dkMx - 0.047) / 0.016, 2.0) - pow((dkMy - 1.652) / 0.013, 2.0));
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.03, 0.82, 0.78), uMini * 0.45 * dkRo1);
 }
 #endif
 `;
@@ -1259,7 +1319,7 @@ if (uMimik.x + uMimik.w > 0.01 && vRuhe.y > 1.6 && vRuhe.z > 0.03) {
   float dkFN = exp(-dkFL * dkFL / 0.00001) * smoothstep(1.627, 1.636, dkFY) * (1.0 - smoothstep(1.65, 1.66, dkFY));
   float dkFZ = (dkFX - 0.007) / 0.0024;
   float dkFB = exp(-dkFZ * dkFZ) * smoothstep(1.69, 1.7, dkFY) * (1.0 - smoothstep(1.715, 1.725, dkFY));
-  diffuseColor.rgb *= 1.0 - uMimik.x * (0.3 * dkFN + 0.4 * dkFB) - uMimik.w * 0.22 * dkFN;
+  diffuseColor.rgb *= 1.0 - uMimik.x * (0.3 * dkFN + 0.4 * dkFB) - uMimik.w * 0.22 * (1.0 - 0.7 * uMini) * dkFN;
   diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.9, 0.86), uMimik.x * smoothstep(1.6, 1.66, dkFY) * (1.0 - smoothstep(1.74, 1.78, dkFY)) * smoothstep(0.03, 0.06, vRuhe.z));
 }
 #endif
@@ -1739,7 +1799,7 @@ export class FigurModell {
       uHose: { value: new THREE.Color(FARBEN.hose) }, uSchuh: { value: new THREE.Color(FARBEN.schuh) },
       uOberteil: { value: new THREE.Color(FARBEN.oberteil) }, uSocke: { value: new THREE.Color(FARBEN.socke) },
       uWelle: { value: new THREE.Vector3() }, uStoffZeit: { value: 0 }, uDetail: { value: detailTextur() }, uLogo: { value: logoTextur() }, uLogoAn: { value: logoTextur() ? 1 : 0 }, uSchweiss: { value: 0 },
-      uPec: { value: new THREE.Vector2() }, uAtem: { value: 0 }, uSpann: { value: 0 }, uMA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uMB: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uMC: { value: [0, 0] }, uMasse: { value: 0 }, uStoff: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHK: { value: Array.from({ length: 22 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHR: { value: [new THREE.Vector3(0, -9, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(0.01, 0.01, 0), new THREE.Vector3(0.01, 0.01, 0)] }, uMimik: { value: new THREE.Vector4() }, uBlick: { value: new THREE.Vector2() }
+      uPec: { value: new THREE.Vector2() }, uMini: { value: 0 }, uAtem: { value: 0 }, uSpann: { value: 0 }, uMA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uMB: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uMC: { value: [0, 0] }, uMasse: { value: 0 }, uStoff: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHK: { value: Array.from({ length: 22 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHR: { value: [new THREE.Vector3(0, -9, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(0.01, 0.01, 0), new THREE.Vector3(0.01, 0.01, 0)] }, uMimik: { value: new THREE.Vector4() }, uBlick: { value: new THREE.Vector2() }
     };
     this.u.uAusZ = { value: new THREE.Vector4(-1, 0, 0, 0) };   // T-Shirt ausziehen (Stufe 3 B): je Figur, < 0 = Shirt an
     const t = k.tex || {};   // ohne Texturen (Prüfung in Node): nur Form
@@ -1803,15 +1863,15 @@ export class FigurModell {
     Object.assign(s.uniforms, this.u);
     // Brust (vor dem Skinning, in der Ruhelage): angespannt wölbt sie sich nach vorn und rückt zum Brustbein, gedehnt wird sie flacher
     // Stoff-Hüllen (DK_STOFF): vRuhe ist der Punkt auf der Haut (Masken wie bei der aufgemalten Kleidung), die enge Hülle geht mit
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'attribute vec2 leucht;\nattribute vec2 kleid;\nattribute vec2 pec;\nuniform vec2 uPec;\nuniform float uAtem;\nattribute vec4 spann;\nuniform float uSpann;\n' + SPIEL_PARS_GLSL + '\nuniform vec4 uMimik;\nuniform vec2 uBlick;\nfloat dkG(float v, float m, float b) { float d = (v - m) / b; return exp(-d * d); }\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nvarying vec3 vRN;\n#ifdef DK_STOFF\nattribute vec3 ruhe;\nattribute vec3 eng;\nuniform vec3 uStoff[3];\nuniform vec3 uWelle;\nuniform float uStoffZeit;\nvarying vec3 vH;\n#endif\n#ifdef DK_SCHUH\nattribute vec2 schuh;\nvarying vec2 vSchuh;\n#endif' + HOSE_KOERPER_GLSL)
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal - spann.xyz * uSpann);\n' + SPIEL_GLSL)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'attribute vec2 leucht;\nattribute vec2 kleid;\nattribute vec2 pec;\nuniform vec2 uPec;\nuniform float uMini;\nuniform float uAtem;\nattribute vec4 spann;\nuniform float uSpann;\n' + SPIEL_PARS_GLSL + '\nuniform vec4 uMimik;\nuniform vec2 uBlick;\nfloat dkG(float v, float m, float b) { float d = (v - m) / b; return exp(-d * d); }\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nvarying vec3 vRN;\n#ifdef DK_STOFF\nattribute vec3 ruhe;\nattribute vec3 eng;\nuniform vec3 uStoff[3];\nuniform vec3 uWelle;\nuniform float uStoffZeit;\nvarying vec3 vH;\n#endif\n#ifdef DK_SCHUH\nattribute vec2 schuh;\nvarying vec2 vSchuh;\n#endif' + HOSE_KOERPER_GLSL)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal - spann.xyz * uSpann);\n' + MINI_NORMALE + SPIEL_GLSL)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeucht = leucht;\nvKleid = kleid;\nfloat dkPec = uPec.x * pec.x + uPec.y * pec.y;\nvec3 dkPecV = normal * dkPec * (dkPec > 0.0 ? 0.018 : 0.009);\ndkPecV.x -= (uPec.x * pec.x - uPec.y * pec.y) * 0.009;\ndkPecV += normal * (spann.w * uSpann + dkMH + (pec.x + pec.y) * 0.012 * uMasse);\n' + ATEM_GLSL + MIMIK_GLSL + 'transformed += dkPecV;\n' +
         'vRN = normal;\n#ifdef DK_SCHUH\nvSchuh = schuh;\n#endif\n#ifdef DK_STOFF\nvRuhe = ruhe;\nvH = position;\nvec3 dkEng = eng + dkPecV, dkRuF = ruhe + dkPecV;\n#if DK_STOFF == 1\ntransformed += normal * dkWulst(ruhe);\n#endif\n#else\nvRuhe = position;\n#endif')
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + STOFF_FALL_GLSL);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'uniform vec4 uBrust;\nuniform vec3 uRotFarbe;\nuniform float uRotPuls;\nuniform float uRotZeit;\nvarying float vSpiel;\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nuniform vec4 uMimik;\nuniform float uGlut;\nuniform float uHinweis;\nuniform vec3 uGlutFarbe;\nuniform vec3 uMuskelFarbe;\nuniform vec3 uHinweisFarbe;\nuniform vec3 uHose;\nuniform vec3 uSchuh;\nuniform vec3 uOberteil;\nuniform vec3 uSocke;\n' + KLEIDUNG_GLSL + STOFF_PARS_GLSL)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + ZEIGEN_GLSL + STOFF_FARBE_GLSL.replace('__SCHUH__', SCHUH_FARBE_GLSL).replace('__KORDEL__', KORDEL_GLSL) + MIMIK_FARBE + MUSKEL_GLSL + 'diffuseColor.rgb = mix(diffuseColor.rgb, uHinweisFarbe, dkGrW);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uRotFarbe * mix(1.0, 0.42, dkStreif), dkRoW);')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AUS_GLSL + 'uniform vec4 uBrust;\nuniform vec3 uRotFarbe;\nuniform float uRotPuls;\nuniform float uRotZeit;\nvarying float vSpiel;\nvarying vec2 vLeucht;\nvarying vec2 vKleid;\nvarying vec3 vRuhe;\nuniform vec4 uMimik;\nuniform float uMini;\nuniform float uGlut;\nuniform float uHinweis;\nuniform vec3 uGlutFarbe;\nuniform vec3 uMuskelFarbe;\nuniform vec3 uHinweisFarbe;\nuniform vec3 uHose;\nuniform vec3 uSchuh;\nuniform vec3 uOberteil;\nuniform vec3 uSocke;\n' + KLEIDUNG_GLSL + STOFF_PARS_GLSL)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + ZEIGEN_GLSL + STOFF_FARBE_GLSL.replace('__SCHUH__', SCHUH_FARBE_GLSL).replace('__KORDEL__', KORDEL_GLSL) + MIMIK_FARBE + MINI_FARBE + MUSKEL_GLSL + 'diffuseColor.rgb = mix(diffuseColor.rgb, uHinweisFarbe, dkGrW);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uRotFarbe * mix(1.0, 0.42, dkStreif), dkRoW);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor *= mix(1.45, 0.55, texture2D(normalMap, vNormalMapUv).b);\n#endif\nroughnessFactor = mix(roughnessFactor, 0.92, dkStoff);\n#ifdef DK_SCHUH\nroughnessFactor = dkSchuhRau;\n#endif\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor *= (1.0 + 0.3 * dkHautA * (dkMi.g - 0.6)) * (1.0 - 0.16 * vSpiel);\n#endif')
-      .replace('#include <normal_fragment_maps>', '#ifdef USE_NORMALMAP_TANGENTSPACE\nvec3 mapN = vec3(texture2D(normalMap, vNormalMapUv).rg * 2.0 - 1.0, 0.0);\nmapN.xy *= normalScale * (1.0 + 1.1 * vSpiel);\nmapN.z = sqrt(max(0.02, 1.0 - dot(mapN.xy, mapN.xy)));\nnormal = normalize(tbn * mapN);\n#else\n#include <normal_fragment_maps>\n#endif\nnormal = normalize(mix(normal, nonPerturbedNormal, dkStoff * 0.75 + dkHoseAuf * 0.17));\n' + STOFF_FALTEN_GLSL)
+      .replace('#include <normal_fragment_maps>', '#ifdef USE_NORMALMAP_TANGENTSPACE\nvec3 mapN = vec3(texture2D(normalMap, vNormalMapUv).rg * 2.0 - 1.0, 0.0);\nmapN.xy *= normalScale * (1.0 + 1.1 * vSpiel);\nmapN.z = sqrt(max(0.02, 1.0 - dot(mapN.xy, mapN.xy)));\nnormal = normalize(tbn * mapN);\nif (uMini > 0.0 && vRuhe.y > 1.56 && vRuhe.z > 0.0) normal = normalize(mix(normal, nonPerturbedNormal, uMini * 0.4));\n#else\n#include <normal_fragment_maps>\n#endif\nnormal = normalize(mix(normal, nonPerturbedNormal, dkStoff * 0.75 + dkHoseAuf * 0.17));\n' + STOFF_FALTEN_GLSL)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#if defined(USE_SHEEN) && defined(USE_NORMALMAP_TANGENTSPACE)\nmaterial.sheenColor *= 1.0 - dkHose;\nmaterial.sheenColor += dkHose * (uHose * 0.8 + vec3(0.2)) * 0.6;\nmaterial.sheenRoughness = mix(material.sheenRoughness, 0.65, dkHose);\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - dkStoff;\n#endif\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGlutFarbe * (uGlut * dkMuskel * (0.025 + 0.11 * vSpiel) * (0.3 + 0.7 * max(normal.z, 0.0))) + uHinweisFarbe * (uHinweis * dkGrW) + uRotFarbe * (dkRoW * uRotPuls * (1.0 - 0.6 * dkStreif));');
   }
@@ -1889,6 +1949,12 @@ export class FigurModell {
   // Stange, Polster) oder ein Arm durch ihn geht, oder wenn der Kopf nach unten hängt (Handstand: er fiele herunter). Liegt der Kopf
   // waagrecht (Vierfüßler, Liegestütz), bleibt er auf, solange er nichts berührt (Devin, 31.10.: „Ja, wo es geht“). Ansicht prüft das
   // über Übung und Ablauf davor
+  // Logo auf Hut und Kleidung für die gespiegelte Ansicht umdrehen (Ansicht.andereSeite)
+  logoSpiegeln(an) {
+    const l = an ? logoGespiegelt() : logoTextur(); if (!l) return;
+    if (this.u && this.u.uLogo) this.u.uLogo.value = l;
+    if (this.hut && this.hut.userData.logoU) this.hut.userData.logoU.value = l;
+  }
   hutFrei(geraete) {
     const h = this.hut; h.updateMatrixWorld(true);
     const e = h.matrixWorld.elements;
