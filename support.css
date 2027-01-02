@@ -1,0 +1,37 @@
+/* Support (02.01.2027): Knopf in der Kopfleiste, im Training und im Gym, dazu das Blatt. Gehört zu support.js. */
+:root:root:root .kopf .sp-knopf { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 0 0 auto; padding: 0 13px 0 10px; border: 1px solid var(--hauch, rgba(128, 128, 128, .25)); border-radius: 99px; background: var(--karte, rgba(21, 26, 28, .8)); box-shadow: var(--schatten); color: var(--text, #F2F4F3); font: inherit; font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; position: relative; }
+:root:root:root .kopf .sp-knopf::after { content: ""; position: absolute; inset: -3px 0; }   /* Tippfläche 46 px hoch */
+.sp-ikon { width: 19px; height: 19px; flex: none; }
+:root:root:root .kopf .sp-knopf + .cr-chip, :root:root:root .kopf .sp-knopf + .rechts { margin-left: 0; }
+:is(.sp-knopf, .sp-raum, .sp-mailapp):focus-visible { outline: 3px solid var(--akzent, #cfd8d4); outline-offset: 2px; }
+.sp-knopf:active, .sp-raum:active { transform: scale(.96); }
+@media (prefers-reduced-motion: no-preference) { .sp-knopf, .sp-raum { transition: transform .14s ease-out; } }
+/* Platz auf dem Handy: die Marke steht dort kurz als „DK Coach“ (Devins Schreibweise für enge Stellen), sonst passt „Support“ nicht neben Flamme und Farbknopf */
+@media (max-width: 560px) {
+  :root:root:root:root:root .kopf:has(.sp-knopf) .marke { font-size: 0; }
+  :root:root:root:root:root .kopf:has(.sp-knopf) .marke::after { content: "DK Coach"; font-size: 16px; }
+  :root:root:root:root .kopf:has(.sp-knopf) .rechts:not(:has(> button, > a)) { display: none; }   /* der Name passt hier nicht mehr ganz hin, er steht groß in der Begrüßung */
+}
+/* Läuft die Flamme bald ab, steht dort zusätzlich die Restzeit („5 Std.“): die Marke wird noch kürzer, „Support“ bleibt lesbar */
+@media (max-width: 430px) { :root:root:root:root:root .kopf:has(.sp-knopf):has(.cr-chip:is([data-lage="knapp"], [data-lage="dringend"])) .marke::after { content: "DK"; } }
+@media (max-width: 385px) { :root:root:root .kopf:has(.cr-chip:is([data-lage="knapp"], [data-lage="dringend"])) .sp-knopf .sp-ikon { display: none; } :root:root:root .kopf:has(.cr-chip:is([data-lage="knapp"], [data-lage="dringend"])) .sp-knopf { padding: 0 12px; } }
+@media (max-width: 345px) { :root:root:root .kopf .sp-knopf { padding: 0 10px; } :root:root:root .kopf .sp-knopf > span { font-size: 14px; } .kopf .sp-knopf .sp-ikon { display: none; } }
+
+/* Gym: unter dem „?“, an der Station steht „Support“ in der Karte */
+.sp-raum { position: absolute; z-index: 5; right: 14px; top: calc(204px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--live-rand, rgba(232, 196, 104, .28)); background: var(--live-glas, rgba(20, 20, 20, .7)); color: var(--live-text, #fff); cursor: pointer; }
+.raum.an-station .sp-raum, .raum.faehrt .sp-raum { display: none; }
+@media (pointer: coarse), (hover: none), (max-width: 600px) { .sp-raum { right: 8px; top: calc(232px + env(safe-area-inset-top, 0px)); } }
+
+/* Blatt */
+body:has(> .raum) > .blatt:has(.sp-blatt) { z-index: 41; } body:has(> .raum):has(.sp-blatt) > .blatt-hg { z-index: 40; } body:has(> .raum) > .toast { z-index: 60; }   /* im Gym vor die 3D-Halle (.raum hat 35) */
+.sp-blatt { display: grid; gap: 14px; }
+.sp-blatt .sp-feld { min-height: 120px; resize: vertical; }
+.sp-blatt > p { margin: 0; }
+.sp-meldung[hidden] { display: none; }
+.sp-mailapp { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.sp-meldung .sp-mailapp { display: flex; width: fit-content; }
+.sp-fertig { display: grid; justify-items: center; gap: 8px; padding: 18px 0 8px; text-align: center; }
+.sp-fertig p { margin: 0; overflow-wrap: anywhere; }
+.sp-haken { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--akzent-verlauf, #cfd8d4); color: var(--auf-akzent, #111); font-size: 28px; font-weight: 700; }
+.sp-da { font-size: 20px; outline: none; }
+:root:root .sp-blatt .kn-grund { color: color-mix(in srgb, var(--stopp, #d9483b) 45%, var(--blatt-text, #fff)); }   /* lesbar auf dunklem und hellem Blatt */

@@ -15,6 +15,7 @@ import { konfetti, sperre as konfettiSperre } from './konfetti.js';   // Konfett
 import * as Schutz from './schutz.js';   // A-Lizenz (Devin 01.12.2026): Tages-Check vor dem Training, Schmerz melden mit Pause der Stelle, Wächter Essstörung
 import * as StartKnopf from './start-knopf.js';   // START-Knopf (15.12.2026, Devins Redesign): Startbereich auf „Heute“ für Kunden mit Plan
 import * as BasicPlan from './basic-plan.js';   // B1 Basic-Plan (15.12.2026, Devins Redesign §13): fester leichter Plan für Besucher ohne Anmeldung
+import * as Support from './support.js';   // Support (02.01.2027): Knopf in der Kopfleiste, im Training und im Gym
 import * as Installieren from './installieren.js';   // Als App aufs Handy (26.12.2026): je Gerät der eine Weg, der dort geht
 import * as PrRaum from './pr-raum.js';
 import * as CoachRaum from './coach-raum.js';   // Coach DK im Raum (31.12.2026): füttern, Tages-Flamme, Erinnerung
@@ -2840,7 +2841,7 @@ function abmelden(e) {
   const nochEins = Object.keys(alle).length > 0;
   if (!nochEins) speicher.schreib(LAUF_OFFEN_KEY, null); speicher.schreib(VERLAUF_KEY, nochEins ? verlaufListe().filter((x) => x && x.p !== ko.id && x.plan !== ko.id) : null); speicher.schreib('dk_tage_' + ko.id, null); speicher.schreib('dk_ziel_' + ko.id, null); if (LAUF) laufSchliessen(); partnerLoesen('beenden');   // der nächste auf diesem Handy soll nichts davon sehen
   if (!nochEins) speicher.schreib(Statistik.SCHLUESSEL, null);   // Dein Fortschritt geht mit (wie der Verlauf)
-  speicher.schreib(FRAGE_MAIL_KEY, null); speicher.schreib(LAUF_GESENDET_KEY, null);   // Adresse für Antworten und „schon gesendet“ gehen mit (23.11.2026)
+  speicher.schreib(FRAGE_MAIL_KEY, null); speicher.schreib(LAUF_GESENDET_KEY, null); Support.vergessen();   // Adresse für Antworten und „schon gesendet“ gehen mit (23.11.2026)
   // 25.11.2026 (App-Store-Prüfung Punkt 8): Bestwerte und Gym-Punkte gehen mit wie Verlauf und Statistik, ebenso alles, was an diesem Konto hängt
   // (Gewicht unter Status, eigene Figur, Figur-Wahl, getauschte Übungen, Haken von heute). Vorher blieben sie und der Nächste auf dem Handy sah sie.
   if (!nochEins) { speicher.schreib(Bestleistung.SCHLUESSEL, null); speicher.schreib(Spiel.SCHLUESSEL, null); speicher.schreib('dk_defi_ort', null); }
@@ -3441,7 +3442,7 @@ function raumStarten(p, ti, abTuer) {
   const wie = { lade3d, titel: LAUF.tagName, beiStation: gymStation, beiStationWeg: gymStationWeg, beiZu: gymZu, beiSchwach: gymZuSchwach, status: () => Spiel.status(), abTuer: !!abTuer, prTuer: () => { const zurueckZu = LAUF ? LAUF.tagNr - 1 : ti; GYM = null; gymStationWeg(); prRaumOeffnen(() => raumStarten(p, zurueckZu, true)); },   // status: Spielstand für die Karte im Raum (wirft nie)
     uebungen: LAUF.uebungen.map((u, i) => ({ id: u.id, name: u.name, dosis: u.saetze + ' × ' + u.dosis, pause: '', d: UEBUNGEN[u.id] || { n: u.name, m: [] }, fertig: u.log.length >= u.saetze || haken.indexOf(u.pl != null ? u.pl : i) >= 0 })) };
   raumLaden(wie, p)
-    .then((r) => { if (GYM === dieser) GYM.raum = r; else if (r && r.schliessen) r.schliessen(false, true); }, () => { if (GYM !== dieser) return; toast('Das Gym lädt gerade nicht.'); gymZu(false); });
+    .then((r) => { if (GYM === dieser) { GYM.raum = r; Support.imRaum(document.querySelector('.raum')); } else if (r && r.schliessen) r.schliessen(false, true); }, () => { if (GYM !== dieser) return; toast('Das Gym lädt gerade nicht.'); gymZu(false); });
 }
 /* Im Fitnessstudio rumlaufen (27.12.2026, Devin: „… im Fitnessstudio rumlaufen ein bisschen … man muss halt aber extra spezifisch auswählen“): dieselbe Halle, aber ohne Training.
    Kein LAUF, kein Tages-Check, keine Haken, keine Punkte, keine Statistik. An den Geräten zeigt die Figur nur die Übung. Raus mit ✕, dem großen Knopf oder „Zurück“. */
@@ -3459,7 +3460,7 @@ function gymFrei(p, ti, abTuer) {
     beiSchwach: () => { zu(); toast('Dein Gerät ist für das Gym zu langsam.'); },
     prTuer: () => { GYM = null; prRaumOeffnen(() => gymFrei(p, ti, true)); },
     uebungen: zeigen.map((u) => ({ id: u.id, name: anzeigeName(u), dosis: '', pause: '', d: UEBUNGEN[u.id] || { n: u.name, m: [] }, fertig: false })) }, p)
-    .then((r) => { if (GYM === dieser) GYM.raum = r; else if (r && r.schliessen) r.schliessen(false, true); }, () => { if (GYM !== dieser) return; toast('Das Gym lädt gerade nicht.'); zu(); });
+    .then((r) => { if (GYM === dieser) { GYM.raum = r; Support.imRaum(document.querySelector('.raum')); } else if (r && r.schliessen) r.schliessen(false, true); }, () => { if (GYM !== dieser) return; toast('Das Gym lädt gerade nicht.'); zu(); });
 }
 // Der Knopf dazu, ganz bewusst ein eigener: unter START und am Ruhetag. Auf zu schwachen Geräten und während eines Trainings gibt es ihn nicht
 const rumlaufen = (p, ti) => (ti >= 0 && !gymGeraet() && !(LAUF && LAUF.phase !== 'fertig') ? StartKnopf.rumlaufen({ h, tun: () => gymFrei(p, ti) }) : null);
@@ -4926,7 +4927,7 @@ function timerZeigen() {
     // rechts zwei runde Knöpfe mit Zeichen und Wort statt Text-Knöpfen
     const nr = zeigtUe() + 1;
     el.append(h('div', { class: 'tm-figur' }, h('div', { class: 'tm-figur-kopf' }, h('small', { text: (fig.naechste ? 'Als Nächstes' + (nav ? ' · ' + (fig.u.saetze - fig.u.log.length) + ' × ' + fig.u.dosis : '') : LAUF.phase === 'rueck' || LAUF.phase === 'letzter' ? 'Geschafft' : 'Jetzt') + (nav ? '' : ' · ' + nr + '/' + LAUF.uebungen.length) }), h('b', { text: fig.u.name }), coachKnopf()),
-      h('div', { class: 'tm-figur-rechts' },
+      h('div', { class: 'tm-figur-rechts' }, Support.rund(),
         BasicPlan.laeuft(LAUF) ? h('button', { class: 'tm-figur-zu tm-rund', type: 'button', 'aria-label': HEIM_SAGT, onclick: trainingHeim }, h('i', { class: 'tm-rund-kreis' }, ikon('zurueck')), h('span', { text: 'Startseite' }))
         : h('button', { class: 'tm-figur-zu tm-rund', type: 'button', 'aria-label': 'Training minimieren. Es läuft weiter, Fortsetzen steht auf der Startseite.', onclick: trainingAusblenden }, h('i', { class: 'tm-rund-kreis' }, ikon('runter')), h('span', { text: 'Minimieren' })),
         h('button', { class: 'tm-figur-stopp tm-rund', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen }, h('i', { class: 'tm-rund-kreis' }, ikon('stopp')), h('span', { text: 'Beenden' }))), trainingsBuehne(fig.u)), unten);
@@ -5123,6 +5124,7 @@ function timerLaeuft() {
     h('div', { class: 'tm-kopf' }, h('div', { class: 'marke', text: 'Training ' + LAUF.tagNr + ' · ' + LAUF.tagName }), h('div', { class: 'tm-gesamt' }, h('span', { id: 'tm-gesamt', text: mmss(laufMs() / 1000) })),
       TM.gym ? null : BasicPlan.laeuft(LAUF) ? h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': HEIM_SAGT, onclick: trainingHeim, text: 'Startseite' })
       : h('button', { class: 'knopf text klein tm-klein', type: 'button', 'aria-label': 'Training minimieren. Es läuft weiter, Fortsetzen steht auf der Startseite.', onclick: trainingAusblenden, text: 'Minimieren' }),
+      TM.gym || figurImTraining() ? null : Support.text(),
       TM.gym ? null : h('button', { class: 'knopf stopp klein tm-stopp', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen, text: 'Beenden' }),
       !TM.gym && !figurImTraining() ? coachKnopf() : null),   // Coach DK fragen: ohne 3D-Figur hier oben (mit Figur unter dem Namen auf der Figur, im Gym neben „Übung ansehen“)
     h('div', { class: 'tm-fort', 'aria-label': erledigt + ' von ' + gesamt + ' Sätzen' }, fort)
@@ -5258,7 +5260,7 @@ function timerLaeuft() {
     h('div', { class: 'tm-zwei' }, h('button', { class: 'knopf', type: 'button', onclick: () => { TM.frage = false; timerZeigen(); }, text: 'Weitermachen' }),
       h('button', { class: 'knopf stopp', type: 'button', onclick: () => laufBeenden('abgebrochen'), text: 'Beenden' }))));
   else if (TM.gym) teile.push(h('button', { class: 'knopf stopp tm-ende', type: 'button', onclick: () => { TM.frage = true; timerZeigen(); const x = TM.el && TM.el.querySelector('.tm-frage'), sc = x && TM.gym && x.closest('.raum-inhalt'); if (sc) sc.scrollTop += x.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; else if (x) x.scrollIntoView({ block: 'center' }); }, text: 'Training vorzeitig beenden' }));
-  if (TM.gym) teile.push(h('button', { class: 'knopf text klein tm-weh', type: 'button', onclick: () => Schutz.schmerzMelden(schutzOpt()), text: 'Etwas tut weh' }));   // A-Lizenz (B37): Stelle pausieren auch an der Gym-Station, sonst unter „Mehr“
+  if (TM.gym) teile.push(h('button', { class: 'knopf text klein tm-weh', type: 'button', onclick: () => Schutz.schmerzMelden(schutzOpt()), text: 'Etwas tut weh' }), Support.text());   // A-Lizenz (B37): Stelle pausieren auch an der Gym-Station, sonst unter „Mehr“
   return teile;
 }
 // Ausgelassene Übungen vor dem Abschluss (26.12.2026): hingehen oder trotzdem abschließen
@@ -5572,6 +5574,13 @@ function stelleZurueck() {
   } catch (e) { /* nichts */ }
   history.scrollRestoration = 'auto';
 }
+/* Support (02.01.2027, support.js): Der Knopf steht in der Kopfleiste und damit auf jeder Seite, dazu im Training und im Gym. Gesendet wird über den Kunden-Eingang wie bei „Frage an Devin“. */
+Support.start({ h, KN, KONTAKT, stand: STAND, oeffneBlatt, schliesseBlatt, toast, installiert, senden: eingangSenden, ohneCode: ohneDkCode, MAIL_RE: FRAGE_MAIL_RE,
+  mailLesen: () => String(speicher.lies(FRAGE_MAIL_KEY, '') || ''), mailMerken: (m) => speicher.schreib(FRAGE_MAIL_KEY, m),
+  wer: () => feedbackWer() || (S.plan && S.plan.n ? 'Plan ' + S.plan.n + ', nicht eingeloggt' : ''),
+  seite: () => { const u = LAUF && LAUF.phase !== 'fertig' && (TM.el || TM.gym) ? aktUe() : null, z = zustand();
+    return GYM && !TM.gym ? 'Gym' : u ? (TM.gym ? 'Gym, ' : 'Training, ') + u.name : z === 'plan' ? ((BEREICHE.concat(NUR_MEHR).find((b) => b[0] === S.ansicht) || [])[1] || S.ansicht)
+      : { willkommen: 'Startseite', code: 'Code eingeben', laedt: 'Plan wird geladen', pausiert: 'Zugang pausiert', abgelaufen: 'Zugang abgelaufen', warten: 'Wartet auf den Plan', analyse: 'Analyse' }[z] || z; } });
 (async () => {
   altesAbhakenWeg();
   statistikMerken(verlaufListe());   // Dein Fortschritt: Trainings aus dem Verlauf übernehmen (auch die von vor dem 17.11.2026)
