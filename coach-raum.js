@@ -23,7 +23,11 @@ const flammeBild = (h, k) => h('span', { class: 'cr-flamme' + (k ? ' ' + k : '')
 // Was man wirklich gegessen hat. Eine Portion = eine Handfläche, keine Gramm, keine Kalorien
 const EIWEISS = [['Fleisch, Fisch', 'fleisch'], ['Eier', 'ei'], ['Quark, Skyr', 'quark'], ['Bohnen, Tofu', 'tofu'], ['Shake', 'shake']];
 const SPEISEN = ['fleisch', 'ei', 'quark', 'tofu', 'shake', 'glas'];   // Reihenfolge im Bild start/lotse-essen.webp
-const HUNGER_NACH = 60;   // Sekunden ohne Essen, dann läuft ihm das Wasser im Mund zusammen (Devin, 31.12.: „nach einer Minute“)
+// Was er nach dem Essen sagt (02.01.2027). Nie über Körper, Gewicht oder Kalorien
+const DANKE = { fleisch: 'Mmh, genau mein Ding!', ei: 'Ei, ei, ei. Lecker!', quark: 'So schön cremig!', tofu: 'Mmh, das mag ich!', shake: 'Prost! Der war gut.' };
+const KRUEMEL = { fleisch: '#d98a3a', ei: '#f4c95a', quark: '#fffdf7', tofu: '#7fb054', shake: '#5cc9c2', glas: '#57b9e6' };
+const KUER_NACH = 9;   // Sekunden ohne Tippen, dann macht er etwas (Devin, 02.01.2027: kein Tropfen mehr, dafür Posen, Herumlaufen und Curls)
+const KUER = [['seite', 'Side Chest!'], ['laufen', ''], ['stark', 'Double Biceps!'], ['curl', 'Kurz ein paar Curls.'], ['hinten', 'Und von hinten.'], ['essen', ''], ['beine', 'Beine nicht vergessen!']];
 
 /* ---------- Stand ---------- */
 let BEISPIEL = null;   // im Beispiel nur für diese Sitzung, nichts gespeichert
@@ -83,8 +87,8 @@ class Raum {
     try { if (ruhig()) { await this.f.setze(name); this.f.t = Math.round(this.f.art(name)[1] * 0.42); this.f.zeichne(); setTimeout(zurueck, 1100); return; } await this.f.setze(name, { mal, fertig: zurueck }); this.weiter(); } catch (e) { zurueck(); }
   }
   schritt(dt) {
-    if (this.ziel !== null && !this.beschaeftigt) {   // gehen: 1,08 m je Doppelschritt, darum rutschen die Füße nicht
-      const [x0, z0, z1] = this.von, ganz = Math.hypot(this.ziel - x0, z1 - z0) || 1, s = 0.66 * dt; this.weg += s; const u = Math.min(1, this.weg / ganz); this.x = x0 + (this.ziel - x0) * u; this.z = z0 + (z1 - z0) * u; this.stelle(); this.f.tick(dt, this.weg / 1.08);
+    if (this.ziel !== null && !this.beschaeftigt) {   // gehen: 0,63 m je Doppelschritt (kurze Beine, 02.01.2027), darum rutschen die Füße nicht
+      const [x0, z0, z1] = this.von, ganz = Math.hypot(this.ziel - x0, z1 - z0) || 1, s = 0.5 * dt; this.weg += s; const u = Math.min(1, this.weg / ganz); this.x = x0 + (this.ziel - x0) * u; this.z = z0 + (z1 - z0) * u; this.stelle(); this.f.tick(dt, this.weg / 0.628);
       if (u >= 1) this.angekommen();
       return;
     }
@@ -118,6 +122,25 @@ export function karte(c) {
     setTimeout(() => { if (raum.el.isConnected && !ruhig()) for (const b of ['g-dreh-links', 'g-links', 'g-dreh-rechts', 'g-rechts']) lade(b).catch(() => {}); }, 1200);
     return el;
   } catch (e) { console.warn('Raum', e); return null; }   // „Heute“ geht immer auf
+}
+
+/* ---------- Kompakte Karte (02.01.2027, Umbau Kundenbereich): Coach DK als kleine Tagesaufgabe unter START statt großer Bühne davor. Gleiche Daten, gleiches Menü, eine ruhige Figur ---------- */
+export function kompakt(c) {
+  try {
+    stil(); C = c; if (KARTE) KARTE.raum.halt();
+    const h = c.h, leinwand = h('canvas', { class: 'kd-gesicht', width: '216', height: '216' }), f = new Figur(document.createElement('canvas')), titel = h('b', { class: 'kd-spruch' }), unter = h('small'), knopf = h('button', { class: 'knopf klein kd-coach-knopf', type: 'button', onclick: () => menue(c) });
+    const el = h('section', { class: 'kd-coach', 'aria-label': 'Coach DK' }, h('button', { class: 'kd-coach-bild', type: 'button', 'aria-label': 'Coach DK öffnen', onclick: () => menue(c) }, leinwand), h('div', { class: 'kd-coach-text' }, titel, unter), knopf);
+    let haltung = '';
+    const raum = { x: 0, el, halt() {}, weiter() {}, letzt: 0, pausiert: false };   // die große Bühne gibt es hier nicht; das Menü fragt nur, ob sie ruht
+    KARTE = { el, raum, male() {
+      const d = daten(c), neu = d.haltung === 'muede' ? 'muede' : 'ruhe'; titel.textContent = d.spruch; unter.textContent = d.fertig + ' von ' + d.auf.length + ' Aufgaben heute';
+      knopf.textContent = d.fertig === d.auf.length ? 'Ansehen' : d.ohneEssen ? 'Öffnen' : 'Füttern'; el.dataset.lage = d.lage;
+      if (neu !== haltung) { haltung = neu; f.setze(neu).then(() => { f.zeichne(); const x = leinwand.getContext('2d'); x.imageSmoothingQuality = 'high'; x.clearRect(0, 0, 216, 216); x.drawImage(f.c, 104, 100, 152, 152, 0, 0, 216, 216); el.classList.add('da'); }).catch(() => el.classList.add('ohne')); }
+      return d;
+    } };
+    KARTE.male();
+    return el;
+  } catch (e) { console.warn('Coach-Karte', e); return null; }
 }
 
 /* ---------- Flamme oben in der Leiste: auf jeder Seite der App ---------- */
@@ -192,7 +215,7 @@ export function menue(c) {
     frisch();
   };
   const wasser = (n) => { lesen(); const ml = Math.max(0, Math.min(10000, d.ml + n * R.GLAS)); if (d.bsp) BEISPIEL.ml = ml; else { const t = d.essen.tage[d.heute] || (d.essen.tage[d.heute] = { e: [], w: 0, hk: [] }); t.w = ml; c.schreib(d.essenKey, d.essen); } getan(n > 0 ? 'glas' : null, 'Ah, das tut gut.'); };
-  const eiweiss = (n, folge) => { lesen(); d.t.p = Math.max(0, Math.min(9, d.t.p + n)); getan(n > 0 ? folge : null, 'Lecker, danke!'); };
+  const eiweiss = (n, folge) => { lesen(); d.t.p = Math.max(0, Math.min(9, d.t.p + n)); getan(n > 0 ? folge : null, DANKE[folge] || 'Lecker, danke!'); };
   const bewegt = (an) => { lesen(); d.t.b = an ? 1 : 0; getan(an ? 'knie' : null, 'Schön, wir bleiben in Bewegung.'); };
   const pause = (an) => { lesen(); d.s.pause = an ? R.tagNr(d.jetzt) : null; if (!an) d.t.frei = 0; getan(null); };
   const balken = (a) => h('span', { class: 'cr-balken', 'aria-hidden': 'true' }, Array.from({ length: a.ziel }, (_, i) => h('i', { class: i < a.wert ? 'voll' : '' })));
@@ -253,7 +276,7 @@ function status3d(c, h, wurzel, { fuettern, sage }) {
   if (!c.coach3d || !kann3d()) return null;
   const canvas = h('canvas', { class: 'cr-drei', tabindex: '0', role: 'img', 'aria-label': 'Coach DK in 3D. Ziehen oder Pfeiltasten drehen ihn' }), vorab = h('canvas', { class: 'cr-vorab', 'aria-hidden': 'true' }), tipp = h('span', { class: 'cr-tipp', 'aria-hidden': 'true', text: 'Dreh mich' });
   const el = h('div', { class: 'cr-dreh' }, vorab, canvas, tipp), warten = (ms) => new Promise((r) => setTimeout(r, ms)), mitte = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
-  let c3 = null, mod = null, d = null, zu = false, uhr = 0, ohne = 0, letzte = 0, griff = null, hand = null, gast = null; const bild = new Figur(vorab);
+  let c3 = null, mod = null, d = null, zu = false, uhr = 0, ohne = 0, letzte = 0, griff = null, hand = null, gast = null, tipps = 0; const bild = new Figur(vorab);
   const S = { el, zieht: false, danach: null, beiFehler: null,
     los() {
       bild.setze(d && d.haltung === 'muede' ? 'muede' : 'ruhe').catch(() => {});   // sofort zu sehen, bis die 3D-Figur da ist
@@ -264,37 +287,48 @@ function status3d(c, h, wurzel, { fuettern, sage }) {
       letzte = performance.now(); uhr = setInterval(sekunde, 500);
     },
     halt() { zu = true; clearInterval(uhr); fallen(); if (c3) c3.halt(); if (mod) mod.frei(); c3 = null; window.removeEventListener('pointermove', folgen); window.removeEventListener('pointerdown', folgen); if (window.dkCoach3d) delete window.dkCoach3d; },
-    setze(neu) { d = neu; if (c3) c3.grundhaltung(d.haltung === 'muede' ? 'muede' : 'ruhe'); if (satt()) stillen(); },
+    setze(neu) { d = neu; if (c3) c3.grundhaltung(d.haltung === 'muede' ? 'muede' : 'ruhe'); },
     // Antippen statt Ziehen: Das Essen fliegt zu ihm
     async gib(knopf, art) {
       if (S.zieht || S.ebenGezogen) return; if (!c3) { fuettern(art); return; }
-      const [x, y] = mitte(knopf.querySelector('.cr-bild') || knopf), g = geist(art, x, y); S.zieht = true; c3.naehe(true); c3.nachVorn();
-      if (!ruhig()) { const t0 = performance.now(), dauer = 620; await new Promise((fertig) => { const s = () => { if (!c3) { fertig(); return; } const u = Math.min(1, (performance.now() - t0) / dauer), v = u * u * (3 - 2 * u), m = c3.mundOrt(), px = x + (m.x - x) * v, py = y + (m.y - y) * v - 46 * Math.sin(Math.PI * u); g.hin(px, py, 1 - 0.35 * v); c3.schau(px, py); c3.mundAuf(u > 0.5 ? 1 : 0); if (u < 1) requestAnimationFrame(s); else fertig(); }; s(); }); }
+      const [x, y] = mitte(knopf.querySelector('.cr-bild') || knopf), g = geist(art, x, y); S.zieht = true; stoeren(); c3.grundhaltung('bitte'); c3.naehe(true); c3.nachVorn();
+      if (!ruhig()) { const t0 = performance.now(), dauer = 820; await new Promise((fertig) => { const s = () => { if (!c3) { fertig(); return; } const u = Math.min(1, (performance.now() - t0) / dauer), v = u * u * (3 - 2 * u), m = c3.mundOrt(), px = x + (m.x - x) * v, py = y + (m.y - y) * v - 46 * Math.sin(Math.PI * u); g.hin(px, py, 1 - 0.35 * v); c3.schau(px, py); c3.mundAuf(u > 0.5 ? 1 : 0); if (u < 1) requestAnimationFrame(s); else fertig(); }; s(); }); }
       g.weg(); S.zieht = false; S.danach = null; if (!zu) fuettern(art);
     },
     // Erst essen, dann der Jubel
     async spiele(folge, danach) {
-      stillen(); if (!c3) return; c3.mundAuf(0); c3.schauFrei();
-      if (SPEISEN.includes(folge)) { c3.naehe(true); await c3.iss(folge); await warten(ruhig() ? 200 : 700); if (c3 && !S.zieht) c3.naehe(false); } else if (folge === 'knie') { c3.naehe(false); await c3.tue('knie', 1.9, 2); }
+      stoeren(); if (!c3) return; c3.mundAuf(0); c3.schauFrei();
+      c3.grundhaltung(d && d.haltung === 'muede' ? 'muede' : 'ruhe');
+      if (SPEISEN.includes(folge)) {
+        c3.naehe(true); setTimeout(() => { if (c3 && !zu) mampf(folge); }, folge === 'glas' || folge === 'shake' ? 1250 : 950); await c3.iss(folge); await warten(ruhig() ? 200 : 500);
+        if (c3 && !S.zieht && !ruhig()) { if (folge === 'glas') { c3.naehe(false); await warten(260); } if (c3) await c3.tue(folge === 'glas' ? 'huepf' : 'bauch', folge === 'glas' ? 0.9 : 1.9, 1); } if (c3 && !S.zieht) c3.naehe(false);
+      } else if (folge === 'knie') { c3.naehe(false); await c3.tue('knie', 1.9, 2); }
       if (c3 && danach) { c3.naehe(false); await warten(250); if (c3) c3.tue(danach, danach === 'jubel' ? 0.95 : 2.2, danach === 'jubel' ? 3 : 1); }
     } };
+  // Krümel (oder Tropfen) am Mund und ein kleines Herz, wenn es schmeckt
+  const mampf = (art) => {
+    if (ruhig()) return; const m = c3.mundOrt(), b = wurzel.getBoundingClientRect(), e = h('div', { class: 'cr-mampf', 'aria-hidden': 'true', style: 'left:' + (m.x - b.left).toFixed(0) + 'px;top:' + (m.y - b.top).toFixed(0) + 'px;--kr:' + KRUEMEL[art] },
+      Array.from({ length: 9 }, (_, i) => { const w = Math.PI * (0.05 + 0.9 * i / 8), r = 30 + 22 * ((i * 7) % 3); return h('i', { style: '--x:' + (Math.cos(w) * r).toFixed(0) + 'px;--y:' + (-Math.sin(w) * r * 0.7).toFixed(0) + 'px;--d:' + (i % 3) * 60 + 'ms' }); }),
+      h('span', { class: 'cr-herz', html: '<svg viewBox="0 0 24 24"><path d="M12 20.5C5.5 15.6 3 12.4 3 8.9 3 6.2 5.1 4.2 7.6 4.2c1.8 0 3.4 1 4.4 2.6 1-1.6 2.6-2.6 4.4-2.6 2.5 0 4.6 2 4.6 4.7 0 3.5-2.5 6.7-9 11.6z"/></svg>' }));
+    wurzel.append(e); setTimeout(() => e.remove(), 1500);
+  };
   const fehler = () => { if (zu) return; const f = S.beiFehler; S.halt(); if (f) f(); };
-  const satt = () => !d || d.ohneEssen || d.frei || !d.auf.some((a) => a.id === 'eiweiss' && !a.fertig);
-  const stillen = () => { ohne = 0; if (c3 && c3.hungrig) { c3.hunger(false); c3.schauFrei(); if (!S.zieht) c3.naehe(false); } };
-  // Jede halbe Sekunde: Wie lange hat er nichts bekommen? Zählt nur, wenn man hinsieht
+  // Jede halbe Sekunde: Passiert gerade nichts, zeigt er etwas aus der Kür. Jeden Spruch sagt er nur einmal, und bei „Weniger Bewegung“ bleibt er ruhig stehen
+  let dran = 0;
+  const stoeren = () => { ohne = 0; if (c3) c3.kuerEnde(); };
   const sekunde = () => {
-    const t = performance.now(), dt = Math.min(1, (t - letzte) / 1000); letzte = t; if (!wurzel.isConnected) { S.halt(); return; } if (document.hidden || !c3 || satt()) return;
-    ohne += dt; if (ohne < HUNGER_NACH) return;
-    if (!c3.hungrig) { c3.nachVorn(); c3.hunger(true); if (!S.zieht) c3.naehe(true); sage('Mmh … ich hab so Hunger!'); }
-    if (!S.zieht) { const k = wurzel.querySelector('.cr-speise .cr-bild'); if (k) c3.schau(...mitte(k), 0.75); }   // er lässt das Essen nicht aus den Augen
+    const t = performance.now(), dt = Math.min(1, (t - letzte) / 1000); letzte = t; if (!wurzel.isConnected) { S.halt(); return; } if (document.hidden || !c3 || ruhig() || S.zieht || griff || c3.aktion || c3.kuerLaeuft || c3.grund !== 'ruhe') return;
+    ohne += dt; if (ohne < KUER_NACH) return; ohne = KUER_NACH - 5; const [was, wort] = KUER[dran % KUER.length], neu = dran++ < KUER.length;
+    if (was === 'essen') { const ks = wurzel.querySelectorAll('.cr-speise .cr-bild'), k = ks[Math.floor(Math.random() * ks.length)]; if (!k) return; c3.nachVorn(); c3.schau(...mitte(k), 0.75); setTimeout(() => { if (c3 && !S.zieht && !c3.aktion) c3.tue('bauch', 1.9).then(() => { if (c3 && !S.zieht) c3.schauFrei(); }); }, 900); return; }
+    if (neu && wort) sage(wort); c3.naehe(false); c3.kuer(was);
   };
   // Blick: Maus oder Finger, überall im Fenster
-  const folgen = (e) => { if (!c3 || S.zieht || griff || c3.hungrig) return; clearTimeout(gast); c3.schau(e.clientX, e.clientY); gast = setTimeout(() => { if (c3 && !S.zieht && !c3.hungrig) c3.schauFrei(); }, e.pointerType === 'mouse' ? 4000 : 1600); };
+  const folgen = (e) => { if (!c3) return; if (e.type === 'pointerdown' || e.pointerType !== 'mouse') ohne = 0; if (S.zieht || griff || c3.kuerLaeuft) return; clearTimeout(gast); c3.schau(e.clientX, e.clientY); gast = setTimeout(() => { if (c3 && !S.zieht && !c3.kuerLaeuft) c3.schauFrei(); }, e.pointerType === 'mouse' ? 4000 : 1600); };
   window.addEventListener('pointermove', folgen, { passive: true }); window.addEventListener('pointerdown', folgen, { passive: true });
   // Drehen: ziehen in jede Richtung. Kurz antippen: Er zeigt was
   canvas.addEventListener('pointerdown', (e) => { if (e.button || !c3) return; griff = { x: e.clientX, y: e.clientY, weit: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* dann eben ohne */ } });
   canvas.addEventListener('pointermove', (e) => { if (!griff || !c3) return; const dx = e.clientX - griff.x, dy = e.clientY - griff.y; griff.x = e.clientX; griff.y = e.clientY; griff.weit += Math.abs(dx) + Math.abs(dy); if (griff.weit > 5) { c3.drehe(dx, dy); el.classList.add('gedreht'); } });
-  const losgelassen = (e) => { if (!griff) return; const kurz = griff.weit <= 5; griff = null; if (kurz && c3 && e.type === 'pointerup' && !c3.aktion) c3.tue(Math.random() < 0.5 ? 'stark' : 'winken', ...(ruhig() ? [1.2, 1] : [1.7, 1])); };
+  const losgelassen = (e) => { if (!griff) return; const kurz = griff.weit <= 5; griff = null; if (kurz && c3 && e.type === 'pointerup' && !c3.aktion && !c3.kuerLaeuft) { ohne = 0; const was = ['stark', 'seite', 'huepf', 'hinten', 'beine', 'curl'][tipps++ % 6]; if (ruhig() || was === 'huepf') c3.tue(ruhig() ? 'stark' : was, ruhig() ? 1.2 : 1.7); else c3.kuer(was); } };
   canvas.addEventListener('pointerup', losgelassen); canvas.addEventListener('pointercancel', losgelassen);
   canvas.addEventListener('keydown', (e) => { const r = { ArrowLeft: [-26, 0], ArrowRight: [26, 0], ArrowUp: [0, -18], ArrowDown: [0, 18] }[e.key]; if (r && c3) { e.preventDefault(); c3.drehe(...r); el.classList.add('gedreht'); } });
   // Essen in der Hand: hängt am Finger, er schaut ihm nach. Loslassen am Mund füttert, sonst fliegt es zurück
@@ -303,7 +337,7 @@ function status3d(c, h, wurzel, { fuettern, sage }) {
   wurzel.addEventListener('pointerdown', (e) => { const k = e.target.closest && e.target.closest('[data-art]'); if (!k || e.button || !c3 || S.zieht || k.disabled) return; hand = { knopf: k, art: k.dataset.art, x: e.clientX, y: e.clientY, id: e.pointerId, g: null }; });
   const ziehen = (e) => {
     if (!hand || e.pointerId !== hand.id || !c3) return;
-    if (!hand.g) { if (Math.hypot(e.clientX - hand.x, e.clientY - hand.y) < 7) return; S.zieht = true; hand.g = geist(hand.art, e.clientX, e.clientY); hand.knopf.classList.add('cr-gezogen'); try { hand.knopf.setPointerCapture(e.pointerId); } catch (x) { /* geht auch so */ } c3.naehe(true); c3.nachVorn(); }
+    if (!hand.g) { if (Math.hypot(e.clientX - hand.x, e.clientY - hand.y) < 7) return; S.zieht = true; hand.g = geist(hand.art, e.clientX, e.clientY); hand.knopf.classList.add('cr-gezogen'); try { hand.knopf.setPointerCapture(e.pointerId); } catch (x) { /* geht auch so */ } stoeren(); c3.grundhaltung('bitte'); c3.naehe(true); c3.nachVorn(); sage('Ist das für mich?'); }
     const hoch = e.pointerType === 'mouse' ? 0 : 34, x = e.clientX, y = e.clientY - hoch; hand.o = [x, y]; hand.g.hin(x, y, 1.12); c3.schau(x, y); const m = c3.mundOrt(), nah = Math.hypot(x - m.x, y - m.y); c3.mundAuf(Math.min(1, Math.max(0, (150 - nah) / 90))); hand.nah = nah < 74; hand.g.el.classList.toggle('nah', hand.nah);   // am Handy über dem Finger, sonst sieht man es nicht
   };
   const loslassen = (e) => {
@@ -311,7 +345,7 @@ function status3d(c, h, wurzel, { fuettern, sage }) {
     S.ebenGezogen = true; setTimeout(() => { S.ebenGezogen = false; }, 60);   // der Klick nach dem Ziehen zählt nicht noch einmal
     const b = canvas.getBoundingClientRect(), da = e.type === 'pointerup' && (x.nah || (x.o[0] > b.left && x.o[0] < b.right && x.o[1] > b.top && x.o[1] < b.bottom));
     hand = null; x.knopf.classList.remove('cr-gezogen'); if (da) { x.g.weg(); S.zieht = false; S.danach = null; fuettern(x.art); return; }
-    x.g.el.classList.add('zurueck'); x.g.hin(...mitte(x.knopf.querySelector('.cr-bild') || x.knopf), 1); setTimeout(() => x.g.weg(), 260); S.zieht = false; if (c3) { c3.mundAuf(0); if (!c3.hungrig) { c3.schauFrei(); c3.naehe(false); } } if (S.danach) { const f = S.danach; S.danach = null; f(); }
+    x.g.el.classList.add('zurueck'); x.g.hin(...mitte(x.knopf.querySelector('.cr-bild') || x.knopf), 1); setTimeout(() => x.g.weg(), 260); S.zieht = false; sage('Och, fast!'); if (c3) { c3.grundhaltung(d && d.haltung === 'muede' ? 'muede' : 'ruhe'); c3.mundAuf(0); c3.schauFrei(); c3.naehe(false); } if (S.danach) { const f = S.danach; S.danach = null; f(); }
   };
   wurzel.addEventListener('pointermove', ziehen); wurzel.addEventListener('pointerup', loslassen); wurzel.addEventListener('pointercancel', loslassen);
   return S;

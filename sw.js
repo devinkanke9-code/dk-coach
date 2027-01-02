@@ -1,5 +1,5 @@
 // DK Coach — Offline-Speicher. VERSION und DATEIEN setzt build.js.
-const VERSION = 'aec1fe3ee4-neu12-raum9-fahrt1-direkt1-welten7-support1';
+const VERSION = 'aec1fe3ee4-neu12-raum9-fahrt1-direkt1-welten7-support1-kunde9';
 // Offline-Kern (24.11.2026, Kundenperspektive „schlechter Empfang im Gym“): Plan, Training, Eintragen und alle statisch geladenen Module.
 // Kommt ohne den Kern keine neue Fassung zustande, bleibt die alte. 3D-Figur, Gym und Bilder sind optional: Sie kommen mit, wenn es klappt,
 // fehlt eins (Funkloch, Speicher knapp), gilt die neue Fassung trotzdem und das Training läuft ohne Figur (statische Vorschau).
@@ -8,6 +8,7 @@ const KERN = ['./', 'index.html', 'app.js', 'daten.js', 'kompakt.js', 'coach.js'
   'schriften/schriften.css', 'schriften/figtree.woff2', 'schriften/archivo.woff2', 'schriften/plex-sans.woff2', 'schriften/plex-mono-500.woff2', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 KERN.push('obsidian.css', 'start-knopf.js', 'start-knopf.css', 'schweben.css', 'schweben.js', 'hintergrund.css', 'hintergrund.js', 'hg-logo-obsidian.webp');   // Redesign (15.12.2026)
 KERN.push('basic-plan.js', 'basic-plan.css', 'startseite.css', 'welten.css', 'welten.js');   // B15 Basic-Plan (15.12.2026): app.js lädt das Modul fest
+KERN.push('kunde.css', 'leiste.js', 'seiten-daten.js', 'ton-mix.js', 'ersatz.js', 'hilfe.js', 'hilfe.css', 'mini-gesicht.webp');   // Umbau Kundenbereich (02.01.2027): app.js, buehne.js und coach-frage.js laden sie fest
 const OPTIONAL = ['skin-standard.jpg', 'skin-athlet.jpg', 'skin-kraftpaket.jpg', 'skin-laeufer.jpg', 'skin-gold.jpg', 'hintergrund-hoch.jpg', 'hintergrund-breit.jpg', 'hintergrund-hoch-hell.jpg', 'hintergrund-breit-hell.jpg',
   'start3d.js', 'start3d.css', 'raum.js', 'relief-athlet.png', 'figur.js', 'figur-modell.js', 'einleitung.js', 'bewegungen.js', 'vendor/three.module.min.js', 'vendor/OrbitControls.js',
   'koerper.bin', 'koerper-haut.jpg', 'koerper-haut-n.jpg', 'koerper-haar.jpg', 'koerper-augen.jpg'];

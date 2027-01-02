@@ -4,6 +4,7 @@
 // Mikro nur über coach-mikro.js (Sprech-Kreis, Devins Karte 11.12.2026 „Handy-Erkennung“): Es liefert nur Text, und der geht ins Tippfeld und durch getippt().
 // Diese Datei greift selbst nie aufs Mikro zu. Kein Netz, keine Browser-Stimme, kein HTML aus Text, nichts speichern.
 // Die Antworten liegen in coach-bank.js (build.js baut sie aus coach-bank.json).
+import { mischen, mischenAus } from './ton-mix.js';
 import { setzeBank, findeAntwort } from './coach-ohr.js';
 import { antworteFrei, NETZ } from './coach-tore.js';   // Tippen (Runde 3): Sperren vor der Bank, kein „Meinst du“, Auffangnetz mit Hilfe-Nummern
 import { kannHoeren, hoeren, kreis, mikroZeichen, MIKRO_HINWEIS } from './coach-mikro.js';   // Sprech-Kreis: nur Text, kein eigener Weg zur Bank
@@ -60,14 +61,18 @@ export function blatt(c) {
   const welle = (z) => { if (kleinKreis) kleinKreis.setze(z); };
   if (ton) { ton.addEventListener('playing', () => welle('spricht')); for (const ev of ['pause', 'ended', 'error']) ton.addEventListener(ev, () => welle('still')); }
   const stimmeUrl = (f) => new URL('stimme/' + f + '.mp3', location.href).href;
-  function tonStopp() { if (ton) { try { ton.pause(); } catch (e) { /* egal */ } } }
+  // Musik aus einer anderen App läuft weiter, solange Coach DK antwortet (ton-mix.js); danach zurück, damit das Zuhören klappt
+  let gemischt = false;
+  const mischAn = () => { if (!gemischt) { gemischt = true; mischen(); } }, mischWeg = () => { if (gemischt) { gemischt = false; mischenAus(); } };
+  if (ton) for (const ev of ['pause', 'ended', 'error']) ton.addEventListener(ev, mischWeg);
+  function tonStopp() { mischWeg(); if (ton) { try { ton.pause(); } catch (e) { /* egal */ } } }
   let tonMarke = 0;
   function sprich(f) {   // fehlt die Datei oder lädt sie nicht: nur Text, nie die Browser-Stimme
     tonStopp(); tonMarke++;
     if (ton) ton.muted = false;
     if (!ton || !tonAn || !f || !offen) return;
-    ton.src = stimmeUrl(f);
-    try { const p = ton.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* still */ }
+    ton.src = stimmeUrl(f); mischAn();
+    try { const p = ton.play(); if (p && p.catch) p.catch(mischWeg); } catch (e) { mischWeg(); }
   }
   // Frage fertig an Devin: das Blatt „Frage an Devin“ öffnet sich mit der Frage, ein Tipp sendet sie (ohne Zwang, noch etwas dazuzuschreiben)
   const anDevin = (frage) => c.anDevin('Frage an Coach DK' + (u ? ' (' + u.name + ')' : '') + ': ' + frage, true);

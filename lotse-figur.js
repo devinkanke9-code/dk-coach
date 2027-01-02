@@ -11,8 +11,8 @@ export const BAHN = {
 // Je Bewegung eine Datei start/lotse-g-<name>.webp, sechs Bilder je Reihe: [Breite, Bilder, Bilder je Sekunde, weich]. Geladen wird nur, was er gerade macht
 export const G_BREIT = 360, G_HOCH = 480, G_REIHE = 6;
 export const GROSS = {
-  ruhe: [192, 24, 5.2, true], rechts: [240, 16, 13], links: [240, 16, 13], 'dreh-rechts': [184, 6, 20], 'dreh-links': [200, 6, 20], umsehen: [200, 32, 7, true], strecken: [360, 28, 9, true],
-  winken: [264, 12, 13], stark: [248, 12, 5, true], muede: [160, 16, 3.5, true], jubel: [248, 16, 20], knie: [264, 16, 9, true], shake: [184, 14, 7, true], glas: [184, 14, 7, true], happen: [192, 14, 7, true]
+  ruhe: [160, 24, 5.2, true], rechts: [192, 16, 13], links: [192, 16, 13], 'dreh-rechts': [152, 6, 20], 'dreh-links': [168, 6, 20], umsehen: [168, 32, 7, true], strecken: [328, 28, 9, true],
+  winken: [248, 12, 13], stark: [192, 12, 5, true], muede: [160, 16, 3.5, true], jubel: [192, 16, 20], knie: [240, 16, 9, true], shake: [168, 14, 7, true], glas: [160, 14, 7, true], happen: [176, 14, 7, true]
 };
 const LADEN = {};
 export function lade(bogen) {

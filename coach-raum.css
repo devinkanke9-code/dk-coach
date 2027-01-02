@@ -84,3 +84,14 @@ div.cr-raum { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .cr-drei, .cr-vorab, .cr-tipp, .cr-geist.zurueck { transition: none; } }
 /* Steht der Raum oben, braucht der START-Bereich darunter keine volle Bildschirmhöhe mehr (sonst entsteht ein Loch) */
 .cr-karte ~ .sk-buehne, .cr-karte ~ * .sk-buehne { min-height: 0; }
+
+/* Mini-Coach (02.01.2027): Gesicht groß in der kompakten Karte, Krümel und Herz beim Essen. Nur transform und opacity */
+.kd-coach .kd-coach-bild canvas.kd-gesicht.kd-gesicht { width: 100% !important; height: 100% !important; }
+.cr-mampf { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; }
+.cr-mampf i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 3px; background: var(--kr); opacity: 0; animation: cr-kruemel .75s var(--d) cubic-bezier(.2,.7,.4,1) both; }
+.cr-herz { position: absolute; left: -78px; top: -52px; width: 34px; height: 34px; opacity: 0; animation: cr-herz 1.3s .15s ease-out both; } .cr-herz svg { width: 100%; height: 100%; fill: var(--akzent-hell, #F98E77); }
+@keyframes cr-kruemel { 0% { opacity: 0; transform: none; } 15% { opacity: 1; } 60% { opacity: 1; transform: translate(var(--x), var(--y)); } 100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 44px)) rotate(160deg); } }
+@keyframes cr-herz { 0% { opacity: 0; transform: scale(.4); } 25% { opacity: 1; transform: scale(1.12); } 40% { transform: scale(1); } 100% { opacity: 0; transform: translateY(-40px); } }
+.cr-speise .cr-bild { transition: transform .16s ease-out; } .cr-speise:active .cr-bild { transform: scale(1.14); }
+@media (hover: hover) { .cr-speise:hover .cr-bild { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .cr-mampf { display: none; } .cr-speise .cr-bild { transition: none; } .cr-speise:hover .cr-bild, .cr-speise:active .cr-bild { transform: none; } }

@@ -1589,7 +1589,7 @@ export class Geraete {
   schild(titel, untertitel = '', w = 0.18, h = 0.08) {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(rundGeo(w + 0.012, h + 0.012, 0.006, 0.002, 1), this.mVerkleidung));
-    const tafel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), schildMaterial(titel, untertitel)); tafel.position.z = 0.0032; g.add(tafel);
+    const tafel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), schildMaterial(titel, untertitel)); tafel.position.z = 0.0032; tafel.userData.schrift = true; g.add(tafel);
     this.gruppe.add(g); return g;
   }
   // Gummifuß unter einem Bodenholm (Mitte P am Boden)
@@ -1963,8 +1963,18 @@ export class Ansicht {
     if (!pkt.length) return null;
     const v = pkt.reduce((a, b) => a.add(b), V()).divideScalar(pkt.length).project(this.kamera);
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, sichtbar: v.z < 1 };
+    return { x: (this.gespiegelt ? 1 - v.x : v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, sichtbar: v.z < 1 };
   }
+  // Andere Seite (02.01.2027, Kundenwunsch: nicht nur rechter Arm und linkes Bein, auch andersherum): dieselbe geprüfte Bewegung als Spiegelbild. Gespiegelt wird das fertige Bild,
+  // so bleiben Gelenke, Geräte und Griffe genau gleich; DK-Logo und Typenschilder drehen sich zurück und bleiben lesbar.
+  andereSeite(an) {
+    this.gespiegelt = !!an;
+    this.canvas.style.transform = an ? 'scaleX(-1)' : '';
+    if (this.figur.logoSpiegeln) this.figur.logoSpiegeln(this.gespiegelt);
+    this.schriftDrehen();
+    if (this.steuerung) this.steuerung.rotateSpeed = Math.abs(this.steuerung.rotateSpeed) * (an ? -1 : 1);   // der Finger zieht weiter in die richtige Richtung
+  }
+  schriftDrehen() { this.geraete.gruppe.traverse((o) => { if (o.userData.schrift) o.scale.x = this.gespiegelt ? -1 : 1; }); }
   hinweisZeit(dt) {
     if (!this.marken) return;
     const pkt = this.gAktuell ? this.hinweisPunkte(this.gAktuell) : [];
@@ -2097,6 +2107,7 @@ export class Ansicht {
     this.uebung = animation;
     this.zustand = animation.aufbau ? animation.aufbau(this.geraete) : {};
     this.stangen = festeStangen(animation, this.geraete, this.zustand);
+    if (this.gespiegelt) this.schriftDrehen();
     this.figur.markiere(muskeln || []);
     // Bewegung ausmessen: Figur + Geräte über mehrere Zeitpunkte, daraus Mittelpunkt und Abstand
     // Saunahut (FigurModell): bleibt nur auf, wenn er über die Übung und den Ablauf davor nirgends in Boden oder Gerät taucht

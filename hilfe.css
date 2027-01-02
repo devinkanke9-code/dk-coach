@@ -1,0 +1,55 @@
+/* DK Coach: Mini-Devin, die kleine Hilfe am Rand (02.01.2027, hilfe.js). Farben nur aus den Variablen der Seite. Ebene 18: unter Leiste (19), Blatt (20), Training (30) und Gym (35); nur das offene Hilfe-Blatt liegt auf 20. */
+.mh [hidden] { display: none !important; }
+.mh-bild { display: block; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--mini-grund) url("mini-gesicht.webp") no-repeat 50% 50% / cover; }
+.mh-knopf { position: fixed; z-index: 18; right: 8px; top: var(--mh-y, 50%); display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 44px; min-width: 44px; margin: 0; padding: 3px; border: 1px solid var(--hauch2); border-radius: 22px; background: var(--karte); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: var(--schatten); opacity: 1; transition: opacity .18s ease; -webkit-tap-highlight-color: transparent; }
+.mh-pille { display: none; padding-left: 12px; white-space: nowrap; }
+.mh-gross .mh-pille { display: block; }
+.mh :is(button, a, input):focus-visible { outline: 2px solid var(--fokus, currentColor); outline-offset: 2px; }
+.mh-weg :is(.mh-knopf, .mh-tipp), .mh-mit-karte .mh-knopf, .mh-offen .mh-knopf, .mh-kein-platz { visibility: hidden; opacity: 0; }
+.mh-rollt :is(.mh-knopf:not(:focus-visible), .mh-tipp) { opacity: 0; pointer-events: none; }
+/* Weg im Training, im 3D-Gym und solange etwas anderes offen ist oder jemand tippt */
+:root:has(.raum, .tm, .gp-fenster, .blatt.offen, .foto-gross, .med, .rang-auf, .sz-schicht, .bp-uebersicht, .bp-warm, .tour-blase, #ansicht :is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus) .mh, :root:is(.lotse-haelt, .lotse-chattet) .mh { display: none; }
+
+/* Hilfe-Blatt */
+.mh-decke { position: fixed; inset: 0; z-index: 20; }
+.mh-hg { position: absolute; inset: 0; background: var(--blatt-hg); touch-action: none; }
+.mh-tafel { position: absolute; left: 50%; bottom: calc(var(--kn-leiste, 12px) + 8px); translate: -50% 0; display: flex; flex-direction: column; box-sizing: border-box; width: min(440px, calc(100% - 24px)); max-height: min(640px, calc(100dvh - var(--kn-leiste, 12px) - 32px - env(safe-area-inset-top, 0px))); border-radius: 20px; border: 1px solid var(--hauch2); background: var(--blatt); color: var(--blatt-text); box-shadow: var(--schatten); animation: mh-auf .2s ease-out; }
+@keyframes mh-auf { from { opacity: 0; transform: translateY(12px); } }
+.mh-kopf, .mh-tipp-kopf { display: flex; align-items: center; gap: 12px; }
+.mh-kopf { padding: 12px 8px 12px 16px; }
+.mh-kopf > div, .mh-tipp-kopf > div { flex: 1; min-width: 0; }
+.mh-kopf .mh-bild { width: 44px; height: 44px; }
+.mh .mh-kopf h2 { margin: 0; font-size: 18px; line-height: 1.25; outline: none; }
+.mh-kopf p { margin: 0; font-size: 14px; color: var(--blatt-text2); }
+.mh-zu { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 17px; cursor: pointer; }
+.mh-innen { overflow: auto; overscroll-behavior: contain; padding: 0 16px 16px; display: grid; gap: 12px; }
+.mh-liste { display: grid; border-radius: 16px; overflow: hidden; background: var(--blatt-feld); }
+.mh-zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 8px 16px; border: 0; background: var(--blatt-feld); color: inherit; font: inherit; font-size: 15px; line-height: 1.3; text-align: left; cursor: pointer; }
+.mh-liste .mh-zeile + .mh-zeile { border-top: 1px solid var(--blatt-linie); }
+.mh-liste .mh-zeile:focus-visible { outline-offset: -2px; border-radius: 12px; }
+.mh-zeile::after { content: "›"; color: var(--blatt-text2); font-size: 18px; }
+.mh-erste { border-radius: 16px; } .mh-zeile b { display: block; font-weight: 700; } .mh-zeile small { font-size: 14px; color: var(--blatt-text2); }
+.mh-suche { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.mh-suche > * { margin: 0; min-height: 44px; } .mh-suche .eingabe { font-size: 16px; }
+.mh-zurueck, .mh-text { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--blatt-text2); font: inherit; font-size: 15px; cursor: pointer; }
+.mh-antwort { display: grid; gap: 8px; padding: 16px; border-radius: 16px; background: var(--blatt-feld); }
+.mh-antwort.mh-wichtig { box-shadow: inset 0 0 0 1px var(--stopp); }
+.mh-marke { font-size: 13px; color: var(--blatt-text2); }
+.mh .mh-antwort h3 { margin: 0; font-size: 18px; line-height: 1.3; outline: none; } .mh-antwort p { margin: 0; font-size: 16px; line-height: 1.45; }
+.mh-antwort .knopf { margin: 4px 0 0; min-height: 44px; }
+.mh-devin { display: grid; gap: 4px; } .mh-devin .knopf { min-height: 44px; margin: 0; } .mh-klein { margin: 0; font-size: 14px; line-height: 1.4; text-align: center; color: var(--blatt-text2); }
+
+/* Erste Schritte */
+.mh-tipp { position: fixed; z-index: 18; left: 50%; translate: -50% 0; box-sizing: border-box; width: min(366px, calc(100% - 24px)); padding: 8px 8px 12px 12px; border-radius: 16px; border: 1px solid var(--hauch2); background: var(--blatt); color: var(--blatt-text); box-shadow: var(--schatten); transition: opacity .18s ease; }
+.mh-tipp small { display: block; font-size: 13px; color: var(--blatt-text2); } .mh-tipp-titel { font-size: 16px; line-height: 1.25; outline: none; }
+.mh-tipp > p { margin: 4px 4px 8px 0; font-size: 15px; line-height: 1.4; }
+.mh-tipp-fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-right: 4px; } .mh-tipp-fuss .knopf { margin: 0; min-height: 44px; } .mh-tipp-fuss .mh-text { margin-right: auto; }
+.mh-ziel { outline: 2px solid var(--akzent) !important; outline-offset: 3px; }
+@media (min-width: 900px) {
+  .mh-knopf { right: 24px; }
+  .mh-tafel { left: auto; right: 24px; bottom: 24px; translate: none; width: 400px; max-height: min(680px, calc(100dvh - 96px)); }
+}
+@media (min-width: 1200px) { .mh-tipp { left: auto; right: 24px; translate: none; width: 300px; } }
+@media (prefers-reduced-motion: reduce) { .mh-tafel { animation: none; } .mh-knopf, .mh-tipp { transition: none; } }
+/* Überschriften bekommen den Fokus nur zum Vorlesen, darum ohne Rahmen */
+.mh :is(h2, h3, .mh-tipp-titel)[tabindex="-1"] { outline: none !important; }

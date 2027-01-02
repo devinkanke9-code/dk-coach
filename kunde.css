@@ -1,0 +1,308 @@
+/* DK Coach: Kundenbereich nach dem Anmelden (02.01.2027). Lädt als letzte Datei. Gilt nur mit <html data-kunde> (app.js setzt es, sobald ein Plan offen ist, und nimmt es beim Abmelden weg). Nicht „body.kunde“: .kunde ist die Kundenkarte aus stil.css, sport.js kippt sie.
+   Startseite, Analyse, Trainer-Seite und der 3D-Gymraum bleiben unberührt.
+   1 Farben (nur Welt Obsidian mit data-kunde koralle/petrol) · 2 Grund, Flächen, Ecken, Tippen · 3 Navigationsleiste · 4 Heute · 5 Plan · 6 Mehr, Übungen · 7 3D-Bühne · 8 Training · 9 Ruhige Bewegung
+   „:root[data-kunde]:not(#k#k)“ steht vor jeder Regel: Die zwei gedachten Kennungen wiegen schwerer als „#ansicht“ in schweben.css, ohne überall !important zu brauchen. */
+
+/* ========== 1. Farben ==========
+   Werte am <html>, weil 3D-Bühne, Konfetti und Menü sie dort lesen. Solange der Gymraum offen ist, gelten wieder die Werte der Welt (:not(:has(.raum))). */
+:root:root:root:root:root:root:root[data-look="obsidian"]:is([data-kunde="koralle"], [data-kunde="petrol"]):not(:has(.raum)) {
+  --auf-akzent: #212122; --auf-voll: #212122;
+  --seite: #212122; --schwarz: #212122; --tm-grund: #212122; --anthrazit: #353537; --flaeche: #2C2C2E; --flaeche-verlauf: #2C2C2E; --karte: #2C2C2E; --kachel: #2C2C2E;
+  --blatt: #29292B; --blatt-feld: #353537; --feld: #353537; --reihe: #353537; --chip-grund: #353537; --mini-grund: #353537; --vorschau-grund: #353537;
+  --knopf-grund: #3B3B3E; --knopf-grund2: #47474A; --wahl: #47433F; --gesperrt: #2F2F31;
+  --text: #F8F7F3; --auf-grund: #F8F7F3; --blatt-text: #F8F7F3; --knopf-text: #F8F7F3; --zweit-text: #F8F7F3; --zweit-frei-text: #F8F7F3; --kachel-text: #F8F7F3; --kachel-frei-text: #F8F7F3; --held-text: #F8F7F3;
+  --text2: #CBC7BD; --auf-grund2: #CBC7BD; --blatt-text2: #CBC7BD; --platzhalter: #CBC7BD; --gesperrt-text: #CBC7BD; --kachel-text2: #CBC7BD; --kachel-frei-text2: #CBC7BD; --held-text2: #CBC7BD;
+  --linie: #47474A; --blatt-linie: #47474A; --feld-rand: #99968F; --zweit-rand: rgba(232, 228, 218, .32); --zweit-frei-rand: rgba(232, 228, 218, .32);
+  --hauch: rgba(232, 228, 218, .1); --hauch2: rgba(232, 228, 218, .18); --rand-weich: rgba(232, 228, 218, .1); --glas-rand: rgba(232, 228, 218, .1);
+  --gut: #A9E5BC; --warn: #F6DDAE; --stopp: #FFB8B8; --fehler-grund: #402F31; --erfolg-grund: #2D3D34; --warn-grund: #3D382F;
+  --fokus: #F8F7F3; --sp-fokus: 0 0 0 2px #212122, 0 0 0 4px #F8F7F3;
+  --flaechen: linear-gradient(#212122, #212122); --verlauf-voll: linear-gradient(#212122, #212122); --verlauf-start: linear-gradient(#212122, #212122); --wellen: none;
+  --glas: rgba(33, 33, 34, .9); --glas-dicht: rgba(41, 41, 43, .96); --kopf-grund: #212122; --leiste-grund: #2C2C2E; --blatt-hg: rgba(12, 12, 13, .66); --rund-grund: rgba(53, 53, 55, .96); --rund-rand: rgba(232, 228, 218, .14);
+  --buehne-grund: radial-gradient(80% 50% at 50% 100%, rgba(232, 228, 218, .12), transparent 72%), #2A2A2C; --buehne-rand: 0 0 0 1px rgba(232, 228, 218, .08) inset;
+  --schatten: 0 10px 22px -16px rgba(0, 0, 0, .7); --akzent-glanz: none; --schein-a: rgba(232, 228, 218, .08); --schein-b: rgba(232, 228, 218, .06); --logo-glut: #3B3B3E; --licht-1: none; --licht-2: none; --licht-3: none;
+  --cr-nacht: #2C2C2E; --cr-hell: #F8F7F3; --cr-zweit: #CBC7BD;
+}
+:root:root:root:root:root:root:root[data-look="obsidian"][data-kunde="koralle"]:not(:has(.raum)) {
+  --akzent: #F26A4F; --akzent-hell: #F98E77; --akzent-hover: #F57C64; --blatt-akzent: #F98E77; --lila: #F98E77; --verlauf-a: #F26A4F; --verlauf-b: #F26A4F;
+  --verlauf-schrift: linear-gradient(#F26A4F, #F26A4F); --akzent-verlauf: linear-gradient(#F26A4F, #F26A4F); --welt-verlauf: linear-gradient(#F26A4F, #F26A4F);
+  --knopf-voll: linear-gradient(#F26A4F, #F26A4F); --knopf-voll-hover: linear-gradient(#F57C64, #F57C64); --knopf-voll-druck: linear-gradient(#D95B42, #D95B42);
+  --akzent-schimmer: rgba(242, 106, 79, .34); --akzent-ring: rgba(242, 106, 79, .34); --akzent-schein: rgba(242, 106, 79, .1); --wahl-rand: #F26A4F;
+  --cr-ton: #E8E4DA; --cr-ton-text: #212122;
+}
+:root:root:root:root:root:root:root[data-look="obsidian"][data-kunde="petrol"]:not(:has(.raum)) {
+  --akzent: #2DA99C; --akzent-hell: #5CC7BB; --akzent-hover: #3FB6A9; --blatt-akzent: #5CC7BB; --lila: #5CC7BB; --verlauf-a: #2DA99C; --verlauf-b: #2DA99C;
+  --verlauf-schrift: linear-gradient(#2DA99C, #2DA99C); --akzent-verlauf: linear-gradient(#2DA99C, #2DA99C); --welt-verlauf: linear-gradient(#2DA99C, #2DA99C);
+  --knopf-voll: linear-gradient(#2DA99C, #2DA99C); --knopf-voll-hover: linear-gradient(#3FB6A9, #3FB6A9); --knopf-voll-druck: linear-gradient(#26938A, #26938A);
+  --akzent-schimmer: rgba(45, 169, 156, .34); --akzent-ring: rgba(45, 169, 156, .34); --akzent-schein: rgba(45, 169, 156, .1); --wahl-rand: #2DA99C;
+  --cr-ton: #2DA99C; --cr-ton-text: #212122;
+}
+
+/* ========== 2. Grund, Flächen, Ecken, Tippen ========== */
+:root[data-kunde]:not(#k#k) { --e-klein: 12px; --e-feld: 12px; --e-knopf: 12px; --e-kachel: 16px; --e-karte: 16px; --e-blatt: 20px; --sw-rund: 16px; --sw-luecke: 8px; --dw-rund-karte: 16px; --dw-rund-kachel: 16px; --dw-rund-knopf: 12px; --kd-zeit: .16s; }
+@supports (corner-shape: squircle) { :root[data-kunde]:not(#k#k) { --e-mal: 1; --e-form: round; } }
+/* Kein Logo, keine Lichter hinter der App und hinter der Figur im Training */
+:root[data-kunde]:not(#k#k) .dk-grund { display: none !important; }
+:root[data-kunde]:not(#k#k) .tm-geteilt .tm-figur .buehne::before { content: none; }
+:root[data-kunde]:not(#k#k) #ansicht { gap: 16px; }
+:root[data-kunde]:not(#k#k) #ansicht > :is(p, h1, h2, h3, .leise, .klein) { text-shadow: none; }
+:root[data-kunde]:not(#k#k) #ansicht > p, :root[data-kunde]:not(#k#k) #ansicht > .plan-kopf > h1 + p { padding: 0; background: none; border: 0; box-shadow: none; }   /* ruhiger Grund: Text braucht keine eigene Karte mehr */
+/* Ecken: Knöpfe 12, Karten 16. Rund bleiben START, die Leiste unten, Haken, Herzen und Symbol-Knöpfe */
+:root[data-kunde]:not(#k#k) :is(.knopf, .fs-wahl-knopf, .fs-wahl, .st-wahl button, .chip, .fs-chip, .schmerz-wert, .sz-wahl-knopf, .mehr-zeile, .erklaer-knopf, .eb-knopf, .es-haken-knopf, .cf-knopf, .nz-knopf, .nz-wahl-knopf, .tm-chip, .cf-feld, .kn-herz-wort, .rir-mobil, .tm-wz-knopf, .fb-wahl, .optionen span, .janein span, .eingabe, .tm-nav button, .tm-satz-chip, .sk-zu-los, .cr-leise, .cr-plus, .cr-rund, .cr-haken, .cr-speise):not(.raum *) { border-radius: 12px; corner-shape: round; -webkit-mask-box-image: none; }
+:root[data-kunde]:not(#k#k) .cr-karte .knopf.cr-knopf.cr-knopf.cr-knopf { border-radius: 12px; }
+:root[data-kunde]:not(#k#k) :is(.cr-stand, .cr-aufgabe, .cr-wie, .cr-buehne, .meldung, .detail, .naechstes, .sz-frage, .sz-frei, .sz-tipp, .tour-blase, .toast, .update-hinweis, .netz-hinweis, .tm-offen, .tm-ueber-zeile, .sk-heute, .sk-zusammen, .sk-rum):not(.raum *) { border-radius: 16px; corner-shape: round; -webkit-mask-box-image: none; }
+:root[data-kunde]:not(#k#k) .kopf :is(.marke, .rechts:not(:empty)), :root[data-kunde]:not(#k#k) .cr-chip { border-radius: 12px; box-shadow: none; }
+:root[data-kunde]:not(#k#k) .cr-chip { position: relative; }
+:root[data-kunde]:not(#k#k) .cr-chip::after { content: ""; position: absolute; inset: -3px 0; }   /* 44 px zum Tippen, sichtbar bleiben 40 */
+:root[data-kunde]:not(#k#k) .optionen span { border: 1px solid var(--hauch2); }
+@media (max-width: 389px) {   /* sieben Wochentage auf kleinen Handys: jede Tippfläche mindestens 44 px breit, ohne Überlappung */
+  :root[data-kunde]:not(#k#k) .optionen:has(> label:nth-child(7):last-child) { margin-inline: -4px; }
+  :root[data-kunde]:not(#k#k) .optionen:has(> label:nth-child(7):last-child) input { inset: 0 -3px; width: calc(100% + 6px); }
+}
+:root[data-kunde]:not(#k#k)[data-look="obsidian"]:not([data-kunde="alt"]) .look-wahl, :root[data-kunde]:not(#k#k)[data-look="obsidian"]:not([data-kunde="alt"]) .look-wahl::after { background: linear-gradient(135deg, #3B3B3E 50%, var(--akzent) 50%); }
+:root[data-kunde]:not(#k#k) .pt-muskeln span { border-radius: 8px; padding: 4px 8px; }
+:root[data-kunde]:not(#k#k) #ansicht .woche-karte > .woche-stand, :root[data-kunde]:not(#k#k) #ansicht .fs-zeitraum > .fs-zeit { border-radius: 16px; }
+:root:root:root:root:root:root:root[data-look="obsidian"][data-kunde="petrol"]:not(:has(.raum)) { --wahl: #384745; }
+:root[data-look="obsidian"]:is([data-kunde="koralle"], [data-kunde="petrol"]):not(#k#k) .lg { background: linear-gradient(#242426, #1B1B1C); }   /* Diagramm in Graphit statt Blauschwarz */
+:root[data-kunde]:not(#k#k) .rg-beispiel { background: var(--karte); border-color: var(--hauch2); border-radius: 16px; corner-shape: round; }   /* Hinweis, kein Fehler: keine rötliche Fläche */
+/* Keine gesperrten Großbuchstaben, nichts unter 12 px */
+:root[data-kunde]:not(#k#k) :is(h1, h2, .blatt-abschnitt > b, .detail b, .tm-name, .tm-werte small, .tm-uhr small, .tm-sum small, .tm-ring-mitte small, .tm-label, .tm-feier small, .tm-von, .tm-figur-kopf small, .tm-satzuhr small, .eb-art, .woche small, .mehr-titel, .vorschau-marke, .es-gruppe, .sz-tipp-titel, .lauf-tab th, .fakten dt):not(.raum *) { text-transform: none; }
+:root[data-kunde]:not(#k#k) :is(.tm-werte small, .tm-uhr small, .tm-sum small, .tm-ring-mitte small, .tm-label, .tm-feier small, .tm-von, .tm-figur-kopf small, .tm-satzuhr small, .eb-art, .woche small, .mehr-titel, .vorschau-marke, .es-gruppe, .sz-tipp-titel, .lauf-tab th, .fakten dt, .wt) { letter-spacing: 0; }
+:root[data-kunde]:not(#k#k) .wochenleiste .wt, :root[data-kunde]:not(#k#k) .wochen > .woche small { font-size: 12px; }
+:root[data-kunde]:not(#k#k) .rir-i { width: 20px; height: 20px; font-size: 12px; }
+/* Tippen und Zeigen: 150 bis 200 ms, höchstens 1,02, nichts verschiebt sich. START hat sein eigenes Gefühl (die Kappe sinkt) */
+:root[data-kunde]:not(#k#k) :is(.knopf, .eintrag, .sk-zusammen, .sk-rum, .kd-coach, .kd-zeile, .kd-filter, summary):not(.raum *) { transition: background-color var(--kd-zeit) ease, border-color var(--kd-zeit) ease, color var(--kd-zeit) ease, scale var(--kd-zeit) ease, opacity var(--kd-zeit) ease; }
+:root[data-kunde]:not(#k#k) .dk-p:not(.raum *):not(.sk-knopf) { scale: 1.02 !important; filter: brightness(1.08) !important; transition: scale .15s ease-out, filter .15s linear !important; }
+:root[data-kunde]:not(#k#k) .dk-p[data-dk-t]:not(.raum *) { scale: none !important; }
+:root[data-kunde]:not(#k#k) :is(.dk-pl, .kg-plopp):not(.raum *):not(.sk-knopf):not([data-kn]) { animation: kd-zurueck .18s ease-out both !important; }
+@keyframes kd-zurueck { from { scale: 1.02; } to { scale: 1; } }
+:root[data-kunde]:not(#k#k) :is(.kg-zieht, .kg-zieht.kg-zieht):not(.raum *) { transform: none !important; }
+:root[data-kunde]:not(#k#k) .kg-licht { display: none; }
+:root[data-kunde]:not(#k#k) .eintrag:hover { transform: none; }
+@media (hover: hover) {
+  :root[data-kunde]:not(#k#k) .knopf.haupt:hover:not(:disabled):not([aria-disabled="true"]):not(.sz-los):not(.raum *) { background: var(--knopf-voll-hover); }
+  :root[data-kunde]:not(#k#k) :is(.sk-zusammen, .sk-rum, .kd-coach, .kd-filter, .kd-training > summary):hover { border-color: var(--hauch2); background-color: color-mix(in srgb, var(--text) 5%, var(--karte)); }
+  :root[data-kunde]:not(#k#k) .kd-zeile:hover { background-color: color-mix(in srgb, var(--text) 5%, transparent); }
+}
+:root[data-kunde]:not(#k#k) :is(button, a, summary, input, select, textarea, [tabindex]):focus-visible:not(.raum *):not(.sk-knopf) { outline: 2px solid var(--fokus); outline-offset: 2px; }
+:root[data-kunde]:not(#k#k) .haken input:focus-visible + span { outline: 2px solid var(--fokus); outline-offset: 2px; }
+:root[data-kunde]:not(#k#k) .haken input:focus-visible, :root[data-kunde]:not(#k#k) #ansicht:focus-visible, :root[data-kunde]:not(#k#k) :is(h1, h2, .blatt, .tm)[tabindex]:focus-visible { outline: none; }
+
+/* ========== 3. Navigationsleiste (leiste.js) ==========
+   Unter 900 px unten in der sicheren Zone, ab 900 px oben in der Mitte neben dem Kopf. Ebene 19 wie der runde Menü-Knopf: über der Seite, unter Blatt (20), Training (30) und Gym (35). */
+:root[data-kunde]:not(#k#k) { --kd-leiste: 64px; --kd-unten: max(12px, env(safe-area-inset-bottom, 0px)); --kn-leiste: calc(var(--kd-leiste) + var(--kd-unten)); }
+.kn-leiste { display: none; }
+:root[data-kunde]:not(#k#k) .kn-leiste { position: fixed; z-index: 19; left: 50%; bottom: var(--kd-unten); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; box-sizing: border-box; width: min(440px, calc(100% - 24px)); height: var(--kd-leiste); padding: 4px; translate: -50% 0;
+  background: linear-gradient(var(--leiste-grund), var(--leiste-grund)), var(--seite); border: 1px solid var(--hauch2); border-radius: 32px; box-shadow: 0 12px 28px -10px rgba(0, 0, 0, .7); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+:root[data-kunde]:not(#k#k) .kn-leiste button { display: grid; align-content: center; justify-items: center; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 28px; background: transparent; color: var(--text2); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; letter-spacing: 0; white-space: nowrap; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color var(--kd-zeit) ease, color var(--kd-zeit) ease; }
+:root[data-kunde]:not(#k#k) .kn-leiste svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: color var(--kd-zeit) ease; }
+:root[data-kunde]:not(#k#k) .kn-leiste button[data-ziel="mehr"] svg { fill: currentColor; }
+:root[data-kunde]:not(#k#k) .kn-leiste button[aria-current] { background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); font-weight: 700; }
+:root[data-kunde]:not(#k#k) .kn-leiste button[aria-current] svg { color: var(--akzent-hell); }
+:root[data-kunde]:not(#k#k) .kn-leiste button:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { :root[data-kunde]:not(#k#k) .kn-leiste button:not([aria-current]):hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); } }
+/* Unter der Leiste läuft der Inhalt in den Grund aus, damit keine halben Zeilen um sie herum stehen. Nur auf einfarbigem Grund: Auf den Verläufen der Welten wäre es ein dunkler Streifen */
+@media (max-width: 899px) { :root[data-kunde]:not(#k#k)[data-look="obsidian"]:not([data-kunde="alt"]):not([data-menue="faecher"]) .app::after { content: ""; position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; height: calc(var(--kd-leiste) + var(--kd-unten)); pointer-events: none; background: linear-gradient(to top, var(--seite) 30%, color-mix(in srgb, var(--seite) 80%, transparent) 62%, transparent); } }
+/* Nicht im Weg: dieselben Fälle wie beim runden Menü-Knopf (menue.css, basic-plan.css, lotse.css) */
+:root[data-kunde]:not(#k#k):has(.raum, .tm, .gp-fenster, .blatt.offen, .foto-gross, .med, .rang-auf, .sz-schicht, .bp-uebersicht, .bp-warm) .kn-leiste { display: none; }
+:root[data-kunde]:not(#k#k).lotse-haelt .kn-leiste, :root[data-kunde]:not(#k#k).lotse-chattet .kn-leiste { visibility: hidden; }
+/* Vorschau des alten Fächers: dann keine Leiste, sonst kein runder Knopf */
+:root[data-kunde]:not(#k#k)[data-menue="faecher"] .kn-leiste { display: none; }
+:root[data-kunde]:not(#k#k):not([data-menue="faecher"]) .mn { display: none !important; }
+:root[data-kunde]:not(#k#k)[data-menue="faecher"][data-kunde]:not([data-kunde="alt"])[data-look="obsidian"] .mn:not(.mn-offen) .mn-knopf-grund { background: var(--knopf-grund); }
+:root[data-kunde]:not(#k#k):not([data-menue="faecher"]) main { padding-bottom: calc(var(--kd-leiste) + var(--kd-unten) + 24px); }
+:root[data-kunde]:not(#k#k):not([data-menue="faecher"]) .toast:not(.tm ~ *) { bottom: calc(var(--kd-leiste) + var(--kd-unten) + 12px); }
+@media (min-width: 900px) {
+  :root[data-kunde]:not(#k#k) .kopf-innen { max-width: 1120px; }
+  :root[data-kunde]:not(#k#k):not([data-menue="faecher"]) .kn-leiste { --kd-leiste: 50px; top: calc(env(safe-area-inset-top, 0px) + 5px); bottom: auto; width: auto; grid-auto-columns: auto; border-radius: 25px; padding: 2px; box-shadow: none; }
+  :root[data-kunde]:not(#k#k) .kn-leiste button { grid-auto-flow: column; align-items: center; gap: 8px; padding: 0 14px; border-radius: 22px; font-size: 15px; }
+  :root[data-kunde]:not(#k#k) .kn-leiste svg { display: none; }
+  :root[data-kunde]:not(#k#k):not([data-menue="faecher"]) main { padding-bottom: 48px; }
+  :root[data-kunde]:not(#k#k):not([data-menue="faecher"]) .toast:not(.tm ~ *) { bottom: 32px; }
+}
+/* Kopfzeile mit Leiste und „Support“: für den Namen ist dort kein Platz, er steht groß in der Begrüßung */
+@media (min-width: 900px) { :root[data-kunde]:not(#k#k):not([data-menue="faecher"]) .kopf:has(.sp-knopf) .rechts:not(:has(> button, > a)) { display: none; } }
+@media (min-width: 900px) and (max-width: 1159px) { :root[data-kunde]:not(#k#k):not([data-menue="faecher"]) .kopf .sp-knopf .sp-ikon { display: none; } :root[data-kunde]:not(#k#k):not([data-menue="faecher"]) .kopf .sp-knopf { padding: 0 13px; } }
+@media (min-width: 1160px) { :root[data-kunde]:not(#k#k) .kn-leiste svg { display: block; width: 20px; height: 20px; } }
+
+/* ========== 4. Heute ==========
+   Reihenfolge: Gruß, Training, Hinweis, START, Coach DK. Der Hinweis steht immer ganz über START. START hängt nicht mehr an der Bildschirmhöhe, sondern folgt direkt auf den Hinweis. */
+:root[data-kunde]:not(#k#k) .sk-buehne { --sk-mass: clamp(120px, 34vw, 136px); --sk-ring: calc(var(--sk-mass) * 1.38); min-height: 0; gap: 8px; }
+:root[data-kunde]:not(#k#k) .sk-buehne > .plan-kopf { gap: 0; margin-bottom: 8px; }
+:root[data-kunde]:not(#k#k) .sk-heute { padding: 16px; gap: 4px; background: var(--karte); box-shadow: var(--schatten); }
+:root[data-kunde]:not(#k#k) .sk-warnung { margin-top: 8px; }
+:root[data-kunde]:not(#k#k) .sk-nichtfit { min-height: 44px; }
+:root[data-kunde]:not(#k#k) .sk-platz { margin-top: 0; }
+:root[data-kunde]:not(#k#k) .sk-platz::before { opacity: .32; }
+:root[data-kunde]:not(#k#k):not([data-menue="faecher"]) :is(.sk-zu-los, .sk-flach), :root[data-kunde]:not(#k#k):not([data-menue="faecher"]) #ansicht .woche-karte > .woche-stand { width: 100%; }
+:root[data-kunde]:not(#k#k):not([data-menue="faecher"]) #ansicht .woche-karte > .woche-kopf p { padding-right: 0; }
+/* Coach DK, kompakt */
+:root[data-kunde]:not(#k#k) .kd-coach { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 88px; margin: 0; padding: 8px 12px 8px 8px; text-align: left; font: inherit; color: var(--text); background: var(--karte); border: 1px solid var(--hauch); border-radius: 16px; box-shadow: var(--schatten); }
+:root[data-kunde]:not(#k#k) .kd-coach-bild { display: grid; place-items: center; padding: 0; margin: 0; border: 0; cursor: pointer; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; background-color: var(--mini-grund); background-position: center; background-size: cover; }
+:root[data-kunde]:not(#k#k) img.kd-coach-bild, :root[data-kunde]:not(#k#k) .kd-coach-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+:root[data-kunde]:not(#k#k) img.kd-coach-bild { width: 72px; height: 72px; }
+:root[data-kunde]:not(#k#k) .kd-coach-bild canvas { display: block; width: 54px; height: 72px; }
+:root[data-kunde]:not(#k#k) .kd-coach-text { display: grid; gap: 2px; min-width: 0; }
+:root[data-kunde]:not(#k#k) .kd-coach-text b { font-size: 15px; font-weight: 700; line-height: 1.3; text-wrap: pretty; }
+:root[data-kunde]:not(#k#k) .kd-coach-text small { font-size: 14px; line-height: 1.35; color: var(--text2); }
+:root[data-kunde]:not(#k#k) .kd-coach .knopf { min-height: 44px; margin: 0; padding: 0 16px; }
+/* Zusammen oder im 3D-Gym */
+:root[data-kunde]:not(#k#k) .kd-gemeinsam > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; box-sizing: border-box; padding: 8px 16px; font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--text); background: var(--karte); border: 1px solid var(--hauch); border-radius: 16px; box-shadow: var(--schatten); cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+:root[data-kunde]:not(#k#k) :is(.kd-gemeinsam > summary b, .kd-farbe b, .kd-menue-wahl b) { font-weight: 600; }
+:root[data-kunde]:not(#k#k) .kd-gemeinsam > summary small { display: block; font-size: 14px; font-weight: 400; color: var(--text2); }
+:root[data-kunde]:not(#k#k) :is(.kd-gemeinsam, .kd-training) > summary::-webkit-details-marker { display: none; }
+:root[data-kunde]:not(#k#k) :is(.kd-gemeinsam, .kd-training) > summary::after { content: ""; flex: none; align-self: center; justify-self: end; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--text2); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--kd-zeit) ease; }
+:root[data-kunde]:not(#k#k) :is(.kd-gemeinsam, .kd-training)[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+:root[data-kunde]:not(#k#k) #ansicht .kd-gemeinsam { display: block; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+:root[data-kunde]:not(#k#k) #ansicht .kd-gemeinsam::before, :root[data-kunde]:not(#k#k) #ansicht .kd-gemeinsam::after { content: none; }
+:root[data-kunde]:not(#k#k) .kd-gemeinsam-inhalt { display: grid; gap: 8px; margin-top: 8px; }
+:root[data-kunde]:not(#k#k) .kd-gemeinsam .knopf { width: 100%; }
+/* Wochentage und Haken: mindestens 44 px zum Tippen */
+:root[data-kunde]:not(#k#k) #ansicht .woche-karte > .woche-kopf { padding: 16px 16px 0; }
+:root[data-kunde]:not(#k#k) #ansicht .woche-karte > .wochenleiste { gap: 4px; padding: 12px 8px 16px; }
+:root[data-kunde]:not(#k#k) .wochenleiste .wt { min-width: 0; min-height: 56px; border-radius: 12px; corner-shape: round; }
+@media (max-width: 389px) { :root[data-kunde]:not(#k#k) #ansicht .woche-karte > .wochenleiste { gap: 2px; padding-inline: 6px; } }
+:root[data-kunde]:not(#k#k) .haken { display: grid; place-items: center; width: 44px; height: 44px; margin: -5px; }
+:root[data-kunde]:not(#k#k) .haken span { width: 30px; height: 30px; }
+:root[data-kunde]:not(#k#k) #ansicht .block.heute .ueb-karte, :root[data-kunde]:not(#k#k) #ansicht .block.heute .ueb-karte:last-child { padding: 12px; border-radius: 16px; }
+:root[data-kunde]:not(#k#k) #ansicht .block.heute .mini3d { border-radius: 12px; }
+
+/* ========== 5. Plan ========== */
+:root[data-kunde]:not(#k#k) #ansicht .kd-training { display: block; min-width: 0; }
+:root[data-kunde]:not(#k#k) .kd-training > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; box-sizing: border-box; min-height: 64px; padding: 12px 16px; color: var(--text); background: var(--karte); border: 1px solid var(--hauch); border-radius: 16px; box-shadow: var(--schatten); cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+:root[data-kunde]:not(#k#k) .kd-training > summary > * { grid-column: 1; min-width: 0; margin: 0; }
+:root[data-kunde]:not(#k#k) .kd-training > summary::after { grid-column: 2; grid-row: 1 / span 3; }
+:root[data-kunde]:not(#k#k) .kd-training > summary :is(b, h2, h3) { font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+:root[data-kunde]:not(#k#k) .kd-training > summary :is(small, p) { font-size: 14px; line-height: 1.35; color: var(--text2); }
+:root[data-kunde]:not(#k#k) .kd-training > summary .nr { font-size: 14px; font-weight: 600; color: var(--akzent-hell); }
+:root[data-kunde]:not(#k#k) .kd-training[open] > * + * { margin-top: 8px; }
+:root[data-kunde]:not(#k#k) #ansicht .plan-tag { margin-bottom: 0; }
+:root[data-kunde]:not(#k#k) .pt-bild { height: 168px; }
+:root[data-kunde]:not(#k#k) .pt-text { padding-inline: 16px; }
+:root[data-kunde]:not(#k#k) .pt-text h3 { font-size: 22px; }
+:root[data-kunde]:not(#k#k) .pt-kopf .tag-start { padding: 16px; }
+:root[data-kunde]:not(#k#k) .pt-uebung { gap: 12px; padding: 12px; }
+:root[data-kunde]:not(#k#k) #ansicht .pt-uebung .mini3d { width: 64px; height: 64px; border-radius: 12px; }
+@media (min-width: 700px) { :root[data-kunde]:not(#k#k) .pt-text { padding-inline: 12px 8px; } }
+/* Andere Übung wählen: erst in 3D ansehen, die zwei Knöpfe bleiben am unteren Rand des Blatts stehen */
+:root[data-kunde]:not(#k#k) .kd-tausch { min-height: 72px; }
+:root[data-kunde]:not(#k#k) .kd-tausch-fuss { position: sticky; z-index: 6; bottom: 0; display: grid; gap: 8px; margin: 0; padding: 12px 0 16px; background: var(--blatt); }
+:root[data-kunde]:not(#k#k) .kd-tausch-fuss .knopf { width: 100%; min-height: 48px; margin: 0; }
+:root[data-kunde]:not(#k#k) .blatt-inhalt:has(.kd-tausch-fuss) { padding-bottom: 0; }
+@media (min-width: 370px) { :root[data-kunde]:not(#k#k) .kd-tausch-fuss { grid-template-columns: 1.3fr 1fr; } :root[data-kunde]:not(#k#k) .kd-tausch-fuss .knopf { padding-inline: 8px; font-size: 15px; } }
+
+/* Drei Werte je Übung: flach (dt dd dt dd) oder je Paar in einem <div> */
+:root[data-kunde]:not(#k#k) .kd-werte { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-template-columns: max-content max-content max-content; justify-content: space-between; gap: 0 12px; margin: 4px 0 0; }
+:root[data-kunde]:not(#k#k) .kd-werte:has(> div) { grid-template-rows: auto; }
+:root[data-kunde]:not(#k#k) .kd-werte dt { margin: 0; font-size: 12px; font-weight: 400; line-height: 1.35; color: var(--text2); white-space: nowrap; }
+:root[data-kunde]:not(#k#k) .kd-werte dd { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) {   /* schmale Handys: lieber umbrechen als abschneiden */
+  :root[data-kunde]:not(#k#k) .kd-werte { grid-template-columns: repeat(3, auto); gap: 0 8px; }
+  :root[data-kunde]:not(#k#k) :is(.kd-werte dt, .kd-werte dd) { white-space: normal; }
+  :root[data-kunde]:not(#k#k) .kd-werte dd { font-size: 14px; }
+}
+
+/* ========== 6. Mehr und Übungen ========== */
+:root[data-kunde]:not(#k#k) .kd-mehr { display: grid; gap: 24px; min-width: 0; }
+:root[data-kunde]:not(#k#k) .kd-mehr > * { min-width: 0; }
+:root[data-kunde]:not(#k#k) .kd-mehr h2 { margin: 0; padding: 0 4px; font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: 0; color: var(--text2); }
+:root[data-kunde]:not(#k#k) .kd-mehr > .block { display: grid; gap: 8px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+:root[data-kunde]:not(#k#k) .kd-mehr > .block::before, :root[data-kunde]:not(#k#k) .kd-mehr > .block::after { content: none; }
+:root[data-kunde]:not(#k#k) .kd-liste { display: grid; margin: 0; padding: 0; overflow: hidden; list-style: none; background: var(--karte); border: 1px solid var(--hauch); border-radius: 16px; box-shadow: var(--schatten); }
+:root[data-kunde]:not(#k#k) .kd-zeile { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 0 16px; box-sizing: border-box; width: 100%; min-height: 64px; margin: 0; padding: 12px 16px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root[data-kunde]:not(#k#k) .kd-liste > * + *::before { content: ""; position: absolute; left: 56px; right: 0; top: 0; height: 1px; background: var(--hauch); }
+:root[data-kunde]:not(#k#k) .kd-liste > li { position: relative; }
+:root[data-kunde]:not(#k#k) .kd-zeile > svg:first-child, :root[data-kunde]:not(#k#k) .kd-zeile > :first-child svg { grid-column: 1; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; color: var(--akzent-hell); }
+:root[data-kunde]:not(#k#k) .kd-zeile > :first-child { grid-column: 1; grid-row: 1 / span 2; }
+:root[data-kunde]:not(#k#k) .kd-zeile > :is(b, small) { grid-column: 2; }
+:root[data-kunde]:not(#k#k) .kd-zeile > b:only-of-type:not(:has(+ small)) { grid-row: 1 / span 2; }
+:root[data-kunde]:not(#k#k) .kd-zeile b { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; }
+:root[data-kunde]:not(#k#k) .kd-zeile small { display: block; font-size: 14px; line-height: 1.35; color: var(--text2); }
+:root[data-kunde]:not(#k#k) .kd-zeile > :last-child:not(:first-child):not(b):not(small) { grid-column: 3; grid-row: 1 / span 2; color: var(--text2); }
+:root[data-kunde]:not(#k#k) .kd-zeile > svg:last-child:not(:first-child) { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-kunde]:not(#k#k) .kd-zeile.dk-p { scale: none !important; }   /* Zeile in einer Liste: nur heller, sonst ragt sie über die Karte */
+:root[data-kunde]:not(#k#k) .kd-zeile:focus-visible { outline-offset: -3px; border-radius: 16px; }
+@media (min-width: 700px) { :root[data-kunde]:not(#k#k) .kd-liste.zwei { grid-template-columns: 1fr 1fr; } }
+/* Wahl: Farbe und Menü. Knöpfe (role=radio) oder label mit input */
+:root[data-kunde]:not(#k#k) :is(.kd-farbe, .kd-menue-wahl) { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+:root[data-kunde]:not(#k#k) :is(.kd-farbe, .kd-menue-wahl) > :is(h2, h3, p, legend) { grid-column: 1 / -1; margin: 0; }
+:root[data-kunde]:not(#k#k) :is(.kd-farbe, .kd-menue-wahl) > :is(button, label) { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-width: 0; min-height: 56px; margin: 0; padding: 12px 8px; border: 1px solid var(--hauch2); border-radius: 12px; background: var(--karte); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; line-height: 1.25; text-align: center; cursor: pointer; transition: background-color var(--kd-zeit) ease, border-color var(--kd-zeit) ease; -webkit-tap-highlight-color: transparent; }
+:root[data-kunde]:not(#k#k) :is(.kd-farbe, .kd-menue-wahl) > :is([aria-checked="true"], [aria-pressed="true"], label:has(input:checked)) { border-color: var(--akzent-hell); background: var(--wahl); box-shadow: inset 0 0 0 1px var(--akzent-hell); }
+:root[data-kunde]:not(#k#k) :is(.kd-farbe, .kd-menue-wahl) > label:has(input:focus-visible) { outline: 2px solid var(--fokus); outline-offset: 2px; }
+:root[data-kunde]:not(#k#k) :is(.kd-farbe, .kd-menue-wahl) input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+:root[data-kunde]:not(#k#k) :is(.kd-farbe, .kd-menue-wahl) small { font-size: 13px; font-weight: 400; color: var(--text2); }
+:root[data-kunde]:not(#k#k) .kd-farbe i { display: block; width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); background: linear-gradient(135deg, #3D5A5A, #DCE5E1); }
+:root[data-kunde]:not(#k#k) .kd-farbe [data-wahl="koralle"] i { background: linear-gradient(135deg, #212122 50%, #F26A4F 50%); }
+:root[data-kunde]:not(#k#k) .kd-farbe [data-wahl="petrol"] i { background: linear-gradient(135deg, #212122 50%, #2DA99C 50%); }
+:root[data-kunde]:not(#k#k) :is(.kd-farbe, .kd-menue-wahl) :is(span, b, small) { display: block; }
+:root[data-kunde]:not(#k#k) .kd-mehr h3 { margin: 8px 0 0; padding: 0 4px; font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--text2); }
+:root[data-kunde]:not(#k#k) .kd-mehr .kd-menue-wahl { grid-template-columns: 1fr 1fr; }
+/* Kleines Bild der Wahl: Leiste unten oder runder Knopf unten rechts */
+:root[data-kunde]:not(#k#k) .kd-menue-wahl i { position: relative; display: block; width: 32px; height: 40px; border: 2px solid var(--text2); border-radius: 8px; box-sizing: border-box; }
+:root[data-kunde]:not(#k#k) .kd-menue-wahl i::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: 3px; height: 6px; border-radius: 3px; background: var(--akzent-hell); }
+:root[data-kunde]:not(#k#k) .kd-menue-wahl [data-wahl="faecher"] i::after { left: auto; width: 8px; height: 8px; border-radius: 50%; }
+:root[data-kunde]:not(#k#k) .kd-filter { display: inline-flex; align-items: center; justify-self: start; gap: 8px; min-height: 44px; margin: 0; padding: 0 16px; border: 1px solid var(--hauch2); border-radius: 12px; background: var(--karte); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+:root[data-kunde]:not(#k#k) .kd-filter[aria-pressed="true"] { border-color: var(--akzent-hell); background: var(--wahl); box-shadow: inset 0 0 0 1px var(--akzent-hell); }
+:root[data-kunde]:not(#k#k) .kd-filter[aria-disabled="true"] { color: var(--text2); }
+
+/* ========== 7. 3D-Bühne: Seite 1 und Seite 2 ========== */
+:root[data-kunde]:not(#k#k) .buehne canvas { transition: opacity .16s ease; }
+.seiten-wahl { position: absolute; z-index: 5; left: 12px; top: 12px; display: flex; gap: 2px; padding: 2px; border-radius: 12px; background: var(--glas-dicht); border: 1px solid var(--hauch2); }
+.seiten-wahl button { min-width: 64px; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .16s ease, color .16s ease; -webkit-tap-highlight-color: transparent; }
+.seiten-wahl button[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
+.seiten-wahl button:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+.buehne.erklaert .seiten-wahl { display: none; }
+/* Im Training unter der Figur, zwischen „Coach DK erklärt“ (endet 92 px über der Unterkante) und dem Blatt (liegt 21 px über ihr) */
+.tm-geteilt .seiten-wahl { left: 50%; top: auto; bottom: 31px; translate: -50% 0; }
+
+/* ========== 8. Training ========== */
+:root[data-kunde]:not(#k#k) .tm-reihe .tm-ring small, :root[data-kunde]:not(#k#k) .tm-figur-rechts .tm-rund, :root[data-kunde]:not(#k#k) .tm-rund > span { font-size: 12px; }
+:root[data-kunde]:not(#k#k) .tm-figur-kopf { border-radius: 16px; max-width: calc(100% - 330px); }
+/* Handy: Die Namen unter den drei runden Knöpfen enden bei 78 px, die Box mit der Übung beginnt darunter */
+@media (max-width: 479px) {
+  :root[data-kunde]:not(#k#k) .tm-figur-kopf { top: calc(env(safe-area-inset-top, 0px) + 84px); max-width: calc(100% - 24px); }
+  :root[data-kunde]:not(#k#k) .tm-figur-kopf .cf-knopf { top: -74px; }
+  :root[data-kunde]:not(#k#k) .tm-geteilt .devin-foto { top: calc(env(safe-area-inset-top, 0px) + 152px); }
+  :root[data-kunde]:not(#k#k) body:has(.tm.tm-geteilt.mit-nav):not(:has(.voll)) .toast { top: calc(env(safe-area-inset-top, 0px) + 152px); }
+}
+/* Handys: Oben läge der Name auf dem Gesicht. Er steht dort klein unter der Figur, „Coach DK erklärt“ und die Seiten teilen sich eine Zeile darunter */
+@media (max-width: 479px) {
+  :root[data-kunde]:not(#k#k) .tm-figur-kopf { top: auto; bottom: 87px; left: 12px; right: 12px; width: max-content; max-width: calc(100% - 24px); margin-inline: auto; padding: 6px 12px; }
+  :root[data-kunde]:not(#k#k) .tm-figur-kopf > small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root[data-kunde]:not(#k#k) .tm-figur-kopf .cf-knopf { position: fixed; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 86px); }   /* eine Zeile tiefer: Oben stehen mit „Support“ vier runde Knöpfe, sonst läge er darunter */
+  :root[data-kunde]:not(#k#k) .tm-geteilt .buehne .erklaer-knopf { bottom: 34px; }
+  :root[data-kunde]:not(#k#k) .tm-geteilt .buehne:has(.seiten-wahl:not([hidden])) .erklaer-knopf { left: calc(50% - 76px); }
+  :root[data-kunde]:not(#k#k) .tm-geteilt .seiten-wahl { left: calc(50% + 90px); }
+}
+@media (max-width: 359px) {
+  :root[data-kunde]:not(#k#k) .tm-geteilt .seiten-wahl { left: calc(50% + 84px); }
+  :root[data-kunde]:not(#k#k) .tm-geteilt .seiten-wahl button { min-width: 56px; padding: 0 6px; }
+  :root[data-kunde]:not(#k#k) .tm-geteilt .buehne:has(.seiten-wahl:not([hidden])) .erklaer-knopf { left: calc(50% - 66px); }
+}
+/* Sehr niedrig (iPhone SE in Safari): „Erklären“ als runder Knopf links, der Name daneben in derselben Zeile. So bleibt Platz für die Figur */
+@media (max-width: 479px) and (max-height: 600px) {
+  :root[data-kunde]:not(#k#k) .tm-geteilt .buehne:not(:has(.seiten-wahl:not([hidden]))) .erklaer-knopf { left: 12px; bottom: 28px; transform: none; animation: none; width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; font-size: 0; gap: 0; border-radius: 50%; }
+  :root[data-kunde]:not(#k#k) .tm-geteilt:has(.buehne):not(:has(.seiten-wahl:not([hidden]))) .tm-figur-kopf { left: 64px; right: auto; bottom: 32px; max-width: calc(100% - 76px); margin: 0; }
+}
+/* Eine Hauptaktion: Nur der Knopf im Blatt leuchtet. Fragen und Erklären sind ruhig, das Zeichen trägt die Farbe */
+:root[data-kunde]:not(#k#k) :is(.cf-knopf, .erklaer-knopf):not(.raum *) { background: var(--glas-dicht); color: var(--text); border: 1px solid var(--hauch2); box-shadow: none; font-weight: 600; }
+:root[data-kunde]:not(#k#k) .cf-knopf-bild:not(.raum *) { background: transparent; color: var(--akzent-hell); }
+:root[data-kunde]:not(#k#k) .tm-figur-kopf small { font-size: 13px; }
+:root[data-kunde]:not(#k#k) .tm-geteilt .tm-unten { border-radius: 20px 20px 0 0; }
+:root[data-kunde]:not(#k#k) .tm-reihe .tm-gross { padding-inline: 12px; }
+:root[data-kunde]:not(#k#k) .tm-griff { height: 44px; margin-bottom: -8px; }   /* 44 px zum Ziehen und Tippen */
+:root[data-kunde]:not(#k#k) .kd-seite { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--text); }
+:root[data-kunde]:not(#k#k) .tm-figur-kopf .kd-seite { color: var(--akzent-hell); }
+
+/* ========== 9. Ruhige Bewegung ========== */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-kunde]:not(#k#k), :root[data-kunde]:not(#k#k) .kn-leiste { --kd-zeit: 0s; }
+  :root[data-kunde]:not(#k#k) .dk-p:not(.raum *) { scale: none !important; transition: none !important; }
+  :root[data-kunde]:not(#k#k) :is(.dk-pl, .kg-plopp):not(.raum *) { animation: none !important; }
+  :root[data-kunde]:not(#k#k) .buehne canvas, .seiten-wahl button { transition: none; }
+}
+
+/* Tippflächen mindestens 44 px: Farbwelt oben rechts (Kreis bleibt 32 px) und „So bleibt die Flamme an“ */
+:root[data-kunde]:not(#k#k) .look-wahl::before { inset: -8px; }
+:root[data-kunde]:not(#k#k) .cr-wie summary { min-height: 44px; margin-block: -8px; padding-block: 10px; box-sizing: border-box; }
+/* Ohne 3D und ohne gespeichertes Bild (offline): ein ruhiges Hantel-Zeichen statt einer leeren Kachel */
+.ersatz-leer { background: var(--flaeche2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A9A6A0' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13'/%3E%3C/svg%3E") no-repeat 50% 50% / 26px !important; font-size: 0 !important; }

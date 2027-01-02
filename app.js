@@ -21,11 +21,16 @@ import * as PrRaum from './pr-raum.js';
 import * as CoachRaum from './coach-raum.js';   // Coach DK im Raum (31.12.2026): füttern, Tages-Flamme, Erinnerung
 import * as Spiel from './spiel.js';   // Punkte, Level und Serie fürs Gym (09.11.2026): nur Zahlen, nur auf diesem Handy
 import * as CoachFrage from './coach-frage.js';   // Coach DK fragen (Pilot 07.12.2026): Schnellfragen und Tippen, Antwort mit Stimme und an der Figur, Gesundheit immer an Devin
+import { EINSEITIG, IM_WECHSEL } from './seiten-daten.js';   // andere Seite zeigen (02.01.2027)
+import { hilfe, hilfeWeg, hilfeAuf, hilfeZu } from './hilfe.js';   // Mini-Devin: Erste Schritte und feste Antworten (02.01.2027)
+import { leiste as kundenLeiste, leisteWeg } from './leiste.js';   // Navigation Heute, Plan, Übungen, Statistik, Mehr (02.01.2027)
 import * as LaufAnsicht from './lauf-ansicht.js';   // Lauf einschicken (04.12.2026): Screenshot der Lauf-App, 20 Punkte je km im Tagesdeckel, nur auf diesem Handy
 import * as Statistik from './statistik.js';   // Dein Fortschritt (17.11.2026): Statistik aus den eigenen Trainings, nur auf diesem Handy
 import * as Grafik from './statistik-grafik.js';   // Statistik (21.11.2026): Leucht-Graph, auch in der Trainer-Seite
 import * as Steigerung from './steigerung.js';   // Steigerungs-Vorschlag (11.12.2026, Devins Fragekarte): Gewicht fürs nächste Training, rechnet nur
 import { STEIGERUNG } from './steigerung-daten.js';   // Zahlen und Texte dazu aus regeln_training.json → progression.app_vorschlag (build.js)
+for (const id of EINSEITIG) if (UEBUNGEN[id]) UEBUNGEN[id].zs = 1;   // buehne.js zeigt dann auch die andere Seite
+for (const id of IM_WECHSEL) if (UEBUNGEN[id]) UEBUNGEN[id].zs = 2;   // wechselt von selbst, nur „Coach DK erklärt“ braucht den zweiten Schritt
 const K = window.DKKompakt;   // kompakt.js: Code, Verschlüsselung, Analyse-Format (gleich wie in der Trainer-Seite)
 // Nie in einer fremden Seite (13.11.2026): Steckt die App in einem Rahmen (iframe), zeigt sie nichts und startet nicht.
 // Sonst könnte eine fremde Seite sie unsichtbar überdecken und den Kunden Knöpfe tippen lassen. Per <meta> lässt sich frame-ancestors nicht setzen.
@@ -446,10 +451,11 @@ const BEREICHE = [
   ['info', 'Infos', '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>']
 ];
 // Seite „Mehr“ (Redesign 24.11.2026): Statistik, Rang, Status, Essen, Gesundheits-Scan und Infos nach Aufgaben gruppiert. Seit dem Menü im Viertelkreis (08.12.2026) ohne eigenen Knopf.
+// Seit dem Umbau (02.01.2027) fünfter Punkt der Leiste: alles, was nicht in Heute, Plan, Übungen und Statistik steht. „lauf“, „gewicht“ und „welt“ sind Aktionen, keine Seiten.
 const MEHR_GRUPPEN = [
-  ['Dein Fortschritt', [['statistik', 'Trainings, Gewichte und der Verlauf je Übung'], ['rang', 'Punkte aus dem Gym, dein Level und deine Bestleistungen']]],
-  ['Du', [['status', 'Deine Figur, dein Gewicht und deine Ernährung'], ['essen', 'Dein Tag: Kalorien, Eiweiß, Trinken und der Teller ohne Zählen'], ['gesund', 'Training, Essen, Trinken, Schlaf und Befinden als Ampel']]],
-  ['Hilfe und Zugang', [['info', 'Code, Frage an Devin, App aufs Handy, Farbwelt und Rechtliches']]]
+  ['Eintragen', [['gewicht', 'Dein Gewicht von heute', 'Gewicht'], ['lauf', 'Bild aus deiner Lauf-App einschicken', 'Lauf'], ['essen', 'Essen, Trinken und der Teller ohne Zählen']]],
+  ['Dein Fortschritt', [['rang', 'Punkte, Level und Bestleistungen'], ['status', 'Deine Figur, dein Gewicht und deine Ernährung'], ['gesund', 'Training, Schlaf und Befinden als Ampel']]],
+  ['Hilfe und App', [['hilfe', 'Erste Schritte und schnelle Antworten', 'Frag Mini-Devin'], ['info', 'Code, Frage an Devin, App aufs Handy, Rechtliches'], ['welt', 'Devins geplante Standorte auf der Welt', 'Standorte']]]
 ];
 /* Menü im Viertelkreis (08.12.2026, Devin: „rechts … draufklicken und dann siehst du dein Menü, das sich in einen Viertelkreis formt“, menue.js).
    Ersetzt die Leiste unten und den Plus-Knopf auf „Heute“: ein runder Knopf unten rechts. Devin am Übersichtsbild: „Weniger Knöpfe … nur die wichtigsten im Kreis, der Rest unter ‚Mehr‘“.
@@ -457,7 +463,28 @@ const MEHR_GRUPPEN = [
    Vor dem Login die Ziele der Startseite, höchstens 5 Kreise, der Rest unter „Mehr“. Bei Code-Eingabe, Analyse, Warten und Sperre kein Menü (wie vorher keine Leiste). Im Gym und im Training versteckt (menue.css). */
 const MENUE_REIHE = ['heute', 'plan', 'uebungen', 'essen', 'statistik', 'rang', 'status', 'gesund', 'info', 'mehr'];   // Reihenfolge im Fächer (dann „Mehr“) = Richtung beim Seitenwechsel
 const WELT_ZIEL = () => ({ id: 'welt', wort: 'Standorte', name: 'Meine Standorte auf der Welt', symbol: 'welt', tun: () => weltZeigen() });   // 31.12.2026
+/* Umbau Kundenbereich (02.01.2027): feste Leiste mit fünf Zielen. Der Fächer bleibt als zweite Ansicht wählbar (Mehr › Navigation, dk_menue = 'faecher') und behält alle Ziele. */
+const KUNDE_FARBEN = [['koralle', 'Koralle', 'Graphit mit Koralle'], ['petrol', 'Petrol', 'Graphit mit Petrol'], ['alt', 'Wie bisher', 'Deine bisherige Farbwelt']];
+const kundeFarbe = () => { const f = speicher.lies('dk_kunde_farbe', null); return KUNDE_FARBEN.some((x) => x[0] === f) ? f : 'koralle'; };
+const mitFaecher = () => speicher.lies('dk_menue', null) === 'faecher';
+// Handy-Leiste oben in der Farbe des Kundenbereichs (Graphit), draußen wieder wie in index.html
+let LEISTE_KUNDE = false;
+function leisteFarbe(graphit) {
+  if (graphit === LEISTE_KUNDE) return;
+  LEISTE_KUNDE = graphit; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = graphit ? '#212122' : LOOK_LEISTE[document.documentElement.dataset.look] || LOOK_LEISTE.obsidian;
+}
+function kundeSetzen(z) {
+  const an = z === 'plan', de = document.documentElement;
+  if (an) { de.dataset.kunde = kundeFarbe(); de.dataset.menue = mitFaecher() ? 'faecher' : 'leiste'; } else { delete de.dataset.kunde; delete de.dataset.menue; }
+  leisteFarbe(an && kundeFarbe() !== 'alt' && de.dataset.look === 'obsidian');
+  if (an) hilfe({ h, ansicht: S.ansicht === 'fortschritt' ? 'statistik' : S.ansicht, geh, frageBlatt, ebene, beispiel: !!S.plan && S.plan.id === 'beispiel' }); else hilfeWeg();
+  if (!an || mitFaecher()) { leisteWeg(); return; }
+  const aktiv = S.ansicht === 'fortschritt' ? 'statistik' : S.ansicht, haupt = ['heute', 'plan', 'uebungen', 'statistik'];
+  kundenLeiste({ h, ziele: haupt.map((id) => { const n = BEREICHE.find((b) => b[0] === id)[1]; return { id, wort: n, name: n, aktuell: aktiv === id ? 'page' : false, tun: () => geh(id) }; })
+    .concat({ id: 'mehr', wort: 'Mehr', name: 'Mehr', aktuell: aktiv === 'mehr' ? 'page' : haupt.includes(aktiv) ? false : 'true', tun: () => geh('mehr') }) });
+}
 function menue(z) {
+  kundeSetzen(z);
   const M = window.DKMenue; if (!M) return;
   if (z === 'plan' && S.plan) {
     const aktiv = S.ansicht === 'fortschritt' ? 'statistik' : S.ansicht;   // die alte Seite Fortschritt ist jetzt Statistik
@@ -504,16 +531,24 @@ function startMenue() {
 const NUR_MEHR = [['essen', 'Essen', '<circle cx="12" cy="12.5" r="5.5"/><path d="M3 3.5v4a1.5 1.5 0 0 0 3 0v-4M4.5 3.5V21M19.5 21V3.5c-1.6.9-2.5 2.8-2.5 5.5v3.5h2.5"/>'],
   ['gesund', 'Gesundheits-Scan', '<path d="M12 20.5s-7.5-4.4-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.2-7.5 10.2z"/><path d="M3.5 12.5h4l1.6-2.6 2.4 5 1.8-3.4h7.2"/>']];   // Gesundheits-Scan (26.11.2026)
 function ansichtMehr() {
-  const icon = (id) => (BEREICHE.concat(NUR_MEHR).find((b) => b[0] === id) || [])[2] || '';
-  const name = (id) => (BEREICHE.concat(NUR_MEHR).find((b) => b[0] === id) || [])[1] || id;
+  const von = (id) => BEREICHE.concat(NUR_MEHR).find((b) => b[0] === id) || [], schnell = schnellAktionen(S.plan);
+  const tun = { gewicht: (schnell.find((a) => a.id === 'gewicht') || {}).tun, lauf: (schnell.find((a) => a.id === 'lauf') || {}).tun, welt: () => weltZeigen(), hilfe: () => hilfeAuf() };
+  const zeile = ([id, text, wort]) => {
+    if (wort && !tun[id]) return null;   // im Beispiel gibt es keinen Lauf, ohne Zahlen kein Gewicht
+    const symbol = von(id)[2], b = h('button', { class: 'kd-zeile', type: 'button', onclick: wort ? tun[id] : () => geh(id) });
+    if (symbol) b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + symbol + '</svg>'; else b.append(wegSymbol(id === 'gewicht' ? 'waage' : id));
+    b.append(h('span', { class: 'kd-zeile-text' }, h('b', { text: wort || von(id)[1] }), h('small', { text })), h('span', { class: 'kd-pfeil', 'aria-hidden': 'true', text: '›' }));
+    return b;
+  };
+  const wahl = (titel, klasse, liste, jetzt, setzen) => h('div', { class: klasse, role: 'group', 'aria-label': titel }, liste.map(([id, wort, unter]) => h('button', { class: 'kd-wahl', type: 'button', 'data-wahl': id, 'aria-pressed': String(id === jetzt), onclick: () => { const y = window.scrollY; setzen(id); zeichne(); window.scrollTo(0, y); const n = document.querySelector('.' + klasse + ' [data-wahl="' + id + '"]'); if (n) n.focus({ preventScroll: true }); } },
+    h('i', { 'aria-hidden': 'true' }), h('span', null, h('b', { text: wort }), h('small', { text: unter })))));
   return [h('div', { class: 'plan-kopf' }, h('h1', { text: 'Mehr' })),
-    ...MEHR_GRUPPEN.map(([titel, ziele]) => h('section', { class: 'block mehr-gruppe', 'aria-label': titel }, h('h2', { class: 'mehr-titel', text: titel }),
-      h('div', { class: 'mehr-liste' }, ziele.map(([id, text]) => {
-        const b = h('button', { class: 'mehr-zeile', type: 'button', onclick: () => geh(id) });
-        b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon(id) + '</svg>';
-        b.append(h('span', null, h('b', { text: name(id) }), h('small', { text })), h('span', { class: 'mehr-pfeil', 'aria-hidden': 'true', text: '›' }));
-        return b;
-      }))))];
+    h('div', { class: 'kd-mehr' }, MEHR_GRUPPEN.map(([titel, ziele]) => h('section', { class: 'block', 'aria-label': titel }, h('h2', { text: titel }), h('div', { class: 'kd-liste' }, ziele.map(zeile)))),
+      // Nur in der Farbwelt „Obsidian“ gibt es die neue Palette; wer eine andere Farbwelt gewählt hat, behält sie (Infos › Farbwelt)
+      h('section', { class: 'block', 'aria-label': 'Aussehen' }, h('h2', { text: 'Aussehen' }),
+        document.documentElement.dataset.look === 'obsidian' ? wahl('Farbe', 'kd-farbe', KUNDE_FARBEN, kundeFarbe(), (id) => speicher.schreib('dk_kunde_farbe', id)) : h('p', { class: 'leise klein', text: 'Du nutzt deine eigene Farbwelt. Ändern kannst du sie unter Infos.' }),
+        h('h3', { text: 'Navigation' }),
+        wahl('Navigation', 'kd-menue-wahl', [['leiste', 'Leiste', 'Fünf Bereiche, immer sichtbar'], ['faecher', 'Fächer', 'Runder Knopf unten rechts']], mitFaecher() ? 'faecher' : 'leiste', (id) => speicher.schreib('dk_menue', id === 'faecher' ? id : null))))];
 }
 /* ---------- Kurze Tour beim ersten Öffnen (Kundenfeedback 02.12.2026, Devin: „eine digitale und direkte Einführung innerhalb der App“, kein Video) ----------
    Ein Licht liegt auf dem echten Knopf, eine Blase erklärt ihn in ein, zwei Sätzen. Vier Schritte: Training starten, Übungen, Woche, Menü (seit 08.12.2026 statt Plan, Übungen-Seite und Mehr in der Leiste).
@@ -523,10 +558,11 @@ const TOUR_KEY = 'dk_tour';
 let TOUR_GEPLANT = false, TOUR_AUS = null;
 const menueKnopf = () => (window.DKMenue && window.DKMenue.knopf()) || null;   // runder Knopf unten rechts (menue.js)
 const TOUR = [
-  { ziel: () => document.querySelector('#ansicht .cr-karte'), titel: 'Das ist Coach DK', text: 'Tipp ihn an. Was du heute für dich tust, hält eure Flamme am Brennen.' },   // Begleiter (31.12.2026)
   { ziel: () => document.querySelector('#ansicht .sk-platz') || document.querySelector('#ansicht .start-wahl, #ansicht .rg-offen .aktionen, #ansicht .ruhetag'), titel: 'Hier startest du', text: 'Dein Training von heute. „START“: Übung für Übung mit Timer. „Im 3D-Gym trainieren“: Du läufst selbst zu deinen Geräten.' },   // Klarer (02.12.2026): Knöpfe heißen nach dem, was passiert
+  { ziel: () => document.querySelector('#ansicht .kd-coach'), titel: 'Das ist Coach DK', text: 'Tipp ihn an. Was du heute für dich tust, hält eure Flamme am Brennen.' },   // Begleiter (31.12.2026)
   { ziel: () => document.querySelector('#ansicht .ueb-liste .ueb-karte'), titel: 'Deine Übungen', text: 'Tipp auf den Namen oder das Bild: Coach DK zeigt und erklärt die Übung in 3D. Mit dem Kreis hakst du sie ab.' },
   { ziel: () => document.querySelector('#ansicht .woche-karte'), titel: 'Deine Woche', text: 'Punkt heißt Trainingstag, Haken heißt geschafft. Tipp auf einen Tag, dann siehst du sein Training.' },
+  { ziel: () => document.querySelector('.kn-leiste'), titel: 'Deine Bereiche', text: 'Hier wechselst du zwischen Heute, Plan, Übungen und Statistik. Alles Weitere liegt unter „Mehr“. Unter Mehr › Infos startest du diese Tour nochmal.' },
   { ziel: menueKnopf, titel: 'Menü', text: 'Tipp auf den runden Knopf unten rechts: Die wichtigsten Bereiche fächern sich auf, alles Weitere liegt unter „Mehr“. Unter Mehr › Infos startest du diese Tour nochmal.' }
 ];
 function tourGesehen() { try { return !!localStorage.getItem(TOUR_KEY); } catch (e) { return true; } }
@@ -554,7 +590,7 @@ function tourStarten() {
     if (!ziel || !ziel.isConnected) return ende();
     const r = ziel.getBoundingClientRect(), rand = 6, vw = innerWidth, vh = innerHeight;
     Object.assign(licht.style, { left: (r.left - rand) + 'px', top: (r.top - rand) + 'px', width: (r.width + 2 * rand) + 'px', height: (r.height + 2 * rand) + 'px', borderRadius: 'max(20px, ' + (getComputedStyle(ziel).borderTopLeftRadius || '0px') + ')' });   // T1: rund wie das Ziel
-    const nav = ziel.closest('nav') ? null : document.querySelector('nav.mn:not([hidden])'), unten = nav && nav.getClientRects().length ? Math.min(vh, nav.getBoundingClientRect().top) : vh;   // nicht über den Menü-Knopf unten
+    const nav = ziel.closest('nav') ? null : [...document.querySelectorAll('.kn-leiste, nav.mn:not([hidden])')].find((x) => x.getClientRects().length && x.getBoundingClientRect().top > vh / 2), unten = nav ? Math.min(vh, nav.getBoundingClientRect().top) : vh;   // nicht über den Menü-Knopf unten
     const bw = Math.min(340, vw - 32), bh = blase.offsetHeight || 170;
     let top = r.bottom + 14; if (top + bh > unten - 10) top = Math.max(12, r.top - bh - 14);
     const left = Math.max(16, Math.min(vw - bw - 16, r.left + r.width / 2 - bw / 2));
@@ -607,7 +643,7 @@ function geh(id) {
 let HEUTE_Y = 0;
 function seiteMerken(id) {
   if (!S.plan) return;
-  const st = history.state, da = !!(st && st.seite);
+  const st = history.state, da = !!(st && (st.seite || st.ebene));   // ebene: gerade ging „nicht fit“ oder die Hilfe zu, ihr Schritt wird weiterbenutzt
   if (S.ansicht === 'heute') HEUTE_Y = window.scrollY;
   if (ZURUECK_LEISE) { nachObenSpaeter(); window.addEventListener('popstate', () => setTimeout(() => seiteMerken(S.ansicht), 0), { once: true }); return; }   // ein Blatt oder Training geht gerade erst zu (history.back() kommt verzögert): danach eintragen
   if (id !== 'heute') { const neu = { ...(st && st.demo ? { demo: 1 } : {}), seite: id }; if (da) history.replaceState(neu, ''); else { try { history.scrollRestoration = 'manual'; } catch (e) { /* alte Browser */ } history.pushState(neu, ''); } }
@@ -2212,14 +2248,15 @@ function ansichtHeute() {
   const datum = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   const oben = startBereich(p, heute, datum);   // S3: START, WEITER oder „geschafft“. Beispiel, Ruhetag, anderer Tag und fehlende Trainingstage: null, dann bleibt alles wie bisher
   const teile = [oben || kopf(datum, istBeispiel ? 'App mit Beispieldaten' : null), oben ? (oben.classList.contains('sk-fertig') ? rundlaufZeile(p) : partnerLeiste(p)) : null, oben ? rumlaufen(p, tagFuer(p, heute)) : null, oben ? Schutz.heuteKarte(schutzOpt(p)) : null, oben ? Schutz.bremsKarte(schutzOpt(p)) : null, figurHinweis()];
-  if (!istBeispiel) teile.unshift(CoachRaum.karte(raumOpt(p)));   // Coach DK zuerst (31.12.2026)
+  // Umbau (02.01.2027): zuerst Training und START, Coach DK danach als kompakte Tagesaufgabe; „Zusammen“ und „Rumlaufen“ liegen in einer Gruppe weiter unten
+  const gemeinsam = oben ? teile.splice(1, 2) : [], coach = istBeispiel ? null : CoachRaum.kompakt(raumOpt(p));
   // figurHinweis: neue Figur von Devin (23.11.2026), meist null
   // Beispiel offen zeigen (Redesign 24.11.2026): was es ist, was nicht gespeichert wird, und der Weg zum eigenen Plan
   if (istBeispiel) teile.push(h('section', { class: 'rg-beispiel', 'aria-label': 'App mit Beispieldaten' },
     h('p', null, h('b', { text: 'Nur zum Ansehen, mit erfundenen Daten. ' }), 'Schau dir Plan, Übungen und Statistik in Ruhe an. Nichts davon geht an Devin.'),
     h('div', { class: 'rg-aktionen' }, eigenerPlanKnopf('knopf haupt klein'),
       echterPlanId() ? null : h('a', { class: 'knopf klein', href: 'analyse/?vorlage', text: 'Plan aus Vorlage' }),   // Plan aus Vorlage (02.12.2026)
-      h('button', { class: 'knopf text klein', type: 'button', onclick: beispielEnde, text: 'Beispiel beenden' }))), CoachRaum.karte(raumOpt(p)));
+      h('button', { class: 'knopf text klein', type: 'button', onclick: beispielEnde, text: 'Beispiel beenden' }))), CoachRaum.kompakt(raumOpt(p)));
   // Kunden-Test 23.11.2026: Die Code-Karte mitten im Beispiel verwirrte Neue („ich hab doch gar keinen Code“). Wer später Devins Code bekommt, findet sie unter Infos und auf der Startseite.
   const ko = aktivesKonto();
   if (ko && ko.id === p.id && ko.bis && tageBis(ko) <= 7) {
@@ -2232,17 +2269,17 @@ function ansichtHeute() {
   if (kundenTage(p).length < planTage(p)) {
     const offen = offenesTraining(p);
     if (offen) teile.push(offen);
-    teile.push(trainingstageBlock(p), wegeKarte(p, 0, istBeispiel), Installieren.angebot() || installKompakt());   // Stufe 4 (07.12.2026): ein Schritt, ein Hauptknopf; der doppelte Hinweis darüber ist weg
+    teile.push(trainingstageBlock(p), coach, Installieren.angebot() || installKompakt());   // Stufe 4 (07.12.2026): ein Schritt, ein Hauptknopf; der doppelte Hinweis darüber ist weg
     return teile;
   }
   if (S.tagWahl == null) S.tagWahl = heute;
   // Zuerst, was jetzt dran ist (Redesign 24.11.2026): ein offenes Training mit Stand, sonst die Einheit des gewählten Tages oder der Ruhetag mit dem nächsten Training
   const offen = offenesTraining(p), ti = tagFuer(p, S.tagWahl);
   if (offen) teile.push(oben ? offenesTraining(p, true) : offen);
+  if (oben) teile.push(coach);
   teile.push(ti >= 0 ? trainingsKarte(p, ti, S.tagWahl === heute, !!oben) : ruhetagKarte(p, S.tagWahl, heute));
-  if (!oben) teile.push(rundlaufZeile(p), rumlaufen(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti));   // Ruhetag, anderer Tag, Beispiel: im Startbereich steht der Knopf sonst gleich unter START
-  teile.push(wegeKarte(p, ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti, istBeispiel));   // Stufe 4 (07.12.2026): die Wege als Kacheln
-  teile.push(wochenKarte(p, heute));
+  if (!oben) { const dran = ti >= 0 ? ti : (naechstesTraining(p, S.tagWahl) || { ti: -1 }).ti; teile.push(coach); gemeinsam.push(rundlaufZeile(p), ti < 0 || istBeispiel ? gymWeg(p, dran, istBeispiel) : null, rumlaufen(p, dran)); }
+  teile.push(wochenKarte(p, heute), gemeinsamBlock(gemeinsam));   // Essen, Rang und Laufen stehen jetzt unter „Mehr“, das 3D-Gym in der Trainingskarte
   const appAngebot = Installieren.angebot(); teile.push(appAngebot);   // Als App aufs Handy (26.12.2026): erst wenn der Plan da und die Tour vorbei ist, mit „Später“
   // Einfacher (Kundenfeedback 02.12.2026, Devin: „übersichtlicher aufteilen … idiotensicher“): Sichtbar bleibt, was jetzt zählt. Sicherheits-Hinweise
   // und ein fälliger Wochen-Check stehen immer offen, alles Weitere liegt aufgeräumt unter „Mehr für dich“ (zugeklappt, das Handy merkt sich offen/zu).
@@ -2299,6 +2336,8 @@ const WEG_ICON = {
   essen: [['circle', { cx: 12, cy: 12.5, r: 5.5 }], ['path', { d: 'M3 3.5v4a1.5 1.5 0 0 0 3 0v-4M4.5 3.5V21M19.5 21V3.5c-1.6.9-2.5 2.8-2.5 5.5v3.5h2.5' }]],
   rang: [['path', { d: 'M12 3l7 3v5.5c0 4.4-2.9 7.7-7 9.5-4.1-1.8-7-5.1-7-9.5V6z' }], ['path', { d: 'M12 8l1.3 2.6 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z' }]],
   waage: [['rect', { x: 4, y: 4, width: 16, height: 16, rx: 4 }], ['path', { d: 'M8.5 9.5a5 5 0 0 1 7 0M12 9l1.2 2.4' }]],   // Gewicht eintragen (Plus-Knopf, 08.12.2026)
+  welt: [['circle', { cx: 12, cy: 12, r: 8.5 }], ['path', { d: 'M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5s1.3-6.1 3.9-8.5z' }]],
+  hilfe: [['path', { d: 'M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z' }], ['path', { d: 'M9.8 9.6a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.4M12 14.9h.01' }]],   // Frag Mini-Devin
   lauf: [['circle', { cx: 14.5, cy: 4.6, r: 1.9 }], ['path', { d: 'M6 21l3.2-4.6-1.2-3.6 3.4-4 3.4 2.6 3.2.6M11.4 8.8 8 9.6l-1.8 2.8M13.4 14.2l1.6 2.6V21' }]],
 };
 function wegSymbol(id) {
@@ -2307,20 +2346,18 @@ function wegSymbol(id) {
   for (const [art, werte] of WEG_ICON[id] || []) { const e = document.createElementNS(NS, art); for (const k of Object.keys(werte)) e.setAttribute(k, String(werte[k])); s.append(e); }
   return s;
 }
-function wegeKarte(p, ti, istBeispiel) {
-  const kachel = (id, wort, ansage, tun) => {
-    const b = h('button', { class: 'weg', type: 'button', 'aria-label': ansage, onclick: tun });
-    b.append(wegSymbol(id), h('span', { text: wort }));
-    return b;
-  };
-  const offen = LAUF && LAUF.phase !== 'fertig';   // läuft schon ein Training, hat dessen Karte den Gym-Knopf
-  const liste = [
-    ti >= 0 && !offen && !gymGeraet() ? kachel('gym', 'Gym', istBeispiel ? 'Das 3D-Gym ansehen' /* B17 */ : 'Im 3D-Gym trainieren', () => { speicher.schreib(ART_KEY, 'gym'); raumStarten(p, ti); }) : null,
-    kachel('essen', 'Essen', 'Essen', () => geh('essen')),
-    istBeispiel ? null : kachel('rang', 'Rang', 'Rang', () => geh('rang')),
-    istBeispiel ? null : kachel('lauf', 'Laufen', 'Lauf einschicken', laufEinschicken),
-  ].filter(Boolean);
-  return liste.length ? h('nav', { class: 'wege', 'aria-label': 'Schnell zu' }, liste) : null;
+// Ruhetag: das nächste Training trotzdem im 3D-Gym (an Trainingstagen steht der Knopf in der Trainingskarte)
+function gymWeg(p, ti, istBeispiel) {
+  if (ti < 0 || gymGeraet() || (LAUF && LAUF.phase !== 'fertig')) return null;
+  return h('button', { class: 'knopf gym-knopf mit-ikon', type: 'button', 'data-art': 'gym', onclick: () => { speicher.schreib(ART_KEY, 'gym'); raumStarten(p, ti); } }, ikon('gym'), istBeispiel ? 'Das 3D-Gym ansehen' : 'Im 3D-Gym trainieren');
+}
+// Zusammen trainieren, Rundlauf und Rumlaufen im 3D-Gym in einer Gruppe (02.01.2027), zugeklappt: START bleibt der eine Hauptweg
+function gemeinsamBlock(liste) {
+  const teile = liste.filter(Boolean); if (!teile.length) return null;
+  const d = h('details', { class: 'block kd-gemeinsam' }, h('summary', null, h('span', null, h('b', { text: 'Zusammen oder im 3D-Gym' }), h('small', { text: 'Mit Freunden trainieren oder nur umsehen' }))), h('div', { class: 'kd-gemeinsam-inhalt' }, teile));
+  d.open = speicher.lies('dk_gemeinsam', null) === 'auf';
+  d.addEventListener('toggle', () => speicher.schreib('dk_gemeinsam', d.open ? 'auf' : null));
+  return d;
 }
 // „Mehr für dich“ auf Heute: Ziel, Fortschritt, Rang, Lauf einschicken, Tipp des Tages, Verlauf und „Als App aufs Handy“ in einem zugeklappten Block
 function heuteMehr(liste) {
@@ -2664,19 +2701,21 @@ function ansichtPlan() {
   const teile = [kopf([ZIEL[p.z] || p.z, p.l ? 'Level ' + p.l : '', p.s].filter(Boolean).join(' · '), 'Dein Plan')];
   teile.push(planBlick(p, jetzt));
   if (p.ki) teile.push(h('section', { class: 'block' }, h('h2', { text: 'Vom Coach' }), h('p', { class: 'ki-text', text: p.ki })));
-  p.t.forEach((t, ti) => teile.push(tagBlock(p, t, ti)));
-  if ((p.w && p.w.length) || p.pr || p.dl) teile.push(h('section', { class: 'block' }, h('h2', { text: 'Wochen' }),
-    p.w && p.w.length ? h('div', { class: 'wochen' }, p.w.map((ph, i) => h('div', { class: 'woche ' + (PHASE[ph] || PHASE.a)[0] + (i === jetzt ? ' jetzt' : ''), 'aria-current': i === jetzt ? 'step' : null },
-      h('b', { text: 'W' + (i + 1) }), h('small', { text: (PHASE[ph] || PHASE.a)[1] })))) : null,
-    p.pr ? h('div', { class: 'stapel' }, h('h3', { text: 'So steigerst du' }), h('p', { text: steigerText(p) })) : null,
-    p.dl ? h('p', { class: 'klein' }, h('b', { text: 'Entlastungswoche: ' }), p.dl) : null));
+  // Reihenfolge (02.01.2027): Trainingstage, was wichtig ist, dann die Trainings (heutiges offen), zuletzt Wochen und Steigerung
+  teile.push(trainingstageBlock(p));
   if (p.h && p.h.length) teile.push(h('section', { class: 'block' }, h('h2', { text: 'Wichtig für dich' }), h('ul', null, p.h.map((x) => h('li', { text: x })))));
   if (p.sh || (p.ab && p.ab.length) || (p.ar && p.ar.length)) teile.push(h('section', { class: 'block' }, h('h2', { text: 'Sicherheit' }),
     p.sh ? h('p', { text: p.sh }) : null,
     p.ab && p.ab.length ? h('div', null, h('b', { class: 'klein', text: 'Sofort aufhören bei:' }), h('ul', { class: 'klein' }, p.ab.map((x) => h('li', { text: x })))) : null,
     (p.ar || []).map((r) => h('p', { class: 'klein' }, h('b', { text: r.t + ': ' }), r.x))));
+  const heuteTi = tagFuer(p, heuteIndex()), offenTi = heuteTi >= 0 ? heuteTi : (naechstesTraining(p, heuteIndex()) || { ti: 0 }).ti;
+  p.t.forEach((t, ti) => teile.push(tagBlock(p, t, ti, ti === offenTi, ti === heuteTi)));
+  if ((p.w && p.w.length) || p.pr || p.dl) teile.push(h('section', { class: 'block' }, h('h2', { text: 'Wochen' }),
+    p.w && p.w.length ? h('div', { class: 'wochen' }, p.w.map((ph, i) => h('div', { class: 'woche ' + (PHASE[ph] || PHASE.a)[0] + (i === jetzt ? ' jetzt' : ''), 'aria-current': i === jetzt ? 'step' : null },
+      h('b', { text: 'W' + (i + 1) }), h('small', { text: (PHASE[ph] || PHASE.a)[1] })))) : null,
+    p.pr ? h('div', { class: 'stapel' }, h('h3', { text: 'So steigerst du' }), h('p', { text: steigerText(p) })) : null,
+    p.dl ? h('p', { class: 'klein' }, h('b', { text: 'Entlastungswoche: ' }), p.dl) : null));
   if (Array.isArray(p.wh) && p.wh.length) teile.push(h('section', { class: 'block wenn-hakt' }, h('h2', { text: 'Wenn es hakt' }), h('ul', null, p.wh.slice(0, 3).map((t) => h('li', { text: t })))));   // A-Lizenz B46: Wenn-dann-Sätze aus dem Plan
-  teile.push(trainingstageBlock(p));
   teile.push(h('p', { class: 'leise klein', text: 'Plan vom ' + new Date(p.d || p.importiert).toLocaleDateString('de-DE') + '. Gespeichert auf diesem Handy, läuft auch ohne Internet. Neuer Link von Devin = neuer Stand.' }));
   return teile;
 }
@@ -2705,13 +2744,16 @@ function planBlick(p, jetzt) {
     w.length > 1 ? h('div', { class: 'pb-wochen' }, h('div', { class: 'pb-balken', 'aria-hidden': 'true' }, w.map((ph, i) => h('i', { class: (PHASE[ph] || PHASE.a)[0] + (i < jetzt ? ' war' : i === jetzt ? ' jetzt' : '') }))),
       h('p', null, h('b', { text: 'Woche ' + (jetzt + 1) + ' von ' + w.length }), ' · ' + (PHASE[w[jetzt]] || PHASE.a)[1] + ': ' + (PHASE[w[jetzt]] || PHASE.a)[2])) : null);
 }
-function tagBlock(p, t, ti) {
+const PLAN_OFFEN = {};   // auf- oder zugeklappt, solange die App offen ist
+function tagBlock(p, t, ti, offen, istHeute) {
   const mitRir = t.u.some((roh) => uebung(roh).rir), rirId = 'rir-' + (ti + 1), m = tagMuskeln(t), gruppen = muskelGruppen(m), bild = (seite) => h('span', { 'data-vorschau': 'tag|' + seite + '|' + m.join(',') });
-  return h('section', { class: 'block plan-tag', id: 'tag-' + (ti + 1), 'aria-labelledby': 'tag-name-' + (ti + 1) },
+  const schl = p.id + '|' + ti, auf = schl in PLAN_OFFEN ? PLAN_OFFEN[schl] : offen;
+  return h('details', { class: 'block plan-tag kd-training', id: 'tag-' + (ti + 1), open: !!auf, 'aria-labelledby': 'tag-name-' + (ti + 1), ontoggle: (e) => { PLAN_OFFEN[schl] = e.currentTarget.open; } },
+    h('summary', null, h('span', { class: 'nr', text: 'Training ' + (ti + 1) + (istHeute ? ' · heute' : '') }), h('b', { id: 'tag-name-' + (ti + 1), role: 'heading', 'aria-level': '2', text: t.n }),
+      h('small', { class: 'zahl', text: (t.m ? 'ca. ' + t.m + ' min · ' : '') + t.u.length + (t.u.length === 1 ? ' Übung' : ' Übungen') })),
     h('div', { class: 'pt-kopf' + (m.length ? '' : ' ohne-bild') },
       m.length ? h('div', { class: 'pt-bild', role: 'img', 'aria-label': 'Diese Muskeln trainierst du: ' + gruppen.join(', ') }, bild('v'), bild('h')) : null,
-      h('div', { class: 'pt-text' }, h('span', { class: 'nr', text: 'Training ' + (ti + 1) }), h('h3', { id: 'tag-name-' + (ti + 1), text: t.n }),
-        h('p', { class: 'pt-fakten zahl', text: (t.m ? 'ca. ' + t.m + ' min · ' : '') + t.u.length + (t.u.length === 1 ? ' Übung' : ' Übungen') }),
+      h('div', { class: 'pt-text' },
         gruppen.length ? h('p', { class: 'pt-muskeln', 'aria-hidden': 'true' }, gruppen.map((g) => h('span', { text: g }))) : null),
       h('div', { class: 'tag-start' }, startKnopf(p, ti, 'Diese Einheit starten'))),
     ausdauerBlock(p, t),
@@ -2721,8 +2763,7 @@ function tagBlock(p, t, ti) {
       return h('li', { class: 'pt-uebung' + (pausiert ? ' pausiert' : '') },
         mini3d(u),
         h('div', { class: 'pt-ueb-text' }, h('button', { class: 'ueb-name', type: 'button', 'aria-haspopup': 'dialog', onclick: () => oeffneUebung(u, ti), text: anzeigeName(u) }),
-          h('p', { class: 'pt-dosis zahl' }, h('b', { text: satzZahl(p, u) + ' × ' + bereich(u.wdh, sek ? 'sek' : '') }), sek ? '' : ' Wdh'),
-          h('p', { class: 'pt-neben zahl' }, [u.pause.length ? 'Pause ' + pauseText(u) : '', u.rir ? 'Reserve ' + bereich(u.rir) : ''].filter(Boolean).join(' · ')),
+          h('dl', { class: 'kd-werte zahl' }, [['Sätze × ' + (sek ? 'Zeit' : 'Wdh'), satzZahl(p, u) + ' × ' + bereich(u.wdh, sek ? 'sek' : '')], ['Pause', u.pause.length ? pauseText(u) : '–'], ['Reserve', u.rir ? bereich(u.rir) + ' Wdh' : '–']].map(([k, w]) => h('div', null, h('dt', { text: k }), h('dd', { text: w })))),
           pausiert ? h('div', { class: 'notiz', text: 'Pausiert wegen deiner verletzten Stelle' }) : null,
           u.notiz ? h('div', { class: 'notiz', text: u.notiz }) : null, angepasstBlock(angepasst(p, u), true), fuerDichBlock(u, true)));
     })),
@@ -2750,14 +2791,12 @@ function ansichtUebungen() {
   const p = S.plan, gesehen = new Set(), liste = [];
   p.t.forEach((t) => t.u.forEach((roh) => { const k = roh.i + (roh.nm || ''); if (!gesehen.has(k)) { gesehen.add(k); liste.push(uebung(roh)); } }));
   const lieb = () => liste.filter((u) => istLiebling(p, u)), nur = !!S.nurLieb && lieb().length > 0, bleib = () => { const y = window.scrollY; zeichne(); window.scrollTo(0, y); };
-  const filter = h('button', { class: 'knopf klein kn-filter', type: 'button', 'aria-pressed': String(nur), onclick: () => { if (!lieb().length) { toast('Noch kein Liebling. Tippe bei einer Übung auf das Herz.'); return; } S.nurLieb = !nur; bleib(); } });
+  const filter = h('button', { class: 'knopf klein kn-filter kd-filter', type: 'button', 'aria-pressed': String(nur), onclick: () => { if (!lieb().length) { toast('Noch kein Liebling. Tippe bei einer Übung auf das Herz.'); return; } S.nurLieb = !nur; bleib(); } });
   // Der Knopf ist immer da (grau ohne Lieblinge): So rutscht die Liste nicht unter dem Finger weg, wenn das erste Herz gesetzt wird.
-  const filterNeu = () => { const n = lieb().length; filter.setAttribute('aria-disabled', String(!n)); filter.textContent = nur ? 'Alle Übungen zeigen' : 'Nur Lieblinge zeigen (' + n + ')'; };
+  const filterNeu = () => { const n = lieb().length; filter.setAttribute('aria-disabled', String(!n)); filter.textContent = 'Nur Lieblinge (' + n + ')'; };
   filterNeu();
   LIEB_NEU = (an) => { filterNeu(); if (nur && !an && S.ansicht === 'uebungen') setTimeout(() => { if (S.ansicht === 'uebungen') bleib(); }, 320); };   // in „Nur Lieblinge“: die Übung geht nach dem Pop aus der Liste
-  return [h('div', { class: 'plan-kopf' }, h('h1', { text: 'Übungen' }), h('p', { class: 'leise', text: (matchMedia('(hover: hover) and (pointer: fine)').matches   // QA 25.11.2026 (Rolle 13): am Computer gibt es keinen Finger
-    ? 'Klick auf eine Übung: Die Figur zeigt dir die Bewegung in 3D. Mit gedrückter Maustaste drehst du sie rundum, „Coach DK erklärt“ zeigt dir, worauf es ankommt.'
-    : 'Tippe auf eine Übung: Die Figur zeigt dir die Bewegung in 3D. Mit dem Finger drehst du sie rundum, „Coach DK erklärt“ zeigt dir, worauf es ankommt.') })),
+  return [h('div', { class: 'plan-kopf' }, h('h1', { text: 'Übungen' }), h('p', { class: 'leise', text: 'Wähl eine Übung: Coach DK zeigt und erklärt sie dir in 3D.' })),
     filter,
     // Karte → Detail (08.12.2026): Antippen lässt das Vorschaubild in die Bildfläche des Blatts wachsen (oeffneUebung, dritter Wert). Das Blatt liegt über der Liste, zurück landet man an derselben Stelle.
     h('div', { class: 'stapel' }, (nur ? lieb() : liste).map((u) => h('div', { class: 'kn-zeile' },
@@ -3053,10 +3092,19 @@ document.addEventListener('keydown', (e) => {
   if (!fenster.contains(a) || (e.shiftKey ? a === erst : a === letzt)) { e.preventDefault(); (e.shiftKey ? letzt : erst).focus(); }
 });
 let ZURUECK_LEISE = false;
+/* Ebenen ohne eigenen Schritt im Verlauf (02.01.2027): „nicht fit“ und die anderen Blätter aus schutz.js, „Frag Mini-Devin“. Die Zurück-Taste verließ dort die App, jetzt schließt sie nur das Blatt.
+   Gibt es schon einen Schritt (Training, Blatt), bleibt es bei dem. Geht das Blatt von selbst zu, wartet der Schritt zurück kurz: Öffnet sich dabei etwas Neues, bleibt er stehen. */
+function ebene(auf) {
+  const st = history.state || {};
+  if (auf) { if (!st.ebene && !st.training && !st.blatt && !st.gruppe && !ZURUECK_LEISE) history.pushState({ ...st, ebene: 1 }, ''); return; }
+  setTimeout(() => { if (ZURUECK_LEISE || BLATT || LAUF || !(history.state && history.state.ebene) || document.querySelector('.sz-schicht, .mh-tafel')) return; ZURUECK_LEISE = true; history.back(); }, 150);
+}
+new MutationObserver((l) => { const hat = (liste) => [...liste].some((n) => n.classList && n.classList.contains('sz-schicht')); for (const m of l) { if (hat(m.addedNodes)) ebene(true); else if (hat(m.removedNodes)) ebene(false); } }).observe(document.body, { childList: true });
 window.addEventListener('popstate', (ev) => {
   if (ZURUECK_LEISE) { ZURUECK_LEISE = false; return; }
   if (document.querySelector('dialog.wl, dialog.fl')) return;   // Welt und Studio-Flug schließen sich selbst, die Seite darunter bleibt, wie sie ist
   if (document.querySelector('.sz-schicht')) { Schutz.schichtZu(); if (TM.el && LAUF && LAUF.phase !== 'fertig') history.pushState({ training: 1 }, ''); return; }
+  if (hilfeZu()) return;
   if (BLATT) { BLATT.eintrag = false; schliesseBlatt(false, true); return; }
   if (GRUPPE) { GRUPPE.zurueck(); if (GRUPPE) history.pushState({ gruppe: 1 }, ''); return; }   // Rundlauf: eine Frage zurück oder einmal nachfragen, nie einfach weg
   // Zurück, während der Raum noch lädt (25.12.2026): wie „Abbrechen“ auf der Ladeanzeige (schließt und räumt auf). Gibt es den Raum noch gar nicht, räumt er sich nach dem Laden selbst weg
@@ -3070,14 +3118,33 @@ window.addEventListener('popstate', (ev) => {
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (!BLATT && GRUPPE && !document.querySelector('.sz-schicht')) GRUPPE.zurueck(); else schliesseBlatt(); });
 document.addEventListener('touchstart', () => {}, { passive: true });   // iOS: sonst greift :active (Antipp-Effekt) nicht
 
+// Kleine 3D-Bilder in Blättern und Auswahllisten nachmalen (die Seite selbst malt sie in zeichne)
+function vorschauMalen(wurzel) {
+  const l = wurzel ? [...wurzel.querySelectorAll('[data-vorschau]')].filter((x) => x.dataset.vorschau && !x.querySelector('img')) : [];
+  if (l.length) standbilder(lade3d, l, (id) => UEBUNGEN[id]).catch(() => {});
+}
+// Ersatzübung erst ansehen, dann nehmen (02.01.2027, Kundenwunsch: „da steht nur eine Übung, aber kein Bild“): Zeile mit 3D-Bild, Tippen öffnet die Übung in 3D
+function tauschZeile(a, ansehen) {
+  const d = UEBUNGEN[a.i];
+  return h('button', { class: 'eintrag mit3d kd-tausch', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': d.n + (a.orig ? ', wie im Plan' : '') + '. In 3D ansehen und wählen', onclick: () => ansehen(a) },
+    h('span', { class: 'mini3d' + (d.a ? '' : ' ohne'), 'aria-hidden': 'true', 'data-vorschau': d.a ? a.i : '' }, d.a ? '' : '–'),
+    h('b', { text: d.n + (a.orig ? ' (wie im Plan)' : '') }), h('span', { class: 'leise klein', text: (d.m || []).map((m) => MUSKEL[m] || m).join(', ') || 'Ansehen' }));
+}
+function tauschAnsehen(a, unter, nehmen, zurueck) {
+  const d = UEBUNGEN[a.i], b = buehne({ lade3d, fotoGross });
+  const abschnitt = (titel, liste) => (liste && liste.length ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: titel }), h('ul', null, liste.map((x) => h('li', { text: x })))) : null);
+  oeffneBlatt(d.n, unter, [b.el, abschnitt('So geht’s', d.t), abschnitt('Typische Fehler', d.f),
+    d.v && d.v.length ? h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Vorsicht' }), h('p', { text: d.v.join(' ') })) : null,
+    h('div', { class: 'kd-tausch-fuss' }, h('button', { class: 'knopf haupt', type: 'button', onclick: nehmen, text: 'Diese Übung nehmen' }), h('button', { class: 'knopf', type: 'button', onclick: zurueck, text: 'Andere ansehen' }))], () => { b.weg(); TM.notiz = false; });
+  if (LAUF && TM.el) TM.notiz = true;   // solange es offen ist, geht die Pause nicht von selbst weiter
+  b.zeige(d);
+}
 function tauschBlatt(u) {
-  oeffneBlatt('Gerät nicht da?', 'Sollen wir ' + u.name + ' ändern? Das hier passt sicher zu deinem Plan.', [
-    h('div', { class: 'stapel' }, tauschOptionen(u).map((a) => {
-      const d = UEBUNGEN[a.i];
-      return h('button', { class: 'eintrag', type: 'button', onclick: () => { tauschen(u.tausch, a.i); schliesseBlatt(); toast('Getauscht: ' + d.n); zeichne(); } },
-        h('b', { text: d.n + (a.orig ? ' (wie im Plan)' : '') }), h('span', { class: 'leise klein', text: (d.m || []).map((m) => MUSKEL[m] || m).join(', ') }));
-    })),
+  oeffneBlatt('Gerät nicht da?', 'Tipp auf eine Übung und sieh sie dir in 3D an. Alle passen sicher zu deinem Plan.', [
+    h('div', { class: 'stapel' }, tauschOptionen(u).map((a) => tauschZeile(a, () => tauschAnsehen(a, 'Statt ' + u.name,
+      () => { tauschen(u.tausch, a.i); schliesseBlatt(); toast('Getauscht: ' + UEBUNGEN[a.i].n); zeichne(); }, () => tauschBlatt(u))))),
     h('button', { class: 'knopf', type: 'button', onclick: () => feedbackBlatt({ u }), text: 'Nichts passt? Devin Bescheid sagen' })]);   // Feedback an Devin (20.11.2026)
+  vorschauMalen(BLATT && BLATT.el);
 }
 /* ---------- Feedback an Devin (20.11.2026, Devin: „Feedback-Button … das gibt es hier nicht im Fitnessstudio … wird mir über Gmail geschickt“) ----------
    Ohne Kunden-Eingang öffnet sich die Mail-App fertig ausgefüllt an KONTAKT.mail (wie beim Training ohne Skript), der Kunde tippt nur noch auf Senden.
@@ -3669,8 +3736,8 @@ function tauschHinweis(i) {
 // Auswahl beim Tauschen (aktuelle oder nächste Übung)
 function tauschAuswahl(i, w, zu) {
   const u = LAUF.uebungen[i];
-  return h('div', { class: 'tm-tausch' }, h('p', { text: 'Statt ' + u.name + ' heute. Das hier passt sicher zu deinem Plan, dein Plan bleibt, wie er ist.' }),
-    h('div', { class: 'stapel' }, w.wahl.map((a) => h('button', { class: 'knopf', type: 'button', onclick: () => laufTauschen(i, w.slot, a.i), text: UEBUNGEN[a.i].n + (a.orig ? ' (wie im Plan)' : '') }))),
+  return h('div', { class: 'tm-tausch' }, h('p', { text: 'Statt ' + u.name + ' heute. Tipp auf eine Übung und sieh sie dir in 3D an. Dein Plan bleibt, wie er ist.' }),
+    h('div', { class: 'stapel' }, w.wahl.map((a) => tauschZeile(a, () => tauschAnsehen(a, 'Nur heute statt ' + u.name, () => { schliesseBlatt(); laufTauschen(i, w.slot, a.i); }, () => schliesseBlatt())))),
     h('button', { class: 'knopf text', type: 'button', onclick: zu, text: 'Doch nicht' }));
 }
 // Pause vor einer neuen Übung (Kundenfeedback 30.11.2026): ganz oben groß, was als Nächstes kommt, damit er gleich zum richtigen Gerät geht
@@ -4461,14 +4528,13 @@ function ansichtStatistik() {
     fsBeispiel() ? h('section', { class: 'rg-beispiel', 'aria-label': 'Beispielstatus' }, h('p', null, h('b', { text: 'Beispiel mit erfundenen Trainings. ' }),
       'So sieht deine Statistik nach ein paar Wochen aus. Das hier ist nur zum Ansehen. Mit deinem eigenen Plan zählt jedes Training.')) : null,
     fsSeit(liste),
-    zielKarte(S.plan), checkinKarte(S.plan),
     h('div', { class: 'fs-wahl st-wahl', role: 'group', 'aria-label': 'Zeitraum wählen' }, Statistik.ANSICHTEN.map((id) => h('button', { type: 'button', class: 'fs-wahl-knopf',
       'aria-pressed': id === ansicht ? 'true' : 'false', onclick: () => neu({ fsAnsicht: id, fsVersatz: 0, fsAlle: false }), text: FS_NAMEN[id] })))];
   if (r.leer) {
     // Erstes Training (25.11.2026, App-Store-Prüfung Punkt 1): sagen, was genau zählt, und ein Knopf zum Training statt einer leeren Seite
     teile.push(h('section', { class: 'block' }, h('h2', { text: 'Noch kein Training gespeichert' }),
       h('p', { class: 'leise klein', text: 'Dein erstes Training erscheint hier, sobald du es mit mindestens einem Satz beendet hast: Starte es unter Heute oder Plan, trag bei jedem Satz Gewicht und Wiederholungen ein und schieb am Ende den Knopf „Zum Abschließen schieben“ nach rechts. Danach siehst du hier jeden Tag, wie du dich steigerst.' }),
-      h('div', { class: 'reihe' }, h('button', { class: 'knopf', type: 'button', onclick: () => geh('heute'), text: 'Zu deinem Training' }))));
+      h('div', { class: 'reihe' }, h('button', { class: 'knopf', type: 'button', onclick: () => geh('heute'), text: 'Zu deinem Training' }))), zielKarte(S.plan), checkinKarte(S.plan));
     return teile;
   }
   const s = r.summe, a = r.aenderung || {}, mitKg = s.volumen > 0 || (r.vorher && r.vorher.volumen > 0), gesamt = ansicht === 'gesamt';
@@ -4496,6 +4562,7 @@ function ansichtStatistik() {
       h('div', { class: 'fs-liste' }, (alle ? r.uebungen : r.uebungen.slice(0, 6)).map((u) => fsUebung(u, r))),
       alle ? null : h('button', { class: 'knopf klein', type: 'button', onclick: () => neu({ fsAlle: true }), text: 'Alle ' + r.uebungen.length + ' Übungen zeigen' })));
   }
+  teile.push(zielKarte(S.plan), checkinKarte(S.plan));   // erst die eigenen Zahlen, dann Ziel und Check-in (02.01.2027)
   teile.push(h('section', { class: 'block fs-info' }, h('h2', { text: 'So rechnet die App' }),
     h('ul', { class: 'klein' },
       h('li', { text: 'Volumen = Gewicht × Wiederholungen, zusammengezählt über alle Sätze mit Gewicht.' }),
@@ -4568,7 +4635,8 @@ function notizSpeichern(i, nz) {
   const u = LAUF && LAUF.uebungen[i]; if (!u) return 'speicher';
   const r = LAUF.ergebnis, j = LAUF.uebungen.filter((x) => x.log.length).indexOf(u), altN = LAUF.notizen, altU = r && j >= 0 ? r.u[j] : null;
   LAUF.notizen = Object.assign({}, LAUF.notizen);
-  if (nz) LAUF.notizen[i] = Object.assign({ id: u.id }, nz); else delete LAUF.notizen[i];
+  const altGs = altN && altN[i] && altN[i].id === u.id ? altN[i].gs : null;   // gs: dieser Wortlaut ist schon direkt bei Devin
+  if (nz) LAUF.notizen[i] = Object.assign({ id: u.id }, nz, altGs ? { gs: altGs } : null); else delete LAUF.notizen[i];
   if (altU) { const neuU = Object.assign({}, altU); if (nz) neuU.nz = nz; else delete neuU.nz; r.u[j] = neuU; }   // Schluss-Bildschirm: auch im fertigen Training
   const zurueck = () => { LAUF.notizen = altN; if (altU) r.u[j] = altU; };
   if (laufZuGross(r || ergebnis('fertig'))) { zurueck(); return 'gross'; }
@@ -4576,10 +4644,23 @@ function notizSpeichern(i, nz) {
   if (altU && LAUF.plan !== 'beispiel') speicher.schreib(VERLAUF_KEY, verlaufListe().map((x) => (x.s === r.s ? Object.assign({}, x, { u: r.u }) : x)));   // wie beim Schmerz-Wert
   return true;
 }
+/* Notiz sofort an Devin (02.01.2027, Kundenwunsch: „dass die Notizen direkt zu dir gesendet und abgespeichert werden“): derselbe Weg wie Feedback, nur auf Tipp des Kunden.
+   Erst speichern, dann senden. Klappt das Senden nicht, bleibt die Notiz am Training und geht mit ihm an Devin. Derselbe Wortlaut geht nie zweimal raus. */
+const notizSchluessel = (nz) => JSON.stringify([nz.k || [], nz.t || '']);
+const notizGesendet = (i) => { const nz = notizAnUebung(i); return !!nz && LAUF.notizen[i].gs === notizSchluessel(nz); };
+async function notizSenden(i, nz) {
+  const u = LAUF && LAUF.uebungen[i]; if (!u || !nz) return false;
+  const start = LAUF.start, schl = notizSchluessel(nz), name = feedbackWer() || (S.plan && S.plan.n ? 'Plan ' + S.plan.n + ', nicht eingeloggt' : 'ohne Plan');
+  const text = ['DK Notiz · ' + name, new Date().toLocaleString('de-DE'), '', 'Training ' + LAUF.tagNr + ' · ' + LAUF.tagName, 'Übung: ' + u.name, u.log.length + ' von ' + u.saetze + ' Sätzen gemacht', '', notizZeile(nz).trim()].join('\n');
+  const ok = (await eingangSenden({ art: 'feedback', betreff: 'Notiz für ' + KONTAKT.marke + ': ' + u.name + (notizSchmerz(nz) ? ' (Schmerz)' : ''), text })).ok === true;
+  const da = ok && LAUF && LAUF.start === start && LAUF.notizen && LAUF.notizen[i];
+  if (da && da.id === u.id) { da.gs = schl; laufSichern(); }
+  return ok;
+}
 function notizKnopf(i, wort) {
   if (BasicPlan.laeuft(LAUF)) return null;   // B13
     // klein, mit Stift: „Notiz für Devin“, gespeichert „Notiz gespeichert · ändern“
-  const u = LAUF.uebungen[i], da = !!notizAnUebung(i), text = da ? 'Notiz gespeichert · ändern' : wort || 'Notiz für Devin';
+  const u = LAUF.uebungen[i], da = !!notizAnUebung(i), text = da ? (notizGesendet(i) ? 'Notiz ist bei Devin · ändern' : 'Notiz gespeichert · ändern') : wort || 'Notiz für Devin';
   return h('button', { class: 'nz-knopf' + (da ? ' da' : ''), type: 'button', 'aria-haspopup': 'dialog', 'aria-label': text + ': ' + u.name, onclick: () => notizBlatt(i) }, ikon('notiz'), h('span', { text }));
 }
 function notizBlatt(i) {
@@ -4605,22 +4686,30 @@ function notizBlatt(i) {
     pruefen();
   };
   feld.addEventListener('input', pruefen);
-  const knopf = h('button', { class: 'knopf haupt', type: 'button', text: 'Speichern' });
-  knopf.addEventListener('click', () => {
+  const direkt = !beispiel && !!KONTAKT.eingang, knopf = h('button', { class: 'knopf haupt', type: 'button', text: direkt ? 'Speichern und an Devin senden' : 'Speichern' });
+  const nurDa = direkt ? h('button', { class: 'knopf text klein', type: 'button', text: 'Nur speichern' }) : null;
+  const sichern = (b, senden) => {
     meldung.hidden = true;
     const nz = jetzt();
     if (!nz && !alt) { schliesseBlatt(); return; }   // nichts gewählt und nichts geschrieben: einfach zu
-    let grund = true;
-    KN.speichern(knopf, () => (grund = notizSpeichern(i, nz)) === true, { gut: nz ? 'Gespeichert' : 'Gelöscht', zeigen: 600,
-      danach: () => { if (knopf.isConnected) schliesseBlatt(); if (TM.el && LAUF) stillNeu('.nz-knopf, .nz-aendern, .tm-wz-notiz'); toast(!nz ? 'Notiz gelöscht.' : beispiel ? 'Notiz gespeichert. Im Beispiel geht nichts an Devin.' : 'Notiz gespeichert. Sie geht mit deinem Training an Devin.'); },
+    let grund = true, an = null;   // an: null = nicht gesendet werden sollte, sonst ob es geklappt hat
+    KN.speichern(b, async () => {
+      grund = notizSpeichern(i, nz); if (grund !== true) return false;
+      if (senden && nz) an = notizGesendet(i) || await notizSenden(i, nz);
+      return true;
+    }, { laedt: senden && nz ? 'Wird gesendet …' : undefined, get gut() { return !nz ? 'Gelöscht' : an === true ? 'Gesendet' : 'Gespeichert'; }, zeigen: 600,
+      danach: () => { if (b.isConnected) schliesseBlatt(); if (TM.el && LAUF) stillNeu('.nz-knopf, .nz-aendern, .tm-wz-notiz');
+        toast(!nz ? 'Notiz gelöscht.' : beispiel ? 'Notiz gespeichert. Im Beispiel geht nichts an Devin.' : an === true ? 'Deine Notiz ist bei Devin.' : an === false ? 'Gespeichert. Senden ging gerade nicht, die Notiz geht mit deinem Training an Devin.' : 'Notiz gespeichert. Sie geht mit deinem Training an Devin.'); },
       fehler: () => { meldung.textContent = grund === 'gross' ? 'Zu viel Text für ein Training. Bitte kürz die Notiz.' : 'Nicht gespeichert. Der Speicher auf diesem Handy ist voll oder gesperrt. Deine Notiz steht noch da.'; meldung.hidden = false; } });
-  });
+  };
+  knopf.addEventListener('click', () => sichern(knopf, direkt));
+  if (nurDa) nurDa.addEventListener('click', () => sichern(nurDa, false));
   oeffneBlatt('Notiz für Devin', 'Zu: ' + u.name, [
     h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Wie war die Übung? (mehrere gehen)' }), wahl),
     h('div', { class: 'blatt-abschnitt' }, h('b', { text: 'Was soll Devin wissen? (freiwillig)' }), feld, zaehler),
-    sicher, meldung, knopf,
-    alt ? h('button', { class: 'knopf text klein nz-loeschen', type: 'button', onclick: () => { st.k = []; feld.value = ''; knoepfe(); knopf.click(); }, text: 'Notiz löschen' }) : null,
-    h('p', { class: 'leise klein nz-hinweis', text: beispiel ? 'Im Beispiel geht nichts an Devin. Mit deinem eigenen Plan geht die Notiz mit deinem Training an ihn.' : 'Geht mit deinem Training an Devin, wenn du es am Ende sendest. Devin antwortet dir persönlich.' })
+    sicher, meldung, knopf, nurDa,
+    alt ? h('button', { class: 'knopf text klein nz-loeschen', type: 'button', onclick: () => { st.k = []; feld.value = ''; knoepfe(); sichern(knopf, false); }, text: 'Notiz löschen' }) : null,
+    h('p', { class: 'leise klein nz-hinweis', text: beispiel ? 'Im Beispiel geht nichts an Devin. Mit deinem eigenen Plan geht die Notiz mit deinem Training an ihn.' : direkt ? 'Mit „Senden“ bekommt Devin die Notiz sofort mit deinem Namen und der Übung. Sie bleibt auch bei deinem Training.' : 'Geht mit deinem Training an Devin, wenn du es am Ende sendest.' })
   ], () => { TM.notiz = false; });
   TM.notiz = true;   // solange das Blatt offen ist, geht die Pause nicht von selbst weiter (timerTick)
   knoepfe();
@@ -4930,7 +5019,8 @@ function timerZeigen() {
       h('div', { class: 'tm-figur-rechts' }, Support.rund(),
         BasicPlan.laeuft(LAUF) ? h('button', { class: 'tm-figur-zu tm-rund', type: 'button', 'aria-label': HEIM_SAGT, onclick: trainingHeim }, h('i', { class: 'tm-rund-kreis' }, ikon('zurueck')), h('span', { text: 'Startseite' }))
         : h('button', { class: 'tm-figur-zu tm-rund', type: 'button', 'aria-label': 'Training minimieren. Es läuft weiter, Fortsetzen steht auf der Startseite.', onclick: trainingAusblenden }, h('i', { class: 'tm-rund-kreis' }, ikon('runter')), h('span', { text: 'Minimieren' })),
-        h('button', { class: 'tm-figur-stopp tm-rund', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen }, h('i', { class: 'tm-rund-kreis' }, ikon('stopp')), h('span', { text: 'Beenden' }))), trainingsBuehne(fig.u)), unten);
+        h('button', { class: 'tm-figur-stopp tm-rund', type: 'button', 'aria-label': 'Training beenden', onclick: tmBeendenFragen }, h('i', { class: 'tm-rund-kreis' }, ikon('stopp')), h('span', { text: 'Beenden' })),
+        h('button', { class: 'tm-figur-weh tm-rund', type: 'button', 'aria-label': 'Etwas tut weh', onclick: () => Schutz.schmerzMelden(schutzOpt()) }, h('i', { class: 'tm-rund-kreis' }, ikon('weh')), h('span', { text: 'Schmerzen' }))), trainingsBuehne(fig.u)), unten);
     if (frage) { el.append(h('div', { class: 'tm-frage-schicht' }, frage)); const w = frage.querySelector('button'); if (w) setTimeout(() => { try { w.focus({ preventScroll: true }); } catch (e) { /* egal */ } }, 0); }
     scroller = mehrEl;
     blattLegen(neueStelle && TM.blattY == null ? 'sofort' : 'weich');
@@ -4941,16 +5031,29 @@ function timerZeigen() {
   }
   if (nav) el.append(nav);   // 26.12.2026: Vorige / Nächste, immer ganz unten
   if (neueStelle) { TM.stelle = stelle; TM.frage = false; TM.tipp = null; scroller.scrollTop = 0; el.classList.remove('still'); }   // Kunden-Test 22.11.2026: „Training jetzt beenden?“ blieb beim nächsten Satz offen
-  const bilder = [...el.querySelectorAll('.tm-als [data-vorschau]')].filter((x) => x.dataset.vorschau && !x.querySelector('img'));
+  const bilder = [...el.querySelectorAll('.tm-als [data-vorschau], .tm-tausch [data-vorschau]')].filter((x) => x.dataset.vorschau && !x.querySelector('img'));
   if (bilder.length) standbilder(lade3d, bilder, (id) => UEBUNGEN[id]).catch(() => {});
   timerTick();
   if (fokusRein && !el.contains(document.activeElement) && !TM.klein) el.focus({ preventScroll: true });   // QA 25.11.2026 (Rolle 14)
 }
 // Die Bühne bleibt über alle Sätze dieselbe (eine 3D-Ansicht), nur die Übung wechselt
+/* Andere Seite im Training (02.01.2027, Kundenwunsch: „wenn du drauf klickst, kommt dann die andere Seite“): Bei einseitigen Übungen schließt der erste Tipp Seite 1 ab, die Figur zeigt Seite 2,
+   der zweite Tipp speichert den Satz. Der Stand hängt an Übung und Satz, beim nächsten Satz beginnt es wieder bei Seite 1. Nicht zu zweit und nicht im 3D-Gym (dort führt die Station). */
+function seiteNr(u) {
+  if (!LAUF || LAUF.phase !== 'satz' || LAUF.zuZweit || TM.gym || !u || u !== aktUe() || !EINSEITIG.has(u.id) || !(UEBUNGEN[u.id] || {}).a) return 0;
+  const x = LAUF.seite; return x && x.ue === LAUF.ue && x.satz === LAUF.satz ? 2 : 1;
+}
+function seiteFertig() {
+  if (!LAUF || LAUF.wartet || TM.speichert || gesperrt() || seiteNr(aktUe()) !== 1) return;
+  LAUF.seite = { ue: LAUF.ue, satz: LAUF.satz }; laufSichern(); sperre(450);   // derselbe Finger speichert sonst gleich den Satz
+  piep(1); ansagen('Seite 1 geschafft. Jetzt die andere Seite.');
+  stillNeu('.tm-speichern');
+}
 function trainingsBuehne(u) {
   if (!TM.buehne) TM.buehne = buehne({ lade3d, fotoGross, frage: BasicPlan.laeuft(LAUF) ? null : () => coachFragen(true) });   // „Ich hab eine Frage“ in der Erklär-Blase → Sprech-Kreis (Devin 11.12.2026)
   const d = UEBUNGEN[u.id] || { n: u.name, m: [] };
-  if (TM.gezeigt !== u.id) { const b = TM.buehne; TM.gezeigt = u.id; if (document.documentElement.dataset.welle) b.el.classList.add('laedt'); StartKnopf.nachWelle(() => { if (TM.buehne === b && TM.gezeigt === u.id) b.zeige(d); else b.el.classList.remove('laedt'); }); }   // S8
+  if (TM.gezeigt !== u.id) { const b = TM.buehne; TM.gezeigt = u.id; if (document.documentElement.dataset.welle) b.el.classList.add('laedt'); StartKnopf.nachWelle(() => { if (TM.buehne === b && TM.gezeigt === u.id) b.zeige(d, { seite: seiteNr(u) }); else b.el.classList.remove('laedt'); }); }   // S8
+  else if (seiteNr(u)) TM.buehne.seite(seiteNr(u));
   // Aufgeräumt (09.12.2026): im Training nur Start/Pause und „⋯“ unter der Figur; die vier Dreh-Knöpfe kommen erst auf Tipp (sport.css). Drehen mit dem Finger geht immer.
   const st = TM.buehne.el.querySelector('.steuer');
   if (st && !st.querySelector('.st-mehr')) {
@@ -5014,12 +5117,12 @@ function kernZeile(halt) {
   else if (n) { text = 'Übung geschafft'; unter = LAUF.spruch || 'Gleich ' + n.name; }   // der Motivationssatz steht vorne, die Dosis der nächsten Übung oben bei ihrem Namen
   else if (pause) { text = wert === 'eintragen' ? 'Satz ' + u.log.length + ' geschafft' : wert; unter = 'Satz ' + u.log.length + ' von ' + u.saetze; }
   else if (ruhtUe(u)) { haken = false; text = 'Heute auslassen'; unter = u.log.length + ' von ' + u.saetze + ' Sätzen'; }
-  else { haken = false; text = 'Satz ' + (LAUF.satz + 1) + ' von ' + u.saetze; unter = (u.sek ? 'Halten ' : 'Ziel ') + u.dosis; }
+  else { haken = false; text = 'Satz ' + (LAUF.satz + 1) + ' von ' + u.saetze; unter = (seiteNr(u) ? 'Seite ' + seiteNr(u) + ' von 2 · ' : '') + (u.sek ? 'Halten ' : 'Ziel ') + u.dosis; }
   const inhalt = [haken ? h('span', { class: 'tm-kern-haken', html: HAKEN }) : null, h('span', { class: 'tm-kern-text' }, h('b', { text }), h('small', { id: rueck ? 'tm-ruht' : null, 'data-sonst': rueck ? unter : null, text: unter }))];
   const aendern = s && ((pause && !n) || letzter), voll = TM.blatt === 'voll';
   if (aendern) inhalt[1].append(h('small', { class: 'tm-kern-aendern', text: 'Ändern' }));
   return h('div', { class: 'tm-kern-zeile' }, aendern ? h('button', { class: 'tm-kern-stand', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': text + '. ' + unter + '. Satz ändern', onclick: () => satzAendern(LAUF.ue, u.log.length - 1) }, inhalt) : h('div', { class: 'tm-kern-stand' }, inhalt),
-    halt, h('button', { class: 'knopf klein tm-mehr-knopf', type: 'button', 'aria-expanded': String(voll), onclick: () => blattSetzen(TM.blatt === 'voll' ? 'teil' : 'voll') }, ikon('mehr'), h('span', { text: voll ? 'Weniger' : 'Mehr' })));
+    halt, h('button', { class: 'knopf klein tm-mehr-knopf', type: 'button', 'aria-expanded': String(voll), onclick: () => blattSetzen(TM.blatt === 'voll' ? 'teil' : 'voll') }, ikon('mehr'), h('span', { class: 'tm-mehr-wort', text: voll ? 'Weniger' : 'Mehr' })));
 }
 const BLATT_TEXT = { mini: 'Timer größer', teil: 'Alles anzeigen', voll: 'Timer kleiner, Übung zeigen' };
 // Blatt auf groß, mittel oder klein (voll, teil, mini). true/false wie früher = voll/teil
@@ -5037,7 +5140,7 @@ function blattSetzen(z) {
   TM.el.classList.toggle('voll', z === 'voll'); TM.el.classList.toggle('mini', z === 'mini');
   const g = TM.el.querySelector('.tm-griff');
   if (g) { g.setAttribute('aria-expanded', String(z === 'voll')); g.setAttribute('aria-label', BLATT_TEXT[z]); }
-  const mk = TM.el.querySelector('.tm-mehr-knopf'); if (mk) { mk.setAttribute('aria-expanded', String(z === 'voll')); mk.lastChild.textContent = z === 'voll' ? 'Weniger' : 'Mehr'; }
+  const mk = TM.el.querySelector('.tm-mehr-knopf'); if (mk) { mk.setAttribute('aria-expanded', String(z === 'voll')); mk.querySelector('.tm-mehr-wort').textContent = z === 'voll' ? 'Weniger' : 'Mehr'; }
   blattLegen('weich');
   if (TM.buehne) TM.buehne.ruhe(z === 'voll');
 }
@@ -5237,6 +5340,7 @@ function timerLaeuft() {
       oninput: (e) => entwurfSetzen('wdh', e.target.value), onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); satzFertig(); } } });   // vor „Übung starten“ tut Enter nichts (satzFertig)
     // Feinschliff (11.12.2026): Vor dem Start ist der Hauptknopf „▶ Übung starten“ (eigene Klasse tm-start, kein Speichern-Knopf)
     const speichernKnopf = zz && (LAUF.wartet || LAUF.angehalten) ? partnerHaupt() : LAUF.wartet ? h('button', { class: 'knopf haupt tm-gross tm-start', type: 'button', onclick: uebungStarten }, ikon('start'), h('span', { text: LAUF.satz ? 'Satz ' + (LAUF.satz + 1) + ' starten' : 'Übung starten' }))
+      : seiteNr(u) === 1 ? h('button', { class: 'knopf haupt tm-gross tm-speichern', type: 'button', onclick: seiteFertig, text: 'Andere Seite' })
       : h('button', { class: 'knopf haupt tm-gross tm-speichern', type: 'button', onclick: satzFertig, text: TM.fehler ? 'Nochmal speichern' : 'Satz ' + (LAUF.satz + 1) + ' speichern' });
     teile.push(h('div', { class: 'tm-aktion' },
       eingabeFelder(u, kgFeld, wdhFeld, 'tm', undefined, zgSatz),
