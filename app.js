@@ -1163,7 +1163,7 @@ function vollBild(hoch, breit, alt, masse) {
   return h('picture', null, h('source', { media: '(min-width: 900px), (min-width: 600px) and (orientation: landscape)', srcset: breit }),
     h('img', { class: 'wt-bild', src: hoch, alt, loading: 'lazy', decoding: 'async', width: masse[0], height: masse[1], onerror: (e) => e.target.parentNode.remove() }));
 }
-const handyBild = (name, alt, klasse) => h('div', { class: 'wt-handy wt-rechts ' + (klasse || '') }, h('img', { src: 'start/' + name + '.webp', alt, loading: 'lazy', decoding: 'async', width: 640, height: 1385, onerror: (e) => e.target.parentNode.remove() }));
+const handyBild = (name, alt, klasse) => h('div', { class: 'wt-handy wt-kommt ' + (klasse || '') }, h('img', { src: 'start/' + name + '.webp', alt, loading: 'lazy', decoding: 'async', width: 640, height: 1385, onerror: (e) => e.target.parentNode.remove() }));
 function ankunftTeil() {
   return szene('sn-held', { name: 'Vorstellung' },
     // Zwei Fotos (25.12.2026, Devin): am PC und beim quer gehaltenen Handy das breite, sonst das hochkante (gleiche Grenze in startseite.css)
@@ -1206,7 +1206,7 @@ function folgeHolen() {
   return FOLGE_LAEDT;
 }
 function uebungTeil() {
-  const flaeche = h('canvas', { class: 'wt-rechts', width: FOLGE.b, height: FOLGE.h, role: 'img', 'aria-label': 'Die 3D-Figur macht eine Kniebeuge mit Langhantel' });
+  const flaeche = h('canvas', { class: 'wt-kommt', width: FOLGE.b, height: FOLGE.h, role: 'img', 'aria-label': 'Die 3D-Figur macht eine Kniebeuge mit Langhantel' });
   const teil = szene('sn-uebung sn-hell', { titel: 'sn-uebung', farbe: 'hell' },
     h('div', { class: 'sn-text' }, h('h2', { id: 'sn-uebung', text: 'Jede Übung in 3D.' }),
       h('p', { text: 'Du siehst vorher, wie sie geht. Pausen-Timer und Eintragen laufen gleich mit, auch ohne Internet.' })), h('div', { class: 'wt-figur' }, flaeche));
@@ -1354,7 +1354,7 @@ function weltTeil() {
     h('div', { class: 'sn-text' }, h('h2', { id: 'sn-welt', text: 'Das erste soll in El\u00a0Gouna stehen.' }),
       h('p', { text: 'Ägypten, direkt am Roten Meer. Dreh die Welt und schau dir die Umgebung an.' }),
       h('button', { class: 'knopf zweit', type: 'button', onclick: weltZeigen, text: 'Welt öffnen' })),
-    h('div', { class: 'wt-figur' }, h('img', { class: 'sn-kugel wt-rechts', src: 'start/welt.webp', alt: 'Weltkugel, El Gouna in Ägypten ist markiert', loading: 'lazy', decoding: 'async', width: 900, height: 900, onclick: weltZeigen, onerror: (e) => e.target.remove() })));
+    h('div', { class: 'wt-figur' }, h('img', { class: 'sn-kugel wt-kommt', src: 'start/welt.webp', alt: 'Weltkugel, El Gouna in Ägypten ist markiert', loading: 'lazy', decoding: 'async', width: 900, height: 900, onclick: weltZeigen, onerror: (e) => e.target.remove() })));
 }
 function startseite() {
   const basic = BasicPlan.seite(); if (basic) { startWeg(); return basic; }   // B2 Auswahl, Übersicht, Aufwärmen

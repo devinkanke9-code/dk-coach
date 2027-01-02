@@ -25,11 +25,11 @@ html.welten:root:root { overscroll-behavior-y: none; scroll-behavior: auto; scro
 .wt.an .wt-szene.da { visibility: visible; z-index: 2; }
 .wt.an .wt-innen { position: absolute; top: 0; bottom: 0; left: 0; right: 0; min-height: 0; }
 .wt.an .wt-innen.hoch { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; }
-/* Die Klinge: Der Rahmen ist um die schrägen Ecken breiter als der Bildschirm, der Inhalt darin genau so breit */
-.wt.an .wt-szene.klinge { left: calc(-1 * var(--k)); width: calc(100% + 2 * var(--k)); will-change: transform; }
-.wt.an .wt-szene.klinge > .wt-innen { left: var(--k); right: var(--k); will-change: transform; }
-.wt.an .wt-streif { display: block; position: absolute; z-index: 4; top: 0; left: 0; height: 100%; width: 11vw; visibility: hidden; background: #c2412b; will-change: transform; pointer-events: none; }
-.wt.an .wt-streif.zwei { width: 4vw; background: #e6e1d6; }
+/* Die Klinge: Der Rahmen ist um die schrägen Ecken höher als der Bildschirm, der Inhalt darin genau so hoch */
+.wt.an .wt-szene.klinge { top: calc(-1 * var(--k)); height: calc(100% + 2 * var(--k)); will-change: transform; }
+.wt.an .wt-szene.klinge > .wt-innen { top: var(--k); bottom: var(--k); will-change: transform; }
+.wt.an .wt-streif { display: block; position: absolute; z-index: 4; top: 0; left: 0; width: 100%; height: 7vh; visibility: hidden; background: #c2412b; will-change: transform; pointer-events: none; }
+.wt.an .wt-streif.zwei { height: 2.5vh; background: #e6e1d6; }
 .wt.an .wt-ring { display: block; position: absolute; z-index: 2; inset: 0; visibility: hidden; background: #c2412b; pointer-events: none; }
 /* Hinweise über der Startseite (laufendes Training, Code ging nicht) liegen auf der ersten Welt */
 html.welten #ansicht > :not(.sn) { position: fixed; z-index: 6; top: 64px; left: 16px; right: 16px; max-width: 520px; max-height: 50vh; margin: 0 !important; overflow: auto; }
@@ -38,7 +38,7 @@ html.welten #ansicht:has(> .wt:not([data-nr="0"])) > :not(.sn) { display: none; 
 /* Kopf: bleibt stehen, die Farbe passt sich der Welt an */
 :root:root:root:root html.welten body.start .kopf, html.welten:root:root:root:root body.start .kopf { position: fixed; top: 0; pointer-events: none; }
 html.welten:root:root:root:root body.start[data-welt="hell"] .kopf .marke { color: #1b191a; }
-:root:root:root:root body.start .kopf .marke { transition: color .25s .3s; }
+:root:root:root:root body.start .kopf .marke { transition: color .2s var(--wt-wann, .3s); }
 .wt-los { display: none !important; }
 :root:root:root:root .wt.an .wt-los.knopf { display: inline-flex !important; white-space: nowrap; position: absolute; z-index: 5; top: calc(10px + env(safe-area-inset-top, 0px)); right: 74px; min-height: 44px; padding: 0 16px; font-size: 15px; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
 .wt-los span { display: none; }

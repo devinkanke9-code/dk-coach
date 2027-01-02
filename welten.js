@@ -3,13 +3,13 @@
    Ein Wisch, ein Mausrad-Dreh oder eine Taste = genau ein Übergang. Danach steht die Welt HALT ms, dann geht es weiter.
 
    Aufbau (app.js, startseite()): .wt > .wt-buehne > .wt-szene > .wt-innen. Jede Szene füllt den Bildschirm, zu sehen ist immer nur eine.
-   data-tor an der Szene sagt, wie man sie betritt: klinge (schräger Schnitt von rechts), kreis oder tuer (Öffnung an der Stelle data-ort="x y" in Prozent).
+   data-tor an der Szene sagt, wie man sie betritt: klinge (schräger Schnitt, kommt von unten hoch), kreis oder tuer (Öffnung an der Stelle data-ort="x y" in Prozent).
    Die Seite selbst bleibt so hoch wie alle Welten zusammen und steht immer auf einem Vielfachen der Bildschirmhöhe: Coach DK am Rand, Neuladen und Zurück arbeiten damit weiter.
    Ohne Platz (Handy quer) und bei „Bewegung reduzieren“ stehen die Welten normal untereinander (Klasse an fehlt). Stil: welten.css.
    Bewegt werden nur transform, opacity und clip-path, alles über die Web-Animations-Schnittstelle. */
 (function () {
   'use strict';
-  const HALT = 1000, WEG = 26, SCHRAEG = 12;   // ms Halt nach der Ankunft, px bis ein Wisch zählt, Grad der Klinge (gleich in welten.css)
+  const HALT = 1000, WEG = 26, SCHRAEG = 10, SCHRAEG_BREIT = 6;   // ms Halt nach der Ankunft, px bis ein Wisch zählt, Grad der Klinge auf Handy und PC
   const DAUER = { klinge: 820, kreis: 900, tuer: 1150 }, KURVE = 'cubic-bezier(.72,0,.16,1)';
   const ruhig = matchMedia('(prefers-reduced-motion: reduce)'), flach = matchMedia('(max-height: 479px)');
   let W = null;   // { el, buehne, szenen, nr, zu: gesperrt bis, laeuft, hoehe }
@@ -24,16 +24,17 @@
   // ---------- Übergang ----------
   const spiel = (el, bilder, o) => { if (!el || !el.animate) return null; const a = el.animate(bilder, { fill: 'both', easing: KURVE, ...o }); W.spiele.push(a); return a; };
   function klinge(neu, alt, vor, dauer) {
+    // Runter: Die neue Welt kommt von unten hoch. Zurück: von oben runter (Devin, 02.01.2027: „von unten nach oben, nicht von rechts nach links“).
     // Der Rahmen fährt schräg herein, sein Inhalt gleichzeitig genau dagegen: Das Bild steht still, nur die Kante wandert
-    const b = W.buehne.offsetWidth, k = W.hoehe * Math.tan(SCHRAEG * Math.PI / 180) / 2, weg = (b + 2 * k) * (vor ? 1 : -1), s = vor ? -SCHRAEG : SCHRAEG;
+    const b = W.buehne.offsetWidth, h = W.hoehe, s = (b < 900 ? SCHRAEG : SCHRAEG_BREIT) * (vor ? -1 : 1), k = b * Math.tan(Math.abs(s) * Math.PI / 180) / 2, weg = (h + 2 * k) * (vor ? 1 : -1);
     neu.style.setProperty('--k', k + 'px'); neu.classList.add('klinge');
-    spiel(neu, [{ transform: 'translate3d(' + weg + 'px,0,0) skewX(' + s + 'deg)' }, { transform: 'translate3d(0,0,0) skewX(' + s + 'deg)' }], { duration: dauer });
-    spiel(neu.firstElementChild, [{ transform: 'skewX(' + -s + 'deg) translate3d(' + -weg + 'px,0,0)' }, { transform: 'skewX(' + -s + 'deg) translate3d(0,0,0)' }], { duration: dauer });
-    spiel(alt.firstElementChild, [{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(' + -weg * 0.16 + 'px,0,0)' }], { duration: dauer });
-    W.streifen.forEach((x, i) => {   // zwei Streifen laufen der Kante voraus
-      const breit = x.offsetWidth, von = vor ? b + k : -k - breit, bis = vor ? -k - breit : b + k;
+    spiel(neu, [{ transform: 'translate3d(0,' + weg + 'px,0) skewY(' + s + 'deg)' }, { transform: 'translate3d(0,0,0) skewY(' + s + 'deg)' }], { duration: dauer });
+    spiel(neu.firstElementChild, [{ transform: 'skewY(' + -s + 'deg) translate3d(0,' + -weg + 'px,0)' }, { transform: 'skewY(' + -s + 'deg) translate3d(0,0,0)' }], { duration: dauer });
+    spiel(alt.firstElementChild, [{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(0,' + -weg * 0.16 + 'px,0)' }], { duration: dauer });
+    W.streifen.forEach((x, i) => {   // der rote Streifen deckt die Kante zu, der helle läuft voraus
+      const dick = x.offsetHeight, von = vor ? h + k : -k - dick, bis = vor ? -k - dick : h + k;
       x.style.visibility = 'visible';
-      spiel(x, [{ transform: 'translate3d(' + von + 'px,0,0) skewX(' + s + 'deg)' }, { transform: 'translate3d(' + bis + 'px,0,0) skewX(' + s + 'deg)' }], { duration: dauer - 40 - i * 70 });
+      spiel(x, [{ transform: 'translate3d(0,' + von + 'px,0) skewY(' + s + 'deg)' }, { transform: 'translate3d(0,' + bis + 'px,0) skewY(' + s + 'deg)' }], { duration: dauer - 15 - i * 60 });
     });
   }
   function oeffnung(neu, alt, vor, dauer, tor) {
@@ -61,13 +62,14 @@
     W.alt = alt; W.nr = nr; W.laeuft = true; W.spiele = [];
     const aktiv = document.activeElement; if (aktiv && alt.contains(aktiv)) aktiv.blur();
     neu.classList.add('da'); neu.scrollTop = 0; neu.firstElementChild.scrollTop = 0; alt.style.zIndex = 1; neu.style.zIndex = 3;
+    W.wann = art !== 'klinge' ? '.3s' : vor ? '.5s' : '.15s';   // der Name oben wechselt die Farbe, wenn die Kante dort ankommt
     if (!ohneStelle) stelle(); farbe(neu); alt.dispatchEvent(new CustomEvent('welt-weg')); neu.dispatchEvent(new CustomEvent('welt-da'));
     if (sofort || !neu.animate) { fertig(); return true; }
     const dauer = DAUER[art];
     if (art === 'klinge') klinge(neu, alt, vor, dauer); else oeffnung(neu, alt, vor, dauer, art);
-    // Ankommen: Das Bild setzt sich, Figuren und Handys kommen von rechts
+    // Ankommen: Das Bild setzt sich, Figuren und Handys kommen in Fahrtrichtung nach
     for (const b of neu.querySelectorAll('.wt-bild')) spiel(b, [{ transform: 'scale(' + (art === 'klinge' ? 1.14 : 1.3) + ')' }, { transform: 'scale(1)' }], { duration: dauer + 700, easing: 'cubic-bezier(.16,.8,.24,1)' });
-    neu.querySelectorAll('.wt-rechts').forEach((f, i) => spiel(f, [{ translate: (vor ? 46 : -46) + 'vw 0' }, { translate: '0 0' }], { duration: dauer + 260 + i * 90, easing: 'cubic-bezier(.2,.75,.2,1)' }));
+    neu.querySelectorAll('.wt-kommt').forEach((f, i) => spiel(f, [{ translate: '0 ' + (vor ? 30 : -30) + 'vh' }, { translate: '0 0' }], { duration: dauer + 260 + i * 90, easing: 'cubic-bezier(.2,.75,.2,1)' }));
     W.uhr = setTimeout(() => { fertig(); nachziehen(); }, dauer + 20);
     return true;
   }
@@ -75,10 +77,10 @@
     if (!W || !W.laeuft) return;
     clearTimeout(W.uhr); W.laeuft = false; W.zu = jetzt() + HALT; W.wunsch = 0;
     // Was noch ausläuft (Bild setzt sich), darf ausklingen. Alles, was die Flächen hält, kommt sofort weg
-    for (const a of W.spiele) { const z = a.effect && a.effect.target; if (z && z.matches('.wt-bild, .wt-rechts') && a.playState === 'running') { a.onfinish = () => a.cancel(); continue; } a.cancel(); }
+    for (const a of W.spiele) { const z = a.effect && a.effect.target; if (z && z.matches('.wt-bild, .wt-kommt') && a.playState === 'running') { a.onfinish = () => a.cancel(); continue; } a.cancel(); }
     W.spiele = []; [...W.streifen, W.ring].forEach((x) => { x.style.visibility = ''; });
     W.szenen.forEach((s, i) => { s.style.zIndex = ''; s.classList.remove('klinge'); s.firstElementChild.style.transformOrigin = ''; s.classList.toggle('da', i === W.nr); s.classList.toggle('nah', Math.abs(i - W.nr) === 1); });
-    W.alt = null; ansagen(); vorladen(); hochPruefen(); clearTimeout(W.mass); W.mass = setTimeout(() => { if (lebt() && !W.laeuft) hochPruefen(); }, 800);   // noch einmal, wenn alles ausgeklungen ist
+    W.alt = null; ansagen(); vorladen(); hochPruefen(); clearTimeout(W.mass); W.mass = setTimeout(() => { if (lebt() && !W.laeuft) hochPruefen(); }, 450);   // noch einmal, wenn die Figuren stehen
     clearTimeout(W.nach); W.nach = setTimeout(() => { if (lebt() && W.wunsch && !W.laeuft) { const w = W.wunsch; W.wunsch = 0; gehe(W.nr + w); } }, HALT + 10);
   }
   // Ein Wunsch während des Halts geht nicht verloren: Er kommt dran, sobald die Sekunde um ist
@@ -90,14 +92,15 @@
     const n = klemme(Math.round(window.scrollY / W.hoehe), 0, W.szenen.length - 1), zieht = !!document.querySelector('.lotse.zieht');
     if (n !== W.nr) gehe(n, false, zieht); else if (!zieht) stelle();
   }
-  function farbe(s) { document.body.dataset.welt = s.dataset.farbe || 'dunkel'; W.el.dataset.nr = W.nr; W.el.classList.toggle('mit-los', !s.matches('.sn-held, .sn-preis, .sn-schluss, .sn-login')); }
+  function farbe(s) { document.body.style.setProperty('--wt-wann', W.wann || '.3s'); document.body.dataset.welt = s.dataset.farbe || 'dunkel'; W.el.dataset.nr = W.nr; W.el.classList.toggle('mit-los', !s.matches('.sn-held, .sn-preis, .sn-schluss, .sn-login')); }
   function ansagen() { W.knoepfe.forEach((k, i) => { if (i === W.nr) k.setAttribute('aria-current', 'true'); else k.removeAttribute('aria-current'); }); }
   // Die Bilder der nächsten Welten liegen schon ausgepackt bereit, bevor man sie betritt
   function vorladen() {
     for (const i of [W.nr + 1, W.nr + 2, W.nr - 1]) { const s = W.szenen[i]; if (!s) continue; s.dispatchEvent(new CustomEvent('welt-nah')); s.querySelectorAll('img').forEach((b) => { b.loading = 'eager'; if (b.decode) b.decode().catch(() => {}); }); }
   }
   // Passt eine Welt nicht ganz auf den Bildschirm (große Schrift, sehr kleines Handy), rollt sie innen. Erst am Ende geht es weiter
-  function hochPruefen() { const i = W.szenen[W.nr].firstElementChild; i.classList.toggle('hoch', i.scrollHeight > i.clientHeight + 3); }
+  // Passt die Welt in den Bildschirm? Solange Figuren noch von unten nachkommen, zählt das nicht
+  function hochPruefen() { const i = W.szenen[W.nr].firstElementChild; if ([...i.querySelectorAll('.wt-kommt')].some((f) => f.getAnimations().length)) return; i.classList.toggle('hoch', i.scrollHeight > i.clientHeight + 3); }
   const rollt = (r) => { const i = W.szenen[W.nr].firstElementChild; return i.classList.contains('hoch') && (r > 0 ? i.scrollTop + i.clientHeight < i.scrollHeight - 2 : i.scrollTop > 1); };
 
   // ---------- Eingaben ----------
