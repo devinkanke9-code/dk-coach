@@ -692,7 +692,7 @@ async function pruefsummeVon(salz, text) {
 async function briefFragen(daten, ms) {
   const start = Date.now(), grenze = (ms || 20000) / 2;
   let r = await briefEinmal(daten, ms);
-  for (let i = 0; i < 2 && !r.ok && r.grund === 'netz' && navigator.onLine !== false && Date.now() - start < grenze; i++) {
+  for (let i = 0; i < 2 && !r.ok && r.grund === 'netz' && !r.voll && navigator.onLine !== false && Date.now() - start < grenze; i++) {
     await new Promise((ok) => setTimeout(ok, 700 * (i + 1)));
     r = await briefEinmal(daten, ms);
   }
@@ -706,7 +706,7 @@ async function briefEinmal(daten, ms) {   // POST mit JSON als Text: kein Vorab-
     const r = await fetch(KONTAKT.briefkasten, { method: 'POST', body: JSON.stringify(daten), cache: 'no-store', credentials: 'omit', redirect: 'follow', signal: stopp.signal });
     if (!r.ok) return { ok: false, grund: 'netz' };
     const text = await r.text();
-    try { const j = JSON.parse(text); return j && typeof j === 'object' && !Array.isArray(j) ? j : { ok: false, grund: 'alt' }; } catch (e) { return { ok: false, grund: 'alt' }; }   // vor Fassung 4: HTML „doPost nicht gefunden“
+    try { const j = JSON.parse(text); return j && typeof j === 'object' && !Array.isArray(j) ? j : { ok: false, grund: 'alt' }; } catch (e) { return { ok: false, grund: /doPost/.test(text) ? 'alt' : 'netz', voll: /Limit|überschritten|quota|exceeded|too many/i.test(text) }; }   // vor Fassung 4: HTML „doPost nicht gefunden“; jede andere Seite ist eine Störung bei Google (28.12.2026: sonst hieß es „Code unbekannt“): nachfassen, nur nicht bei vollem Google-Limit
   } catch (e) { return { ok: false, grund: 'netz' }; } finally { clearTimeout(uhr); }
 }
 async function codeFrage(code) { const z = K.appCodeNormal(code); return { k: await pruefsummeVon('dk-zugang|', z), l: z.length }; }
@@ -758,7 +758,7 @@ async function zugangPruefen(vonHand) {
   if (!st || st.d.k !== ko.id) { if (warAus) zeichne(); return 'passt-nicht'; }
   if (!siegelGilt(st.siegel)) { if (warAus) zeichne(); return 'siegel'; }   // nicht übernehmen, der Plan auf dem Handy bleibt
   const d = st.d;
-  if (!vonHand && document.querySelector('.raum, .tm, .gp-fenster, .blatt.offen')) { STAND_ZULETZT = 0; return 'warte'; }   // inzwischen ein Training geöffnet: später
+  if (!vonHand && (document.querySelector('.raum, .tm, .gp-fenster, .blatt.offen') || beschaeftigt())) { STAND_ZULETZT = 0; return 'warte'; }   // inzwischen ein Training oder Fenster geöffnet oder etwas getippt: später
   const ansichtVorher = S.ansicht;
   anmelden(d, ko.code, r.z);
   bisUebernehmen(ko.id, r);   // der Plan trägt das Ende vom Erstellen, der Briefkasten kennt die Verlängerung
@@ -766,6 +766,27 @@ async function zugangPruefen(vonHand) {
   if (!vonHand) S.ansicht = ansichtVorher;   // von selbst: die Seite bleibt, wo man war
   zeichne(); fotosVorladen();
   return 'neu';
+}
+/* Direkt beim Kunden (28.12.2026, Devin: „wenn ich einen Charakter ändere, dass er direkt bei den Kunden erscheint“): Bisher fragte die App nur beim Öffnen. Bleibt sie offen,
+   sieht sie jetzt von selbst nach, in wachsenden Abständen und höchstens dreimal je Öffnen: Jede Frage kostet Google-Kontingent, das sich alle Kunden teilen (im Dezember 2026 war es leer und der Briefkasten stand). Nie im Training,
+   nie bei offenem Fenster, nie beim Tippen. Antwortet der Briefkasten nicht, ist Ruhe bis zum nächsten Öffnen. Neues meldet anmelden („Neuer Stand von Devin ist da“). */
+const tipptGerade = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
+const fensterOffen = () => [...document.querySelectorAll('dialog[open], [role="dialog"]')].some((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden');   // auch die Einführung: Neuzeichnen würde sie schließen
+const beschaeftigt = () => tipptGerade() || fensterOffen();
+const trainingLaeuft = () => !!LAUF && LAUF.phase !== 'fertig' && uhrJetzt() - (LAUF.seit || 0) < 30 * 60000;   // auch minimiert: nicht mitten im Training den Plan tauschen
+const NACHSEHEN_MIN = [2, 4, 8];   // Minuten bis zur nächsten Frage
+let NACHSEHEN_UHR = null, NACHSEHEN_MAL = 0;
+function nachsehenPlanen(vonVorn) {
+  clearTimeout(NACHSEHEN_UHR); if (vonVorn) NACHSEHEN_MAL = 0;
+  if (document.visibilityState !== 'visible' || NACHSEHEN_MAL >= NACHSEHEN_MIN.length) return;
+  NACHSEHEN_UHR = setTimeout(async () => {
+    if (document.visibilityState !== 'visible') return;
+    let r = 'warte';
+    if (!beschaeftigt() && !trainingLaeuft()) { try { r = await zugangPruefen(); } catch (e) { r = 'netz'; } }
+    if (!/^(warte|kein|offline|aktuell|neu|bis|aus)$/.test(r)) return;
+    if (!/^(warte|kein|offline)$/.test(r)) NACHSEHEN_MAL++;   // nur echte Fragen zählen; „kein“ = noch nicht eingeloggt
+    nachsehenPlanen();
+  }, NACHSEHEN_MIN[NACHSEHEN_MAL] * 60000);
 }
 // Offline klar anzeigen
 function netzAnzeigen() {
@@ -5600,8 +5621,9 @@ function stelleZurueck() {
   umzugPruefen();
   netzAnzeigen();
   zugangPruefen().catch(() => {});
+  nachsehenPlanen(true);
 })();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') zugangPruefen().catch(() => {}); });   // zurück in der App: Neues oder Schalter „aus“
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') zugangPruefen().catch(() => {}); nachsehenPlanen(true); });   // zurück in der App: Neues oder Schalter „aus“
 window.addEventListener('hashchange', async () => { if (await linkEinlesen()) { zeichne(); window.scrollTo(0, 0); fotosVorladen(); } });
 // QA 25.11.2026 (Rolle 19): Zurück-Wisch zeigte eine alte Fassung der Seite aus dem Browser-Speicher (Code-Eingabe, obwohl eingeloggt).
 // Ist der Login-Stand seit dem Verlassen anders, frisch laden.
